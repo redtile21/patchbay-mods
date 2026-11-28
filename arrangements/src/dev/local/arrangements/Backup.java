@@ -46,18 +46,56 @@ final class Backup {
 
     // ---------- Writing (on save) ----------
 
-    /** Called as Bitwig starts saving {@code file}. Never throws: a failed backup must not stop a save. */
+    /**
+     * Called as Bitwig starts saving {@code file}. Never throws: a failed backup must not stop a save.
+     *
+     * A plain save passes the project's own file, so the work happens now. Save As (and a first save) passes the
+     * folder the user picked plus the name ("Projects/Song.bwproject"); Bitwig then makes the project's own folder
+     * ("Projects/Song/Song.bwproject"). So for those the mod waits until the project's file has changed, and works
+     * in the folder Bitwig actually used. (dev.2 wrote into the picked folder.)
+     */
     static void onSave(aCG open, File file) {
+        try {
+            if (open == null || file == null) return;
+            File oldFile = Owners.file(open);
+            if (file.equals(oldFile)) { afterSave(open, oldFile, file); return; }
+            long deadline = System.currentTimeMillis() + 5 * 60_000;
+            Thread waiter = new Thread(() -> {
+                try {
+                    while (System.currentTimeMillis() < deadline) {
+                        Thread.sleep(250);
+                        File now = Owners.file(open);
+                        if (now != null && !now.equals(oldFile) && now.getParentFile() != null && now.getParentFile().isDirectory()) {
+                            bitwig.obf.drf.EO().asyncExec(() -> afterSave(open, oldFile, now));
+                            return;
+                        }
+                    }
+                    Fields.MOD.log("the save to " + file + " didn't finish within 5 minutes; no backup written");
+                } catch (Throwable t) {
+                    Fields.MOD.log("waiting for the save to finish failed", t);
+                }
+            }, "arrangements-after-save");
+            waiter.setDaemon(true);
+            waiter.start();
+        } catch (Throwable t) {
+            Fields.MOD.log("preparing the arrangements backup failed", t);
+        }
+    }
+
+    /** The backup and the stored arrangements' samples, for the project now saved as {@code file}. Never throws. */
+    private static void afterSave(aCG open, File oldFile, File file) {
         try {
             CmH project = Owners.projectOf(open);
             if (project == null || file == null) return;
             yrG global = project.jPe();
             String index = global == null ? "" : Fields.index().byf(global);
             if (index.isBlank()) return; // the mod was never used in this project: nothing to back up
+            // Samples only stored arrangements use: into the project's folder, from the old one if it moved.
+            Samples.beforeSave(project, oldFile, file);
             long t0 = System.nanoTime();
             File target = fileFor(file);
             // Tracks deleted since the last backup: their content in other arrangements goes to the trash first.
-            File previousFile = target.isFile() ? target : fileFor(Owners.file(open) == null ? file : Owners.file(open));
+            File previousFile = target.isFile() ? target : fileFor(oldFile == null ? file : oldFile);
             if (previousFile.isFile()) {
                 try { Trash.keepDeletedTracks(project, file, read(previousFile)); }
                 catch (Throwable t) { Fields.MOD.log("comparing with the previous backup failed: " + t); }

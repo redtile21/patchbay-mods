@@ -3,7 +3,7 @@
   "mod": {
     "id": "arrangements",
     "name": "Arranger: Arrangements",
-    "version": "0.4.0-dev.7",
+    "version": "0.5.0-dev.3",
     "author": "Scott",
     "description": "FL Studio-style arrangements: one set of tracks, several arrangements of the timeline. Switch, create, duplicate, rename, reorder and delete them from the Arrangements block in the Track Inspector or with actions; each switch moves the clips, automation, tempo, time signature and cue markers of every track, saved with the project."
   },

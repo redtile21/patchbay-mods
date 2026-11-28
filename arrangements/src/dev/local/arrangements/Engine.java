@@ -225,7 +225,12 @@ final class Engine {
         Fields.MOD.log(String.format("check: %d arrangement(s), %d stored item(s) read back, %d unplaced, %d unreadable (%d ms)%s",
                 index.arrangements.size(), ok, unplaced, unreadable, (System.nanoTime() - t0) / 1_000_000,
                 problems.isEmpty() ? "" : "; first problems: " + problems));
+        List<String> missingSamples = List.of();
+        try { missingSamples = Samples.missing(project, Owners.file(Owners.openOf(project))); }
+        catch (Throwable t) { Fields.MOD.log("check: samples failed: " + t); }
+        if (!missingSamples.isEmpty()) Fields.MOD.log("check: samples used only by stored arrangements that can't be found: " + missingSamples);
         if (unreadable > 0) toast("Check: " + unreadable + " stored item(s) can't be read; see the log");
+        else if (!missingSamples.isEmpty()) toast("Check: " + missingSamples.size() + " sample(s) used by other arrangements can't be found; see the log");
         else toast("Check: " + index.arrangements.size() + " arrangements, " + ok + " stored item(s) fine"
                 + (unplaced > 0 ? ", " + unplaced + " unplaced (kept)" : ""));
     }

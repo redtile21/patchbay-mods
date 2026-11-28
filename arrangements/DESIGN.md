@@ -232,6 +232,37 @@ M3 is split in two. **M3a** is built (0.3.0-dev.5) and confirmed live (backup, r
 
 
 
+## M4 status (2026-11-28)
+
+0.5.0-dev.2 passes Patchbay's preparation; not yet run in Bitwig.
+
+- **How a clip names its file** (saved class 1190): name (1298); path inside the project (3386: `samples/…`,
+  `multi-samples/…`, `recordings/…`, `bounce/…`; empty for library files, which have a package ID in 3284, and
+  for files outside the project); original absolute location (3387 → 59), and the places it's known to be
+  (21 → 3163 → 59). A bounce made before the first save points into Bitwig's temp-projects folder.
+- **On every save** (the same entry hook as the backup, before Bitwig writes anything), the mod reads every
+  stored clip (all arrangements' slots, Unplaced included), lists the file references with a project path, and
+  for each one missing at `<target folder>/<project path>` copies it from the old project folder, else from its
+  first recorded absolute location that exists. Paths that would leave the project folder are skipped. A
+  normal save finds everything in place and copies nothing. The log reports the count, bytes copied, files not
+  found and the time; a message says when files were copied or are missing.
+- **dev.1 live: found 0 files.** It read stored clips back as objects and walked owned objects and lists, but the
+  file references sit behind reference fields. **dev.2 reads them straight from the stored bytes:** a string is
+  a 4-byte big-endian length plus UTF-8; a file reference is its class ID 1190 followed by its name, its project
+  path and its package ID; its absolute locations are the clip's strings starting with "/" and ending with
+  "/" + name. Checked offline against the user's m4 test backup: 15 files (samples/, bounce/), each with a
+  source in the old project folder or Bitwig's temp recordings.
+- **dev.2 live: a normal save copied 2 files correctly, but Save As wrote into the wrong folder.** The save hook
+  gets the folder the user picked plus the name (`Projects/m4 test 2.bwproject`); Bitwig only then makes the
+  project's own folder (`Projects/m4 test 2/`). So the 15 samples and the `.arrangements` backup landed in
+  `Projects/`. **dev.3:** when the file passed isn't the project's current file (Save As, first save, new
+  version), the mod waits (up to 5 minutes, checking every 250 ms) until the project's file has changed, then
+  copies samples and writes the backup next to it. A plain save still works at once.
+- **Check Arrangements** also reports stored-only samples that can't be found anywhere.
+- **Not covered: Collect and Save** for files outside the project. Bitwig collects only the files live clips
+  use and rewrites those clips' references; stored clips keep their absolute paths, which still work on this
+  machine but not on another. Rewriting stored references is possible later (decode, change 3386, encode).
+
 ## How it works
 
 The arrangement you see is always real Bitwig data on the timeline. Every other arrangement is parked in its

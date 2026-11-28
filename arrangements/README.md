@@ -3,7 +3,7 @@
 FL Studio-style arrangements for Bitwig Studio: one project, one set of tracks and devices, several arrangements of
 the timeline. Adding or deleting a track changes every arrangement.
 
-Development build (0.4.0-dev). Use it on copies of projects only.
+Development build (0.5.0-dev). Use it on copies of projects only.
 
 Each arrangement has its own clips, automation (including automation clips), tempo, time signature and cue markers.
 Devices, mixer settings, sends and launcher clips are shared by all arrangements.
@@ -56,4 +56,6 @@ The project's comment also says how many arrangements the project holds, for any
 - Up to 32 arrangements per project.
 - Saving a project with the mod turned off drops every arrangement except the current one from the project; the
   backup next to it keeps them (see Backup).
-- Save As to a new folder and Collect and Save don't yet copy samples that only other arrangements use.
+- Samples that only other arrangements use are copied into the project on Save As (and from Bitwig's temp folder
+  on a first save). Collect and Save doesn't yet collect such samples from outside the project: they keep
+  working on this computer, but not on another.
