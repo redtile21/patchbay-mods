@@ -1,0 +1,468 @@
+package dev.local.arrangements;
+
+import bitwig.obf.PiT; // a track
+import bitwig.obf.dga; // Bitwig's class registry: reads objects back from bytes
+import bitwig.obf.dgs; // a text field
+import bitwig.obf.gZu; // a timed event
+import bitwig.obf.yrG; // the global track
+import bml.notifications.Notifications;
+import com.bitwig.flt.document.core.master.CmH; // the project document, which opens and closes Undo steps
+import com.bitwig.ramona.core.ytz; // a document object
+import com.bitwig.ramona.serial.VcC; // read options
+import com.bitwig.ramona.serial.qAF; // write options
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * Switching, creating, duplicating and deleting arrangements. Every operation works out everything first (serialize
+ * what leaves the timelines, read back what arrives), then applies it in one Undo step with a journal of inverse
+ * operations (an error rolls back everything applied so far), then counts what's on each timeline it touched.
+ */
+final class Engine {
+    private Engine() {}
+
+    // ---------- Reading the project's state ----------
+
+    static Index index(CmH project) {
+        yrG global = project.jPe();
+        return Index.parse(global == null ? "" : Fields.index().byf(global));
+    }
+
+    // ---------- Operations ----------
+
+    static void next(CmH project, int step) {
+        Index index = index(project);
+        int at = index.position(index.active) + step;
+        if (at < 0 || at >= index.arrangements.size()) {
+            toast(step > 0 ? "already the last arrangement" : "already the first arrangement");
+            return;
+        }
+        Index after = index.copy();
+        after.active = index.arrangements.get(at).id();
+        apply(project, index, after, false, "Switch to " + after.active().name());
+    }
+
+    /** Shows the arrangement at {@code position} in the list (from 0). */
+    static void switchTo(CmH project, int position) {
+        Index index = index(project);
+        if (position < 0 || position >= index.arrangements.size()) return;
+        Index.Arrangement target = index.arrangements.get(position);
+        if (target.id().equals(index.active)) return;
+        Index after = index.copy();
+        after.active = target.id();
+        apply(project, index, after, false, "Switch to " + target.name());
+    }
+
+    /** Renames the active arrangement. Only the index changes, in one Undo step. */
+    static void rename(CmH project, String name) {
+        Index index = index(project);
+        String clean = name == null ? "" : name.replaceAll("[\\t\\r\\n]", " ").trim();
+        Index.Arrangement active = index.active();
+        if (clean.isEmpty() || clean.equals(active.name())) return;
+        Index after = index.copy();
+        after.arrangements.set(index.position(active.id()), active.renamed(clean));
+        writeIndex(project, after, "Rename Arrangement");
+    }
+
+    /** Moves the active arrangement earlier (-1) or later (+1) in the list. Only the index changes. */
+    static void move(CmH project, int step) {
+        Index index = index(project);
+        int at = index.position(index.active);
+        int to = at + step;
+        if (to < 0 || to >= index.arrangements.size()) return;
+        Index after = index.copy();
+        after.arrangements.add(to, after.arrangements.remove(at));
+        writeIndex(project, after, step < 0 ? "Move Arrangement Earlier" : "Move Arrangement Later");
+    }
+
+    private static void writeIndex(CmH project, Index after, String label) {
+        Journal journal = new Journal();
+        project.beI(label, false);
+        try {
+            journal.set(Fields.index(), project.jPe(), after.format());
+            Marker.write(project, after, journal);
+        } catch (Throwable t) {
+            journal.rollBack(t);
+            throw t;
+        } finally {
+            project.beI(false);
+        }
+    }
+
+    /** A new, empty arrangement after the active one; the current one is parked. */
+    static void create(CmH project) {
+        Index index = index(project);
+        int slot = index.freeSlot();
+        if (slot < 0) { toast("all " + Fields.SLOTS + " arrangements are in use"); return; }
+        Index after = index.copy();
+        Index.Arrangement created = new Index.Arrangement(Index.newId(), slot, index.nextName());
+        after.arrangements.add(index.position(index.active) + 1, created);
+        after.active = created.id();
+        apply(project, index, after, false, "New Arrangement");
+    }
+
+    /** Deletes the active arrangement (its content is discarded; Undo brings it back) and shows its neighbour. */
+    static void delete(CmH project) {
+        Index index = index(project);
+        if (index.arrangements.size() < 2) { toast("the only arrangement can't be deleted"); return; }
+        int at = index.position(index.active);
+        Index after = index.copy();
+        after.arrangements.remove(at);
+        after.active = after.arrangements.get(Math.max(0, at - 1)).id();
+        if (!Trash.keepArrangement(project, index)) {
+            Fields.MOD.log("delete: no trash for an unsaved project; Undo still brings it back");
+        }
+        apply(project, index, after, true, "Delete Arrangement " + index.active().name());
+    }
+
+    /**
+     * A copy of the active arrangement, shown instead of it. Nothing moves on the timelines: the live content becomes
+     * the copy's, and a serialized copy of it goes to a new slot, which becomes the original's.
+     */
+    static void duplicate(CmH project) {
+        Index index = index(project);
+        int slot = index.freeSlot();
+        if (slot < 0) { toast("all " + Fields.SLOTS + " arrangements are in use"); return; }
+        Index.Arrangement original = index.active();
+        try {
+            List<ytz> owners = Owners.all(project);
+            dgs live = Fields.slot(original.slot());
+            dgs spare = Fields.slot(slot);
+            List<String> copies = new ArrayList<>();
+            int count = 0;
+            for (ytz owner : owners) {
+                Map<String, List<String>> data = Codec.parse(live.byf(owner)); // its Unplaced move with it
+                for (Timelines.Slot s : Timelines.of(owner)) {
+                    for (gZu event : Timelines.events(s)) {
+                        data.computeIfAbsent(s.key(), k -> new ArrayList<>()).add(Codec.encode(event.MgQ(qAF.sCA)));
+                        count++;
+                    }
+                }
+                copies.add(Codec.format(data));
+            }
+            Index after = index.copy();
+            Index.Arrangement copy = new Index.Arrangement(Index.newId(), original.slot(), copyName(index, original.name()));
+            after.arrangements.set(index.position(original.id()), new Index.Arrangement(original.id(), slot, original.name()));
+            after.arrangements.add(index.position(original.id()) + 1, copy);
+            after.active = copy.id();
+            Journal journal = new Journal();
+            project.beI("Duplicate Arrangement", false);
+            try {
+                for (int i = 0; i < owners.size(); i++) {
+                    journal.set(spare, owners.get(i), copies.get(i));
+                    journal.set(live, owners.get(i), "");
+                }
+                journal.set(Fields.index(), project.jPe(), after.format());
+                Marker.write(project, after, journal);
+            } catch (Throwable t) {
+                journal.rollBack(t);
+                throw t;
+            } finally {
+                project.beI(false);
+            }
+            Fields.MOD.log("duplicated " + original.name() + " as " + copy.name() + ": " + count + " event(s)");
+            toast(copy.name() + " (" + (after.position(copy.id()) + 1) + " of " + after.arrangements.size() + ")");
+        } catch (Throwable t) {
+            Fields.MOD.log("duplicate failed", t);
+            toast("Duplicate failed; nothing changed (see the log)");
+        }
+    }
+
+    static void show(CmH project) {
+        Index index = index(project);
+        int unplaced = 0;
+        dgs live = Fields.slot(index.active().slot());
+        for (ytz owner : Owners.all(project)) unplaced += Codec.count(Codec.parse(live.byf(owner)));
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < index.arrangements.size(); i++) {
+            Index.Arrangement a = index.arrangements.get(i);
+            if (i > 0) sb.append(" · ");
+            sb.append(i + 1).append(' ').append(a.name()).append(a.id().equals(index.active) ? " ●" : "");
+        }
+        if (unplaced > 0) sb.append(" — ").append(unplaced).append(" unplaced item(s) in the active arrangement");
+        Fields.MOD.log("arrangements: " + sb + "\n" + index.format());
+        toast(sb.toString());
+    }
+
+    /**
+     * Reads back every stored line of every arrangement, without changing anything, and reports what doesn't read and
+     * what has no timeline to go to (Unplaced). Runs after Restore, and on its own from the actions.
+     */
+    static void check(CmH project) {
+        long t0 = System.nanoTime();
+        Index index = index(project);
+        int ok = 0, unreadable = 0, unplaced = 0;
+        List<String> problems = new ArrayList<>();
+        for (ytz owner : Owners.all(project)) {
+            java.util.Set<String> keys = new java.util.HashSet<>();
+            for (Timelines.Slot s : Timelines.of(owner)) keys.add(s.key());
+            dga registry = owner.nh_().sUk();
+            for (Index.Arrangement a : index.arrangements) {
+                for (Map.Entry<String, List<String>> e : Codec.parse(Fields.slot(a.slot()).byf(owner)).entrySet()) {
+                    boolean home = keys.contains(e.getKey()) && !a.id().equals(index.active);
+                    for (String line : e.getValue()) {
+                        boolean reads;
+                        try { reads = registry.beI(Codec.decode(line), VcC.Gef) instanceof gZu; } catch (Throwable t) { reads = false; }
+                        if (!reads) {
+                            unreadable++;
+                            if (problems.size() < 10) problems.add(a.name() + " / " + Owners.label(owner) + " / " + e.getKey());
+                        } else if (home) ok++;
+                        else unplaced++;
+                    }
+                }
+            }
+        }
+        for (Index.Arrangement a : index.arrangements) {
+            if (a.slot() < 0 || a.slot() >= Fields.SLOTS) { unreadable++; problems.add(a.name() + ": slot " + a.slot() + " out of range"); }
+        }
+        Fields.MOD.log(String.format("check: %d arrangement(s), %d stored item(s) read back, %d unplaced, %d unreadable (%d ms)%s",
+                index.arrangements.size(), ok, unplaced, unreadable, (System.nanoTime() - t0) / 1_000_000,
+                problems.isEmpty() ? "" : "; first problems: " + problems));
+        if (unreadable > 0) toast("Check: " + unreadable + " stored item(s) can't be read; see the log");
+        else toast("Check: " + index.arrangements.size() + " arrangements, " + ok + " stored item(s) fine"
+                + (unplaced > 0 ? ", " + unplaced + " unplaced (kept)" : ""));
+    }
+
+    // ---------- Switching ----------
+
+    /** What switching does to one owner, worked out before anything changes. */
+    private static final class Plan {
+        final ytz owner;
+        String outgoingValue;   // the slot of the arrangement being left
+        String incomingValue;   // the slot of the arrangement being shown: what couldn't be placed
+        final List<Timelines.Slot> removeFrom = new ArrayList<>();
+        final List<List<gZu>> removed = new ArrayList<>();
+        final List<Timelines.Slot> addTo = new ArrayList<>();
+        final List<List<gZu>> added = new ArrayList<>();
+        final List<List<String>> addedLines = new ArrayList<>(); // the stored line of each added event
+        Map<String, List<String>> kept;                           // what stays in the incoming slot (Unplaced)
+        int unplaced;
+        Plan(ytz owner) { this.owner = owner; }
+    }
+
+    /**
+     * Leaves {@code before.active()} and shows {@code after.active()}, writing {@code after} as the index.
+     * {@code discard}: the left arrangement is being deleted, so its content isn't kept.
+     */
+    private static void apply(CmH project, Index before, Index after, boolean discard, String label) {
+        Index.Arrangement from = before.active();
+        Index.Arrangement to = after.active();
+        try {
+            long t0 = System.nanoTime();
+            List<ytz> owners = Owners.all(project);
+            dgs outgoing = Fields.slot(from.slot());
+            dgs incoming = Fields.slot(to.slot());
+            List<Plan> plans = new ArrayList<>();
+            Set<String> samples = new TreeSet<>();
+            int out = 0, in = 0, unplaced = 0;
+            for (ytz owner : owners) {
+                Plan plan = new Plan(owner);
+                List<Timelines.Slot> slots = Timelines.of(owner);
+                // Leaving: everything on the timelines, kept with what was already unplaced in the active slot.
+                Map<String, List<String>> leaving = discard ? new LinkedHashMap<>() : Codec.parse(outgoing.byf(owner));
+                for (Timelines.Slot s : slots) {
+                    List<gZu> events = Timelines.events(s);
+                    if (events.isEmpty()) continue;
+                    if (!discard) {
+                        for (gZu event : events) {
+                            byte[] bytes = event.MgQ(qAF.sCA); // persistent fields, as a project save writes them
+                            samples.addAll(Codec.samplePaths(bytes));
+                            leaving.computeIfAbsent(s.key(), k -> new ArrayList<>()).add(Codec.encode(bytes));
+                        }
+                    }
+                    plan.removeFrom.add(s);
+                    plan.removed.add(events);
+                    out += events.size();
+                }
+                plan.outgoingValue = Codec.format(leaving);
+                // Arriving: every parked line read back now, so a bad one stops the switch before anything changes.
+                Map<String, List<String>> arriving = Codec.parse(incoming.byf(owner));
+                Map<String, Timelines.Slot> byKey = new LinkedHashMap<>();
+                for (Timelines.Slot s : slots) byKey.put(s.key(), s);
+                Map<String, List<String>> kept = new LinkedHashMap<>();
+                dga registry = owner.nh_().sUk();
+                for (Map.Entry<String, List<String>> entry : arriving.entrySet()) {
+                    Timelines.Slot s = byKey.get(entry.getKey());
+                    if (s == null) { // no such timeline now: never dropped, kept as Unplaced
+                        kept.put(entry.getKey(), entry.getValue());
+                        plan.unplaced += entry.getValue().size();
+                        Fields.MOD.log("no timeline " + entry.getKey() + " now; " + entry.getValue().size() + " item(s) unplaced");
+                        continue;
+                    }
+                    List<gZu> events = new ArrayList<>();
+                    for (String line : entry.getValue()) {
+                        ytz object = registry.beI(Codec.decode(line), VcC.Gef);
+                        if (!(object instanceof gZu event)) {
+                            throw new IllegalStateException("parked data for " + entry.getKey() + " read back as "
+                                    + (object == null ? "nothing" : object.getClass().getName()));
+                        }
+                        events.add(event);
+                    }
+                    plan.addTo.add(s);
+                    plan.added.add(events);
+                    plan.addedLines.add(entry.getValue());
+                    in += events.size();
+                }
+                plan.kept = kept;
+                plan.incomingValue = Codec.format(kept);
+                unplaced += plan.unplaced;
+                plans.add(plan);
+            }
+            long t1 = System.nanoTime();
+
+            Journal journal = new Journal();
+            int rejected = 0;
+            project.beI(label, false);
+            try {
+                for (Plan plan : plans) {
+                    journal.set(outgoing, plan.owner, plan.outgoingValue);
+                    List<gZu> parkedClips = new ArrayList<>();
+                    for (int i = 0; i < plan.removeFrom.size(); i++) {
+                        Timelines.Slot s = plan.removeFrom.get(i);
+                        for (gZu event : plan.removed.get(i)) journal.remove(s, event);
+                        if (s.key().equals("clips")) parkedClips.addAll(plan.removed.get(i));
+                    }
+                    // Parked clips' content entries stay on the track: Bitwig doesn't let the list be set
+                    // (dev.3: "timelines is not settable"), so they're left for Bitwig to manage. See DESIGN.md.
+                    for (int i = 0; i < plan.addTo.size(); i++) {
+                        Timelines.Slot s = plan.addTo.get(i);
+                        if (s.points()) for (gZu standIn : Timelines.events(s)) journal.remove(s, standIn);
+                        for (gZu event : plan.added.get(i)) journal.add(s, event);
+                        rejected += keepRefused(plan, i, journal);
+                    }
+                    plan.incomingValue = Codec.format(plan.kept);
+                    journal.set(incoming, plan.owner, plan.incomingValue);
+                }
+                journal.set(Fields.index(), project.jPe(), after.format());
+                Marker.write(project, after, journal);
+            } catch (Throwable t) {
+                journal.rollBack(t);
+                throw t;
+            } finally {
+                project.beI(false);
+            }
+            long t2 = System.nanoTime();
+
+            // Verify: each timeline that received events holds exactly them, and every clip that came back has its
+            // content on the track.
+            int mismatches = 0;
+            for (Plan plan : plans) {
+                if (plan.owner instanceof PiT track) {
+                    for (int i = 0; i < plan.addTo.size(); i++) {
+                        if (!plan.addTo.get(i).key().equals("clips")) continue;
+                        int empty = Timelines.withoutContent(track, plan.added.get(i));
+                        // Bitwig lists a returning clip's entry right away (dev.4 live: 0 missing in every switch),
+                        // so a missing one means the clip came back empty.
+                        if (empty > 0) {
+                            mismatches++;
+                            Fields.MOD.log("verify: " + empty + " clip(s) on " + Owners.label(track) + " came back without content");
+                        }
+                    }
+                }
+                for (int i = 0; i < plan.addTo.size(); i++) {
+                    int have = Timelines.events(plan.addTo.get(i)).size();
+                    int want = plan.added.get(i).size();
+                    if (have != want) {
+                        mismatches++;
+                        Fields.MOD.log("verify: " + plan.addTo.get(i).key() + " has " + have + " event(s), expected " + want);
+                    }
+                }
+            }
+            unplaced += rejected;
+            Fields.MOD.log(String.format("%s: %d event(s) out, %d in, %d unplaced, %d owner(s); prepare %d ms, apply %d ms%s%s",
+                    label, out, in - rejected, unplaced, owners.size(), (t1 - t0) / 1_000_000, (t2 - t1) / 1_000_000,
+                    mismatches == 0 ? "" : ", " + mismatches + " mismatch(es)",
+                    samples.isEmpty() ? "" : "; samples now only in parked data may include: " + samples));
+            String where = to.name() + " (" + (after.position(to.id()) + 1) + " of " + after.arrangements.size() + ")";
+            if (mismatches > 0) toast(where + " — " + mismatches + " timeline(s) didn't match; see the log");
+            else if (unplaced > 0) toast(where + " — " + unplaced + " item(s) unplaced (kept, not lost)");
+            else toast(where);
+        } catch (Throwable t) {
+            Fields.MOD.log(label + " failed", t);
+            toast(label + " failed; nothing changed (see the log)");
+        }
+    }
+
+    /**
+     * Events of {@code plan.addTo[i]} that Bitwig didn't take (not on the timeline after adding, or a clip whose
+     * content isn't on the track, as an audio clip put on an instrument track): taken off again and kept as Unplaced
+     * in the incoming slot, so nothing is lost when the arrangement is left again. Returns how many.
+     */
+    private static int keepRefused(Plan plan, int i, Journal journal) {
+        Timelines.Slot s = plan.addTo.get(i);
+        List<gZu> events = plan.added.get(i);
+        List<String> lines = plan.addedLines.get(i);
+        java.util.Set<Object> present = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        present.addAll(Timelines.events(s));
+        boolean clips = s.key().equals("clips") && plan.owner instanceof PiT;
+        List<gZu> landed = new ArrayList<>();
+        int refused = 0;
+        for (int k = 0; k < events.size(); k++) {
+            gZu event = events.get(k);
+            boolean ok = present.contains(event) && (!clips || Timelines.withoutContent((PiT) plan.owner, List.of(event)) == 0);
+            if (ok) { landed.add(event); continue; }
+            if (present.contains(event)) journal.remove(s, event);
+            plan.kept.computeIfAbsent(s.key(), key -> new ArrayList<>()).add(lines.get(k));
+            refused++;
+        }
+        if (refused > 0) {
+            Fields.MOD.log("placing: " + refused + " item(s) on " + Owners.label(plan.owner) + " / " + s.key()
+                    + " weren't taken by Bitwig; kept as unplaced");
+            events.clear();
+            events.addAll(landed);
+        }
+        return refused;
+    }
+
+    // ---------- Undo-safe changes ----------
+
+    /** Applies changes and remembers how to reverse each, so an error can roll back what was applied. */
+    static final class Journal {
+        private final Deque<Runnable> inverse = new ArrayDeque<>();
+
+        void set(dgs field, ytz owner, String value) {
+            if (owner == null) return;
+            String old = field.byf(owner);
+            if (value.equals(old)) return;
+            field.beI(owner, value);
+            inverse.push(() -> field.beI(owner, old));
+        }
+
+        void remove(Timelines.Slot s, gZu event) {
+            s.timeline().beI(event, false); // off the timeline, as Bitwig's own cue move does
+            inverse.push(() -> s.timeline().MgQ(event));
+        }
+
+        void add(Timelines.Slot s, gZu event) {
+            s.timeline().MgQ(event);
+            inverse.push(() -> s.timeline().beI(event, false));
+        }
+
+        void push(Runnable undo) { inverse.push(undo); }
+
+        void rollBack(Throwable cause) {
+            Fields.MOD.log("rolling back " + inverse.size() + " change(s) after: " + cause);
+            while (!inverse.isEmpty()) {
+                try { inverse.pop().run(); } catch (Throwable t) { Fields.MOD.log("rollback step failed", t); }
+            }
+        }
+    }
+
+    /** "Verse copy", or "Verse copy 2", 3 ... when that name is taken. */
+    private static String copyName(Index index, String name) {
+        String base = name + " copy";
+        for (int n = 1; ; n++) {
+            String candidate = n == 1 ? base : base + " " + n;
+            if (index.arrangements.stream().noneMatch(a -> a.name().equalsIgnoreCase(candidate))) return candidate;
+        }
+    }
+
+    static void toast(String text) { Notifications.toast("Arrangements: " + text); }
+}

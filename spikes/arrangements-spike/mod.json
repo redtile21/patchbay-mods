@@ -1,0 +1,33 @@
+{
+  "manifest_version": 2,
+  "mod": {
+    "id": "arrangements-spike",
+    "name": "Arranger: Arrangements Spike",
+    "version": "0.0.1-dev.9",
+    "author": "Scott",
+    "description": "Throwaway test for the Arrangements mod: Park Clips moves the selected track's arranger clips into a hidden field on the track, saved with the project; Unpark Clips puts them back."
+  },
+  "built_against": {
+    "bitwig_version": "6.1.7",
+    "platform": "macos",
+    "architecture": "universal"
+  },
+  "requires": [
+    {
+      "id": "action-menu-composition-framework",
+      "min_version": "0.8.0-dev.1"
+    },
+    {
+      "id": "notifications-framework",
+      "min_version": "0.3.0-dev.1"
+    }
+  ],
+  "registrations": [
+    {
+      "id": "actions",
+      "consumer": "action-menu-composition-framework",
+      "descriptor": "actions.properties",
+      "jar": "helper.jar"
+    }
+  ]
+}

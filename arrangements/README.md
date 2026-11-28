@@ -1,0 +1,59 @@
+# Arranger: Arrangements
+
+FL Studio-style arrangements for Bitwig Studio: one project, one set of tracks and devices, several arrangements of
+the timeline. Adding or deleting a track changes every arrangement.
+
+Development build (0.4.0-dev). Use it on copies of projects only.
+
+Each arrangement has its own clips, automation (including automation clips), tempo, time signature and cue markers.
+Devices, mixer settings, sends and launcher clips are shared by all arrangements.
+
+## The Arrangements block
+
+At the top of the Track Inspector (select any track):
+
+- **Arrangement**: choose one to switch to it.
+- **Name**: double-click to rename the current arrangement.
+- **New**, **Duplicate**, **Delete**.
+- **◀ Move**, **Move ▶**: move the current arrangement earlier or later in the list.
+
+## Commands
+
+In the menu beside the transport's Play button, in the Commander, and in Settings > Shortcuts (category
+"Arrangements"):
+
+- **Next Arrangement**, **Previous Arrangement**
+- **New Arrangement**: a new, empty arrangement after the current one
+- **Duplicate Arrangement**: a copy of the current one, shown instead of it
+- **Delete Arrangement**: deletes the current arrangement (Undo brings it back)
+- **Show Arrangements**: lists them, with the current one marked
+- **Check Arrangements**: reads back everything stored and reports anything that can't be read or placed
+- **Restore Arrangements from Backup**: see below
+- **Show Arrangements Trash**, **Restore Deleted Arrangement**, **Restore Deleted Track**: see Trash
+
+Each switch is one Undo step. Arrangements are saved inside the project.
+
+## Backup
+
+Every save also writes `<Project>.arrangements` next to the project file, with every arrangement in it. If the
+project is saved while the mod is off, Bitwig drops the arrangements that aren't showing; the next time it's opened
+with the mod, the Arrangements block offers **Restore from Backup**.
+
+## Trash
+
+`<Project>.arrangements-trash`, next to the project, keeps for 30 days:
+
+- every deleted arrangement;
+- when you save, the clips and automation of any track deleted since the last save, in every arrangement, as of
+  that last save. **Restore Deleted Track** brings them back on a new track below the selected one (instrument,
+  audio or hybrid, as its clips need). Its instruments and effects aren't restored: as in
+  any Bitwig project, Undo brings them back until you save.
+
+The project's comment also says how many arrangements the project holds, for anyone who opens it without the mod.
+
+## Known limits of this build
+
+- Up to 32 arrangements per project.
+- Saving a project with the mod turned off drops every arrangement except the current one from the project; the
+  backup next to it keeps them (see Backup).
+- Save As to a new folder and Collect and Save don't yet copy samples that only other arrangements use.

@@ -1,0 +1,291 @@
+package dev.local.arrangements;
+
+import bitwig.obf.aCG; // an open project
+import bitwig.obf.dgs; // a text field
+import bitwig.obf.yrG; // the global track
+import com.bitwig.flt.document.core.master.CmH;
+import com.bitwig.ramona.core.ytz;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The backup next to the project: {@code <Project>.arrangements}, written on every save. Bitwig never reads it, so
+ * it survives a session without the mod, which drops the hidden fields on save. Plain text:
+ * <pre>
+ * arrangements-backup 1
+ * saved 2026-11-28T18:00:00Z
+ * index
+ * TAB arrangements 1
+ * TAB active ...
+ * owner &lt;uuid or "-"&gt; TAB &lt;track name&gt;     ("global" for the global track)
+ * slot &lt;n&gt;
+ * TAB &lt;key TAB data&gt;
+ * </pre>
+ * Every value line starts with a TAB, so the data's own TABs are kept.
+ */
+final class Backup {
+    private Backup() {}
+
+    static final String HEADER = "arrangements-backup 1";
+
+    static File fileFor(File project) {
+        String name = project.getName();
+        int dot = name.lastIndexOf('.');
+        return new File(project.getParentFile(), (dot > 0 ? name.substring(0, dot) : name) + ".arrangements");
+    }
+
+    // ---------- Writing (on save) ----------
+
+    /** Called as Bitwig starts saving {@code file}. Never throws: a failed backup must not stop a save. */
+    static void onSave(aCG open, File file) {
+        try {
+            CmH project = Owners.projectOf(open);
+            if (project == null || file == null) return;
+            yrG global = project.jPe();
+            String index = global == null ? "" : Fields.index().byf(global);
+            if (index.isBlank()) return; // the mod was never used in this project: nothing to back up
+            long t0 = System.nanoTime();
+            File target = fileFor(file);
+            // Tracks deleted since the last backup: their content in other arrangements goes to the trash first.
+            File previousFile = target.isFile() ? target : fileFor(Owners.file(open) == null ? file : Owners.file(open));
+            if (previousFile.isFile()) {
+                try { Trash.keepDeletedTracks(project, file, read(previousFile)); }
+                catch (Throwable t) { Fields.MOD.log("comparing with the previous backup failed: " + t); }
+            }
+            String text = format(project, index);
+            File temp = new File(target.getParentFile(), target.getName() + ".tmp");
+            Files.writeString(temp.toPath(), text, StandardCharsets.UTF_8);
+            Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            Fields.MOD.log("backup written: " + target + " (" + text.length() / 1024 + " KB, "
+                    + (System.nanoTime() - t0) / 1_000_000 + " ms)");
+        } catch (Throwable t) {
+            Fields.MOD.log("writing the arrangements backup failed", t);
+            Engine.toast("the backup couldn't be written (see the log); the project itself is saved as usual");
+        }
+    }
+
+    private static String format(CmH project, String index) {
+        StringBuilder out = new StringBuilder(HEADER).append('\n');
+        out.append("saved ").append(Instant.now()).append('\n');
+        out.append("index\n");
+        lines(out, index);
+        Map<ytz, String> ids = Owners.ids(project);
+        long wholeBytes = 0;
+        for (ytz owner : Owners.all(project)) {
+            StringBuilder slots = new StringBuilder();
+            // What's on the track's timelines now (the arrangement showing), as switching stores it, so a track
+            // deleted before the next save can get it back. (dev.6 kept the whole track; reading that back crashed
+            // Bitwig, because devices read that way miss what Bitwig sets up when it loads them.)
+            if (owner instanceof bitwig.obf.PiT) {
+                try {
+                    Map<String, List<String>> live = new LinkedHashMap<>();
+                    for (Timelines.Slot s : Timelines.of(owner)) {
+                        for (bitwig.obf.gZu event : Timelines.events(s)) {
+                            live.computeIfAbsent(s.key(), k -> new ArrayList<>()).add(Codec.encode(event.MgQ(com.bitwig.ramona.serial.qAF.sCA)));
+                        }
+                    }
+                    if (!live.isEmpty()) {
+                        String text = Codec.format(live);
+                        wholeBytes += text.length();
+                        slots.append("live\n");
+                        lines(slots, text);
+                    }
+                } catch (Throwable t) {
+                    Fields.MOD.log("keeping " + Owners.label(owner) + "'s timeline in the backup failed: " + t);
+                }
+            }
+            for (int n = 0; n < Fields.SLOTS; n++) {
+                String value = Fields.slot(n).byf(owner);
+                if (value == null || value.isEmpty()) continue;
+                slots.append("slot ").append(n).append('\n');
+                lines(slots, value);
+            }
+            if (slots.length() == 0) continue;
+            String id = owner instanceof yrG ? "global" : ids.getOrDefault(owner, "-");
+            out.append("owner ").append(id).append('\t').append(clean(Owners.label(owner))).append('\n').append(slots);
+        }
+        Fields.MOD.log("backup: timelines " + wholeBytes / 1024 + " KB");
+        return out.toString();
+    }
+
+    private static void lines(StringBuilder out, String value) {
+        for (String line : value.split("\n", -1)) out.append('\t').append(line).append('\n');
+    }
+
+    private static String clean(String s) { return s.replaceAll("[\\t\\r\\n]", " "); }
+
+    // ---------- Reading ----------
+
+    /**
+     * A backed-up owner: its slots by number, and under {@link #LIVE} what was on its timelines (the arrangement
+     * showing at that save). {@link #WHOLE} is what dev.6 wrote (the whole track); it's read but never used.
+     */
+    record Owner(String id, String name, Map<Integer, String> slots) {
+        String live() { return slots.get(LIVE); }
+    }
+
+    static final int WHOLE = -1;
+    static final int LIVE = -2;
+
+    record Contents(String saved, Index index, String indexText, List<Owner> owners) {
+        int parkedItems() {
+            int n = 0;
+            for (Owner o : owners) for (Map.Entry<Integer, String> e : o.slots().entrySet()) if (e.getKey() >= 0) n += Codec.count(Codec.parse(e.getValue()));
+            return n;
+        }
+    }
+
+    static Contents read(File file) throws IOException {
+        List<String> lines = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
+        if (lines.isEmpty() || !lines.get(0).startsWith("arrangements-backup ")) throw new IOException("not an arrangements backup");
+        int version = Integer.parseInt(lines.get(0).substring("arrangements-backup ".length()).trim());
+        if (version > 1) throw new IOException("this backup was written by a newer Arrangements mod (format " + version + ")");
+        String saved = "";
+        StringBuilder index = new StringBuilder();
+        List<Owner> owners = new ArrayList<>();
+        StringBuilder value = null;
+        Owner owner = null;
+        int slot = NONE;
+        for (int i = 1; i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (line.startsWith("\t")) {
+                if (value != null) { if (value.length() > 0) value.append('\n'); value.append(line.substring(1)); }
+                continue;
+            }
+            if (owner != null && slot != NONE && value != null) owner.slots().put(slot, value.toString());
+            value = null;
+            slot = NONE;
+            if (line.startsWith("saved ")) saved = line.substring(6).trim();
+            else if (line.equals("index")) value = index;
+            else if (line.startsWith("owner ")) {
+                String[] parts = line.substring(6).split("\t", 2);
+                owner = new Owner(parts[0], parts.length > 1 ? parts[1] : "", new LinkedHashMap<>());
+                owners.add(owner);
+            } else if (line.startsWith("slot ") && owner != null) {
+                slot = Integer.parseInt(line.substring(5).trim());
+                value = new StringBuilder();
+            } else if (line.equals("track") && owner != null) {
+                slot = WHOLE;
+                value = new StringBuilder();
+            } else if (line.equals("live") && owner != null) {
+                slot = LIVE;
+                value = new StringBuilder();
+            }
+        }
+        if (owner != null && slot != NONE && value != null) owner.slots().put(slot, value.toString());
+        String indexText = index.toString();
+        return new Contents(saved, Index.parse(indexText), indexText, owners);
+    }
+
+    private static final int NONE = Integer.MIN_VALUE;
+
+    // ---------- Offering and restoring ----------
+
+    private record Seen(long modified, Contents contents) {}
+    private static final Map<String, Seen> CACHE = new HashMap<>();
+
+    /**
+     * The backup to offer for this project, or null: only when the project has no arrangement index (it was saved
+     * without the mod, which drops the hidden fields) and its backup holds more than the one arrangement shown.
+     */
+    static Contents offered(aCG open) {
+        File file = Owners.file(open);
+        CmH project = Owners.projectOf(open);
+        if (file == null || project == null || project.jPe() == null) return null;
+        if (!Fields.index().byf(project.jPe()).isBlank()) return null;
+        File backup = fileFor(file);
+        if (!backup.isFile()) return null;
+        Seen seen = CACHE.get(backup.getPath());
+        if (seen == null || seen.modified() != backup.lastModified()) {
+            try { seen = new Seen(backup.lastModified(), read(backup)); }
+            catch (Throwable t) { Fields.MOD.log("reading " + backup + " failed: " + t); seen = new Seen(backup.lastModified(), null); }
+            CACHE.put(backup.getPath(), seen);
+        }
+        Contents c = seen.contents();
+        return c != null && (c.index().arrangements.size() > 1 || c.parkedItems() > 0) ? c : null;
+    }
+
+    /** Restores the backup next to the project, in one Undo step. Tracks are matched by identity, then by name. */
+    static void restore(aCG open) {
+        File file = Owners.file(open);
+        CmH project = Owners.projectOf(open);
+        if (file == null || project == null) { Engine.toast("save the project first: the backup sits next to its file"); return; }
+        File backupFile = fileFor(file);
+        if (!backupFile.isFile()) { Engine.toast("no backup next to this project (" + backupFile.getName() + ")"); return; }
+        Contents backup;
+        try { backup = read(backupFile); }
+        catch (Throwable t) { Fields.MOD.log("reading the backup failed", t); Engine.toast("the backup couldn't be read: " + t.getMessage()); return; }
+
+        List<ytz> owners = Owners.all(project);
+        Map<ytz, String> ids = Owners.ids(project);
+        Map<String, ytz> byId = new HashMap<>();
+        Map<String, List<ytz>> byName = new HashMap<>();
+        yrG global = project.jPe();
+        for (ytz o : owners) {
+            if (o instanceof yrG) continue;
+            String id = ids.get(o);
+            if (id != null) byId.put(id, o);
+            byName.computeIfAbsent(Owners.label(o), k -> new ArrayList<>()).add(o);
+        }
+        // Where each backed-up owner's slots go. Tracks that no longer exist: onto the global track, under keys no
+        // timeline has, so they stay Unplaced (kept, reported) instead of being lost.
+        Map<ytz, Map<Integer, Map<String, List<String>>>> planned = new LinkedHashMap<>();
+        int matchedById = 0, matchedByName = 0, missing = 0;
+        for (Owner o : backup.owners()) {
+            ytz target;
+            if (o.id().equals("global")) target = global;
+            else if ((target = byId.get(o.id())) != null) matchedById++;
+            else {
+                List<ytz> named = byName.getOrDefault(o.name(), List.of());
+                target = named.size() == 1 ? named.get(0) : null;
+                if (target != null) matchedByName++;
+            }
+            boolean lost = target == null;
+            if (lost) { target = global; missing++; }
+            for (Map.Entry<Integer, String> slot : o.slots().entrySet()) {
+                if (slot.getKey() < 0) continue; // the whole track: only for a deleted track (Trash)
+                Map<String, List<String>> into = planned.computeIfAbsent(target, k -> new LinkedHashMap<>())
+                        .computeIfAbsent(slot.getKey(), k -> new LinkedHashMap<>());
+                for (Map.Entry<String, List<String>> e : Codec.parse(slot.getValue()).entrySet()) {
+                    String key = lost ? "missing track " + clean(o.name()) + "|" + e.getKey() : e.getKey();
+                    into.computeIfAbsent(key, k -> new ArrayList<>()).addAll(e.getValue());
+                }
+            }
+        }
+        Engine.Journal journal = new Engine.Journal();
+        project.beI("Restore Arrangements from Backup", false);
+        try {
+            for (ytz owner : owners) {
+                Map<Integer, Map<String, List<String>>> slots = planned.getOrDefault(owner, Map.of());
+                for (int n = 0; n < Fields.SLOTS; n++) {
+                    Map<String, List<String>> data = slots.get(n);
+                    journal.set(Fields.slot(n), owner, data == null ? "" : Codec.format(data));
+                }
+            }
+            journal.set(Fields.index(), global, backup.index().format());
+            Marker.write(project, backup.index(), journal);
+        } catch (Throwable t) {
+            journal.rollBack(t);
+            Fields.MOD.log("restoring the backup failed", t);
+            Engine.toast("Restore failed; nothing changed (see the log)");
+            return;
+        } finally {
+            project.beI(false);
+        }
+        Fields.MOD.log("restored " + backupFile + " (saved " + backup.saved() + "): " + matchedById + " track(s) by identity, "
+                + matchedByName + " by name, " + missing + " missing");
+        Engine.toast("restored " + backup.index().arrangements.size() + " arrangements from the backup"
+                + (missing > 0 ? "; " + missing + " track(s) no longer exist, their content is kept as unplaced" : ""));
+        Engine.check(project);
+    }
+}

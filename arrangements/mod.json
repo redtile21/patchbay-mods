@@ -1,0 +1,43 @@
+{
+  "manifest_version": 2,
+  "mod": {
+    "id": "arrangements",
+    "name": "Arranger: Arrangements",
+    "version": "0.4.0-dev.7",
+    "author": "Scott",
+    "description": "FL Studio-style arrangements: one set of tracks, several arrangements of the timeline. Switch, create, duplicate, rename, reorder and delete them from the Arrangements block in the Track Inspector or with actions; each switch moves the clips, automation, tempo, time signature and cue markers of every track, saved with the project."
+  },
+  "built_against": {
+    "bitwig_version": "6.1.7",
+    "platform": "macos",
+    "architecture": "universal"
+  },
+  "requires": [
+    {
+      "id": "action-menu-composition-framework",
+      "min_version": "0.8.0-dev.1"
+    },
+    {
+      "id": "notifications-framework",
+      "min_version": "0.3.0-dev.1"
+    },
+    {
+      "id": "inspector-composition-framework",
+      "min_version": "0.3.0-dev.2"
+    }
+  ],
+  "registrations": [
+    {
+      "id": "actions",
+      "consumer": "action-menu-composition-framework",
+      "descriptor": "actions.properties",
+      "jar": "helper.jar"
+    },
+    {
+      "id": "inspector",
+      "consumer": "inspector-composition-framework",
+      "descriptor": "inspector-blocks.properties",
+      "jar": "helper.jar"
+    }
+  ]
+}
