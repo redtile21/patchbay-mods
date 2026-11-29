@@ -11,10 +11,6 @@ Mods for [Patchbay](https://github.com/shaboogen-dev/Patchbay) (BML). All are bu
 
 To install a mod, add `redtile21/patchbay-mods` as a source in Patchbay Launcher (Sources → Mods), or add its zip in Patchbay under Mods > Add Mod... (do not unpack it). Each mod has its own README.
 
-To make a release ZIP: `sh package-mod.sh <mod-folder>` (for EB Strip Console, `sh eb-strip-console/release.sh`, which also makes the devices ZIP). Then attach the ZIP to a published GitHub release.
-
-To build from source: `./build.sh` inside a mod's folder (needs a JDK, a Patchbay folder and Bitwig Studio 6.1.7).
-
 Building something similar? [docs/building-bitwig-devices-and-mods.md](docs/building-bitwig-devices-and-mods.md)
 collects what we learned making native Bitwig devices and Patchbay mods with an LLM agent: format traps, Nitro limits,
 hook mechanics and a working routine. Point your agent at it.
