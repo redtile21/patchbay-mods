@@ -1,0 +1,83 @@
+# Arranger: Arrangements
+
+FL Studio-style arrangements for Bitwig Studio: one project, one set of tracks and devices, several arrangements of
+the timeline. Adding or deleting a track changes every arrangement.
+
+First release (0.5.0). It keeps backups and a trash, but it's young: try it on a copy of a project first.
+
+Each arrangement has its own clips, automation (including automation clips), tempo, time signature and cue markers.
+Devices, mixer settings, sends and launcher clips are shared by all arrangements.
+
+## Requirements
+
+- Patchbay with Bitwig Studio 6.1.7 on macOS. The mod is written against that build and runs only on it.
+- Frameworks: Actions and Menus, Notifications, and Inspector (ticked automatically with the mod).
+- Works alongside Polarity's Lock States.
+
+## The Arrangements block
+
+At the top of the Track Inspector (select any track):
+
+![The Arrangements block at the top of the Track Inspector](images/arrangements-block.png)
+
+- **Arrangement**: choose one to switch to it.
+- **◀ Previous**, **Next ▶**: switch to the arrangement before or after the current one.
+- **Name**: double-click to rename the current arrangement.
+- **New**, **Duplicate**, **Delete**.
+- **◀ Move**, **Move ▶**: move the current arrangement earlier or later in the list.
+
+## Commands
+
+The everyday editing is in the Arrangements block. For shortcuts, these are in the Commander and in
+Settings > Shortcuts (category "Arrangements"):
+
+- **Next Arrangement**, **Previous Arrangement**
+- **Switch to Arrangement 1** to **9**
+- **New Arrangement**: a new, empty arrangement after the current one
+- **Duplicate Arrangement**: a copy of the current one, shown instead of it
+
+The menu beside the transport's Play button has an **Arrangements** submenu with the utilities:
+
+![The Arrangements submenu in the Play menu](images/play-menu.png)
+
+- **Show All**: lists the arrangements, with the current one marked
+- **Export as Projects**: see below
+- **Check Arrangements**: reads back everything stored and reports anything that can't be read or placed
+- **Restore from Backup**: see Backup
+- **Show Trash**, **Restore Deleted Arrangement**, **Restore Deleted Track**: see Trash
+
+Each switch is one Undo step. Arrangements are saved inside the project.
+
+## Export as projects
+
+**Export as Projects** writes one project per arrangement next to yours, such as
+`Song – Chorus.bwproject`, each with that arrangement on the timeline. They open in any Bitwig, with or without
+the mod. Exporting saves your project (it switches to each arrangement, saves and copies the file, then switches
+back and saves again), and it replaces earlier exports with the same names. The project must have been saved once.
+
+## Backup
+
+Every save also writes `<Project>.arrangements` next to the project file, with every arrangement in it. If the
+project is saved while the mod is off, Bitwig drops the arrangements that aren't showing; the next time it's opened
+with the mod, the Arrangements block offers **Restore from Backup**.
+
+## Trash
+
+`<Project>.arrangements-trash`, next to the project, keeps for 30 days:
+
+- every deleted arrangement;
+- when you save, the clips and automation of any track deleted since the last save, in every arrangement, as of
+  that last save. **Restore Deleted Track** brings them back on a new track below the selected one (instrument,
+  audio or hybrid, as its clips need). Its instruments and effects aren't restored: as in
+  any Bitwig project, Undo brings them back until you save.
+
+The project's comment also says how many arrangements the project holds, for anyone who opens it without the mod.
+
+## Known limits
+
+- Up to 32 arrangements per project.
+- Saving a project with the mod turned off drops every arrangement except the current one from the project; the
+  backup next to it keeps them (see Backup).
+- Samples that only other arrangements use are copied into the project on Save As (and from Bitwig's temp folder
+  on a first save). Collect and Save doesn't yet collect such samples from outside the project: they keep
+  working on this computer, but not on another.
