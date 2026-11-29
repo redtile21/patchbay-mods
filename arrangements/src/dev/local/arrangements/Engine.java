@@ -333,7 +333,7 @@ final class Engine {
                         ytz object = Codec.read(registry, line);
                         if (!(object instanceof gZu event)) {
                             throw new IllegalStateException("parked data for " + entry.getKey() + " read back as "
-                                    + (object == null ? "nothing" : object.getClass().getName()));
+                                    + (object == null ? "nothing" : Names.of(object)));
                         }
                         events.add(event);
                     }

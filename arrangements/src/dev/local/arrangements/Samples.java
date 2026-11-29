@@ -52,7 +52,7 @@ final class Samples {
      * format, and non-ASCII strings in the tagged one), and ASCII text ending in a zero byte (the tagged format).
      * A file reference holds the file's name and its path inside the project ("samples/x.wav"), so a path is a
      * string that doesn't start with "/", has a folder, and ends with a name that is itself one of the strings.
-     * Its absolute locations are the strings that start with "/" and end with "/" + name; a file with none is a
+     * Its absolute locations are the strings that are absolute paths (macOS or Windows) ending in that name; a file with none is a
      * library file, which Bitwig finds on its own. The zero-ending text is collected only from tagged data: in
      * compact data a printable length byte would join the string after it. (dev.1 read the clip back
      * as objects and found nothing: the files sit behind reference fields.)
@@ -74,13 +74,17 @@ final class Samples {
             start = i + 1;
         }
         for (String path : strings) {
-            if (path.startsWith("/") || path.indexOf('/') <= 0 || path.endsWith("/")) continue;
+            // a project path has a folder: "samples/x.wav" (or "samples\\x.wav", if Bitwig on Windows writes it so)
+            int slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+            if (absolute(path) || slash <= 0 || slash == path.length() - 1) continue;
             // a stray byte in front of a real string ("{/Users/…", "-samples/…"): never a project path
-            if (path.charAt(1) == '/' || strings.contains(path.substring(1))) continue;
-            String name = path.substring(path.lastIndexOf('/') + 1);
+            if (path.charAt(1) == '/' || path.charAt(1) == '\\' || strings.contains(path.substring(1))) continue;
+            String name = path.substring(slash + 1);
             if (!strings.contains(name)) continue;
             Set<String> absolutes = new LinkedHashSet<>();
-            for (String str : strings) if (str.startsWith("/") && str.endsWith("/" + name)) absolutes.add(str);
+            for (String str : strings) {
+                if (absolute(str) && (str.endsWith("/" + name) || str.endsWith("\\" + name))) absolutes.add(str);
+            }
             if (absolutes.isEmpty()) continue; // a library file (its path is inside the package): Bitwig finds it
             Ref known = refs.get(path);
             if (known != null) known.absolutes().addAll(absolutes);
@@ -97,6 +101,12 @@ final class Samples {
     private static boolean lengthPrefixed(byte[] b, int start, int end) {
         return start >= 3 && b[start - 1] == 0 && b[start - 2] == 0 && b[start - 3] == 0
                 && (b[start] & 0xff) == end - start - 1;
+    }
+
+    /** An absolute path: "/Users/…" on macOS, a drive letter or a network share on Windows. */
+    static boolean absolute(String s) {
+        if (s.startsWith("/") || s.startsWith("\\\\")) return true;
+        return s.length() > 2 && Character.isLetter(s.charAt(0)) && s.charAt(1) == ':' && (s.charAt(2) == '\\' || s.charAt(2) == '/');
     }
 
     private static int int32(byte[] b, int i) {
