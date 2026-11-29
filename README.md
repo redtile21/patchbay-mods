@@ -1,6 +1,6 @@
 # Patchbay mods for Bitwig Studio
 
-Mods for [Patchbay](https://github.com/shaboogen-dev/Patchbay) (BML). All are built against Bitwig Studio 6.1.7 on macOS.
+Mods for [Patchbay](https://github.com/shaboogen-dev/Patchbay) (BML). All are built on Bitwig Studio 6.1.7 on macOS; Arrangements ships with Windows 6.1.4 names (`retarget-mod.py`) so it also loads on Windows.
 
 | Mod | What it does | Release |
 |---|---|---|

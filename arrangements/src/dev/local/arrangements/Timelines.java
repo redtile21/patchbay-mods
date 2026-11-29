@@ -164,7 +164,7 @@ final class Timelines {
         if (cleanupNotes++ < 12) Fields.MOD.log("clip-content cleanup skipped: " + why);
     }
 
-    private static String kind(Object o) { return o == null ? "null" : o.getClass().getName(); }
+    private static String kind(Object o) { return Names.of(o); }
 
     /** The contents the track's remaining clips use: arranger clips and launcher clips. */
     private static Set<Object> contentsInUse(PiT track) {

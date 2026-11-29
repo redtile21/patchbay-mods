@@ -525,6 +525,31 @@ the project aren't copied.
 7. **M6, clip pool** (after release): reuse clips and samples from other arrangements, through a Browser view
    that lists them as clips; see "Later: a clip pool across arrangements".
 
+## 0.5.1: Windows (and every other build Patchbay has a map for)
+
+0.5.0 couldn't run on Windows: Patchbay Launcher showed "Not compatible with your Bitwig … Patchbay's map for your
+Bitwig (6.1.7 · Windows) doesn't know that build". A mod names Bitwig's obfuscated classes in its `built_against`
+build's names, and a map pack translates only from the builds it has a remap from. Every pack has remaps from the
+6.1.3 and 6.1.4 builds (all platforms) and none from macOS 6.1.7, the newest. The frameworks and Lock States are
+built against Windows 6.1.4, which is why they load everywhere.
+
+The fix keeps compiling here against macOS 6.1.7 and translates the result: `retarget-mod.py` (repository root),
+run by build.sh, turns `windows-6.1.4__macos-6.1.7.tsv.gz` around and runs Patchbay's own `HelperBytecodeRemapper`
+on helper.jar with it, translates mod.json's targets and bridge descriptors, and checks:
+- every Bitwig class and member the translated helper uses exists in Windows 6.1.4 (6.1.7-only names would pass
+  through unchanged in both directions, so the round trip alone can't catch them);
+- translating back with the original remap (what Patchbay does on this Mac) gives the same code;
+- no reflection bridge was added. Patchbay routes Class.getName(), getSimpleName() and Method.getName() through a
+  bridge that translates names; one added at build time would translate the wrong way at load time. The mod's
+  only uses were for the log, so `Names` reads names from toString() instead. The one lookup by name
+  (`getDeclaredMethod("scr")`, the window's selection) is now a direct call, `dtD.scr()`.
+
+Samples now also accepts Windows paths ("C:\…", "\\server\…", backslash project paths). Checked offline on
+this Mac: prepare translates it back with all 20 targets MAPPED, no helper warnings. Not tested on Windows.
+
+The other mods (default-tracks, eb-strip-console, save-new-version) are built against macOS 6.1.7 too and have
+the same problem; build.sh + `built_against` Windows 6.1.4 is the same fix for each.
+
 ## Technical notes (Bitwig 6.1.7 macOS names)
 
 The spike's source has the details and comments; the essentials:

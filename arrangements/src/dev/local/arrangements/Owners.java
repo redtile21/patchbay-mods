@@ -186,7 +186,7 @@ final class Owners {
         if (o instanceof CmH project) return project;
         if (o instanceof GJy tree) { try { return tree.cc_(); } catch (Throwable t) { return null; } }
         if (o instanceof PiT track) { try { return track.bU_().cc_(); } catch (Throwable t) { return null; } }
-        String pkg = o.getClass().getName();
+        String pkg = Names.of(o);
         if (!(pkg.startsWith("bitwig.") || pkg.startsWith("com.bitwig."))) return null;
         for (Class<?> c = o.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
             for (java.lang.reflect.Field f : c.getDeclaredFields()) {
@@ -194,7 +194,7 @@ final class Owners {
                 try {
                     f.setAccessible(true);
                     CmH found = search(f.get(o), depth + 1, seen);
-                    if (found != null) { say("project found through " + c.getSimpleName() + "." + f.getName()); return found; }
+                    if (found != null) { say("project found through " + Names.simple(c) + "." + f.getName()); return found; }
                 } catch (Throwable ignored) {
                     // not readable: try the next field
                 }
@@ -203,7 +203,7 @@ final class Owners {
         return null;
     }
 
-    private static String name(Object o) { return o == null ? "null" : o.getClass().getName(); }
+    private static String name(Object o) { return Names.of(o); }
 
     /**
      * Every track of the project (group channels, effect tracks and the master included), then the global track.

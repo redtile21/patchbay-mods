@@ -310,7 +310,7 @@ final class Trash {
                 if (kind != fV.Gef) created.beI(document.dvk()); // instrument defaults, as Bitwig's own creation does
                 Place place = placeAfter(root, selected);
                 place.container().beI(created, place.index(), true, null); // below the selected track
-                if (!(created instanceof PiT track)) throw new IllegalStateException("the new track is a " + created.getClass().getName());
+                if (!(created instanceof PiT track)) throw new IllegalStateException("the new track is a " + Names.of(created));
                 try { track.nh_().beI(track, 347, name); } catch (Throwable t) { Fields.MOD.log("naming the restored track failed: " + t); }
                 for (Map.Entry<Integer, Map<String, List<String>>> e : planned.entrySet()) {
                     Map<String, List<String>> data = e.getValue();

@@ -10,7 +10,9 @@ Devices, mixer settings, sends and launcher clips are shared by all arrangements
 
 ## Requirements
 
-- Patchbay with Bitwig Studio 6.1.7 on macOS. The mod is written against that build and runs only on it.
+- Patchbay with Bitwig Studio 6.1.7 on macOS or Windows. The mod is developed and tested on macOS 6.1.7 and ships
+  with Bitwig's Windows 6.1.4 names (as the frameworks do), which Patchbay translates for any Bitwig it has a map
+  for. Windows is new in 0.5.1 and not yet tested much: please report what breaks.
 - Frameworks: Actions and Menus, Notifications, and Inspector (ticked automatically with the mod).
 - Works alongside Polarity's Lock States.
 
