@@ -2,7 +2,7 @@ package dev.local.arrangements;
 
 import bitwig.obf.NVD; // property listener
 import bitwig.obf.dfZ; // a field descriptor
-import bitwig.obf.dge; // a document object schema (generic field access)
+import bitwig.obf.ZdL; // the generic schema the track schemas pass unknown field IDs up to
 import bitwig.obf.dgR; // Bitwig's change recorder (Undo)
 import bitwig.obf.dgs; // a text field descriptor
 import bitwig.obf.drf; // Bitwig's UI thread
@@ -14,6 +14,7 @@ import bml.api.Bml;
 import bml.api.Hook;
 import bml.api.This;
 import com.bitwig.flt.document.core.master.WNY; // the schema tracks and the global track share
+import com.bitwig.flt.document.core.master.kd; // its text-field accessors, which tracks and the global track inherit
 import com.bitwig.ramona.core.IqI; // a document object (interface)
 import com.bitwig.ramona.core.ytz; // a document object
 
@@ -31,8 +32,8 @@ import java.util.WeakHashMap;
  * fields. Ported from the spike, which ported Polarity's Lock States (NativeStorage).
  *
  * Bitwig's generated track class has no storage for fields it doesn't know, so the values live in a Java field
- * this mod adds to the tracks' shared base class, and the text-field descriptor's six calls to the schema's
- * generic accessors are rerouted here for these fields only.
+ * this mod adds to the tracks' shared base class, and the track schema's six text-field accessors send these IDs
+ * here instead of to the generic schema's "unknown field" error.
  */
 public final class Fields {
     static final Bml.Mod MOD = Bml.mod("arrangements");
@@ -111,46 +112,58 @@ public final class Fields {
         return object instanceof com.bitwig.flt.document.core.master.YjF ? position(field) : -1;
     }
 
-    @Hook(target = dgs.class, method = "byf(Lcom/bitwig/ramona/core/ytz;)Ljava/lang/String;", at = At.REPLACE_CALL,
-            callOwner = dge.class, call = "MgQ(Lcom/bitwig/ramona/core/IqI;I)Ljava/lang/String;", id = "read-arrangement-field")
-    public static String readField(dge schema, IqI object, int field) {
+    // The track schemas' text-field accessors (kd, which every track kind's schema and the global track's inherit)
+    // handle Bitwig's own field IDs and pass any other ID up to the generic schema, which throws "unknown field".
+    // These hooks replace that pass-up call, so only IDs nobody else handles reach the mod. (0.5.0 hooked the text
+    // field's own calls to the schema instead; Lock States hooks those same calls, and two mods can't both replace
+    // one call, so the two mods couldn't load together.) Anything not ours throws exactly what Bitwig throws.
+
+    @Hook(target = kd.class, method = "MgQ(Lcom/bitwig/flt/document/core/master/gEH;I)Ljava/lang/String;", at = At.REPLACE_CALL,
+            callOwner = ZdL.class, call = "MgQ(Lcom/bitwig/ramona/core/IqI;I)Ljava/lang/String;", id = "read-arrangement-field")
+    public static String readField(ZdL schema, IqI object, int field) {
         int i = ours(object, field);
-        return i >= 0 ? cell(object).values[i] : schema.MgQ(object, field);
+        if (i < 0) throw schema.BBg(field);
+        return cell(object).values[i];
     }
 
-    @Hook(target = dgs.class, method = "beI(Lcom/bitwig/ramona/core/ytz;Ljava/lang/String;)V", at = At.REPLACE_CALL,
-            callOwner = dge.class, call = "beI(Lcom/bitwig/ramona/core/IqI;ILjava/lang/String;)V", id = "edit-arrangement-field")
-    public static void editField(dge schema, IqI object, int field, String value) {
+    @Hook(target = kd.class, method = "beI(Lcom/bitwig/flt/document/core/master/gEH;ILjava/lang/String;)V", at = At.REPLACE_CALL,
+            callOwner = ZdL.class, call = "beI(Lcom/bitwig/ramona/core/IqI;ILjava/lang/String;)V", id = "edit-arrangement-field")
+    public static void editField(ZdL schema, IqI object, int field, String value) {
         int i = ours(object, field);
-        if (i >= 0) set(object, i, value, true); else schema.beI(object, field, value);
+        if (i < 0) throw schema.BBg(field);
+        set(object, i, value, true);
     }
 
-    @Hook(target = dgs.class, method = "Gef(Lcom/bitwig/ramona/core/ytz;Ljava/lang/String;)V", at = At.REPLACE_CALL,
-            callOwner = dge.class, call = "sCA(Lcom/bitwig/ramona/core/IqI;ILjava/lang/String;)V", id = "restore-arrangement-field")
-    public static void restoreField(dge schema, IqI object, int field, String value) {
+    @Hook(target = kd.class, method = "Gef(Lcom/bitwig/flt/document/core/master/gEH;ILjava/lang/String;)V", at = At.REPLACE_CALL,
+            callOwner = ZdL.class, call = "sCA(Lcom/bitwig/ramona/core/IqI;ILjava/lang/String;)V", id = "restore-arrangement-field")
+    public static void restoreField(ZdL schema, IqI object, int field, String value) {
         int i = ours(object, field);
-        if (i >= 0) set(object, i, value, true); else schema.sCA(object, field, value);
+        if (i < 0) throw schema.BBg(field);
+        set(object, i, value, true);
     }
 
-    @Hook(target = dgs.class, method = "sCA(Lcom/bitwig/ramona/core/ytz;Ljava/lang/String;)V", at = At.REPLACE_CALL,
-            callOwner = dge.class, call = "Gef(Lcom/bitwig/ramona/core/IqI;ILjava/lang/String;)V", id = "initialize-arrangement-field")
-    public static void initializeField(dge schema, IqI object, int field, String value) {
+    @Hook(target = kd.class, method = "sCA(Lcom/bitwig/flt/document/core/master/gEH;ILjava/lang/String;)V", at = At.REPLACE_CALL,
+            callOwner = ZdL.class, call = "Gef(Lcom/bitwig/ramona/core/IqI;ILjava/lang/String;)V", id = "initialize-arrangement-field")
+    public static void initializeField(ZdL schema, IqI object, int field, String value) {
         int i = ours(object, field);
-        if (i >= 0) set(object, i, value, false); else schema.Gef(object, field, value);
+        if (i < 0) throw schema.BBg(field);
+        set(object, i, value, false);
     }
 
-    @Hook(target = dgs.class, method = "beI(Lcom/bitwig/ramona/core/ytz;LNVD;)V", at = At.REPLACE_CALL,
-            callOwner = dge.class, call = "byf(Lcom/bitwig/ramona/core/IqI;ILNVD;)V", id = "observe-arrangement-field")
-    public static void addListener(dge schema, IqI object, int field, NVD listener) {
+    @Hook(target = kd.class, method = "BBg(Lcom/bitwig/flt/document/core/master/gEH;ILNVD;)V", at = At.REPLACE_CALL,
+            callOwner = ZdL.class, call = "byf(Lcom/bitwig/ramona/core/IqI;ILNVD;)V", id = "observe-arrangement-field")
+    public static void addListener(ZdL schema, IqI object, int field, NVD listener) {
         int i = ours(object, field);
-        if (i >= 0) cell(object).listeners(i).addListener(listener); else schema.byf(object, field, listener);
+        if (i < 0) throw schema.BBg(field);
+        cell(object).listeners(i).addListener(listener);
     }
 
-    @Hook(target = dgs.class, method = "Gef(Lcom/bitwig/ramona/core/ytz;LNVD;)V", at = At.REPLACE_CALL,
-            callOwner = dge.class, call = "Anf(Lcom/bitwig/ramona/core/IqI;ILNVD;)V", id = "unobserve-arrangement-field")
-    public static void removeListener(dge schema, IqI object, int field, NVD listener) {
+    @Hook(target = kd.class, method = "unz(Lcom/bitwig/flt/document/core/master/gEH;ILNVD;)V", at = At.REPLACE_CALL,
+            callOwner = ZdL.class, call = "Anf(Lcom/bitwig/ramona/core/IqI;ILNVD;)V", id = "unobserve-arrangement-field")
+    public static void removeListener(ZdL schema, IqI object, int field, NVD listener) {
         int i = ours(object, field);
-        if (i >= 0) cell(object).listeners(i).removeListener(listener); else schema.Anf(object, field, listener);
+        if (i < 0) throw schema.BBg(field);
+        cell(object).listeners(i).removeListener(listener);
     }
 
     // ---------- Storage ----------

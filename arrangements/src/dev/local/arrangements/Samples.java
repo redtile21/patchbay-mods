@@ -36,7 +36,7 @@ final class Samples {
             for (Index.Arrangement a : index.arrangements) {
                 for (String line : Codec.parse(Fields.slot(a.slot()).byf(owner)).getOrDefault("clips", List.of())) {
                     try {
-                        scan(Codec.decode(line), refs);
+                        scan(Codec.decode(line), Codec.isTagged(line), refs);
                     } catch (Throwable t) {
                         Fields.MOD.log("reading a stored clip's files failed: " + t);
                     }
@@ -46,33 +46,38 @@ final class Samples {
         return refs;
     }
 
-    /** The saved class ID of a file reference, as it appears before the reference's fields. */
-    private static final int FILE_REFERENCE = 1190;
-
     /**
-     * Reads file references straight from a stored clip's bytes. A string is a 4-byte big-endian length and its
-     * UTF-8 bytes; a file reference is its class ID (1190) followed by its name, its path inside the project and
-     * its library package ID. Its absolute locations are the clip's strings that start with "/" and end with
-     * "/" + name. (dev.1 read the clip back as objects and found nothing: the files sit behind reference fields.)
+     * Reads file references straight from a stored clip's bytes, in either stored format (see {@link Codec}).
+     * Strings are collected both ways they can be written: a 4-byte big-endian length and UTF-8 (the compact
+     * format, and non-ASCII strings in the tagged one), and ASCII text ending in a zero byte (the tagged format).
+     * A file reference holds the file's name and its path inside the project ("samples/x.wav"), so a path is a
+     * string that doesn't start with "/", has a folder, and ends with a name that is itself one of the strings.
+     * Its absolute locations are the strings that start with "/" and end with "/" + name; a file with none is a
+     * library file, which Bitwig finds on its own. The zero-ending text is collected only from tagged data: in
+     * compact data a printable length byte would join the string after it. (dev.1 read the clip back
+     * as objects and found nothing: the files sit behind reference fields.)
      */
-    static void scan(byte[] b, Map<String, Ref> refs) {
-        List<String> strings = new ArrayList<>();
+    static void scan(byte[] b, boolean tagged, Map<String, Ref> refs) {
+        Set<String> strings = new LinkedHashSet<>();
         for (int i = 0; i + 4 <= b.length; i++) {
             int len = int32(b, i);
             if (len < 2 || len > 4096 || i + 4 + len > b.length) continue;
             String str = utf8(b, i + 4, len);
-            if (str != null && str.startsWith("/")) strings.add(str);
+            if (str != null) strings.add(str);
         }
-        for (int i = 0; i + 4 <= b.length; i++) {
-            if (int32(b, i) != FILE_REFERENCE) continue;
-            int at = i + 4;
-            String name = stringAt(b, at);
-            if (name == null || name.isEmpty()) continue;
-            at += 4 + name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
-            String path = stringAt(b, at);
-            if (path == null || path.isEmpty() || path.startsWith("/") || !path.endsWith(name)) continue;
+        for (int i = 0, start = 0; tagged && i < b.length; i++) {
+            int c = b[i] & 0xff;
+            if (c >= 0x20 && c < 0x7f) continue;
+            if (c == 0 && i - start >= 2) strings.add(new String(b, start, i - start, java.nio.charset.StandardCharsets.US_ASCII));
+            start = i + 1;
+        }
+        for (String path : strings) {
+            if (path.startsWith("/") || path.indexOf('/') <= 0 || path.endsWith("/")) continue;
+            String name = path.substring(path.lastIndexOf('/') + 1);
+            if (!strings.contains(name)) continue;
             Set<String> absolutes = new LinkedHashSet<>();
-            for (String str : strings) if (str.endsWith("/" + name)) absolutes.add(str);
+            for (String str : strings) if (str.startsWith("/") && str.endsWith("/" + name)) absolutes.add(str);
+            if (absolutes.isEmpty()) continue; // a library file (its path is inside the package): Bitwig finds it
             Ref known = refs.get(path);
             if (known != null) known.absolutes().addAll(absolutes);
             else refs.put(path, new Ref(name, path, absolutes));
@@ -81,13 +86,6 @@ final class Samples {
 
     private static int int32(byte[] b, int i) {
         return ((b[i] & 0xff) << 24) | ((b[i + 1] & 0xff) << 16) | ((b[i + 2] & 0xff) << 8) | (b[i + 3] & 0xff);
-    }
-
-    private static String stringAt(byte[] b, int at) {
-        if (at + 4 > b.length) return null;
-        int len = int32(b, at);
-        if (len < 0 || len > 4096 || at + 4 + len > b.length) return null;
-        return len == 0 ? "" : utf8(b, at + 4, len);
     }
 
     /** The bytes as UTF-8 text with no control characters, or null. */

@@ -141,7 +141,7 @@ final class Engine {
                 Map<String, List<String>> data = Codec.parse(live.byf(owner)); // its Unplaced move with it
                 for (Timelines.Slot s : Timelines.of(owner)) {
                     for (gZu event : Timelines.events(s)) {
-                        data.computeIfAbsent(s.key(), k -> new ArrayList<>()).add(Codec.encode(event.MgQ(qAF.sCA)));
+                        data.computeIfAbsent(s.key(), k -> new ArrayList<>()).add(Codec.write(event));
                         count++;
                     }
                 }
@@ -192,24 +192,37 @@ final class Engine {
     }
 
     /**
-     * Reads back every stored line of every arrangement, without changing anything, and reports what doesn't read and
-     * what has no timeline to go to (Unplaced). Runs after Restore, and on its own from the actions.
+     * Reads back every stored line of every arrangement and reports what doesn't read and what has no timeline to go
+     * to (Unplaced). Lines in the old compact format that read are rewritten in the tagged format, in one Undo step
+     * (nothing else changes). Runs after Restore, and on its own from the actions.
      */
     static void check(CmH project) {
         long t0 = System.nanoTime();
         Index index = index(project);
         int ok = 0, unreadable = 0, unplaced = 0;
         List<String> problems = new ArrayList<>();
+        // Lines in the old compact format that read: rewritten in the tagged format (see Codec), per owner and slot.
+        List<Object[]> upgrades = new ArrayList<>();
+        int upgradedLines = 0;
         for (ytz owner : Owners.all(project)) {
             java.util.Set<String> keys = new java.util.HashSet<>();
             for (Timelines.Slot s : Timelines.of(owner)) keys.add(s.key());
             dga registry = owner.nh_().sUk();
             for (Index.Arrangement a : index.arrangements) {
-                for (Map.Entry<String, List<String>> e : Codec.parse(Fields.slot(a.slot()).byf(owner)).entrySet()) {
+                if (a.slot() < 0 || a.slot() >= Fields.SLOTS) continue;
+                Map<String, List<String>> data = Codec.parse(Fields.slot(a.slot()).byf(owner));
+                boolean changed = false;
+                for (Map.Entry<String, List<String>> e : data.entrySet()) {
                     boolean home = keys.contains(e.getKey()) && !a.id().equals(index.active);
-                    for (String line : e.getValue()) {
-                        boolean reads;
-                        try { reads = registry.beI(Codec.decode(line), VcC.Gef) instanceof gZu; } catch (Throwable t) { reads = false; }
+                    for (int n = 0; n < e.getValue().size(); n++) {
+                        String line = e.getValue().get(n);
+                        ytz object = null;
+                        try { object = Codec.read(registry, line); } catch (Throwable t) { object = null; }
+                        boolean reads = object instanceof gZu;
+                        if (reads && !Codec.isTagged(line)) {
+                            try { e.getValue().set(n, Codec.write(object)); changed = true; upgradedLines++; }
+                            catch (Throwable t) { Fields.MOD.log("check: rewriting a stored item failed (it stays as it was): " + t); }
+                        }
                         if (!reads) {
                             unreadable++;
                             if (problems.size() < 10) problems.add(a.name() + " / " + Owners.label(owner) + " / " + e.getKey());
@@ -217,13 +230,26 @@ final class Engine {
                         else unplaced++;
                     }
                 }
+                if (changed) upgrades.add(new Object[] {Fields.slot(a.slot()), owner, Codec.format(data)});
+            }
+        }
+        if (!upgrades.isEmpty()) {
+            Journal journal = new Journal();
+            project.beI("Update Stored Arrangements", false);
+            try {
+                for (Object[] u : upgrades) journal.set((dgs) u[0], (ytz) u[1], (String) u[2]);
+            } catch (Throwable t) {
+                journal.rollBack(t);
+                upgradedLines = 0;
+            } finally {
+                project.beI(false);
             }
         }
         for (Index.Arrangement a : index.arrangements) {
             if (a.slot() < 0 || a.slot() >= Fields.SLOTS) { unreadable++; problems.add(a.name() + ": slot " + a.slot() + " out of range"); }
         }
-        Fields.MOD.log(String.format("check: %d arrangement(s), %d stored item(s) read back, %d unplaced, %d unreadable (%d ms)%s",
-                index.arrangements.size(), ok, unplaced, unreadable, (System.nanoTime() - t0) / 1_000_000,
+        Fields.MOD.log(String.format("check: %d arrangement(s), %d stored item(s) read back, %d unplaced, %d unreadable, %d rewritten in the tagged format (%d ms)%s",
+                index.arrangements.size(), ok, unplaced, unreadable, upgradedLines, (System.nanoTime() - t0) / 1_000_000,
                 problems.isEmpty() ? "" : "; first problems: " + problems));
         List<String> missingSamples = List.of();
         try { missingSamples = Samples.missing(project, Owners.file(Owners.openOf(project))); }
@@ -232,7 +258,8 @@ final class Engine {
         if (unreadable > 0) toast("Check: " + unreadable + " stored item(s) can't be read; see the log");
         else if (!missingSamples.isEmpty()) toast("Check: " + missingSamples.size() + " sample(s) used by other arrangements can't be found; see the log");
         else toast("Check: " + index.arrangements.size() + " arrangements, " + ok + " stored item(s) fine"
-                + (unplaced > 0 ? ", " + unplaced + " unplaced (kept)" : ""));
+                + (unplaced > 0 ? ", " + unplaced + " unplaced (kept)" : "")
+                + (upgradedLines > 0 ? "; " + upgradedLines + " updated to the new storage format" : ""));
     }
 
     // ---------- Switching ----------
@@ -277,9 +304,9 @@ final class Engine {
                     if (events.isEmpty()) continue;
                     if (!discard) {
                         for (gZu event : events) {
-                            byte[] bytes = event.MgQ(qAF.sCA); // persistent fields, as a project save writes them
+                            byte[] bytes = Codec.bytes(event); // persistent fields, as a project save writes them
                             samples.addAll(Codec.samplePaths(bytes));
-                            leaving.computeIfAbsent(s.key(), k -> new ArrayList<>()).add(Codec.encode(bytes));
+                            leaving.computeIfAbsent(s.key(), k -> new ArrayList<>()).add(Codec.writeTagged(bytes));
                         }
                     }
                     plan.removeFrom.add(s);
@@ -303,7 +330,7 @@ final class Engine {
                     }
                     List<gZu> events = new ArrayList<>();
                     for (String line : entry.getValue()) {
-                        ytz object = registry.beI(Codec.decode(line), VcC.Gef);
+                        ytz object = Codec.read(registry, line);
                         if (!(object instanceof gZu event)) {
                             throw new IllegalStateException("parked data for " + entry.getKey() + " read back as "
                                     + (object == null ? "nothing" : object.getClass().getName()));

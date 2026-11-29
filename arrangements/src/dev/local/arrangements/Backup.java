@@ -129,7 +129,7 @@ final class Backup {
                     Map<String, List<String>> live = new LinkedHashMap<>();
                     for (Timelines.Slot s : Timelines.of(owner)) {
                         for (bitwig.obf.gZu event : Timelines.events(s)) {
-                            live.computeIfAbsent(s.key(), k -> new ArrayList<>()).add(Codec.encode(event.MgQ(com.bitwig.ramona.serial.qAF.sCA)));
+                            live.computeIfAbsent(s.key(), k -> new ArrayList<>()).add(Codec.write(event));
                         }
                     }
                     if (!live.isEmpty()) {

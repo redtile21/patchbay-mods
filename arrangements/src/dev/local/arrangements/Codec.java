@@ -19,8 +19,19 @@ import java.util.zip.GZIPOutputStream;
 
 /**
  * The text stored in a slot: one line per event, {@code key TAB data}. The key names the timeline the event belongs
- * to (see {@link Timelines}); the data is Bitwig's serialized event, gzip-compressed and Base64-encoded, after a
- * {@code ~} (not a Base64 character, so plain-Base64 lines from the spike still read).
+ * to (see {@link Timelines}); the data is Bitwig's serialized event, gzip-compressed and Base64-encoded.
+ *
+ * Formats, told apart by the data's start:
+ * <ul>
+ * <li>{@code T~}: Bitwig's tagged binary format, the one its project files use ({@code binary.SJF}). Every value
+ *     carries its field ID and type, so fields another mod or a Bitwig update adds or removes don't break reading.
+ *     Written since 0.5.0-dev.5.</li>
+ * <li>{@code ~} (and plain Base64, from the spike): Bitwig's compact format ({@code ramona.serial.Pv}), which writes
+ *     each field in the order of the current schema without IDs. Any schema change shifts it: with Lock States on,
+ *     every stored note failed to read, because Lock States adds a field to notes. Still read, for old data: if a
+ *     line doesn't read as the schema is now, it's read again expecting Bitwig's own fields only, so data stored
+ *     before a mod added a field still reads (Check Arrangements then rewrites it in the tagged format).</li>
+ * </ul>
  */
 final class Codec {
     private Codec() {}
@@ -54,6 +65,50 @@ final class Codec {
         return n;
     }
 
+    private static final String TAGGED = "T~";
+
+    /** {@code object}'s persistent fields in the tagged format, as a project save writes them. */
+    static byte[] bytes(com.bitwig.ramona.core.ytz object) {
+        return object.beI(com.bitwig.base.serial.binary.SJF.beI(), com.bitwig.ramona.serial.qAF.sCA);
+    }
+
+    /** A stored line for {@code object}. */
+    static String write(com.bitwig.ramona.core.ytz object) { return TAGGED + encode(bytes(object)).substring(1); }
+
+    /** A stored line for bytes from {@link #bytes}. */
+    static String writeTagged(byte[] tagged) { return TAGGED + encode(tagged).substring(1); }
+
+    /** Reads a stored line back into an object, in whichever format it was written. */
+    static com.bitwig.ramona.core.ytz read(bitwig.obf.dga registry, String line) {
+        byte[] bytes = decode(line);
+        if (line.startsWith(TAGGED)) {
+            return registry.beI(com.bitwig.base.serial.binary.SJF.beI().beI(new ByteArrayInputStream(bytes)),
+                    com.bitwig.ramona.serial.VcC.Gef);
+        }
+        try {
+            return registry.beI(bytes, com.bitwig.ramona.serial.VcC.Gef);
+        } catch (Throwable first) {
+            // Written before a mod added a field to this kind of object (Lock States adds one to notes and to
+            // automation): read again expecting Bitwig's own fields only. Bitwig's read errors are checked
+            // exceptions (SerializationException extends Exception), so catch them all; the stub jar hides that.
+            if (first instanceof Error) throw (Error) first;
+            try { return registry.beI(bytes, BITWIG_FIELDS_ONLY); } catch (Throwable second) { throw Codec.<RuntimeException>sneaky(first); }
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends Throwable> T sneaky(Throwable t) throws T { throw (T) t; }
+
+    /** Field IDs from here up are mods' (Arrangements uses 0x415240nn, Lock States 0x4c5300nn); Bitwig's are small. */
+    private static final int MOD_FIELD_IDS = 0x01000000;
+
+    /** Bitwig's standard read options, without any field a mod added. For old compact lines only. */
+    private static final com.bitwig.ramona.serial.VcC BITWIG_FIELDS_ONLY = new com.bitwig.ramona.serial.VcC(
+            field -> com.bitwig.ramona.serial.VcC.Gef.beI.accepts(field)
+                    && !(field instanceof bitwig.obf.dfZ f && (f.ymo() >= MOD_FIELD_IDS || f.ymo() < 0)));
+
+    static boolean isTagged(String line) { return line.startsWith(TAGGED); }
+
     static String encode(byte[] bytes) {
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream(bytes.length / 3 + 16);
@@ -65,6 +120,7 @@ final class Codec {
     }
 
     static byte[] decode(String data) {
+        if (data.startsWith(TAGGED)) data = data.substring(1);
         if (!data.startsWith("~")) return Base64.getDecoder().decode(data);
         try (GZIPInputStream gz = new GZIPInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(data.substring(1))))) {
             return gz.readAllBytes();

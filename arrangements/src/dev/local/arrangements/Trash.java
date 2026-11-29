@@ -140,7 +140,7 @@ final class Trash {
             Map<String, List<String>> data = Codec.parse(Fields.slot(active.slot()).byf(owner));
             for (Timelines.Slot s : Timelines.of(owner)) {
                 for (gZu event : Timelines.events(s)) {
-                    data.computeIfAbsent(s.key(), k -> new ArrayList<>()).add(Codec.encode(event.MgQ(qAF.sCA)));
+                    data.computeIfAbsent(s.key(), k -> new ArrayList<>()).add(Codec.write(event));
                 }
             }
             if (data.isEmpty()) continue;
@@ -372,7 +372,7 @@ final class Trash {
             for (String line : e.getValue()) {
                 boolean ok = false;
                 try {
-                    if (registry.beI(Codec.decode(line), VcC.Gef) instanceof gZu event) {
+                    if (Codec.read(registry, line) instanceof gZu event) {
                         journal.add(s, event);
                         ok = Timelines.events(s).contains(event)
                                 && (!e.getKey().equals("clips") || Timelines.withoutContent(track, List.of(event)) == 0);
@@ -433,7 +433,7 @@ final class Trash {
         for (Map<String, List<String>> slot : planned.values()) {
             for (String line : slot.getOrDefault("clips", List.of())) {
                 try {
-                    Object clip = reader.nh_().sUk().beI(Codec.decode(line), VcC.Gef);
+                    Object clip = Codec.read(reader.nh_().sUk(), line);
                     Object reference = Timelines.object(clip, "content_timeline_reference");
                     if (reference instanceof SdX) audio = true;
                     else if (reference instanceof YyC) notes = true;

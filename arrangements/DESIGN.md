@@ -97,6 +97,42 @@ same six calls, so the two mods can't be used together either. To fix before rel
   instead of the shared descriptor's calls; or
 - ask for a shared field-storage framework in Patchbay.
 
+**Fixed in 0.5.0-dev.4 (M5).** The text-field accessors that every track schema and the global track's inherit
+live in `kd` (`com.bitwig.flt.document.core.master.kd`: `MgQ`, `beI`, `Gef`, `sCA`, `BBg`, `unz` on `gEH`). Each
+handles Bitwig's own field IDs in a switch, and its default makes an `invokespecial` to `ZdL`'s generic version,
+which ends in `dfD`, which throws `BBg(id)` ("unknown field"). The six hooks now replace those `invokespecial`
+calls: our IDs are answered there, and anything else throws `schema.BBg(id)`, exactly as before. Lock States'
+hooks stay on `dgs`'s calls, so the two never replace the same call. Patchbay prepares this mod together with the
+spike, which hooks the same `dgs` calls as Lock States (`PREPARE_OK`, 13 mods).
+
+**dev.4 live with Lock States 0.1.0: every stored note failed to read** ("Null character found in binary
+string", in a note of `instrument_note_event_timeline`). The mod stored events with `ytz.MgQ(qAF.sCA)`, Bitwig's
+*compact* binary format (`ramona.serial.Pv` / `ramona.serial.bNN`, "CompactBinaryObjectInput"). It writes each
+field in the current schema's order with no field IDs, and the reader builds its field list from the schema at read
+time (`bNN.beI(dfD, VcC)`: `dfD.LS()` + `qa()`). Lock States adds a string field to notes, so the reader expected
+one more value than the stored note had. The same would happen after any Bitwig update that changes a schema.
+**dev.5** stores in the tagged binary format Bitwig's project files use (`base.serial.binary.SJF`; project repair
+writes with it): `ytz.beI(SJF.beI(), qAF.sCA)` to write, `dga.beI(SJF.beI().beI(InputStream), VcC.Gef)` to read.
+Each value carries its field ID and type. Lines start `T~`; old `~` lines are still read the compact way, and
+**Check Arrangements** rewrites every old line that reads, in one Undo step. Tagged strings are ASCII ending in a
+zero byte (or `0x80` + length + UTF-8), so the sample scan now collects strings both ways (zero-ending only in
+tagged data) and keeps a file only when it has a recorded absolute location (library files have none). Offline
+against m4 test 4's backup: the same 16 files.
+
+**dev.5 live:** with Lock States off, Check rewrote 211 items, and a second Check read all 211 back. With Lock States
+on, another project's 41 old note clips still failed (stored before Lock States was installed). **dev.6:** an
+old compact line that doesn't read is read again with `new VcC(field -> VcC.Gef.beI.accepts(field) && id <
+0x01000000)`: Bitwig's standard read filter (`ramona.serial.WNY.beI`, `twa.accepts`) without mod-added fields,
+which is the schema the line was written with. Data written while a mod's field existed still needs that mod on
+to read once; Check then rewrites it.
+
+**dev.6 live:** nothing changed (55 and 41 still unreadable). The fallback caught only `RuntimeException`, but
+Bitwig's read fails with `SerializationException`, a checked exception (`NhN` → `Exception`). The compile stubs
+have no `throws` clauses, so javac never flagged it. **dev.7** catches `Throwable` (rethrowing an `Error`, and the
+first failure if the second read also fails). **dev.7 live (2026-11-29):** with Lock States on, Check converted
+both projects with nothing unreadable; switching, locks, and save and reopen all work. Any catch around a Bitwig
+call must be `Throwable`, never `RuntimeException`.
+
 ## M2 status (2026-11-28)
 
 0.2.0-dev.1 adds an **Arrangements block at the top of the Track Inspector** (Framework: Inspector), built
