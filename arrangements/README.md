@@ -13,25 +13,37 @@ Devices, mixer settings, sends and launcher clips are shared by all arrangements
 At the top of the Track Inspector (select any track):
 
 - **Arrangement**: choose one to switch to it.
+- **◀ Previous**, **Next ▶**: switch to the arrangement before or after the current one.
 - **Name**: double-click to rename the current arrangement.
 - **New**, **Duplicate**, **Delete**.
 - **◀ Move**, **Move ▶**: move the current arrangement earlier or later in the list.
 
 ## Commands
 
-In the menu beside the transport's Play button, in the Commander, and in Settings > Shortcuts (category
-"Arrangements"):
+The everyday editing is in the Arrangements block. For shortcuts, these are in the Commander and in
+Settings > Shortcuts (category "Arrangements"):
 
 - **Next Arrangement**, **Previous Arrangement**
+- **Switch to Arrangement 1** to **9**
 - **New Arrangement**: a new, empty arrangement after the current one
 - **Duplicate Arrangement**: a copy of the current one, shown instead of it
-- **Delete Arrangement**: deletes the current arrangement (Undo brings it back)
-- **Show Arrangements**: lists them, with the current one marked
+
+The menu beside the transport's Play button has an **Arrangements** submenu with the utilities:
+
+- **Show All**: lists the arrangements, with the current one marked
+- **Export as Projects**: see below
 - **Check Arrangements**: reads back everything stored and reports anything that can't be read or placed
-- **Restore Arrangements from Backup**: see below
-- **Show Arrangements Trash**, **Restore Deleted Arrangement**, **Restore Deleted Track**: see Trash
+- **Restore from Backup**: see Backup
+- **Show Trash**, **Restore Deleted Arrangement**, **Restore Deleted Track**: see Trash
 
 Each switch is one Undo step. Arrangements are saved inside the project.
+
+## Export as projects
+
+**Export as Projects** writes one project per arrangement next to yours, such as
+`Song – Chorus.bwproject`, each with that arrangement on the timeline. They open in any Bitwig, with or without
+the mod. Exporting saves your project (it switches to each arrangement, saves and copies the file, then switches
+back and saves again), and it replaces earlier exports with the same names. The project must have been saved once.
 
 ## Backup
 

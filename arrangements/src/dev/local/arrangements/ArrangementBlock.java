@@ -15,8 +15,8 @@ import com.bitwig.flt.document.core.master.CmH;
 import java.util.function.Consumer;
 
 /**
- * The Arrangements block at the top of the Track Inspector: a dropdown to switch, the active arrangement's name
- * (double-click to rename), and buttons for New, Duplicate, Delete and moving it in the list.
+ * The Arrangements block at the top of the Track Inspector: a dropdown to switch, Previous and Next, the active
+ * arrangement's name (double-click to rename), and buttons for New, Duplicate, Delete and moving it in the list.
  *
  * Every change runs after Bitwig has finished handling the click or the dropdown (posted to the UI thread), so the
  * switch is an Undo step of its own, then the block reads the index again.
@@ -48,6 +48,12 @@ public final class ArrangementBlock implements InspectorProvider {
                 },
                 position -> later(panel, refresh, project -> Engine.switchTo(project, position)));
 
+        dXL stepRow = dXL.BBg(3); // side by side
+        stepRow.IvP((dwF) Rows.button(context, "◀ Previous", () -> later(panel, refresh, p -> Engine.next(p, -1)),
+                () -> position(panel) > 0));
+        stepRow.IvP((dwF) Rows.button(context, "Next ▶", () -> later(panel, refresh, p -> Engine.next(p, 1)),
+                () -> position(panel) >= 0 && position(panel) < count(panel) - 1));
+
         Object name = nameRow(context, panel, refresh);
 
         dXL editRow = dXL.BBg(3); // side by side
@@ -72,7 +78,7 @@ public final class ArrangementBlock implements InspectorProvider {
                     try { Backup.restore(Owners.open(panel)); } catch (Throwable t) { Fields.MOD.log("Restore failed", t); }
                     refresh.run();
                 })));
-        Object column = Rows.column(restore, choice[0].row(), name, editRow, moveRow);
+        Object column = Rows.column(restore, choice[0].row(), stepRow, name, editRow, moveRow);
         Fields.watchIndex(refresh); // follows Undo, Redo and changes from the actions
         fillWhenShown(panel, refresh, 0);
         return column;

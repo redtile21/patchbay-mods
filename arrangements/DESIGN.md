@@ -263,8 +263,7 @@ M3 is split in two. **M3a** is built (0.3.0-dev.5) and confirmed live (backup, r
   - Gap: content parked since the last save on a track deleted before the next save isn't in the previous
     backup, so the trash can't keep it. A real delete hook would close this.
 - **Show Arrangements Trash** lists the latest entries.
-- **Not done: Export Arrangements as Projects.** Bitwig's save to a file makes the project continue under the new
-  file (as Save New Version uses it), so exporting copies needs a save-a-copy route first. Moved to M5.
+- **Export Arrangements as Projects** moved to M5 (built in 0.5.0-dev.8; see "M5 Export" under Milestones).
 
 
 
@@ -469,7 +468,41 @@ Open questions:
    - the `arrangements/` folder with `mod.json` (id `arrangements`, name "Arranger: Arrangements"), following
      Patchbay Launcher's publishing rules;
    - README with images;
-   - the FL-style dropdown if time allows.
+   - workflow (below).
+
+### M5 workflow: where the commands live (0.5.0-dev.9)
+
+- **The Inspector block** has the everyday editing: the dropdown, ◀ Previous and Next ▶ (new in dev.9), the
+  name (double-click to rename), New, Duplicate, Delete, ◀ Move and Move ▶. The menus don't repeat these.
+- **Commander and shortcuts**, in no menu: Next and Previous Arrangement, Switch to Arrangement 1 to 9, New
+  Arrangement, Duplicate Arrangement.
+- **Play menu:** one "Arrangements" submenu with the utilities, all menu-only (no Commander entry or shortcut):
+  Show All, Export as Projects, Check Arrangements, Restore from Backup, Show Trash, Restore Deleted
+  Arrangement, Restore Deleted Track. The framework sorts it alphabetically by menu label.
+- **Dropped in dev.9:** Rename, Delete and Move as actions. dev.8's Rename Arrangement started renaming in the
+  block's name field (`duF.fBD()` → `IKw`), and did nothing when the Inspector wasn't showing; renaming belongs
+  in the Inspector anyway. The dev.8 IDs that went (`arrangements_rename`, `_delete`, `_move_earlier`,
+  `_move_later`, and the utilities now menu-only) were never released, so no shortcut settings hold them.
+- **Later (after release):** an FL-style dropdown in Bitwig's top bar showing the current arrangement's name.
+  Framework: Actions and Menus covers only the Play menu on the transport (`Menu.PLAY`; 6.1.4 `aCf` = 6.1.7
+  `aDi`, the Play button, created in `aCZ`), so it needs the mod's own hook on the top bar's builder. Bitwig's
+  own name for its Arrange layout is "ARR" (`aCZ.Q1`: "ARR", "PLAY", "EDIT"), so the button should show the
+  arrangement's name instead.
+
+### M5 Export Arrangements as Projects (0.5.0-dev.8)
+
+`Export.java`. Bitwig's save to a file makes the project continue under that file, so copies aren't saved
+directly: for each arrangement the mod switches to it, saves through Bitwig's own save
+(`com.bitwig.flt.app.gEH.xw3().beI(aCG, File, false, false, Pv)`, the public route Save takes; it asserts the
+UI thread and runs the save task `com.bitwig.flt.app.y`, which calls `Pv.taskCompleted()` or `beI(Exception)`),
+and copies the saved file to `<Project> – <Arrangement>.bwproject` in the project's folder (replacing an earlier
+export of the same name; two arrangements with one name get " 2"). Then it switches back and saves once more.
+Each step waits for the previous save's callback. Consequences: Export saves the project (with any unsaved edits),
+adds two switch steps per arrangement to Undo, and the copies hold all arrangements (the copied one active), so
+with the mod they open with the others too. An unsaved project is refused. On a failure it stops, switches back
+and doesn't save. The copies sit next to the project, so `samples/` paths resolve; Bitwig's view settings for
+the project aren't copied.
+
 7. **M6, clip pool** (after release): reuse clips and samples from other arrangements, through a Browser view
    that lists them as clips; see "Later: a clip pool across arrangements".
 
