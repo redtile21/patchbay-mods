@@ -489,6 +489,25 @@ Open questions:
   own name for its Arrange layout is "ARR" (`aCZ.Q1`: "ARR", "PLAY", "EDIT"), so the button should show the
   arrangement's name instead.
 
+### M5: stray sample folders (fixed before 0.5.0)
+
+From dev.5 to dev.9, Save copied stored-only samples into folders named "{", "|", "y", "z" and "-samples" in the
+project folder (m4 test 4, m4 test). In tagged data a file reference's strings have a 4-byte length (type byte
+0x08, then `00 00 00 <len>`), and the zero-ending scan started after the three zero bytes, so a printable
+length byte joined the path: a 123-byte absolute path read as `{/Users/…`, a 45-byte one as `-samples/…`. Fixed in
+`Samples.scan`: a zero-ending run that is the tail of a length-prefixed string is skipped, and a path whose second
+character is "/", or which is a known string with one byte in front, is never a project path. Checked offline
+against every test project's backup: only `samples/…`, `recordings/…` and `bounce/…` paths are left.
+
+### M5 release (0.5.0, 2026-11-29)
+
+- Version 0.5.0, packaged with `sh package-mod.sh arrangements` into `releases/arrangements-0.5.0.zip`
+  (Launcher layout: `arrangements/mod.json` at the top of the repository, `Arranger:` category, the three
+  frameworks in `requires`, no other mod with the ID `arrangements`).
+- README images: `images/arrangements-block.png` and `images/play-menu.png` (the user's screenshots).
+  `build.sh` copies `images/` into the built mod.
+- Still to do: push, PR, a published GitHub release with the ZIP, and the mod list's entry.
+
 ### M5 Export Arrangements as Projects (0.5.0-dev.8)
 
 `Export.java`. Bitwig's save to a file makes the project continue under that file, so copies aren't saved

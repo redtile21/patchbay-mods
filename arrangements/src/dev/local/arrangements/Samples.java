@@ -68,11 +68,15 @@ final class Samples {
         for (int i = 0, start = 0; tagged && i < b.length; i++) {
             int c = b[i] & 0xff;
             if (c >= 0x20 && c < 0x7f) continue;
-            if (c == 0 && i - start >= 2) strings.add(new String(b, start, i - start, java.nio.charset.StandardCharsets.US_ASCII));
+            if (c == 0 && i - start >= 2 && !lengthPrefixed(b, start, i)) {
+                strings.add(new String(b, start, i - start, java.nio.charset.StandardCharsets.US_ASCII));
+            }
             start = i + 1;
         }
         for (String path : strings) {
             if (path.startsWith("/") || path.indexOf('/') <= 0 || path.endsWith("/")) continue;
+            // a stray byte in front of a real string ("{/Users/…", "-samples/…"): never a project path
+            if (path.charAt(1) == '/' || strings.contains(path.substring(1))) continue;
             String name = path.substring(path.lastIndexOf('/') + 1);
             if (!strings.contains(name)) continue;
             Set<String> absolutes = new LinkedHashSet<>();
@@ -82,6 +86,17 @@ final class Samples {
             if (known != null) known.absolutes().addAll(absolutes);
             else refs.put(path, new Ref(name, path, absolutes));
         }
+    }
+
+    /**
+     * True when the printable run {@code b[start..end)} is really the end of a string with a 4-byte length: three zero
+     * bytes, then a length byte that happens to be printable and was read as the run's first character (a 123-byte
+     * path gives "{/Users/…", a 45-byte one "-samples/…"). The first pass already reads that string correctly.
+     * 0.5.0-dev.5 to dev.9 kept these, and Save copied samples into folders named "{", "|", "y", "z" and "-samples".
+     */
+    private static boolean lengthPrefixed(byte[] b, int start, int end) {
+        return start >= 3 && b[start - 1] == 0 && b[start - 2] == 0 && b[start - 3] == 0
+                && (b[start] & 0xff) == end - start - 1;
     }
 
     private static int int32(byte[] b, int i) {

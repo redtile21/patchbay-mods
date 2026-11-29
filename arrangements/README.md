@@ -3,14 +3,22 @@
 FL Studio-style arrangements for Bitwig Studio: one project, one set of tracks and devices, several arrangements of
 the timeline. Adding or deleting a track changes every arrangement.
 
-Development build (0.5.0-dev). Use it on copies of projects only.
+First release (0.5.0). It keeps backups and a trash, but it's young: try it on a copy of a project first.
 
 Each arrangement has its own clips, automation (including automation clips), tempo, time signature and cue markers.
 Devices, mixer settings, sends and launcher clips are shared by all arrangements.
 
+## Requirements
+
+- Patchbay with Bitwig Studio 6.1.7 on macOS. The mod is written against that build and runs only on it.
+- Frameworks: Actions and Menus, Notifications, and Inspector (ticked automatically with the mod).
+- Works alongside Polarity's Lock States.
+
 ## The Arrangements block
 
 At the top of the Track Inspector (select any track):
+
+![The Arrangements block at the top of the Track Inspector](images/arrangements-block.png)
 
 - **Arrangement**: choose one to switch to it.
 - **◀ Previous**, **Next ▶**: switch to the arrangement before or after the current one.
@@ -29,6 +37,8 @@ Settings > Shortcuts (category "Arrangements"):
 - **Duplicate Arrangement**: a copy of the current one, shown instead of it
 
 The menu beside the transport's Play button has an **Arrangements** submenu with the utilities:
+
+![The Arrangements submenu in the Play menu](images/play-menu.png)
 
 - **Show All**: lists the arrangements, with the current one marked
 - **Export as Projects**: see below
@@ -63,7 +73,7 @@ with the mod, the Arrangements block offers **Restore from Backup**.
 
 The project's comment also says how many arrangements the project holds, for anyone who opens it without the mod.
 
-## Known limits of this build
+## Known limits
 
 - Up to 32 arrangements per project.
 - Saving a project with the mod turned off drops every arrangement except the current one from the project; the

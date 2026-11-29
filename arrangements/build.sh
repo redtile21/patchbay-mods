@@ -17,4 +17,5 @@ CP="$COMPILE:$BW/libs.jar:$KIT/bml-api.jar:$FW:$FW2:$FW3"
 "$JDK/bin/jar" --create --file "$OUT/helper.jar" -C "$WORK/classes" .
 python3 "$HERE/finish_manifest.py" "$HERE/mod.json" "$WORK/hooks.json" "$OUT/mod.json"
 cp "$HERE/README.md" "$OUT/"; cp "$HERE"/package/* "$OUT/"
+[ -d "$HERE/images" ] && cp -R "$HERE/images" "$OUT/"
 echo BUILD_OK "$OUT"
