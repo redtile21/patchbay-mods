@@ -31,10 +31,12 @@ final class BounceToDefault {
 
     static void run(Object widget) {
         try {
-            File preset = PresetFinder.find(Kind.AUDIO.presetName);
+            // the saved Default Audio Track's devices, or else the Chain preset
+            File saved = TrackPresetFiles.file(Kind.AUDIO);
+            File preset = saved.isFile() ? saved : PresetFinder.find(Kind.AUDIO.presetName);
             if (preset == null) {
-                DefaultTracks.MOD.log("preset '" + Kind.AUDIO.presetName + "' not found under " + PresetFinder.searchRoot());
-                Notifications.toast("Default Tracks: no \"" + Kind.AUDIO.presetName + "\" preset found in " + PresetFinder.searchRoot().getName());
+                DefaultTracks.MOD.log("no " + saved + " and preset '" + Kind.AUDIO.presetName + "' not found under " + PresetFinder.searchRoot());
+                Notifications.toast("Default Tracks: no Default Audio Track yet. Right-click an audio track > Save as Default Track");
                 return;
             }
             dwe window = DefaultTracks.findWindowFor(widget);
@@ -71,7 +73,8 @@ final class BounceToDefault {
                 fresh.removeIf(before::contains);
                 if (!fresh.isEmpty()) {
                     self[0].cancel();
-                    DefaultTracks.giveDefaultChain(root, fresh, preset);
+                    if (preset.getName().endsWith(TrackPresetFiles.EXT)) DefaultTracks.giveSavedDevices(root, fresh, preset);
+                    else DefaultTracks.giveDefaultChain(root, fresh, preset);
                 } else if (++polls[0] >= MAX_POLLS) {
                     self[0].cancel();
                     DefaultTracks.MOD.log("bounce: no new track appeared");

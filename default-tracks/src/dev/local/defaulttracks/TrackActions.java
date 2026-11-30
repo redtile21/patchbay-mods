@@ -16,6 +16,10 @@ public final class TrackActions implements ActionProvider {
                    .in(Menu.selection("track"))
                    .onRun(context -> DefaultTracks.create(kind, context.widget(), context.selection()));
         }
+        actions.action("default_tracks_save", "Save as Default Track")
+               .category("default_tracks")
+               .in(Menu.selection("track"))
+               .onRun(context -> DefaultTracks.saveDefault(context.widget(), context.selection()));
         actions.action("default_tracks_bounce", "Bounce to Default Audio Track")
                .category("default_tracks")
                .in(Menu.selection("arranger_clip"), Menu.selection("arranger_clip_time_selection"))
