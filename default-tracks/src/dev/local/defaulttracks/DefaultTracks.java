@@ -21,7 +21,6 @@ import com.bitwig.flt.packaging.core.odK;
 
 import java.io.File;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,13 +42,13 @@ public final class DefaultTracks {
             dwe window = findWindow(widget);
             aCG project = window instanceof aDs projectWindow ? projectWindow.DYQ() : null;
             if (project == null) {
-                MOD.log("no project (widget " + (widget == null ? "null" : widget.getClass().getName()) + ")");
+                MOD.log("no project (widget " + (Names.of(widget)) + ")");
                 return;
             }
             bMt document = project.Anf();
             uVN root = document.vNR().GwM();
             if (!(root instanceof GJy rootTracks)) {
-                MOD.log("unexpected track container " + root.getClass().getName());
+                MOD.log("unexpected track container " + Names.of(root));
                 return;
             }
             Place place = placeAfterSelection(root, menuSelection, window);
@@ -126,10 +125,10 @@ public final class DefaultTracks {
                 Object colorFrom = found.container() == root ? selected : found.container();
                 return new Place(found.container(), found.index() + 1, colorFrom);
             }
-            MOD.log("selected track " + selected.getClass().getName() + " is not in the track tree");
+            MOD.log("selected track " + Names.of(selected) + " is not in the track tree");
         }
         StringBuilder kinds = new StringBuilder();
-        for (Object child : root.xDy()) kinds.append(' ').append(child.getClass().getSimpleName());
+        for (Object child : root.xDy()) kinds.append(' ').append(Names.simple(child.getClass()));
         MOD.log("no selected track found; project children:" + kinds);
         return new Place(root, root.qaW());
     }
@@ -143,7 +142,7 @@ public final class DefaultTracks {
             if (color == null) color = from.Gak();
             if (color != null) {
                 to.beI(color);
-                MOD.log("track color copied from " + source.getClass().getSimpleName() + ": " + color);
+                MOD.log("track color copied from " + Names.simple(source.getClass()) + ": " + color);
             }
         } catch (Throwable t) {
             MOD.log("could not copy the color: " + t);
@@ -197,20 +196,13 @@ public final class DefaultTracks {
     /** What Bitwig's debug tooling calls the window's selection. */
     private static Object windowSelection(dwe window) {
         if (window == null) return null;
-        for (Class<?> c = window.getClass(); c != null; c = c.getSuperclass()) {
-            try {
-                Method m = c.getDeclaredMethod("scr");
-                m.setAccessible(true);
-                return m.invoke(window);
-            } catch (NoSuchMethodException next) {
-                // look in the superclass
-            } catch (Throwable t) {
-                MOD.log("window selection failed: " + t);
-                return null;
-            }
+        try {
+            // a direct call, not a lookup by name: a name in a string isn't translated for other Bitwig builds
+            return window.scr();
+        } catch (Throwable t) {
+            MOD.log("window selection failed: " + t);
+            return null;
         }
-        MOD.log("no window selection method");
-        return null;
     }
 
     /** Puts a Chain device at the end of the track's devices, as Bitwig's own insert-device tool does. */

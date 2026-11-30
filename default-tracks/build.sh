@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the mod into ./out/default-tracks (macOS). Needs: JDK 25, Patchbay folder, Bitwig Studio 6.1.7.
+# Builds the mod into ./out/default-tracks (macOS). Needs: JDK 25, Patchbay folder, Bitwig Studio 6.1.7 (macOS).
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 JDK=${JAVA_HOME:-$HOME/.local/jdk/jdk-25.0.5+8/Contents/Home}
@@ -16,5 +16,7 @@ CP="$COMPILE:$BW/libs.jar:$KIT/bml-api.jar:$FW:$FW2:$FW3"
 "$JDK/bin/java" -jar "$KIT/bml-modkit.jar" finish "$WORK/classes" "$WORK/hooks.json" "$BW/bitwig.jar" "$BW/libs.jar" "$FW" "$FW2" "$FW3"
 "$JDK/bin/jar" --create --file "$OUT/helper.jar" -C "$WORK/classes" .
 python3 "$HERE/finish_manifest.py" "$HERE/mod.json" "$WORK/hooks.json" "$OUT/mod.json"
+# Compiled against this Mac's Bitwig (macOS 6.1.7); mod.json ships it for Windows 6.1.4, which every map knows.
+python3 "$HERE/../retarget-mod.py" "$OUT"
 cp "$HERE/README.md" "$OUT/"; cp "$HERE"/package/* "$OUT/"
 echo BUILD_OK "$OUT"

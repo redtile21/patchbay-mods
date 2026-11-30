@@ -3,14 +3,14 @@
   "mod": {
     "id": "save-new-version",
     "name": "Project: Save New Version",
-    "version": "0.2.0-dev.2",
+    "version": "0.2.0-dev.3",
     "author": "Scott",
     "description": "Adds a Save New Version action (shortcut and Commander) that saves the project as the next version of its .bwproject file (name-2, name-3 ... or name-ddMMyyHHmm) and continues under the new name."
   },
   "built_against": {
-    "bitwig_version": "6.1.7",
-    "platform": "macos",
-    "architecture": "universal"
+    "bitwig_version": "6.1.4",
+    "platform": "windows",
+    "architecture": "x64"
   },
   "registrations": [
     {

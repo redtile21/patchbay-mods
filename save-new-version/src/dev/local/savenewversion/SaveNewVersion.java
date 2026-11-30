@@ -26,7 +26,7 @@ public final class SaveNewVersion {
             // The project of the window the action ran in, as Bitwig's own Save takes it; else the active one.
             aCG project = widget instanceof aDs window ? window.DYQ() : hvv.bvF();
             if (project == null || !(hvv instanceof gEH app)) {
-                MOD.log("no project to save (widget " + (widget == null ? "null" : widget.getClass().getName()) + ")");
+                MOD.log("no project to save (widget " + (Names.of(widget)) + ")");
                 return;
             }
             bMt document = project.Anf(); // the project's document

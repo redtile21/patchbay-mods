@@ -45,7 +45,7 @@ final class BounceToDefault {
             dog binding = action == null || !(widget instanceof dwF clicked) ? null : clicked.MgQ(action);
             if (binding == null) {
                 DefaultTracks.MOD.log("bounce: no Bounce binding here (action " + action + ", widget "
-                        + (widget == null ? "null" : widget.getClass().getName()) + ")");
+                        + (Names.of(widget)) + ")");
                 Notifications.toast("Default Tracks: use this from a clip's right-click menu (not a shortcut)");
                 return;
             }
