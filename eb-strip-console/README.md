@@ -8,8 +8,9 @@ units, a character stage, loudness metering and automatic gain match, all on one
 
 ![EB BlackStrip on a track](images/strip.png)
 
-Version 0.9.1. Built and tested with **Bitwig Studio 6.1.7 on macOS** with Patchbay (BML) loader 0.36. Other Bitwig
-versions and Windows or Linux are not tested yet (see [Limits](#limits)).
+Version 0.9.2. Built and tested with **Bitwig Studio 6.1.7 on macOS** with Patchbay (BML) loader 0.36. The mod ships
+with Bitwig's Windows 6.1.4 names, which Patchbay translates for any Bitwig it has a map for, so it also loads on
+Windows; Windows is new in 0.9.2 and not yet tested much (see [Limits](#limits)).
 
 ## What you get
 
@@ -62,7 +63,7 @@ also set up the strip's remote control pages.
 
 ## Install
 
-You need Bitwig Studio 6.1.7 (macOS) and Patchbay with loader 0.36 or later.
+You need Bitwig Studio 6.1.7 (macOS or Windows) and Patchbay with loader 0.36 or later.
 
 ### With Patchbay Launcher
 
@@ -107,9 +108,14 @@ contents, and restart Bitwig.
 
 ## Limits
 
-- **Bitwig 6.1.7 on macOS only, so far.** The mod is written against 6.1.7's internal names on macOS. Patchbay
-  translates mods only from its reference builds (6.1.3 and 6.1.4), so on any other version or platform it shows
-  as not available. The devices were compiled for 6.1.7 and are untested elsewhere.
+- **Bitwig 6.1.7, tested on macOS.** The mod is written against 6.1.7 on macOS and shipped with Windows 6.1.4 names
+  (`retarget-mod.py`), so Patchbay can load it on Windows too. The devices were compiled for 6.1.7 on macOS; Bitwig
+  keeps the same device format and Nitro compiler on Windows 6.1.7, so they should load there, but that is not yet
+  tested. Other Bitwig versions are untested.
+- **Strip knobs and automation.** Each unit is the master of its own settings; the strip's knobs follow the units
+  (turn either one). Automating a strip knob moves its unit in real time through a modulation mapping the mod sets
+  up, while the unit's own value stays as it is; the unit's knob shows this as a modulation ring. Bitwig lists the
+  strip's hidden "Slot n Knob k Anchor" parameters too; they can't be automated and are managed by the mod.
 - **Without the mod**, the strip still processes audio and its units still work, but the slot dropdowns, macro
   knobs, swap arrows, A/B, the 2x switch for the slots, the expanded view and the F1 text don't.
 - **Session-only memory.** A/B snapshots and remembered settings per unit type last until Bitwig quits; the strip

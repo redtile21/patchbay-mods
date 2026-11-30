@@ -210,6 +210,11 @@ final class StripView extends dvv implements aEp {
         sCA();
     }
 
+    /** The project document this view shows. */
+    bMt document() {
+        return track;
+    }
+
     /** Opens the view in its own window (anchor null) or docked from the anchor widget. */
     void open(dwF anchor) {
         gEH app = (gEH) Hvv.mEL();

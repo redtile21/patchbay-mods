@@ -37,6 +37,10 @@ EB BlackStrip (container .bwdevice)
   placeholder so the strip reports latency correctly.
 - A **tap** (Nitro, `tap.nitro`) after each slot passes audio through and reports input level, output level, gain
   reduction and the unit kind, plus the three macro knob values, to that slot's drawing.
+- A **scaler** (Nitro, `modsrc.nitro`) per slot sends each macro knob minus its hidden anchor (`SLOTn_A1..3`, not
+  automatable) to the slot's three modulation sources (`SLOTn_M1..3`, Bitwig's `modulation_source_atom`). The mod
+  maps each source onto the unit parameter the knob drives (amount = the parameter's span, in its own units) and keeps
+  each anchor equal to its knob, so the signal is zero unless the knob is automated or modulated (0.9.2).
 - The dropdown `SLOTn_TYPE` (Bypass, Gain, EQ, Compressor, Saturation, Limiter) chooses the unit. The strip itself
   cannot insert devices; the **companion mod** does (§2.3).
 - The container device keeps UUID `4f1e9a37…`/`5d0c6a52…` (see `STRIP_UUIDS` in the mod). The old
@@ -83,9 +87,14 @@ How it works:
   moves the other. Mapping per unit: Gain (Gain, Pan, Width), EQ (Low Pass, High Pass, Enhance = low and high shelf
   gains together, 0 to +6 dB), Compressor (Threshold, Ratio, Makeup), Saturation (Drive, Tone, Mix), Limiter (Input
   Gain, Ceiling, Release). After a swap the knobs take the unit's defaults.
+- **Automation (0.9.2):** the units are the masters of their values and the knobs mirror them through the document
+  (stored values only: during playback Bitwig also moves a knob's GUI and modulated values, which must not be copied).
+  A strip knob's automation reaches its unit in the engine through the scaler and modulation mapping above, so the
+  unit's own knob stays free and can carry its own automation.
 - **View button:** a boolean parameter that springs back; pressing it opens the view, pressing it again closes it.
 - **Safety:** while the view is open a 100 ms watchdog closes it if the strip leaves its parent chain, because a view of
-  deleted chains crashes Bitwig.
+  deleted chains crashes Bitwig. A hook on the project's dispose (`aCG.iy_()`, on entry) closes the views of a closing
+  project while its document still exists; disposing them afterwards crashed Bitwig (0.9.2).
 - Bitwig loads mods only at startup.
 
 ### 2.4 Strip face (`devices/blackstrip/`)

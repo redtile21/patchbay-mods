@@ -48,7 +48,7 @@ final class Strip {
     }
 
     private static String identifierOf(Object o, java.util.function.Predicate<String> accept) {
-        String name = o.getClass().getName();
+        String name = Names.of(o);
         if (name.contains(".") && !name.startsWith("com.bitwig.")) return null;
         for (Class<?> c = o.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
             for (Field f : c.getDeclaredFields()) {
@@ -129,6 +129,10 @@ final class Strip {
         final bitwig.obf.xdh[] enhanceHigh = new bitwig.obf.xdh[7];  // the EQ's high band, driven with its low band by Enhance
         final double[][] lo = new double[7][3], hi = new double[7][3];
         final Object[] linked = new Object[7];  // the unit the knobs were last linked to
+        final Object[][] sources = new Object[7][3];   // the strip's modulation sources SLOTn_Mk (one per knob)
+        final bitwig.obf.xdh[][] anchors = new bitwig.obf.xdh[7][3]; // SLOTn_Ak: the knob value its unit already has
+        final boolean[][] modulated = new boolean[7][3]; // knob drives its unit through a modulation mapping
+        final String[][] knobIds = new String[7][3];     // the unit parameter each knob drives (ENHANCE: the EQ's two bands)
         Watch(Ctx c, utt strip) { this.c = c; this.strip = strip; }
     }
 
@@ -161,6 +165,9 @@ final class Strip {
             for (int n = 1; n <= 6; n++) for (int k = 1; k <= 3; k++) {
                 Object a = findByIdentifier(strip, "SLOT" + n + "_K" + k);
                 if (a instanceof bitwig.obf.xdh x) w.knobs[n][k - 1] = x;
+                Object src = findByIdentifier(strip, "SLOT" + n + "_M" + k);
+                if (src instanceof com.bitwig.flt.document.core.master.device.aoy) w.sources[n][k - 1] = src;
+            if (findByIdentifier(strip, "SLOT" + n + "_A" + k) instanceof bitwig.obf.xdh an) w.anchors[n][k - 1] = an;
             }
             synchronized (WATCHES) {
                 WATCHES.removeIf(o -> o.strip == strip);
@@ -307,7 +314,7 @@ final class Strip {
     /** Finds the parameters of slot n's loaded unit that the strip's knobs drive; with {@code reset}, the knobs take the unit's values. */
     static void relink(Watch w, int n, boolean reset) {
         try {
-            for (int k = 0; k < 3; k++) { w.units[n][k] = null; }
+            for (int k = 0; k < 3; k++) { w.units[n][k] = null; w.knobIds[n][k] = null; w.modulated[n][k] = false; }
             w.enhanceHigh[n] = null;
             String kind = w.types[n].sSO();
             int row = -1;
@@ -327,12 +334,23 @@ final class Strip {
                 }
                 bitwig.obf.xdh u = w.units[n][k];
                 if (u != null) {
+                    w.knobIds[n][k] = id;
                     bitwig.obf.aG range = u.XdI();
                     w.lo[n][k] = Math.min(range.scr(), range.ZRB());
                     w.hi[n][k] = Math.max(range.scr(), range.ZRB());
                 } else {
                     MOD.log("slot " + n + " knob " + (k + 1) + ": no parameter " + id + " in " + kind);
                 }
+            }
+            boolean any = false;
+            for (int k = 0; k < 3; k++) {
+                w.modulated[n][k] = w.units[n][k] != null && w.sources[n][k] != null && w.anchors[n][k] != null;
+                any |= w.modulated[n][k];
+            }
+            if (any) {
+                // the units are the masters: the strip's knobs (and their anchors) take the units' values
+                drf.EO().runAtEndOfCurrentEvent(() -> mapSlot(w, n));
+                return;
             }
             if (reset) {
                 for (int k = 0; k < 3; k++) if (w.units[n][k] != null) unitToKnob(w, n, k, w.units[n][k]);
@@ -349,6 +367,11 @@ final class Strip {
         synchronized (WATCHES) { copy = new ArrayList<>(WATCHES); }
         for (Watch w : copy) {
             for (int n = 1; n <= 6; n++) for (int k = 0; k < 3; k++) {
+                if (w.modulated[n][k]) {
+                    if (w.knobs[n][k] == atom) { stripKnobSet(w, n, k); return; }
+                    if (w.units[n][k] == atom || (k == 2 && w.enhanceHigh[n] == atom)) { unitSet(w, n, k, (bitwig.obf.xdh) atom); return; }
+                    continue;
+                }
                 if (w.knobs[n][k] == atom && w.units[n][k] != null) {
                     knobToUnit(w, n, k);
                     return;
@@ -358,6 +381,91 @@ final class Strip {
                     return;
                 }
             }
+        }
+    }
+
+    /*
+     * Strips with anchors (0.9.2): the units are the masters of their values and the strip's knobs mirror them, kept in
+     * step through the document as before. Each knob also has a modulation source, mapped onto its unit parameter with
+     * the parameter's full span, whose signal is (knob - anchor). The mod keeps each anchor equal to its knob, so the
+     * signal is zero and the unit sits at its own value; when the knob is automated (the engine moves it while its
+     * stored value and the anchor stay put), the difference moves the unit in the engine.
+     * Only stored values (Anf) count: during playback Bitwig also sets a knob's GUI and modulated values, which the
+     * hooks see too, and those must not be copied into the document.
+     */
+
+    /** The knob position (0-100) that gives the unit parameter its value v. */
+    private static double knobFor(Watch w, int n, int k, double v) {
+        if (isEnhance(w, n, k)) return Math.max(0, Math.min(1, v / ENHANCE_DB)) * 100.0;
+        double span = w.hi[n][k] - w.lo[n][k];
+        return span == 0 ? 0 : Math.max(0, Math.min(1, (v - w.lo[n][k]) / span)) * 100.0;
+    }
+
+    /** Sets the knob and its anchor to pct, if they differ. */
+    private static void setKnob(Watch w, int n, int k, double pct) {
+        if (Math.abs(w.knobs[n][k].Anf() - pct) > 1e-6) w.knobs[n][k].d_(pct);
+        if (Math.abs(w.anchors[n][k].Anf() - pct) > 1e-6) w.anchors[n][k].d_(pct);
+    }
+
+    /** A strip knob was set: its stored value moved (a hand change), so the unit and the anchor follow. */
+    private static void stripKnobSet(Watch w, int n, int k) {
+        double pct = w.knobs[n][k].Anf();
+        if (Math.abs(w.anchors[n][k].Anf() - pct) <= 1e-6) return;   // only the GUI or modulated value moved (playback)
+        SYNCING.set(true);
+        try {
+            w.anchors[n][k].d_(pct);
+            double f = Math.max(0, Math.min(1, pct / 100.0));
+            if (isEnhance(w, n, k)) {
+                w.units[n][k].d_(f * ENHANCE_DB);
+                w.enhanceHigh[n].d_(f * ENHANCE_DB);
+            } else {
+                w.units[n][k].d_(w.lo[n][k] + f * (w.hi[n][k] - w.lo[n][k]));
+            }
+        } catch (Throwable t) {
+            MOD.log("could not drive the unit from knob " + n + "." + (k + 1), t);
+        } finally {
+            SYNCING.set(false);
+        }
+    }
+
+    /** A unit parameter a knob drives was set: if its stored value moved, the knob and anchor follow. */
+    private static void unitSet(Watch w, int n, int k, bitwig.obf.xdh unit) {
+        double pct = knobFor(w, n, k, unit.Anf());
+        if (Math.abs(w.knobs[n][k].Anf() - pct) <= 1e-4) return;
+        SYNCING.set(true);
+        try {
+            setKnob(w, n, k, pct);
+        } catch (Throwable t) {
+            MOD.log("could not move knob " + n + "." + (k + 1), t);
+        } finally {
+            SYNCING.set(false);
+        }
+    }
+
+    /** Brings slot n's knobs and anchors to its unit's values and maps each knob's source onto its parameter. */
+    private static void mapSlot(Watch w, int n) {
+        CmH changes = w.c.root.cc_();
+        changes.beI("Link slot " + n + " knobs", false);
+        SYNCING.set(true);
+        try {
+            for (int k = 0; k < 3; k++) {
+                if (!w.modulated[n][k]) continue;
+                bitwig.obf.xdh u = w.units[n][k];
+                setKnob(w, n, k, knobFor(w, n, k, u.Anf()));
+                com.bitwig.flt.document.core.master.device.ejZ src = (com.bitwig.flt.document.core.master.device.ejZ) w.sources[n][k];
+                // mapping amounts are in the parameter's own units (1.0 = 1 dB on Gain)
+                if (isEnhance(w, n, k)) {
+                    src.Gef((bitwig.obf.Ae2) u, ENHANCE_DB);
+                    src.Gef((bitwig.obf.Ae2) w.enhanceHigh[n], ENHANCE_DB);
+                } else {
+                    src.Gef((bitwig.obf.Ae2) u, w.hi[n][k] - w.lo[n][k]);
+                }
+            }
+        } catch (Throwable t) {
+            MOD.log("could not map the knobs of slot " + n, t);
+        } finally {
+            SYNCING.set(false);
+            changes.beI(false);
         }
     }
 
@@ -462,6 +570,20 @@ final class Strip {
         }
     }
 
+    /** Called (by the hook) as a project closes, while its document still exists. */
+    static void projectClosing(aCG project) {
+        Object document = project.Anf();
+        if (StripViews.hasOpen()) {
+            MOD.log("project closing; closing the expanded view");
+            StripViews.closeFor(document);
+        }
+        synchronized (WATCHES) {
+            WATCHES.removeIf(w -> {
+                try { return w.c.root.cc_() == document; } catch (Throwable e) { return false; }
+            });
+        }
+    }
+
     // ---- header window button: the strip declares a maximized panel, so Bitwig shows its window icon ----
     // A panel can't show device chains (Bitwig's nested_device_chain_slot_panel_item is only a slot button), so the
     // click opens the mod's expanded view and Bitwig's own window is closed straight away.
@@ -505,13 +627,13 @@ final class Strip {
         }
         Object found = findUp(device, o -> o instanceof utt u && STRIP_UUIDS.contains(String.valueOf(u.beI())) && modelOf(u) == device, 8, 6000);
         if (found instanceof utt u) { WINDOW_OWNERS.put(device, u); return u; }
-        MOD.log("window button: not a strip (" + device.getClass().getName() + ")");
+        MOD.log("window button: not a strip (" + Names.of(device) + ")");
         return null;
     }
 
     private static Object modelOf(utt strip) {
         try {
-            return strip.getClass().getMethod("edx").invoke(strip);
+            return strip.edx();
         } catch (Throwable t) {
             return null;
         }
@@ -762,6 +884,9 @@ final class Strip {
         for (int n = 1; n <= 6; n++) for (int k = 1; k <= 3; k++) {
             Object a = findByIdentifier(strip, "SLOT" + n + "_K" + k);
             if (a instanceof bitwig.obf.xdh x) w.knobs[n][k - 1] = x;
+            Object src = findByIdentifier(strip, "SLOT" + n + "_M" + k);
+            if (src instanceof com.bitwig.flt.document.core.master.device.aoy) w.sources[n][k - 1] = src;
+            if (findByIdentifier(strip, "SLOT" + n + "_A" + k) instanceof bitwig.obf.xdh an) w.anchors[n][k - 1] = an;
         }
         synchronized (WATCHES) {
             WATCHES.removeIf(o -> o.strip == strip);
@@ -1055,7 +1180,7 @@ final class Strip {
             for (int i = 0; i < items.length; i++) out.add(new Hit(items[i], hit.path + "[" + i + "]"));
             return out;
         }
-        String name = o.getClass().getName();
+        String name = Names.of(o);
         if (name.contains(".") && !name.startsWith("com.bitwig.")) return out;
         if (!unrestricted && (o instanceof PiT || o instanceof GJy || o instanceof uVN || o instanceof aCG || o instanceof bMt || o instanceof dwe)) {
             if (!hit.path.isEmpty()) return out;
@@ -1066,7 +1191,7 @@ final class Strip {
                 try {
                     f.setAccessible(true);
                     Object value = f.get(o);
-                    if (value != null) out.add(new Hit(value, hit.path + "." + f.getName()));
+                    if (value != null) out.add(new Hit(value, hit.path + "." + Names.of(f)));
                 } catch (Throwable ignored) {
                     // unreadable: skip
                 }
@@ -1085,7 +1210,7 @@ final class Strip {
         }
         uVN root = project.Anf().vNR().GwM();
         if (!(root instanceof GJy rootTracks)) {
-            MOD.log("unexpected track container " + root.getClass().getName());
+            MOD.log("unexpected track container " + Names.of(root));
             return null;
         }
         List<Object> sources = new ArrayList<>();
@@ -1123,18 +1248,11 @@ final class Strip {
 
     private static Object windowSelection(dwe window) {
         if (window == null) return null;
-        for (Class<?> c = window.getClass(); c != null; c = c.getSuperclass()) {
-            try {
-                Method m = c.getDeclaredMethod("scr");
-                m.setAccessible(true);
-                return m.invoke(window);
-            } catch (NoSuchMethodException next) {
-                // look in the superclass
-            } catch (Throwable t) {
-                MOD.log("window selection failed: " + t);
-                return null;
-            }
+        try {
+            return window.scr();
+        } catch (Throwable e) {
+            MOD.log("window selection failed: " + e);
+            return null;
         }
-        return null;
     }
 }

@@ -1,0 +1,24 @@
+component eb_modsrc
+{
+    // The slot's three knobs as offsets from their anchors (the value the unit already has), -1 to 1, for the strip's
+    // modulation sources SLOTn_M1-3. The mod maps each onto its unit parameter with the parameter's full span, and keeps
+    // each anchor equal to its knob, so the offset is zero unless the knob is automated or modulated: the unit stays
+    // the master of its own value, and strip automation still reaches it in the engine.
+    audio_inport f32 k1 = 50.0;
+    audio_inport f32 k2 = 50.0;
+    audio_inport f32 k3 = 50.0;
+    audio_inport f32 a1 = 50.0;
+    audio_inport f32 a2 = 50.0;
+    audio_inport f32 a3 = 50.0;
+
+    audio_outport f32 m1;
+    audio_outport f32 m2;
+    audio_outport f32 m3;
+
+    process
+    {
+        m1 = fmax(-1.0, fmin(1.0, (k1 - a1) * 0.01));
+        m2 = fmax(-1.0, fmin(1.0, (k2 - a2) * 0.01));
+        m3 = fmax(-1.0, fmin(1.0, (k3 - a3) * 0.01));
+    }
+}

@@ -66,13 +66,13 @@ final class TrackSelection {
     private static void describe(Object o) {
         StringBuilder sb = new StringBuilder("selection shape:");
         for (Class<?> c = o.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
-            sb.append("\n  ").append(c.getName());
+            sb.append("\n  ").append(Names.of(c));
             for (Field f : c.getDeclaredFields()) {
-                if (!Modifier.isStatic(f.getModifiers())) sb.append("\n    field ").append(f.getType().getName()).append(' ').append(f.getName());
+                if (!Modifier.isStatic(f.getModifiers())) sb.append("\n    field ").append(Names.of(f.getType())).append(' ').append(Names.of(f));
             }
             for (Method m : c.getDeclaredMethods()) {
                 if (!Modifier.isStatic(m.getModifiers()) && m.getParameterCount() == 0 && !m.getReturnType().isPrimitive()) {
-                    sb.append("\n    method ").append(m.getReturnType().getName()).append(' ').append(m.getName()).append("()");
+                    sb.append("\n    method ").append(Names.of(m.getReturnType())).append(' ').append(Names.of(m)).append("()");
                 }
             }
         }

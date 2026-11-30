@@ -109,7 +109,11 @@ Each mode is a chooser inside the same unit; knobs and automation stay the same,
 - [x] Icon, README with screenshots, release ZIPs (`eb-strip-console/release.sh`; 0.9.1 in `releases/`), and a guide for
       others building devices and mods (`docs/building-bitwig-devices-and-mods.md`).
 - [ ] Demo project.
-- [ ] Check other Bitwig versions (6.1.4) and Windows.
+- [x] Automation of the strip's knobs reaches the units in the engine (modulation sources and anchors; the units stay
+      the masters), 0.9.2.
+- [x] Windows: the mod ships with Windows 6.1.4 names (`retarget-mod.py`), 0.9.2. The devices are expected to load on
+      Windows 6.1.7 unchanged (same Nitro compiler and device format); not yet tested there.
+- [ ] Check other Bitwig versions (6.1.4) and test on Windows.
 
 ## Tried and set aside
 

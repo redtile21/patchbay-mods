@@ -35,6 +35,20 @@ final class StripViews {
         OPEN.clear();
     }
 
+    /** Closes the views of a project that is closing (before Bitwig drops its document: disposing them later crashes). */
+    static void closeFor(Object document) {
+        for (StripView view : new ArrayList<>(OPEN)) {
+            if (document != null && view.document() != document) continue;
+            try {
+                view.close();
+                view.iy_();
+            } catch (Throwable t) {
+                Strip.MOD.log("closing the view of a closing project", t);
+            }
+            OPEN.remove(view);
+        }
+    }
+
     static void refreshAll() {
         for (StripView view : new ArrayList<>(OPEN)) view.queueRefresh();
     }
