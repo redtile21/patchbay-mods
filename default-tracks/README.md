@@ -19,7 +19,7 @@ If a preset is missing, Bitwig shows a notification and no track is created.
 
 ## Requirements
 
-Patchbay, Bitwig Studio 6.1.7 on macOS, and the Actions and Menus, Settings and Notifications frameworks (Patchbay ticks them with this mod).
+Patchbay, Bitwig Studio 6.1.7 on macOS or Windows (developed and tested on macOS; it ships with Windows 6.1.4 names, which Patchbay translates for any Bitwig it has a map for), and the Actions and Menus, Settings and Notifications frameworks (Patchbay ticks them with this mod).
 
 ## Not yet exposed
 

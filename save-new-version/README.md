@@ -10,7 +10,8 @@ Settings > Mods > Save New Version, **Version suffix**: `Number` gives `Song-2.b
 
 ## Requirements
 
-- Patchbay with Bitwig Studio 6.1.7 on macOS (the mod is written against that build's names).
+- Patchbay with Bitwig Studio 6.1.7 on macOS or Windows. The mod is developed and tested on macOS 6.1.7 and ships
+  with Bitwig's Windows 6.1.4 names, which Patchbay translates for any Bitwig it has a map for.
 - Frameworks: Actions and Menus, and Settings (ticked automatically with the mod).
 - After loading, give the action a shortcut in Settings > Shortcuts, category "Save New Version". Avoid keys
   Bitwig already uses for saving.

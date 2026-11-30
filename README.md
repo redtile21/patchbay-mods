@@ -1,6 +1,6 @@
 # Patchbay mods for Bitwig Studio
 
-Mods for [Patchbay](https://github.com/shaboogen-dev/Patchbay) (BML). All are built on Bitwig Studio 6.1.7 on macOS; Arrangements and EB Strip Console ship with Windows 6.1.4 names (`retarget-mod.py`) so they also load on Windows.
+Mods for [Patchbay](https://github.com/shaboogen-dev/Patchbay) (BML). All are built on Bitwig Studio 6.1.7 on macOS and ship with Windows 6.1.4 names (`retarget-mod.py`, run by each build.sh), so they load on Bitwig 6.1.7 on macOS and Windows.
 
 | Mod | What it does | Release |
 |---|---|---|
