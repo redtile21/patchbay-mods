@@ -72,7 +72,7 @@ You need Bitwig Studio 6.1.7 (macOS or Windows) and Patchbay with loader 0.36 or
    Notifications, Nitro Devices).
 2. **The devices.** In **Sources → Devices**, add `redtile21/Patchbay-devices`. In **Devices**, install the eleven EB
    devices. The Launcher adds their folder to Patchbay's Device Folders.
-3. **The presets.** The Launcher doesn't handle presets. Download `EB-BlackStrip-0.9.1.zip` (step 2 below) and copy
+3. **The presets.** The Launcher doesn't handle presets. Download `EB-BlackStrip-0.9.2.zip` (step 2 below) and copy
    its `Presets/EB BlackStrip` folder into your Bitwig library's presets folder.
 4. Press **Load**. In Bitwig, find **EB BlackStrip** in the device browser and drop it on a track.
 
@@ -80,13 +80,13 @@ You need Bitwig Studio 6.1.7 (macOS or Windows) and Patchbay with loader 0.36 or
 
 Two downloads, from [patchbay-mods/channel-strip/releases](https://github.com/redtile21/patchbay-mods/tree/main/channel-strip/releases):
 
-- `eb-strip-console-0.9.1.zip`: the mod.
-- `EB-BlackStrip-0.9.1.zip`: the devices and presets.
+- `eb-strip-console-0.9.2.zip`: the mod.
+- `EB-BlackStrip-0.9.2.zip`: the devices and presets.
 
-1. **The mod.** In the Patchbay window, go to **Mods**, click **Add Mod…** and pick `eb-strip-console-0.9.1.zip`
+1. **The mod.** In the Patchbay window, go to **Mods**, click **Add Mod…** and pick `eb-strip-console-0.9.2.zip`
    (don't unpack it). Tick **Devices: EB Strip Console**. Ticking it also ticks the frameworks it needs (Actions and
    Menus, Notifications, Nitro Devices), which come with Patchbay.
-2. **The devices.** Unpack `EB-BlackStrip-0.9.1.zip` somewhere permanent, for example your Documents folder. In
+2. **The devices.** Unpack `EB-BlackStrip-0.9.2.zip` somewhere permanent, for example your Documents folder. In
    Patchbay, open **Device Folders** under Tools and add its `Devices` folder.
 3. **The presets.** Copy the `Presets/EB BlackStrip` folder into your Bitwig library's presets folder
    (`~/Documents/Bitwig Studio/Library/Presets/` by default; Bitwig's Settings > Locations shows yours).
