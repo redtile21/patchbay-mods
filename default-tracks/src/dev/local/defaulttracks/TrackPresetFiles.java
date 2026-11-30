@@ -1,0 +1,243 @@
+package dev.local.defaulttracks;
+
+import bitwig.obf.Fx;
+import bitwig.obf.UXW;
+import bitwig.obf.lYN;
+import bitwig.obf.rtB;
+import bitwig.obf.XAe;
+import bitwig.obf.fV;
+import bitwig.obf.gwa;
+import bitwig.obf.yzh;
+import bml.notifications.Notifications;
+import com.bitwig.base.async.PPR;
+import com.bitwig.flt.document.core.iface.clipboard.track.TrackHeaderInsertionPoint;
+import com.bitwig.flt.document.core.iface.zCn;
+import com.bitwig.flt.document.core.master.CmH;
+import com.bitwig.flt.document.core.master.GJy;
+import com.bitwig.flt.document.file.JSA;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+/**
+ * Whole-track default presets: a track saved with its devices, plug-in states, mixer settings and color.
+ *
+ * The technique is the one noctaur's Track Presets mod (NocTweaks, MIT license) found: a preset is a small Bitwig
+ * project holding just the saved track. Saving copies the track into a new, unopened project (as Bitwig does when
+ * tracks are dragged onto a new project tab) and writes that; loading opens the file and inserts its track.
+ */
+final class TrackPresetFiles {
+    static final String EXT = ".bwproject";
+
+    private TrackPresetFiles() {}
+
+    /** <user library>/Default Tracks, or the custom folder when the settings say so. */
+    static File folder() {
+        if (Settings.useCustomFolder() && !Settings.customFolder().isBlank()) return new File(Settings.customFolder());
+        return new File(PresetFinder.userLibrary(), "Default Tracks");
+    }
+
+    static File file(Kind kind) { return new File(folder(), kind.presetName + EXT); }
+
+    /** The kind of track this is, or null for one the mod can't make (a group, an FX track, the master). */
+    static Kind kindOf(Object track) {
+        if (!(track instanceof yzh t)) return null;
+        fV type = t.jTT();
+        for (Kind kind : Kind.values()) if (kind.type == type) return kind;
+        return null;
+    }
+
+    // ------------------------------------------------------------------ save
+
+    /** Saves the track from the given project as the default track of its kind (replacing the last one). */
+    static void save(Object track, CmH source, Kind kind) throws Exception {
+        File dir = folder();
+        dir.mkdirs();
+        File target = file(kind);
+        if (target.exists()) {
+            // the previous default is kept, in case the new one was saved by mistake
+            File keep = new File(dir, ".previous");
+            keep.mkdirs();
+            Files.move(target.toPath(), new File(keep, kind.presetName + EXT).toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+
+        CmH doc = CmH.qbl();      // a new, unopened project
+        doc.byf(source.ckt());
+        AtomicBoolean written = new AtomicBoolean();
+        Runnable write = () -> {
+            if (!written.compareAndSet(false, true)) return;
+            try {
+                int n = doc.svk().qaW();
+                JSA.sCA().Gef(doc, target);
+                DefaultTracks.MOD.log("saved " + kind.presetName + " (" + n + " track) to " + target);
+                // plug-in states live in separate files; put them inside the preset like a saved project does
+                Thread t = new Thread(() -> embedPluginStates(target), "Default track plug-in states");
+                t.setDaemon(true);
+                t.start();
+                Notifications.toast("Default Tracks: saved as the Default " + kind.label + " Track");
+            } catch (Throwable t) {
+                DefaultTracks.MOD.log("writing " + target + " failed", t);
+                Notifications.toast("Default Tracks: could not save the track (see the log)");
+            }
+        };
+        // copying can finish later (plug-in states come from the audio engine): write when it reports back
+        doc.svk().beI(new ArrayList<Object>(List.of(track)), 0, true, new PPR() {
+            @Override
+            public void beI(Object result) { Fx.Gef(write); }
+
+            @Override
+            public void beI(Exception e) {
+                DefaultTracks.MOD.log("copying the track failed", e);
+                Fx.Gef(write);
+            }
+        }, null);
+        // in case the copy never reports back
+        new java.util.Timer(true).schedule(new java.util.TimerTask() {
+            @Override
+            public void run() { Fx.beI(write); }
+        }, 8000);
+    }
+
+    private static final Pattern STATE_FILE = Pattern.compile(
+            "([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\\.[A-Za-z]");
+
+    /**
+     * A Bitwig project file is a header, the document, then a zip of "plugin-states/<file>" entries whose start is
+     * stored in the header (characters 24-40, hex). Bitwig's plain document writer leaves the zip out, so this adds
+     * the plug-in state files the document names (waiting a few seconds for ones the audio engine is still writing).
+     */
+    static void embedPluginStates(File target) {
+        try {
+            File dir = XAe.cCV();
+            byte[] data = Files.readAllBytes(target.toPath());
+            if (data.length < 40 || data[0] != 'B' || data[1] != 't' || data[2] != 'W' || data[3] != 'g') {
+                DefaultTracks.MOD.log(target.getName() + " has an unexpected header; plug-in states not added");
+                return;
+            }
+            long resources = Long.parseLong(new String(data, 24, 16, StandardCharsets.US_ASCII), 16);
+            if (resources != 0) return;   // already has them
+            LinkedHashSet<String> ids = new LinkedHashSet<>();
+            Matcher m = STATE_FILE.matcher(new String(data, StandardCharsets.ISO_8859_1));
+            while (m.find()) ids.add(m.group(1).toLowerCase(Locale.ROOT));
+            if (ids.isEmpty()) return;
+            List<File> files = new ArrayList<>();
+            List<String> missing = new ArrayList<>();
+            for (int wait = 0; wait < 40; wait++) {
+                files.clear();
+                missing.clear();
+                File[] all = dir.listFiles();
+                for (String id : ids) {
+                    File found = null;
+                    if (all != null) {
+                        for (File f : all) {
+                            if (f.isFile() && f.getName().toLowerCase(Locale.ROOT).startsWith(id + ".")) found = f;
+                        }
+                    }
+                    if (found == null) missing.add(id); else files.add(found);
+                }
+                if (missing.isEmpty()) break;
+                Thread.sleep(250);
+            }
+            ByteArrayOutputStream zipBytes = new ByteArrayOutputStream();
+            try (ZipOutputStream zip = new ZipOutputStream(zipBytes)) {
+                for (File f : files) {
+                    zip.putNextEntry(new ZipEntry("plugin-states/" + f.getName()));
+                    zip.write(Files.readAllBytes(f.toPath()));
+                    zip.closeEntry();
+                }
+            }
+            if (files.isEmpty()) {
+                DefaultTracks.MOD.log("no plug-in state files found for " + target.getName() + " (missing " + missing + ")");
+                return;
+            }
+            byte[] header = String.format("%016x", (long) data.length).getBytes(StandardCharsets.US_ASCII);
+            System.arraycopy(header, 0, data, 24, 16);
+            File tmp = new File(target.getParentFile(), target.getName() + ".tmp");
+            try (OutputStream out = new FileOutputStream(tmp)) {
+                out.write(data);
+                zipBytes.writeTo(out);
+            }
+            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            DefaultTracks.MOD.log("added " + files.size() + " plug-in state(s) to " + target.getName()
+                    + (missing.isEmpty() ? "" : " (still missing " + missing + ")"));
+        } catch (Throwable t) {
+            DefaultTracks.MOD.log("could not add plug-in states to " + target, t);
+        }
+    }
+
+    // ------------------------------------------------------------------ load
+
+    /** The saved track, read from its file (in a project of its own), or null when the file holds none. */
+    static Object read(File file) {
+        try {
+            gwa.beI(file);   // unpack the preset's plug-in states, as Bitwig does for packaged files
+        } catch (Throwable ignored) {
+            // none inside
+        }
+        CmH preset = CmH.beI(file, XAe.unz());
+        GJy tracks = preset.svk();
+        for (Object child : tracks.xDy()) {
+            if (child instanceof yzh) return child;
+        }
+        return null;
+    }
+
+    /** Puts the saved track into the container at the index (Bitwig copies it over from the preset's project). */
+    static void insert(Object track, GJy into, int index) {
+        into.MgQ(new ArrayList<Object>(List.of(track)), index, true, null);
+    }
+
+    /**
+     * Puts the saved track right after another track, in that track's group. Bitwig's paste inserts at the insertion
+     * point's index, before the track there (its "drop onto" and "insert before" flags made no difference). So: at the
+     * next track's index when there is one, otherwise at the end of the project or of the group.
+     */
+    static void insertAfter(Object track, GJy parent, zCn after, GJy root) {
+        int at = parent.beI(after);
+        int count = parent.qaW();
+        if (at >= 0 && at + 1 < count) {
+            paste(track, parent, new TrackHeaderInsertionPoint(parent, UXW.beI, at + 1, false, false), "before the next track");
+        } else if (parent == root) {
+            DefaultTracks.MOD.log("pasting at the end of the project (" + count + ")");
+            insert(track, parent, count);
+        } else {
+            insertIntoGroup(track, parent);
+        }
+    }
+
+    /**
+     * Adds the saved track at the end of a group: a paste into the group at its track count. (Bitwig's paste here
+     * ignores "drop onto": pointing at the group from outside put the track above the group.)
+     */
+    static void insertIntoGroup(Object track, GJy group) {
+        paste(track, group, new TrackHeaderInsertionPoint(group, UXW.beI, group.qaW(), false, false), "at the end of the group");
+    }
+
+    private static void paste(Object track, GJy receiver, TrackHeaderInsertionPoint point, String what) {
+        com.bitwig.flt.document.core.iface.clipboard.track.PPR clip =
+                com.bitwig.flt.document.core.iface.clipboard.track.PPR.beI(new ArrayList<Object>(List.of(track)), UXW.beI);
+        DefaultTracks.MOD.log("pasting " + what + ": " + point);
+        // the paste comes back as an operation to run, as in Bitwig's own insert (GJy's List/int/boolean/PPR insert)
+        com.bitwig.flt.document.core.master.gHg paste = receiver.sCA(clip, point, lYN.beI.beI(rtB.Gef, true));
+        if (paste == null) {
+            DefaultTracks.MOD.log("Bitwig could not paste the saved track " + what + "; adding it at the end instead");
+            insert(track, receiver, receiver.qaW());
+            return;
+        }
+        paste.Gef(null);
+    }
+}

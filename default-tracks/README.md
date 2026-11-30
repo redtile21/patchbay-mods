@@ -1,26 +1,36 @@
 # Arranger: Default Tracks
 
-A Patchbay mod for Bitwig Studio. It adds two actions that create a track after the selected one (or at the end when no track is selected) and load your own Chain preset into it:
+A Patchbay mod for Bitwig Studio. It adds actions that create a track after the selected one (or at the end when no track is selected):
 
-- **New Default Instrument Track** loads the Chain preset named `Default Instrument Track`
-- **New Default Audio Track** loads the Chain preset named `Default Audio Track`
+- **New Default Instrument Track** adds a copy of the instrument track you saved with **Save as Default Track**, or else an instrument track with the Chain preset named `Default Instrument Track`
+- **New Default Audio Track** and **New Default Hybrid Track** do the same for audio tracks (`Default Audio Track`) and hybrid tracks (`Default Hybrid Track`)
 
 Each action can be given a shortcut (Settings > Shortcuts > "Default Tracks"), is in the Commander, and is in the right-click menu of a track.
 
 A new track takes the color of the group it lands in, or else the color of the track above it. With nothing selected it keeps Bitwig's default color.
 
-- **Bounce to Default Audio Track** is in the right-click menu of a clip and of a time selection. It runs Bitwig's own Bounce, then loads the `Default Audio Track` chain onto the track Bitwig creates for the bounced audio (right after the source track, in its group, with its color). It only works from the right-click menu: a shortcut cannot start Bounce safely, so the action shows a notification instead.
+- **Bounce to Default Audio Track** is in the right-click menu of a clip and of a time selection. It runs Bitwig's own Bounce, then gives the track Bitwig creates for the bounced audio the devices of your saved Default Audio Track (or else the `Default Audio Track` chain) (right after the source track, in its group, with its color). It only works from the right-click menu: a shortcut cannot start Bounce safely, so the action shows a notification instead.
 
-## Presets
+## Save as Default Track
 
-Save a Chain device as a preset with the names above. The mod looks for `<name>.bwpreset` anywhere under your user library (`~/Documents/Bitwig Studio/Library`), the shallowest match winning. To use another folder, run **Choose Default Track Preset Folder...** from the Commander (or give it a shortcut) and set Settings > Mods > Default Tracks > Preset location to Custom folder (choosing a folder switches it for you).
+Right-click a track header and choose **Save as Default Track**. The track (its devices, plug-in states, mixer settings, color, name and any clips) becomes the default for its type: an instrument track becomes the Default Instrument Track, an audio track the Default Audio Track, a hybrid track the Default Hybrid Track. From then on the matching **New Default ... Track** action adds a copy of it. Saving again replaces it (the one before is kept in `.previous/`).
 
-If a preset is missing, Bitwig shows a notification and no track is created.
+Saved tracks are small Bitwig projects in `<your user library>/Default Tracks/` (`Default Instrument Track.bwproject`, `Default Audio Track.bwproject`, `Default Hybrid Track.bwproject`), or in your custom folder when Preset location is set to Custom folder. Delete a file to go back to the Chain preset below. The technique (a track saved as a one-track project and inserted back) comes from noctaur's [Track Presets](https://github.com/noctaur-dev/noctweaks) mod.
+
+Groups, FX tracks and the master can't be saved as default tracks.
+
+## Chain presets
+
+Without a saved track, the actions load a Chain preset into an empty track instead: save a Chain device as a preset named `Default Instrument Track`, `Default Audio Track` or `Default Hybrid Track`. The mod looks for `<name>.bwpreset` anywhere under your user library (`~/Documents/Bitwig Studio/Library`), the shallowest match winning. To use another folder, run **Choose Default Track Preset Folder...** from the Commander (or give it a shortcut) and set Settings > Mods > Default Tracks > Preset location to Custom folder (choosing a folder switches it for you).
+
+**Bounce to Default Audio Track:** Bitwig makes the bounced track itself, so the saved Default Audio Track can't be put in its place. The mod copies the saved track's devices (with their plug-in states) onto the bounced track instead; its volume, pan and other mixer settings aren't copied. Without a saved track it loads the `Default Audio Track` Chain preset.
+
+If neither a saved track nor a preset is there, Bitwig shows a notification and no track is created.
 
 ## Requirements
 
 Patchbay, Bitwig Studio 6.1.7 on macOS or Windows (developed and tested on macOS; it ships with Windows 6.1.4 names, which Patchbay translates for any Bitwig it has a map for), and the Actions and Menus, Settings and Notifications frameworks (Patchbay ticks them with this mod).
 
-## Not yet exposed
+## Not yet built
 
-Hybrid tracks (preset `Default Hybrid Track`) are built into the code but have no action yet (`exposed` in `Kind.java`). Group tracks are not built yet.
+Group tracks.

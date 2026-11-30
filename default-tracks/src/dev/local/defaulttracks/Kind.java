@@ -6,8 +6,7 @@ import bitwig.obf.fV;
 enum Kind {
     INSTRUMENT("instrument", "Instrument", "Default Instrument Track", fV.beI, true, true),
     AUDIO("audio", "Audio", "Default Audio Track", fV.Gef, false, true),
-    /** Built and ready, but not registered as an action yet (flip {@code exposed} to turn it on). */
-    HYBRID("hybrid", "Hybrid", "Default Hybrid Track", fV.sCA, true, false);
+    HYBRID("hybrid", "Hybrid", "Default Hybrid Track", fV.sCA, true, true);
 
     final String id;
     final String label;
