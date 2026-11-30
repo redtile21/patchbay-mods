@@ -84,6 +84,16 @@ public final class StripHooks {
     }
 
 
+    // A project closing: its expanded views must go first (disposing one after the project is gone crashes Bitwig).
+    @Hook(target = bitwig.obf.aCG.class, method = "iy_()V", at = At.ENTRY, id = "project-closing")
+    public static void projectClosing(@This bitwig.obf.aCG project) {
+        try {
+            Strip.projectClosing(project);
+        } catch (Throwable t) {
+            // never let the watcher reach Bitwig's code
+        }
+    }
+
     // The device header's window button calls this on the device's model to open or close its window.
     @Hook(target = com.bitwig.flt.document.core.master.device.JHy.class, method = "MgQ(Z)V", at = At.BEFORE_RETURN, id = "device-window")
     public static void deviceWindow(@This com.bitwig.flt.document.core.master.device.JHy device) {
@@ -120,9 +130,7 @@ public final class StripHooks {
                 String id = ((bitwig.obf.wue) root).unz();
                 if (id == null || !id.startsWith("eb.")) continue;
                 if (sections == null) {
-                    java.lang.reflect.Field f = com.bitwig.flt.widget.core.device.CyJ.class.getDeclaredField("Heb");
-                    f.setAccessible(true);
-                    @SuppressWarnings("unchecked") java.util.List<Object> l = (java.util.List<Object>) f.get(view);
+                    @SuppressWarnings("unchecked") java.util.List<Object> l = (java.util.List<Object>) (Object) view.Heb;
                     sections = l;
                 }
                 if (sections != null && !sections.contains(root)) sections.add(root);

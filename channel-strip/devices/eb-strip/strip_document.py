@@ -243,6 +243,31 @@ def tap(binary, connections):
     })
 
 
+def modsrc(binary, connections):
+    """The slot's knobs minus their anchors, -1 to 1, for its three modulation sources."""
+    inputs = [nitro_port(f"k{i}", i - 1, 1, output=False) for i in (1, 2, 3)]
+    inputs += [nitro_port(f"a{i}", i + 2, 1, output=False) for i in (1, 2, 3)]
+    outputs = [nitro_port(f"m{i}", i - 1, 1, output=True) for i in (1, 2, 3)]
+    return obj(1721, "nitro_atom", {
+        "settings#6194": settings(connections),
+        "channel_count#607": v("Byte", 0), "oversampling#608": v("Byte", 0),
+        "fft_order#6567": v("Byte", 0), "code_storage#10421": v("ByteArray", [0, *binary]),
+        "is_code_storage_binary_ast#14616": v("Bool", True),
+        "use_code_path#11360": v("Bool", False), "code_path#11357": v("String", ""),
+        "nitro_inputs#15756": v("ObjectList", owned(*inputs)),
+        "nitro_outputs#15757": v("ObjectList", owned(*outputs)),
+    })
+
+
+def mod_source(name, ident, connections):
+    """A modulation source (Bitwig's modulation_source_atom, class 766): the mod maps it onto a unit parameter."""
+    return obj(766, "modulation_source_atom", {
+        "settings#6194": settings(connections), "channel_count#607": v("Byte", 0), "oversampling#608": v("Byte", 0),
+        "port_color#10378": v("Int16", 999), "name#3639": v("String", name), "preset_identifier#3640": v("String", ident),
+        "modulation_mappings#3616": v("ObjectList", owned()),
+    })
+
+
 def meter_atom(binary, connections):
     inputs = [nitro_port("in", 0, 2, output=False), value_port("lufs_target", 1, boolean=False), value_port("lufs_reset", 2, boolean=True)]
     outputs = [nitro_port("out", 0, 2, output=True), nitro_port("display", 1, 4, output=True), nitro_port("display2", 2, 4, output=True)]
@@ -257,7 +282,7 @@ def meter_atom(binary, connections):
     })
 
 
-def document(project, binary, tap_binary, meter_binary, shader, meter_shader, backdrop_shader, char_binaries=None):
+def document(project, binary, tap_binary, meter_binary, shader, meter_shader, backdrop_shader, char_binaries=None, modsrc_binary=None):
     char_in_binary, char_out_binary = char_binaries
     bindings = []
 
@@ -295,6 +320,12 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
     oversampling = boolean_parameter("2x Oversampling", "OVERSAMPLING", False)
     moves = [boolean_parameter(f"Swap Slots {n}-{n + 1}", f"MOVE_{n}", False) for n in range(1, SLOTS)]
     knobs = [[parameter(f"Slot {i} Knob {k}", f"SLOT{i}_K{k}", 0.0, 100.0, 50.0, 0) for k in (1, 2, 3)] for i in range(1, SLOTS + 1)]
+    # Each knob's anchor: the knob value its unit already has (kept equal by the mod). Not automatable or modulatable.
+    anchors = [[parameter(f"Slot {i} Knob {k} Anchor", f"SLOT{i}_A{k}", 0.0, 100.0, 50.0, 0) for k in (1, 2, 3)] for i in range(1, SLOTS + 1)]
+    for row in anchors:
+        for a in row:
+            a["fields"]["allow_automation#7489"] = v("Bool", False)
+            a["fields"]["allow_modulation#7490"] = v("Bool", False)
     # the default chain a new strip loads (the mod inserts the units)
     default_chain = ("Gain", "EQ", "Compressor", "Saturation", "Limiter", "Bypass")
     types = [indexed_parameter(f"Slot {i}", f"SLOT{i}_TYPE", KINDS, KINDS.index(default_chain[i - 1])) for i in range(1, SLOTS + 1)]
@@ -315,11 +346,15 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
     in_drawing = drawing_atom(meter_in, "IN_METER", meter_shader)
     char_in = character_atom(char_in_binary, [wire(meter_in), wire(char_amount), wire(character), wire(char_input), wire(oversampling)], True)
     previous = char_in
+    msources = []
     placeholders, slots, taps, drawings = [], [], [], []
     for index in range(1, SLOTS + 1):
         ph = placeholder([wire(previous), connection()])
         sl = slot(index, [wire(ph), wire(note_proxy)])
         tp = tap(tap_binary, [wire(sl), wire(previous), *(wire(k) for k in knobs[index - 1]), wire(types[index - 1])])
+        ms = modsrc(modsrc_binary, [wire(k) for k in knobs[index - 1]] + [wire(a) for a in anchors[index - 1]])
+        msources.append(ms)
+        msources += [mod_source(f"Slot {index} Knob {k}", f"SLOT{index}_M{k}", [wire(ms, k - 1)]) for k in (1, 2, 3)]
         drawing = obj(5512, "", {
             "settings#6194": settings([wire(tp, 1), wire(tp, 2)] + [connection() for _ in range(7)]),
             "channel_count#607": v("Byte", 0), "name#374": v("String", ""),
@@ -351,9 +386,10 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
         "expressions#6277": v("ObjectList", owned()),
     })
     identity = project["identity"]
-    children = [backdrop, audio_source, compensation, out_gain, match, character, char_amount, char_input, *types, *[k for row in knobs for k in row], *moves, ab, lufs_target, lufs_reset, oversampling, meter_in, in_drawing, char_in]
+    children = [backdrop, audio_source, compensation, out_gain, match, character, char_amount, char_input, *types, *[k for row in knobs for k in row], *[a for row in anchors for a in row], *moves, ab, lufs_target, lufs_reset, oversampling, meter_in, in_drawing, char_in]
     for ph, sl, tp, dr in zip(placeholders, slots, taps, drawings):
         children += [ph, sl, tp, dr]
+    children += msources
     children += [char_out, stage_out, meter_out, out_drawing]
     # Field order matters: the loader resolves references as it reads, so the
     # proxies must be owned (and read) before any component that points at them.
@@ -372,7 +408,7 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
         "suggest_for_note_input#4846": v("Bool", False), "suggest_for_audio_input#4847": v("Bool", True),
         "settings#6194": v("NullObject"), "fft_order#6566": v("Byte", 0),
         "analysis_fft_order#11047": v("Byte", 11), "analysis_fft_fall_speed#11110": v("Byte", 1),
-        "device_revision#13647": v("Byte", 1), "sleep_level_threshold#1977": v("Double", -96.0),
+        "device_revision#13647": v("Byte", 3), "sleep_level_threshold#1977": v("Double", -96.0),
         "sleep_level_timeout#1978": v("Double", 0.05), "prevent_sleep#14608": v("Bool", False),
         "comment#388": v("String", ""), "keywords#389": v("String", "elodea blackstar EB strip channel container"),
         "device_type#391": v("Byte", 0), "has_been_modified#392": v("Bool", True),
@@ -381,7 +417,7 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
     object_ids = {id(item): index for index, item in enumerate(iter_owned_objects(body), 1)}
     for wrapper, key, target in bindings:
         wrapper[key] = object_ids[id(target)]
-    revision = hashlib.sha1(f"{identity['uuid']}/v55".encode("utf-8")).hexdigest()
+    revision = hashlib.sha1(f"{identity['uuid']}/v57".encode("utf-8")).hexdigest()
     meta = metadata({**project, "presentation": project["presentation"]}, revision)
     from devices.common import help_ids
     return help_ids.apply({
