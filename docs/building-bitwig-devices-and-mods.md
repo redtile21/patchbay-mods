@@ -1,7 +1,8 @@
 # Building native Bitwig devices and Patchbay mods: field notes
 
 Lessons from building **EB BlackStrip**, a channel strip made of eleven native (Nitro) devices and a Patchbay mod
-that drives them, with an LLM coding agent doing most of the work. Point your agent at this file next to the official
+that drives them, and three more mods (Arrangements, Default Tracks, Save New Version), with an LLM coding agent
+doing most of the work. Point your agent at this file next to the official
 guides; it covers what those guides don't: what broke, why, and the habits that made the work go faster.
 
 The stack:
@@ -14,7 +15,9 @@ The stack:
   `writing.md`, `mods.md` and `building.md`.
 - Everything here was verified on **Bitwig Studio 6.1.7, macOS**, Patchbay loader 0.36. Bitwig's internal (obfuscated)
   class and method names in this file are 6.1.7-macOS names: they are different on every Bitwig build and platform.
-  Treat them as examples of what to look for, not as names to paste.
+  Treat them as examples of what to look for, not as names to paste. The mods are still compiled on macOS 6.1.7 but
+  ship with Windows 6.1.4 names, so they load on Windows too (see
+  [Windows and other Bitwig builds](#windows-and-other-bitwig-builds)).
 
 ## Rules for the agent
 
@@ -47,6 +50,10 @@ These are the habits that saved the most round trips. Put them in your agent's i
     devices end up in a loose folder. Keep sources in your repo, have a script copy them into the checkout, build with
     `--out` pointing back into your repo, and commit the built `.bwdevice` files. Make the script stop if the
     checkout's copy has changed, so an edit made there is never silently overwritten.
+12. **Know which Patchbay install runs Bitwig.** Patchbay Launcher keeps its own install (on macOS under
+    `~/Library/Application Support/PatchbayLauncher/installs/BML-<version>-macos/`, with its own `mods/`), separate
+    from any Patchbay folder you unpacked yourself. Check `ps` for the launch script's path, and install test builds
+    into that install's `mods/`. A mod copied into the other folder never loads, and the "fix" seems to do nothing.
 
 ## Device documents (`.bwdevice`)
 
@@ -187,6 +194,62 @@ Read Patchbay's `writing.md` for the API. Lessons:
   else through to the original.
 - Private fields of Bitwig classes: reflection with `setAccessible(true)` works.
 - Catch every `Throwable` in hook bodies and log it (with a cap). A hook exception lands in Bitwig's code.
+- Hooks that run at startup must never throw: fall back to doing nothing instead.
+- **Two mods can't `REPLACE_CALL` the same call.** Patchbay refuses to prepare them together ("Unsafe REPLACE_INVOKE
+  overlap"). Arrangements and Polarity's Lock States both replaced the same field-storage calls. Arrangements now
+  hooks the fallback calls one level up, on the master schema, which Lock States doesn't touch. Before shipping a
+  mod that adds a document field, prepare it together with the other popular mods that do the same.
+- **`@AddField` must reach `mod.json`.** The mod kit writes the added fields to its own output. A hand-written
+  manifest script that copies only hooks and targets drops them. `PREPARE_OK` still passes, and Bitwig then crashes
+  at startup with `NoSuchFieldError`. Check that the built `mod.json` has a `fields` list. After prepare, `javap -p`
+  on the class in `loader/mod-runtime/deep-verify-replacements.jar` shows the added field.
+
+**Automation through a container device**
+
+A strip knob that only mirrors a unit's knob (the mod copies the value across) works when you turn it by hand, but
+not for automation: during playback, nothing should write into the document.
+
+- What worked: a small Nitro unit per slot sends `knob − anchor` to modulation sources on the strip (Bitwig's
+  modulation source atom). The mod maps each source onto the unit's parameter, with the amount set to the
+  parameter's span in its own units (1.0 = 1 dB). The mod keeps a hidden, non-automatable anchor equal to the knob,
+  so the signal is zero unless the knob is automated or modulated. Automation then reaches the unit in the engine,
+  the unit's own knob stays free, and the unit shows the movement as a modulation ring.
+- Link a knob and its unit through **stored** values only. During playback Bitwig also moves a parameter's display
+  value and its modulated value. Copying those back into the document fights the automation, and every block adds
+  an Undo step.
+- Bitwig's document-side readouts of modulated values were unreliable for testing. Ask the user what they see and
+  hear.
+
+**Mod windows and the project's lifetime**
+
+- A mod's window that shows a device's chains crashed Bitwig when it outlived them, in two ways:
+  - The user deleted the device. A 100 ms watchdog now checks that the device is still in its parent chain.
+  - The user closed the project. An `ENTRY` hook on the project's dispose method now closes the views while the
+    document still exists. Closing them after the dispose still crashed.
+- Open a dialog at the end of the current UI event, and close any older view first. Otherwise reopening it took
+  two clicks.
+
+**Storing your own data in the project**
+
+- A string field added to the track schema (the Lock States pattern) is much smaller to build than a list field. A
+  list field needs about ten `REPLACE_CALL`s, plus ownership, undo, dispose and copying written by hand.
+- When the mod is off, a project with mod-owned fields still opens, but the fields are dropped, and saving then loses
+  the data for good. Write a backup next to the project on every save, and offer to restore from it.
+- Serialize Bitwig objects in the **tagged** format that project files use, not the compact positional one. Compact
+  data can't be read back once another mod (Lock States) adds a field to the same class.
+- Clips, automation points, tempo and cue markers survive a bytes round trip. **Whole tracks with devices don't:**
+  their devices come back without a model, and closing the Undo step crashed Bitwig. Devices need Bitwig's own
+  loading (paste, duplicate or a preset).
+- Don't touch derived timelines. Time signature and beat-marker timelines aren't saved; Bitwig derives them from a
+  "Transport | Time Signature" automation lane. Editing them directly froze Bitwig.
+- Key data by something stable. An automation lane's runtime number changed across a reload. Key lanes by the
+  parameter they automate instead (a send's name is empty in the saved data; fall back to its identifier).
+- Reading strings out of raw bytes is fragile. A 4-byte length whose last byte is printable was read as the first
+  character of the path after it. Save then copied samples into folders named `{`, `|` and `-samples`. Skip such
+  runs, and test a byte scanner on real saved data.
+- Files that only your hidden data refers to are invisible to Bitwig. Save As to a new folder and Collect and Save
+  leave them behind, so the mod has to copy them itself on save. Write the path checks for Windows paths as well
+  (`C:\…`, `\\server\…`, backslashes).
 
 **Changing the document safely**
 
@@ -215,6 +278,54 @@ BML_MOD_SELECTION_ACTIVE=1 BML_ENABLED_MODS_FILE="$PWD/state/launch-enabled-mods
 It must end with `PREPARE_OK`. Without the two variables it prepares every installed mod, including ones the user
 has turned off, and may fail for unrelated reasons. A `DEEP_VERIFY_FAIL` here is a Bitwig that won't start.
 
+`prepare-mod.sh` writes the runtime of the Patchbay folder it runs in, whatever mods folder you pass it. To check
+against the Launcher's install without touching it, copy the whole install into a temporary folder and run the
+command there.
+
+Also read the prepare reports in `loader/mod-runtime/`:
+
+- `target-resolution.tsv` should list every target as `MAPPED`.
+- `helper-remap-<mod-id>.txt` should have no `WARNING` lines. A reflection bridge in it means the mod looks Bitwig
+  names up as strings (see below).
+
+## Windows and other Bitwig builds
+
+A mod names Bitwig's obfuscated classes in the names of its `built_against` build. Patchbay translates those names
+for the user's Bitwig only if that Bitwig's map pack has a remap *from* the mod's build. Every map pack so far has
+remaps from the 6.1.3 and 6.1.4 builds on every platform, and none from the newest one. So a mod built against macOS
+6.1.7 ran only on macOS 6.1.7. On Windows, Patchbay Launcher said "Not compatible … Patchbay's map for your Bitwig
+(6.1.7 · Windows) doesn't know that build". Patchbay's frameworks are built against Windows 6.1.4, which is why they
+load everywhere.
+
+The fix keeps compiling against the Mac's Bitwig and translates the result before release. That's
+[`retarget-mod.py`](../retarget-mod.py), which each mod's `build.sh` runs:
+
+1. It turns the map pack's `windows-6.1.4__macos-6.1.7` remap around.
+2. It translates `helper.jar` with Patchbay's own `HelperBytecodeRemapper` (in `loader/tools/`), and the target
+   names and bridge descriptors in `mod.json`. `mod.json` then says `built_against` Windows 6.1.4 x64.
+3. It stops the build if:
+   - anything has no counterpart in 6.1.4. Names that exist only in 6.1.7 pass through unchanged in both
+     directions, so it checks every class and member the translated jar refers to;
+   - translating back with the original remap doesn't give the same code (compared as `javap` output, because the
+     remapper leaves unused constants behind);
+   - the remapper added its reflection bridge.
+
+Rules for code that has to survive translation:
+
+- **Never look Bitwig members up by string name** (`getDeclaredMethod("scr")`, `getField("…")`). A string isn't
+  translated. Call the member directly; the compiler then records a reference the remapper can translate.
+- **Don't call `Class.getName()`, `getSimpleName()` or `Method.getName()`, even for log lines.** Patchbay routes
+  those calls through a bridge that translates names at load time. A bridge added at build time would translate in
+  the wrong direction once Patchbay translates the mod again at load. Read names from `toString()` instead (a tiny
+  `Names` helper in each mod).
+- Walking fields and methods by type (`getDeclaredFields()`, `isAssignableFrom`) is fine: it names no strings.
+- After retargeting, run the offline prepare on the Mac. It translates the mod back, and every target should be
+  `MAPPED`.
+
+This was checked offline and tested live on macOS. On Windows it has so far only been checked offline. Ask a Windows
+user to try each new release. Built `.bwdevice` files don't go through this. They should load on any platform
+running the same Bitwig version, but that hasn't been tested on Windows yet.
+
 ## Design and UX that worked
 
 - **Look native.** Use Bitwig's own widgets (knobs, choosers, toggles) and draw only displays yourself. Keep one
@@ -238,7 +349,9 @@ has turned off, and may fail for unrelated reasons. A `DEEP_VERIFY_FAIL` here is
 - README images must be PNG, JPEG or GIF and referenced by relative path (`images/x.png`): Patchbay's reader shows
   those and nothing from the web. Take screenshots at the size you want them shown.
 - Be honest about versions. A mod written against a Bitwig build that isn't one of Patchbay's reference builds
-  (6.1.3 and 6.1.4 as of loader 0.36) runs only on that exact build until it's ported to a reference build.
+  (6.1.3 and 6.1.4 as of loader 0.36) runs only on that exact build until it's ported to a reference build. Retarget
+  it before release (see [above](#windows-and-other-bitwig-builds)), and say in the README which platforms were
+  actually tested.
 - **Patchbay Launcher** lists, installs and updates mods and devices straight from GitHub, but only for repositories
   laid out the way its [publishing guide](https://github.com/arius77R/patchbay-launcher/blob/main/docs/PUBLISHING.md)
   says. Read it before your first release; the traps that cost time here:
@@ -255,6 +368,8 @@ has turned off, and may fail for unrelated reasons. A `DEEP_VERIFY_FAIL` here is
     the exact file name (`| [My Device](Bitwig-6.1.7/My%20Device.bwdevice) | Device | What it does | ... |`); previews
     from `previews/<file name, lower case, spaces as hyphens>.png`.
   - Add the repository topic `patchbay-mod` or `patchbay-devices` so it shows in the Launcher's source list.
+  - Attach only mod ZIPs to a mods release. A devices-and-presets ZIP attached there is read as a mod; publish it
+    with the devices repository instead.
 - Icons for mod actions are 21 × 21 SVGs, black on transparent (Bitwig tints them). Draw your own; never copy
   Bitwig's.
 
@@ -262,7 +377,8 @@ has turned off, and may fail for unrelated reasons. A `DEEP_VERIFY_FAIL` here is
 
 1. Start by reading this file, the project's own notes and the open roadmap item.
 2. Plan the change. If it touches DSP, write the Python model first; if it touches a display, render it.
-3. Build the device(s) and the mod, run the preflight and `PREPARE_OK`, install.
+3. Build the device(s) and the mod (which retargets it to Windows 6.1.4 names), run the preflight and `PREPARE_OK`,
+   and install into the Patchbay that actually runs Bitwig.
 4. Ask the user for one specific test, with what to insert fresh and what to look at.
 5. On a failure: read the log, add targeted logging if the log is silent, compare with a native device.
 6. When it works: remove the diagnostics, commit with a message that says why, and add any new gotcha to the notes.
