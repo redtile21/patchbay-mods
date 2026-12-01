@@ -66,13 +66,23 @@ final class TrackPresetFiles {
     /** Saves the track from the given project as the default track of its kind (replacing the last one). */
     static void save(Object track, CmH source, Kind kind) throws Exception {
         File dir = folder();
-        dir.mkdirs();
         File target = file(kind);
+        DefaultTracks.MOD.log("saving the " + kind.label + " track to " + target);
+        if (!dir.isDirectory() && !dir.mkdirs()) {
+            DefaultTracks.MOD.log("could not create the folder " + dir);
+            Notifications.toast("Default Tracks: could not create the folder " + dir);
+            return;
+        }
         if (target.exists()) {
-            // the previous default is kept, in case the new one was saved by mistake
-            File keep = new File(dir, ".previous");
-            keep.mkdirs();
-            Files.move(target.toPath(), new File(keep, kind.presetName + EXT).toPath(), StandardCopyOption.REPLACE_EXISTING);
+            // the previous default is kept, in case the new one was saved by mistake. Copied, not moved: Windows
+            // won't move a file Bitwig still has open, and a failed backup mustn't stop the save.
+            try {
+                File keep = new File(dir, ".previous");
+                keep.mkdirs();
+                Files.copy(target.toPath(), new File(keep, kind.presetName + EXT).toPath(), StandardCopyOption.REPLACE_EXISTING);
+            } catch (Exception e) {
+                DefaultTracks.MOD.log("could not keep the previous " + target.getName(), e);
+            }
         }
 
         CmH doc = CmH.qbl();      // a new, unopened project
@@ -82,7 +92,13 @@ final class TrackPresetFiles {
             if (!written.compareAndSet(false, true)) return;
             try {
                 int n = doc.svk().qaW();
+                if (n == 0) DefaultTracks.MOD.log("the copy of the track is empty; saving it anyway");
                 JSA.sCA().Gef(doc, target);
+                if (!target.isFile()) {
+                    DefaultTracks.MOD.log("Bitwig reported no error but " + target + " was not written");
+                    Notifications.toast("Default Tracks: could not save to " + dir + " (see the log)");
+                    return;
+                }
                 DefaultTracks.MOD.log("saved " + kind.presetName + " (" + n + " track) to " + target);
                 // plug-in states live in separate files; put them inside the preset like a saved project does
                 Thread t = new Thread(() -> embedPluginStates(target), "Default track plug-in states");
@@ -91,7 +107,7 @@ final class TrackPresetFiles {
                 Notifications.toast("Default Tracks: saved as the Default " + kind.label + " Track");
             } catch (Throwable t) {
                 DefaultTracks.MOD.log("writing " + target + " failed", t);
-                Notifications.toast("Default Tracks: could not save the track (see the log)");
+                Notifications.toast("Default Tracks: could not save to " + dir + " (see the log)");
             }
         };
         // copying can finish later (plug-in states come from the audio engine): write when it reports back
@@ -171,12 +187,32 @@ final class TrackPresetFiles {
                 out.write(data);
                 zipBytes.writeTo(out);
             }
-            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            replace(tmp, target);
             DefaultTracks.MOD.log("added " + files.size() + " plug-in state(s) to " + target.getName()
                     + (missing.isEmpty() ? "" : " (still missing " + missing + ")"));
         } catch (Throwable t) {
             DefaultTracks.MOD.log("could not add plug-in states to " + target, t);
         }
+    }
+
+    /**
+     * Puts the temporary file in place of the target. macOS replaces a file that is open; Windows refuses while
+     * anything (Bitwig, a virus scanner, a sync client) has it open, so this retries and then copies over it.
+     */
+    private static void replace(File tmp, File target) throws Exception {
+        Exception last = null;
+        for (int attempt = 0; attempt < 5; attempt++) {
+            try {
+                Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                return;
+            } catch (Exception e) {
+                last = e;
+                Thread.sleep(200);
+            }
+        }
+        DefaultTracks.MOD.log("could not move " + tmp.getName() + " into place (" + last + "); copying instead");
+        Files.copy(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        if (!tmp.delete()) tmp.deleteOnExit();
     }
 
     // ------------------------------------------------------------------ load
