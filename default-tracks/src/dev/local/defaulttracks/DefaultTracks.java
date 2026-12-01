@@ -1,5 +1,6 @@
 package dev.local.defaulttracks;
 
+import bitwig.obf.AZT;
 import bitwig.obf.PiT;
 import bitwig.obf.SZB;
 import bitwig.obf.YCD;
@@ -46,7 +47,8 @@ public final class DefaultTracks {
             dwe window = findWindow(widget);
             aCG project = window instanceof aDs projectWindow ? projectWindow.DYQ() : null;
             if (project == null) {
-                MOD.log("no project (widget " + (Names.of(widget)) + ")");
+                MOD.log("no project (widget " + (Names.of(widget)) + ", window " + Names.of(window) + ")");
+                Notifications.toast("Default Tracks: could not find the project window (see the log)");
                 return;
             }
             bMt document = project.Anf();
@@ -167,10 +169,9 @@ public final class DefaultTracks {
                 Notifications.toast("Default Tracks: only instrument, audio and hybrid tracks can be saved as default tracks");
                 return;
             }
-            aCG project = window instanceof aDs projectWindow ? projectWindow.DYQ() : null;
-            Object document = project == null ? null : project.Anf();
-            if (!(document instanceof CmH source)) {
-                MOD.log("no project to save from (" + Names.of(document) + ")");
+            CmH source = projectOf(track, window);
+            if (source == null) {
+                Notifications.toast("Default Tracks: could not find the track's project (see the log)");
                 return;
             }
             TrackPresetFiles.save(track, source, kind);
@@ -313,6 +314,28 @@ public final class DefaultTracks {
     private static boolean same(Object a, Object b) {
         if (a == b || a.equals(b)) return true;
         return a instanceof PiT x && b instanceof PiT y && x.cb_() != null && x.cb_().equals(y.cb_());
+    }
+
+    /**
+     * The project a track belongs to. The track knows it itself, so this doesn't depend on which window the click
+     * came from (on Windows a right-click menu may not lead back to the project window); the window is the fallback.
+     */
+    private static CmH projectOf(Object track, dwe window) {
+        try {
+            if (track instanceof AZT node && node.cc_() instanceof CmH project) return project;
+            MOD.log("the track has no project of its own (" + Names.of(track) + ")");
+        } catch (Throwable t) {
+            MOD.log("could not ask the track for its project", t);
+        }
+        try {
+            aCG project = window instanceof aDs projectWindow ? projectWindow.DYQ() : null;
+            Object document = project == null ? null : project.Anf();
+            if (document instanceof CmH source) return source;
+            MOD.log("no project to save from (window " + Names.of(window) + ", document " + Names.of(document) + ")");
+        } catch (Throwable t) {
+            MOD.log("could not get the project from the window", t);
+        }
+        return null;
     }
 
     /** The project window: the widget itself, or (for a menu click on some inner widget) the active window. */
