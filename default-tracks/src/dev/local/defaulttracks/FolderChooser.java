@@ -59,20 +59,52 @@ final class FolderChooser {
         return run(List.of("osascript", "-e", script));
     }
 
+    /** Marks the chosen folder in the output, which can also hold PowerShell's own messages. */
+    private static final String MARK = "DEFAULT-TRACKS-FOLDER:";
+
     private static String chooseOnWindows(File start) throws Exception {
-        String script = "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
+        // FolderBrowserDialog needs PowerShell in single-threaded apartment mode (-STA). The output is UTF-8 without
+        // a byte-order mark, the progress stream is silenced (PowerShell writes it as "#< CLIXML" when redirected),
+        // and the chosen folder is marked so nothing else in the output can be mistaken for it.
+        String script = "$ProgressPreference = 'SilentlyContinue'; "
+                + "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; "
                 + "Add-Type -AssemblyName System.Windows.Forms; "
+                + "[System.Windows.Forms.Application]::EnableVisualStyles(); "
                 + "$d = New-Object System.Windows.Forms.FolderBrowserDialog; "
                 + "$d.Description = 'Choose the folder with your Default track presets'; "
+                + "$d.ShowNewFolderButton = $true; "
                 + (start.isDirectory() ? "$d.SelectedPath = '" + start.getPath().replace("'", "''") + "'; " : "")
-                + "$owner = New-Object System.Windows.Forms.Form -Property @{TopMost = $true}; "
-                + "if ($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($d.SelectedPath) } else { exit 1 }";
-        return run(List.of("powershell.exe", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-Command", script));
+                // an invisible always-on-top owner, so the dialog opens in front of Bitwig rather than behind it
+                + "$owner = New-Object System.Windows.Forms.Form -Property @{TopMost = $true; ShowInTaskbar = $false}; "
+                + "$result = $d.ShowDialog($owner); $owner.Dispose(); "
+                + "if ($result -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write('" + MARK + "' + $d.SelectedPath) } "
+                + "else { exit 1 }";
+        String out = run(List.of(powershell(), "-NoProfile", "-NonInteractive", "-STA", "-Command", script));
+        if (out == null) return null;
+        int at = out.lastIndexOf(MARK);
+        if (at < 0) {
+            DefaultTracks.MOD.log("folder dialog gave no folder: " + out);
+            return null;
+        }
+        String folder = out.substring(at + MARK.length()).trim();
+        return folder.isEmpty() ? null : folder;
+    }
+
+    /** Windows PowerShell from its fixed place in Windows, so a changed PATH can't hide or replace it. */
+    private static String powershell() {
+        String root = System.getenv("SystemRoot");
+        if (root != null) {
+            File exe = new File(root, "System32\\WindowsPowerShell\\v1.0\\powershell.exe");
+            if (exe.isFile()) return exe.getPath();
+        }
+        return "powershell.exe";
     }
 
     private static String run(List<String> command) throws Exception {
         Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
-        String out = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+        process.getOutputStream().close();   // nothing to send; an open input can keep PowerShell waiting
+        String out = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8)
+                .replace("\uFEFF", "").trim();
         if (process.waitFor() != 0 || out.isEmpty()) {
             DefaultTracks.MOD.log("folder dialog ended: " + out);   // cancelled, or no dialog possible
             return null;
