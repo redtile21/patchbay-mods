@@ -13,19 +13,27 @@ import java.util.List;
 final class FolderChooser {
     private FolderChooser() {}
 
-    static void choose() {
+    static void choose() { choose(false); }
+
+    /** fromSettings: opened by picking Custom folder in Bitwig's Settings rather than from the Commander. */
+    static void choose(boolean fromSettings) {
         // The dialog waits for the user, so keep it off Bitwig's UI thread.
-        Thread thread = new Thread(FolderChooser::run, "default-tracks-folder");
+        Thread thread = new Thread(() -> run(fromSettings), "default-tracks-folder");
         thread.setDaemon(true);
         thread.start();
     }
 
-    private static void run() {
+    private static void run(boolean fromSettings) {
         try {
             File start = PresetFinder.searchRoot();
             if (!start.isDirectory()) start = PresetFinder.userLibrary();
             String out = WINDOWS ? chooseOnWindows(start) : chooseOnMac(start);
-            if (out == null) return;
+            if (out == null) {
+                if (fromSettings && Settings.customFolder().isBlank()) {
+                    Notifications.toast("Default Tracks: no folder chosen, so your user library is still used");
+                }
+                return;
+            }
             File folder = new File(out);
             Settings.setCustomFolder(folder.getPath());
             Settings.setLocation(1);
