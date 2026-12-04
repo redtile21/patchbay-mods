@@ -4,7 +4,7 @@
     "id": "save-new-version",
     "name": "Project: Save New Version",
     "version": "0.2.0-dev.3",
-    "author": "Scott",
+    "author": "redtile21",
     "description": "Adds a Save New Version action (shortcut and Commander) that saves the project as the next version of its .bwproject file (name-2, name-3 ... or name-ddMMyyHHmm) and continues under the new name."
   },
   "built_against": {

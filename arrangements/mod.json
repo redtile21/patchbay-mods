@@ -4,7 +4,7 @@
     "id": "arrangements",
     "name": "Arranger: Arrangements",
     "version": "0.5.1",
-    "author": "Scott",
+    "author": "redtile21",
     "description": "FL Studio-style arrangements: one set of tracks, several arrangements of the timeline. Each arrangement keeps its own clips, automation, tempo, time signature and cue markers, saved with the project. Switch, create, duplicate, rename, reorder and delete them in the Arrangements block of the Track Inspector; switch, create and duplicate with shortcuts. A backup and a trash next to the project, Check Arrangements, and Export Arrangements as Projects."
   },
   "built_against": {
