@@ -2,3 +2,6 @@
 build/
 build-cache/
 out/
+
+# Zscaler quarantine notices (name the user and machine): never commit
+*Quarantined]*
