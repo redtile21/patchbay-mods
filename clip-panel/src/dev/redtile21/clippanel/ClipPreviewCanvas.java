@@ -36,7 +36,7 @@ import bitwig.obf.rDc; // audio lane collection (extends vio extends lgA; byf() 
 import bitwig.obf.tvm; // automation point container (byf() = List<oq1>)
 import bitwig.obf.vQo; // audio track block (BZt() = rDc)
 import bitwig.obf.x2C; // note clip content (beI() = mJq)
-import com.bitwig.base.geom.uXa; // 2D widget size (width, height)
+// com.bitwig.base.geom.ijY: 2D widget size (width, height); used by full name (com.bitwig.graphics.ijY is imported)
 import com.bitwig.flt.document.core.master.fRJ; // audio file ref (JTf() = anN)
 import com.bitwig.graphics.ijY; // Bitwig 2D graphics canvas (sCA color -> Gef rect -> scr fill)
 import com.bitwig.samplefile.Mlq; // peak/sample file descriptor
@@ -112,23 +112,23 @@ final class ClipPreviewCanvas extends dXM {
     static ClipPreviewCanvas create() {
         ClipPreviewCanvas canvas = new ClipPreviewCanvas();
         canvas.VsA(); // dXM init
-        canvas.I_();  // dwF 2-phase init
+        canvas.H_();  // dwF 2-phase init
         return canvas;
     }
 
     @Override
-    public uXa iI_() {
-        return new uXa(160L, PREVIEW_HEIGHT); // preferred size
+    public com.bitwig.base.geom.ijY iH_() {
+        return new com.bitwig.base.geom.ijY(160L, PREVIEW_HEIGHT); // preferred size
     }
 
     @Override
-    public uXa mM_() {
-        return new uXa(60L, PREVIEW_HEIGHT);  // minimum size
+    public com.bitwig.base.geom.ijY mL_() {
+        return new com.bitwig.base.geom.ijY(60L, PREVIEW_HEIGHT);  // minimum size
     }
 
     @Override
-    public uXa nk_() {
-        return new uXa(4096L, PREVIEW_HEIGHT); // maximum size
+    public com.bitwig.base.geom.ijY nj_() {
+        return new com.bitwig.base.geom.ijY(4096L, PREVIEW_HEIGHT); // maximum size
     }
 
     void setEntry(ClipEntry entry) {
@@ -357,11 +357,11 @@ final class ClipPreviewCanvas extends dXM {
                 for (Object p : props) {
                     if (!(p instanceof EO prop)) continue;
                     Object v = prop.getValue();
-                    if (v instanceof ytz child && child.L_() == obj) {
+                    if (v instanceof ytz child && child.K_() == obj) {
                         walk(child, type, out, visited, budget, depth + 1);
                     } else if (v instanceof java.util.Collection<?> col) {
                         for (Object item : col) {
-                            if (item instanceof ytz child && child.L_() == obj) {
+                            if (item instanceof ytz child && child.K_() == obj) {
                                 walk(child, type, out, visited, budget, depth + 1);
                             }
                         }
@@ -376,7 +376,7 @@ final class ClipPreviewCanvas extends dXM {
                 for (Object r : refs) {
                     if (!(r instanceof JDx ref) || r instanceof EO) continue;
                     Object v = ref.getValue();
-                    if (v instanceof ytz child && child.L_() == obj) {
+                    if (v instanceof ytz child && child.K_() == obj) {
                         walk(child, type, out, visited, budget, depth + 1);
                     }
                 }
@@ -391,7 +391,7 @@ final class ClipPreviewCanvas extends dXM {
                     int size = list.Gef();
                     for (int i = 0; i < size && budget[0] > 0; i++) {
                         IqI elem = list.sCA(i);
-                        if (elem instanceof ytz child && child.L_() == obj) {
+                        if (elem instanceof ytz child && child.K_() == obj) {
                             walk(child, type, out, visited, budget, depth + 1);
                         }
                     }
@@ -652,7 +652,7 @@ final class ClipPreviewCanvas extends dXM {
     }
 
     @Override
-    public boolean iP_() {
+    public boolean iO_() {
         return true; // enable custom painting on this structural dXM container
     }
 

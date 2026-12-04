@@ -378,7 +378,7 @@ public final class ClipDeduplicator {
                     if (!(r instanceof JDx ref) || r instanceof EO) continue;
                     if (shallowMode && depth == 0) continue; // a root reference may be the (unresolved) content
                     Object val = ref.getValue();
-                    if (val instanceof ytz child && !isContainerBoundary(child) && child.L_() == obj) {
+                    if (val instanceof ytz child && !isContainerBoundary(child) && child.K_() == obj) {
                         out.add("OWNED_REF:");
                         collectObject(out, child, depth + 1, visited, budget);
                     }
@@ -398,7 +398,7 @@ public final class ClipDeduplicator {
                     out.add("LIST:" + (listIdx++) + ":" + size);
                     for (int i = 0; i < size && budget[0] > 0; i++) {
                         IqI elem = list.sCA(i);
-                        if (elem instanceof ytz child && !isContainerBoundary(child) && child.L_() == obj) {
+                        if (elem instanceof ytz child && !isContainerBoundary(child) && child.K_() == obj) {
                             collectObject(out, child, depth + 1, visited, budget);
                         } else if (elem != null && !(elem instanceof ytz)) {
                             collectValue(out, elem, obj, depth + 1, false, visited, budget);
@@ -453,7 +453,7 @@ public final class ClipDeduplicator {
                 collectValue(out, item, owner, depth + 1, false, visited, budget);
             }
         } else if (value instanceof ytz child) {
-            if (!isContainerBoundary(child) && (child.L_() == owner || followExternal)) {
+            if (!isContainerBoundary(child) && (child.K_() == owner || followExternal)) {
                 collectObject(out, child, depth, visited, budget);
             } else {
                 out.add("EXT_REF:" + Names.simple(child.getClass()));

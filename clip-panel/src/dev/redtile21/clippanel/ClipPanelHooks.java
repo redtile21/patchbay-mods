@@ -95,7 +95,7 @@ public final class ClipPanelHooks {
             if (!(parent instanceof dXL rootCol)) return;
 
             // Children 0 = padded toolbar, 1 = separator; children 2..N-1 = Bitwig body rows
-            List<dwF> children = rootCol.jn_();
+            List<dwF> children = rootCol.jm_();
             if (children == null || children.size() < 3) return;
             List<dwF> bodyRows = new ArrayList<>();
             for (int i = 2; i < children.size(); i++) {
@@ -120,7 +120,7 @@ public final class ClipPanelHooks {
     }
 
     /** Disposes our per-browser view cleanly before the Side Browser is torn down. */
-    @Hook(target = cHs.class, method = "iz_()V", at = At.ENTRY, id = "dispose-clip-panel")
+    @Hook(target = cHs.class, method = "iy_()V", at = At.ENTRY, id = "dispose-clip-panel")
     public static void sideBrowserDisposed(@This cHs browser) {
         try {
             if (browser == null) return;
@@ -154,7 +154,7 @@ public final class ClipPanelHooks {
     private static boolean insertIntoToolbar(cDe toolbar, dwF button) {
         dXL row = findToolbarRow(toolbar, 0);
         if (row == null) return false;
-        List<dwF> children = row.jn_();
+        List<dwF> children = row.jm_();
         // Toolbar row is [allSourcesBtn, 6px spacer, cHd quickSourceRow, trailing flexible spacer]
         int insertAt = children != null && children.size() >= 1 ? children.size() - 1 : 0;
         row.BBg(button, insertAt);
@@ -165,7 +165,7 @@ public final class ClipPanelHooks {
         if (node == null || depth > 4) return null;
         if (node instanceof dXL box) return box;
         if (node instanceof dxu container) {
-            List<dwF> children = container.jn_();
+            List<dwF> children = container.jm_();
             if (children != null) {
                 for (dwF child : children) {
                     dXL found = findToolbarRow(child, depth + 1);

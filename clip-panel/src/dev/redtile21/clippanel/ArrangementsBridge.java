@@ -152,7 +152,7 @@ final class ArrangementsBridge {
         List<ParkedClip> out = new ArrayList<>();
         dga registry;
         try {
-            registry = owner.ni_().sUk();
+            registry = owner.nh_().sUk();
         } catch (Throwable t) {
             note("no class registry for a track: " + t);
             return out;
@@ -176,7 +176,7 @@ final class ArrangementsBridge {
             if (kind == null) continue;
             String name = "";
             try {
-                String shown = clip.dI_();
+                String shown = clip.dH_();
                 if (shown != null) name = shown;
             } catch (Throwable ignored) {
             }
@@ -225,12 +225,12 @@ final class ArrangementsBridge {
                 ClipPanelHooks.log("drag: no timeline " + parked.key() + " on the clip's track now");
                 return null;
             }
-            CmH project = track.bV_() == null ? null : track.bV_().cd_();
+            CmH project = track.bU_() == null ? null : track.bU_().cc_();
             if (project == null) {
                 ClipPanelHooks.log("drag: no project for the clip's track");
                 return null;
             }
-            ytz object = read(parked.owner().ni_().sUk(), parked.line());
+            ytz object = read(parked.owner().nh_().sUk(), parked.line());
             if (!(object instanceof gZu fresh)) {
                 ClipPanelHooks.log("drag: the parked line read back as " + (object == null ? "nothing" : Names.simple(object.getClass())));
                 return null;
@@ -286,7 +286,7 @@ final class ArrangementsBridge {
         if (key.equals("clips")) {
             // Windows 6.1.7: PiT.bW_() is the track's clip timeline (the Arrangements source's macOS name is bV_();
             // on Windows bV_() is the arranger lane, spA, which leads to the project instead).
-            return owner instanceof PiT track && ((Object) track.bW_()) instanceof PiG timeline ? timeline : null;
+            return owner instanceof PiT track && ((Object) track.bV_()) instanceof PiG timeline ? timeline : null;
         }
         if (!key.startsWith("auto:") || !(object(owner, "automation_lanes") instanceof ytz lanes)) return null;
         Map<String, Integer> repeats = new java.util.HashMap<>();
@@ -307,7 +307,7 @@ final class ArrangementsBridge {
         String name = text(atom, "atom_name");
         if (name.isEmpty()) {
             try {
-                ytz parameter = atom.ni_().unz(atom, 65);
+                ytz parameter = atom.nh_().unz(atom, 65);
                 if (parameter != null) {
                     name = text(parameter, "short_name");
                     if (name.isEmpty()) name = text(parameter, "preset_identifier");
@@ -317,7 +317,7 @@ final class ArrangementsBridge {
         }
         String id;
         try {
-            id = atom.ni_().MgQ(atom, 237);
+            id = atom.nh_().MgQ(atom, 237);
         } catch (Throwable t) {
             id = null;
         }
@@ -327,7 +327,7 @@ final class ArrangementsBridge {
     static Object object(Object owner, String name) {
         if (!(owner instanceof ytz o)) return null;
         try {
-            if (o.ni_().beI(name) instanceof dgg field) return field.sCA(o);
+            if (o.nh_().beI(name) instanceof dgg field) return field.sCA(o);
         } catch (Throwable ignored) {
         }
         return null;
@@ -336,7 +336,7 @@ final class ArrangementsBridge {
     private static List<?> list(Object owner, String name) {
         if (!(owner instanceof ytz o)) return List.of();
         try {
-            if (o.ni_().beI(name) instanceof dgf field) return field.sCA(o);
+            if (o.nh_().beI(name) instanceof dgf field) return field.sCA(o);
         } catch (Throwable ignored) {
         }
         return List.of();
@@ -344,7 +344,7 @@ final class ArrangementsBridge {
 
     private static String text(ytz owner, String name) {
         try {
-            if (owner.ni_().beI(name) instanceof dgs field) {
+            if (owner.nh_().beI(name) instanceof dgs field) {
                 String value = field.byf(owner);
                 return value == null ? "" : value;
             }
@@ -411,7 +411,7 @@ final class ArrangementsBridge {
     private static String readText(ytz owner, String name, int id) {
         Throwable byName = null;
         try {
-            dfZ field = owner.ni_().beI(name);
+            dfZ field = owner.nh_().beI(name);
             if (field instanceof dgs text) {
                 route("by name");
                 return text.byf(owner);
@@ -420,7 +420,7 @@ final class ArrangementsBridge {
             byName = t;
         }
         try {
-            String value = owner.ni_().MgQ(owner, id);
+            String value = owner.nh_().MgQ(owner, id);
             route("by field ID");
             return value;
         } catch (Throwable byId) {

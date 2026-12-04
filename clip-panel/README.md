@@ -32,4 +32,4 @@ With **Arranger: Arrangements** installed, Clip Panel lists the clips of **every
 ## Compatibility
 
 - **Built & retargeted against:** `windows 6.1.4 x64` (Patchbay reference build for cross-platform Windows & macOS support).
-- **Tested on:** Bitwig Studio 6.1.7 (Windows). *(macOS checked offline via retargeting; live macOS testing pending.)*
+- **Tested on:** Bitwig Studio 6.1.7 (Windows and macOS).

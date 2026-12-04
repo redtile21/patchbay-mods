@@ -35,7 +35,14 @@ import com.bitwig.ramona.core.ytz; // Ramona model object
  * in the same slices, and returns the deduplicated {@link ClipEntry} list.
  */
 public final class ClipScanner {
-    private static final int MAX_OBJECTS = 50_000;
+    /**
+     * Safety net only. Was 50,000, which a 12-track project with a few instruments already exceeded (device
+     * parameters), silently cutting off the tracks walked last: typically the ones inside groups.
+     */
+    private static final int MAX_OBJECTS = 2_000_000;
+    /** Devices (and everything in them: parameters, modulators, chains) never hold arranger clips: not walked. */
+    private static final String DEVICE_PACKAGE =
+            packageOf(Names.of(com.bitwig.flt.document.core.master.device.k3K.class)) + "."; // k3K: a group's devices
     private static final long SLICE_NANOS = 4_000_000L;
 
     /** {@code index}: the Arrangements mod's arrangements ({@link ArrangementsBridge#NONE} without that mod). */
@@ -64,6 +71,14 @@ public final class ClipScanner {
     private Deque<Runnable> parkedWork;
     private ArrangementsBridge.Index index = ArrangementsBridge.NONE;
     private int parkedFound;
+    private int tracksSeen;
+    private final long startedNanos = System.nanoTime();
+    private int devicesSkipped;
+
+    private static String packageOf(String className) {
+        int dot = className.lastIndexOf('.');
+        return dot < 0 ? "" : className.substring(0, dot);
+    }
 
     private ClipScanner(ytz root, BooleanSupplier cancelled, Consumer<ScanResult> onDone) {
         this.cancelled = cancelled;
@@ -91,7 +106,10 @@ public final class ClipScanner {
                 drf.EO().asyncExec(this::slice);
                 return;
             }
-            if (parkedWork == null) planParked();
+            if (parkedWork == null) {
+                logWalk();
+                planParked();
+            }
             while (!parkedWork.isEmpty() && System.nanoTime() < until) {
                 parkedWork.pop().run();
             }
@@ -123,6 +141,7 @@ public final class ClipScanner {
         if (isUserTrack(obj)) {
             String tn = displayName(obj);
             if (!tn.isEmpty()) trackName = tn;
+            tracksSeen++;
         }
 
         if (obj instanceof yrG) {
@@ -143,6 +162,12 @@ public final class ClipScanner {
                 found.add(new ClipDeduplicator.RawClip(clip, kind, name, trackName, len));
             }
             // Do not walk into clip contents during project scan (ClipDeduplicator walks them directly)
+            return;
+        }
+
+        String className = Names.of(obj);
+        if (className.startsWith(DEVICE_PACKAGE)) {
+            devicesSkipped++;
             return;
         }
 
@@ -205,8 +230,8 @@ public final class ClipScanner {
     private ytz projectGlobalTrack() {
         for (Owner owner : owners) {
             try {
-                if (owner.track() instanceof PiT track && track.bV_() != null) {
-                    CmH project = track.bV_().cd_();
+                if (owner.track() instanceof PiT track && track.bU_() != null) {
+                    CmH project = track.bU_().cc_();
                     if (project != null && project.jPe() != null) return project.jPe();
                 }
             } catch (Throwable ignored) {
@@ -216,6 +241,21 @@ public final class ClipScanner {
     }
 
     private static String lastSummary = "";
+    private static String lastWalkKey = "";
+
+    /**
+     * Logs one line when the walk's result changes (tracks, clips, whether the cap cut it short). The cap is a safety
+     * net: reaching it means tracks were left out, which is how the group bug showed up.
+     */
+    private void logWalk() {
+        boolean capped = looked >= MAX_OBJECTS;
+        String key = tracksSeen + "/" + found.size() + "/" + capped;
+        if (key.equals(lastWalkKey)) return;
+        lastWalkKey = key;
+        ClipPanelHooks.log("Walk: " + tracksSeen + " track(s), " + found.size() + " clip(s), " + looked + " object(s), "
+                + devicesSkipped + " device(s) skipped, " + (System.nanoTime() - startedNanos) / 1_000_000 + " ms"
+                + (capped ? " - CAP REACHED, " + stack.size() + " left unvisited: some tracks are missing" : ""));
+    }
     private static boolean globalMismatchLogged;
 
     /** Logs a summary only when it differs from the previous one (scans repeat every 1.5 s). */
@@ -255,7 +295,7 @@ public final class ClipScanner {
 
     private static String clipName(BVS clip, ytz obj) {
         try {
-            String shown = clip.dI_();
+            String shown = clip.dH_();
             if (shown != null && !shown.isBlank()) return shown;
         } catch (Throwable ignored) {
         }
@@ -265,7 +305,7 @@ public final class ClipScanner {
     private static String displayName(ytz obj) {
         try {
             if (obj instanceof Pb1 track) {
-                String shown = track.cc_();
+                String shown = track.cb_();
                 if (shown != null && !shown.isBlank()) return shown;
             }
             List<?> props = obj.Dnd();
@@ -292,7 +332,7 @@ public final class ClipScanner {
                     int size = list.Gef();
                     for (int i = 0; i < size; i++) {
                         IqI elem = list.sCA(i);
-                        if (elem instanceof ytz child && child.L_() == obj) {
+                        if (elem instanceof ytz child && child.K_() == obj) {
                             children.add(child);
                         }
                     }
@@ -303,7 +343,7 @@ public final class ClipScanner {
                 for (Object field : refs) {
                     if (!(field instanceof JDx ref)) continue;
                     Object val = ref.getValue();
-                    if (val instanceof ytz child && child.L_() == obj) {
+                    if (val instanceof ytz child && child.K_() == obj) {
                         children.add(child);
                     }
                 }

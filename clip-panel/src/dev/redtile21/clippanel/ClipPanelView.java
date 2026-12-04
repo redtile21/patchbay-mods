@@ -20,7 +20,7 @@ import bitwig.obf.cjx; // fixed layout size (HLP)
 import bitwig.obf.dAx; // button content style adapter
 import bitwig.obf.dBC; // toggle button
 import bitwig.obf.dKo; // drag-source gesture controller
-import bitwig.obf.epD; // drag session (dKo.beI(epD) = drag finished)
+import bitwig.obf.epE; // drag session (dKo.beI(epD) = drag finished)
 import bitwig.obf.dLf; // mouse-press event (delivered to the controller only on a real press)
 import bitwig.obf.dUr; // scroll pane
 import bitwig.obf.dXL; // horizontal/vertical box container
@@ -35,10 +35,10 @@ import bitwig.obf.eeb; // native search field
 import bitwig.obf.eeg; // search field filter factory
 import bitwig.obf.egG; // color role (egG.Gef = transparent/no tint)
 import bitwig.obf.ehb; // font style (for dAx adapter)
-import bitwig.obf.epK; // drag payload
-import bitwig.obf.eqv; // modifier keys
-import bitwig.obf.eqw; // mouse button enum
-import com.bitwig.base.geom.Dr3; // orientation enum
+import bitwig.obf.epL; // drag payload
+import bitwig.obf.eqw; // modifier keys
+import bitwig.obf.eqx; // mouse button enum
+import com.bitwig.base.geom.mLC; // orientation enum
 import com.bitwig.ramona.core.ytz; // Ramona model object
 
 /**
@@ -548,7 +548,7 @@ final class ClipPanelView {
     }
 
     private static <T> T findAncestor(ytz start, Class<T> type) {
-        for (ytz cur = start.L_(); cur != null; cur = cur.L_()) {
+        for (ytz cur = start.K_(); cur != null; cur = cur.K_()) {
             if (type.isInstance(cur)) {
                 return type.cast(cur);
             }
@@ -580,8 +580,8 @@ final class ClipPanelView {
 
         static ClipRow create(ClipEntry entry, boolean selected, egG selectBg, Runnable onSelect) {
             ClipRow row = new ClipRow(entry, onSelect);
-            row.MgQ(Dr3.beI); // horizontal
-            row.I_();         // Bitwig 2-phase widget init
+            row.MgQ(mLC.beI); // horizontal
+            row.H_();         // Bitwig 2-phase widget init
             row.byf(6);       // horizontal gap
             row.unz(0.5f);    // vertical center
             if (selected && selectBg != null) {
@@ -623,13 +623,13 @@ final class ClipPanelView {
         }
 
         @Override
-        public boolean g_(double x, double y) {
+        public boolean h_(double x, double y) {
             return true; // make the entire row bounds hit-testable for click & drag-and-drop
         }
 
         @Override
-        public dtt beI(eqw button, double x, double y, eqv modifiers, int clickCount) {
-            if (button == eqw.beI) { // SELECTION (left mouse button)
+        public dtt beI(eqx button, double x, double y, eqw modifiers, int clickCount) {
+            if (button == eqx.beI) { // SELECTION (left mouse button)
                 // Do NOT select here: Bitwig also calls this handler while hovering, as a
                 // "would a click be handled here?" probe (dwF.beI(x, y, mods, rect) -> boolean),
                 // and to build status-bar hints. Only a real press delivers a dLf event to the controller.
@@ -650,7 +650,7 @@ final class ClipPanelView {
                     private ArrangementsBridge.Staged staged;
 
                     @Override
-                    public void beI(epK drag) {
+                    public void beI(epL drag) {
                         Object clip = entry.clip();
                         if (clip == null) return;
                         ArrangementsBridge.ParkedClip parked = ArrangementsBridge.parkedOf(clip);
@@ -669,7 +669,7 @@ final class ClipPanelView {
 
                     /** Drag finished (dropped or cancelled): take the staged copy off again, after the drop is done. */
                     @Override
-                    public void beI(epD finished) {
+                    public void beI(epE finished) {
                         super.beI(finished);
                         ArrangementsBridge.Staged done = staged;
                         staged = null;

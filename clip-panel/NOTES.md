@@ -4,9 +4,14 @@ Working notes for continuing Clip Panel: what was found inside Bitwig, the traps
 Rebuilt on 2026-12-04 from the development session (the original NOTES.md was lost to an endpoint-security
 quarantine on the Windows work machine).
 
-## Status (0.1.0, 2026-12-04)
+## Status (0.1.1, 2026-12-04)
 
-Released as `releases/clip-panel-0.1.0.zip` (built on Windows, tested live on Bitwig 6.1.7 Windows only).
+0.1.0 released as `releases/clip-panel-0.1.0.zip` (built on Windows, tested live on Bitwig 6.1.7 Windows).
+0.1.1 (not packaged yet): source ported to macOS names, built on a Mac with `build.sh`, tested live on Bitwig 6.1.7
+macOS. Fixes clips on tracks inside groups not being listed: the project walk stopped at 50,000 objects, which device
+parameters used up on a 12-track project, so the tracks walked last (group contents) were cut off without a word. The
+walk now skips device subtrees (`...core.master.device` package; clips never live there, automation clips included)
+and the cap is a 2,000,000 safety net; the `Walk:` log line says `CAP REACHED` if it is ever hit.
 Working: list, dedup, filter/search, click-to-select details, previews (notes, audio, automation with curve
 shapes), drag to timeline, Arrangements mod support (all arrangements listed, dedup across them, drag from a hidden
 arrangement), name sort, audio preview cache.
@@ -17,33 +22,27 @@ Open / ideas:
   fallback was discussed and declined as not worth it (see "Ideas not taken").
 - Each drag of a hidden-arrangement clip adds two "Clip Panel: Drag Clip" Undo steps (staging and cleanup).
 
-## Continuing on macOS — READ FIRST
+## Source names (ported to macOS 2026-12-04)
 
-**The source is written against Windows 6.1.7 obfuscated names**, not macOS 6.1.7 names like the other mods in this
-repo. It was developed on a Windows machine with `build.ps1` (Windows only) and `retarget.py` (Windows 6.1.7 →
-Windows 6.1.4). On a Mac:
+The source now uses **macOS 6.1.7 names**, like the other mods in this repo, and builds on a Mac with `build.sh`
+(compile against `build-cache/bitwig-compile.jar`, `bml-modkit finish`, then `../retarget-mod.py` to Windows 6.1.4).
+`sh ../package-mod.sh clip-panel` makes the release ZIP.
 
-1. **Port the source to macOS 6.1.7 names** (or keep Windows names and compile against a Windows-names jar).
-   Patchbay's map pack has the remap: `maps/<build>-map1/remap/macos-6.1.7__windows-6.1.7.tsv.gz`
-   (also in `loader/mod-runtime/map-snapshot/...`). Format, as `retarget.py`'s `load()` reads it:
-   - `C <mac name> <win name>`: classes (internal names, e.g. `com/bitwig/flt/document/core/master/CmH`).
-   - `F|M <mac owner> <mac name> <mac desc> <win owner> <win name> <win desc>`: fields / methods, keyed by the
-     **declaring** owner; follow `H <class> <parent>` lines to resolve a call made through a subclass.
-   - Obfuscated member names repeat across classes (`beI`, `Gef`, `sCA`...), so rename per call site, not by search
-     and replace. The reliable way: compile the Windows-names source (classes keep line numbers), list each
-     Bitwig reference per line from the bytecode, and map it through the remap. Also rename **overriding method
-     declarations** (e.g. `dKo.beI(dLf)` in `ClipPanelView.ClipRow`) and imports.
-   - Known shifts between macOS and Windows 6.1.7: `bU_`→`bV_` (arranger lane), `bV_`→`bW_` (clip timeline),
-     `nh_`→`ni_` (schema). Method names around the track API move by one; check every one.
-2. **Add a `build.sh`** like `default-tracks/build.sh`: compile against `build-cache/bitwig-compile.jar` (macOS),
-   `libs.jar`, `bml-api.jar` (no framework jars: Clip Panel uses only `bml.api` hooks, and `requires` is empty),
-   `bml-modkit finish`, `jar`, `finish_manifest.py`, then `../retarget-mod.py out/clip-panel` (macOS 6.1.7 →
-   Windows 6.1.4), then copy `README.md` and `package/*`. Then `sh ../package-mod.sh clip-panel` makes the release.
-3. `build.ps1` / `retarget.py` become Windows-only leftovers once the source is in macOS names; delete or keep them
-   for Windows work (they only work with Windows-names source).
-4. Re-run the offline check (`PREPARE_OK`, 0 remap warnings) and test live; then bump `mod.version`.
+How it was ported (0.1.0 Windows 6.1.7 source -> macOS 6.1.7): classes through the Patchbay remap
+`windows-6.1.7__macos-6.1.7.tsv.gz` (in the Launcher's `installs/BML-*-macos/maps/macos-6.1.7-map1/remap/`), members
+per source line against the Patchbay-prepared helper (`loader/mod-runtime/helper.jar`, the 0.1.0 release translated
+to macOS), then checked with `tools/Refs.java`: every Bitwig reference on every line of the new build, retargeted to
+Windows 6.1.4, is identical to the 0.1.0 release's helper.jar. Traps: obfuscated member names repeat (Windows
+`ytz.L_` is macOS `K_`, but Windows `ytz.K_` also exists), a wrong one can still compile (`I_()` -> `H_()`,
+`MgQ(mLC)`), and two different classes are both `ijY` on macOS (`com.bitwig.graphics.ijY` canvas,
+`com.bitwig.base.geom.ijY` size, used by full name). Hook strings (`iz_()V` -> `iy_()V`) aren't in the bytecode
+check: map them by hand.
 
-Everything below uses **Windows 6.1.7 names**.
+`build.ps1` and `retarget.py` are Windows-only leftovers: they need Windows-names source and no longer build this.
+Don't run `loader/prepare-mod.sh` (the offline check) while Bitwig runs from that Patchbay folder: it rewrites
+`loader/mod-runtime`.
+
+Everything below was written with **Windows 6.1.7 names**; the macOS names differ (mostly `xx_` methods).
 
 ## Tools
 
