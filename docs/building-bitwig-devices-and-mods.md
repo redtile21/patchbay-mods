@@ -342,6 +342,9 @@ running the same Bitwig version, but that hasn't been tested on Windows yet.
 
 ## Releasing
 
+Our own step-by-step procedure (names, where mods and devices go, GitHub releases, README and Discord post) is in
+[RELEASING.md](RELEASING.md); `python3 check-launcher.py --github` checks both repositories. The general rules:
+
 - A mod ships as a ZIP with its folder at the top level, including its source (`src/`, `build.json`) and checksums.
   Users add it in Patchbay with **Mods > Add Mod…** without unpacking.
 - Devices ship as a plain folder that users add in Patchbay's **Device Folders**. Presets go into the user's Bitwig
@@ -368,6 +371,9 @@ running the same Bitwig version, but that hasn't been tested on Windows yet.
     the exact file name (`| [My Device](Bitwig-6.1.7/My%20Device.bwdevice) | Device | What it does | ... |`); previews
     from `previews/<file name, lower case, spaces as hyphens>.png`.
   - Add the repository topic `patchbay-mod` or `patchbay-devices` so it shows in the Launcher's source list.
+  - The Launcher shows an author for every mod (`mod.author`) and device (the `creator` written in the device file),
+    and lets users filter by it. Use the same name everywhere you want to be found under.
+  - It reads up to 500 releases per repository (five pages of 100), so frequent small releases are fine.
   - Attach only mod ZIPs to a mods release. A devices-and-presets ZIP attached there is read as a mod; publish it
     with the devices repository instead.
 - Icons for mod actions are 21 × 21 SVGs, black on transparent (Bitwig tints them). Draw your own; never copy
