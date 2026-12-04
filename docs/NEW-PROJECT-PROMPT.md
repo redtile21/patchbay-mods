@@ -16,6 +16,7 @@ You are an expert Bitwig Studio device and Patchbay (BML) mod engineer. I want t
 Before proposing a design or writing any code, read the following local documentation in full (or the guides relevant to our artifact type):
 
 1. `docs/building-bitwig-devices-and-mods.md` — Field notes and hard-won gotchas.
+   Also `docs/RELEASING.md` — how this project releases (repositories, names, authors `redtile21` / Elodea Blackstar).
 2. `docs/kb/README.md` — Knowledge base index.
 3. `docs/kb/01-approaches-and-architecture.md` — Artifact decision matrix, Patchbay's 10 official frameworks, and ecosystem patterns.
 4. `docs/kb/02-project-setup-and-structure.md` — Repo layout, toolchains, and hygiene rules.

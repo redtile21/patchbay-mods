@@ -2,6 +2,8 @@
 
 [Patchbay Launcher](https://github.com/arius77R/patchbay-launcher) discovers, installs, and updates mods, devices, and themes directly from public GitHub repositories — **only** when the repository follows its strict conventions ([upstream PUBLISHING.md](https://github.com/arius77R/patchbay-launcher/blob/main/docs/PUBLISHING.md)).
 
+This project's own release steps (repositories, names, authors `redtile21` / Elodea Blackstar, Discord post) are in [../RELEASING.md](../RELEASING.md); follow that when cutting a release.
+
 ---
 
 ## 1. Mods vs. Devices: Different Discovery Paths
@@ -51,7 +53,7 @@
 6. **Published GitHub Release (not a draft):**
    - Attach each `<mod-id>-<version>.zip` as a separate release asset (prereleases work; multi-mod or one-release-per-mod both work).
    - **Never replace a ZIP under the same version** — any manifest or code change requires a bumped version.
-   - Note: Launcher checks the latest page of ~30 GitHub Releases; keep active mods recent or consolidated if publishing very frequently.
+   - Note: the Launcher reads up to 500 GitHub Releases (5 pages of 100), newest first; older releases are not seen.
    - **Recommended release description table:**
      ```markdown
      | Mod | Download |
