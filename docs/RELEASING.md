@@ -1,0 +1,120 @@
+# Releasing mods and devices
+
+How a release is done in this project, from start to the Discord post. When the user says **"release"** (a mod, a
+device, or both), do every step in the matching section below, in order, and finish with the checks. The general
+Launcher rules behind these steps are in
+[building-bitwig-devices-and-mods.md](building-bitwig-devices-and-mods.md#releasing) and upstream in Patchbay
+Launcher's [PUBLISHING.md](https://github.com/arius77R/patchbay-launcher/blob/main/docs/PUBLISHING.md).
+
+## Where things go
+
+| What | Repository | Where |
+| --- | --- | --- |
+| A mod (Java, `mod.json`) | [redtile21/patchbay-mods](https://github.com/redtile21/patchbay-mods) (this one, topic `patchbay-mod`) | `<mod-id>/` at the top level: `mod.json`, `build.sh`, `src/`, `package/`, `README.md`, `images/`, `releases/<mod-id>-<version>.zip`. The ZIP is also attached to a GitHub release, which is what the Launcher reads. |
+| A device (`.bwdevice`) | [redtile21/Patchbay-devices](https://github.com/redtile21/Patchbay-devices) (`~/Developer/Patchbay-devices`, topic `patchbay-devices`) | The built file in `Bitwig-6.1.7/`, a row in the root `README.md` table, `previews/<name>.png`, and a ZIP for manual install in `releases/`. No GitHub release. |
+| A new device's sources | Patchbay-devices | Its own project folder, `<Device Name>/` (like `EB Enhance/`): `source/`, `build.sh`, `presets/`, `README.md`. Its `build/` is ignored. |
+| EB BlackStrip's units' sources | patchbay-mods | `channel-strip/devices/` (built by `channel-strip/build-devices.sh`); only the built devices go to Patchbay-devices. Don't add new devices here. |
+| A device with a companion mod | both | The mod in patchbay-mods, the devices in Patchbay-devices. Never attach a devices ZIP to a mods release: the Launcher reads it as a mod. |
+| Discord post | where the release is | `<mod-id>/releases/discord-post-<version>.md` or `Patchbay-devices/<Device Name>/releases/discord-post-<version>.md`. Local drafts: not committed. |
+
+## Names
+
+- **Mod author:** `mod.author` is `redtile21` in every `mod.json`. (The Launcher shows it and filters by it.)
+- **Device creator:** `Elodea Blackstar` (the "EB" brand), set as `creator` in each device's `make_project.py`. The
+  Launcher reads it from the device file.
+- **Device names:** `EB <Name>` with a space (`EB Enhance`, not `EB_Enhance`). The file is `EB <Name>.bwdevice`, its
+  preview `previews/eb-<name>.png` (lower case, spaces to hyphens), its manual ZIP `releases/EB-<Name>-<version>.zip`.
+  Type `Audio FX` in the README table for every EB device.
+- **Mod names:** `mod.name` is `Category: Name`, with exactly one category from the Launcher's list: Arranger, Clip
+  Launcher, Piano Roll, Audio Editor, Automation, Mixer, Devices, Browser, Inspector, Transport, Interface, Commands,
+  Project, Framework, Other. `mod.id` is lower-case-with-hyphens and equals the folder name.
+- **Versions:** `MAJOR.MINOR.PATCH`, or `MAJOR.MINOR.PATCH-dev.N` while a mod is in testing. Any change to a released
+  mod, its `mod.json` included, gets a new version: never replace a released file.
+- **Mod ZIP:** `<mod-id>-<version>.zip`, nothing else in the name (no OS).
+- **GitHub release** (mods only): tag `mods-YYYY-MM-DD`, with `-2`, `-3` … for more on the same day; title
+  `Mods: <Name> <version>` (comma-separated when several mods ship together).
+
+## Releasing a mod
+
+1. **Branch** from an up-to-date `main` (`<mod-id>-<version>`). Leave other work alone: if the checkout has unrelated
+   changes, use a worktree.
+2. **Version:** bump `mod.version` in `<mod-id>/mod.json`. Check `author`, `name`, `requires` (every framework,
+   including those used only through `registrations`) and `built_against` (`windows 6.1.4` after `retarget-mod.py`).
+3. **Docs:** update the mod's `README.md` (what it does, what's new if it matters, which platforms were tested
+   live). Every image it shows is a PNG/JPEG/GIF in `images/`, referenced by relative path. For a new mod, add a row to
+   the root `README.md` table.
+4. **Package:** `sh package-mod.sh <mod-id>` (EB Strip Console: `sh eb-strip-console/release.sh`). It builds,
+   retargets and writes `releases/<mod-id>-<version>.zip`, removing the older ZIP. It must end in `PACKAGE_OK`.
+5. **Check offline:** Patchbay's preparation reports `PREPARE_OK` with no warnings, and
+   `python3 check-launcher.py <mod-id>` passes.
+6. **Ask the user to test** the packaged mod in Bitwig, unless they already did for this exact build.
+7. **Commit, push, open a PR** to `main`, then **merge** it. Check the PR is still open before pushing a release commit
+   to it.
+8. **Publish the GitHub release** from `main`: tag and title as above, only the new ZIP(s) attached, and a description
+   with a one-line summary, the changes, what was tested on which platform, the install line, and the table:
+
+   ```
+   Install: Patchbay Launcher → Sources → Mods → `redtile21/patchbay-mods`, or add the zip in Patchbay under Mods > Add Mod… (don't unpack it).
+
+   | Mod | Download |
+   |---|---|
+   | Arranger: Default Tracks | `default-tracks-0.1.0-dev.15.zip` |
+   ```
+
+9. **Check online:** `python3 check-launcher.py <mod-id> --github` passes. (Without a mod id it checks every mod: the
+   ZIPs released before 2026-12-04 still say `Scott` as author and are reported until each mod's next version.)
+10. **Discord post:** write `<mod-id>/releases/discord-post-<version>.md` (format below) and give the text to the
+    user to paste.
+
+## Releasing a device
+
+Run these in the Patchbay-devices checkout (EB BlackStrip's units: build them in this repository first with
+`sh channel-strip/build-devices.sh`).
+
+1. **Branch** from an up-to-date `main` of Patchbay-devices.
+2. **Build** the device from its committed sources (`sh "<Device Name>/build.sh"`). Bump the device's `revision` in
+   its spec whenever its parameters or panel changed, so Bitwig picks up the new file.
+3. **Presets:** regenerate them if the device changed (`presets/make_presets.py` reads a template preset the user saved
+   from Bitwig; ask for a fresh one when controls or the panel changed).
+4. **Place it:** copy the build into `Bitwig-6.1.7/` under its exact name. Keep the file name and UUID across
+   versions.
+5. **README:** the device's own `README.md` gets the version and how to install. For a new device, add a row to the
+   root `README.md` table: `| [EB Name](Bitwig-6.1.7/EB%20Name.bwdevice) | Audio FX | What it does. | [Preview](previews/eb-name.png) |`
+   (one line, at least four columns, link text = file name). Update the install section and the manual ZIP link.
+6. **Preview:** `previews/eb-<name>.png`, a screenshot of the panel (about 540 px wide; the Launcher scales it into
+   282 × 280). Ask the user for the screenshot if you can't take it.
+7. **Manual ZIP:** `releases/EB-<Name>-<version>.zip` with one top folder `EB <Name>/` holding `Devices/`,
+   `Presets/EB <Name>/`, `README.md` and `LICENSE.txt`. Remove the previous version's ZIP.
+8. **Check:** `python3 check-launcher.py --devices-only --github` (run from patchbay-mods) passes.
+9. **Ask the user to test** the build in Bitwig (inserted fresh: saved projects keep the old copy).
+10. **Commit, push, PR, merge.** Merging publishes it: the Launcher reads `main`.
+11. **Discord post:** `<Device Name>/releases/discord-post-<version>.md`, and give the text to the user.
+
+## Discord post
+
+Short, friendly, in the user's voice, Discord markdown:
+
+```
+**<Name> <version>** <one emoji>  (add "new device" / "new mod" for a first release)
+
+One or two sentences: what it is, or what this version changes.
+
+• **Feature or fix:** one line each, what the user gets.
+
+Where it was tested (and what wasn't: Windows, other Bitwig builds).
+
+**Install:** update it in Patchbay Launcher, or download `<file>` from <link> and <how to add it>.
+
+A line asking for feedback 🙏
+```
+
+Mods link the GitHub release (`https://github.com/redtile21/patchbay-mods/releases/tag/<tag>`); devices link
+`https://github.com/redtile21/Patchbay-devices/tree/main/releases`. Suggest attaching the panel screenshot.
+
+## After a release
+
+- Recommended-sources list: when a new mod or device is added, the notes in
+  [arius77R/bitwig-mods-list](https://github.com/arius77R/bitwig-mods-list) (`sources.json` and `README.md`) can
+  name it. That's a PR to someone else's repository: ask the user first.
+- A release that breaks Bitwig or projects is withdrawn with `withdrawn.json` at the repository's top (see
+  PUBLISHING.md), not just deleted.
