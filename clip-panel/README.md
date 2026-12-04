@@ -29,7 +29,11 @@ With **Arranger: Arrangements** installed, Clip Panel lists the clips of **every
   2. If you use **Browser: Hide Parts** (or another `browser-framework` mod), ensure the Side Browser's **Quick Sources toolbar** is not hidden.
   3. In **Settings → Mods → Browser → Browser view**, make sure a custom view isn't replacing the Side Browser content.
 
+## What's New in 0.1.1
+
+- Clips inside groups are now always listed. In bigger projects the scan could stop before reaching them.
+
 ## Compatibility
 
 - **Built & retargeted against:** `windows 6.1.4 x64` (Patchbay reference build for cross-platform Windows & macOS support).
-- **Tested on:** Bitwig Studio 6.1.7 (Windows and macOS).
+- **Tested on:** Bitwig Studio 6.1.7 on macOS (0.1.1) and Windows (0.1.0).
