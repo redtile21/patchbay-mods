@@ -2,7 +2,7 @@
 
 Mods for [Patchbay](https://github.com/shaboogen-dev/Patchbay) (BML). All are built on Bitwig Studio 6.1.7 on macOS and ship with Windows 6.1.4 names (`retarget-mod.py`, run by each build.sh), so they load on Bitwig 6.1.7 on macOS and Windows.
 
-| Mod | What it does | Release |
+| Mod | What it does | ZIP |
 |---|---|---|
 | [save-new-version](save-new-version) | A **Save New Version** action that saves the project as the next `.bwproject` file (`name-2`, `name-3` ... or `name-ddMMyyHHmm`) and continues under it. | `save-new-version/releases/` |
 | [eb-strip-console](eb-strip-console) | **EB Strip Console**, the companion mod of **EB BlackStrip**: a channel strip of native (Nitro) devices (six swappable slots, nine processing units, character, loudness and gain match, a visualizer). The devices, presets and design notes are in [channel-strip](channel-strip); the devices are also at [Patchbay-devices](https://github.com/redtile21/Patchbay-devices). | `channel-strip/releases/` |
@@ -10,8 +10,9 @@ Mods for [Patchbay](https://github.com/shaboogen-dev/Patchbay) (BML). All are bu
 | [arrangements](arrangements) | **Arranger: Arrangements**, FL Studio-style arrangements: one set of tracks, several arrangements of the timeline, each with its own clips, automation, tempo, time signature and cue markers. An Arrangements block in the Track Inspector, shortcuts for switching, a backup and a trash next to the project, and Export Arrangements as Projects. | `arrangements/releases/` |
 | [clip-panel](clip-panel) | **Browser: Clip Panel**, a Project Clips source in the Side Browser: every Note, Audio and Automation clip in the project in one list, identical copies merged with a count, filter and search, a preview of the selected clip, and drag to the timeline. With Arrangements, it lists the clips of every arrangement, so you can drag them into another one. | `clip-panel/releases/` |
 
-To install a mod, add `redtile21/patchbay-mods` as a source in Patchbay Launcher (Sources → Mods), or add its zip in Patchbay under Mods > Add Mod... (do not unpack it). Each mod has its own README.
+To install a mod, add `redtile21/patchbay-mods` as a source in Patchbay Launcher (Sources → Mods), or download its zip from [Releases](https://github.com/redtile21/patchbay-mods/releases) and add it in Patchbay under Mods > Add Mod... (do not unpack it). Each mod has its own README. The devices (EB BlackStrip, its units, EB Enhance, EB Visualizer) are published from [Patchbay-devices](https://github.com/redtile21/Patchbay-devices).
 
 Building something similar? [docs/building-bitwig-devices-and-mods.md](docs/building-bitwig-devices-and-mods.md)
 collects what we learned making native Bitwig devices and Patchbay mods with an LLM agent: format traps, Nitro limits,
-hook mechanics and a working routine. Point your agent at it.
+hook mechanics and a working routine. Point your agent at it. How we release is in
+[docs/RELEASING.md](docs/RELEASING.md).
