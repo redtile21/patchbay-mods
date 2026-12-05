@@ -32,7 +32,7 @@ import com.bitwig.ramona.core.ytz; // Ramona model object
  * Walks the open project's Ramona model on Bitwig's UI thread in short 4 ms slices,
  * collects all Note, Audio, and Bitwig 6 Automation clips (skipping browser file previews),
  * then — when the Arrangements mod is in use — decodes the clips of every hidden arrangement
- * in the same slices, and returns the deduplicated {@link ClipEntry} list.
+ * in the same slices, fingerprints the clips (also in slices) and returns the deduplicated {@link ClipEntry} list.
  */
 public final class ClipScanner {
     /**
@@ -41,7 +41,7 @@ public final class ClipScanner {
      */
     private static final int MAX_OBJECTS = 2_000_000;
     /** Devices (and everything in them: parameters, modulators, chains) never hold arranger clips: not walked. */
-    private static final String DEVICE_PACKAGE =
+    static final String DEVICE_PACKAGE =
             packageOf(Names.of(com.bitwig.flt.document.core.master.device.k3K.class)) + "."; // k3K: a group's devices
     private static final long SLICE_NANOS = 4_000_000L;
 
@@ -59,6 +59,7 @@ public final class ClipScanner {
     private record Node(ytz object, String trackName) {
     }
 
+    private final ytz root;
     private final BooleanSupplier cancelled;
     private final Consumer<ScanResult> onDone;
     private final Deque<Node> stack = new ArrayDeque<>();
@@ -70,6 +71,8 @@ public final class ClipScanner {
     /** Phase 2 (after the walk): one task per (owner, hidden arrangement), run in the same time slices. */
     private Deque<Runnable> parkedWork;
     private ArrangementsBridge.Index index = ArrangementsBridge.NONE;
+    /** Phase 3: fingerprinting the clips found, one clip at a time, in the same time slices. */
+    private ClipDeduplicator.Session dedup;
     private int parkedFound;
     private int tracksSeen;
     private final long startedNanos = System.nanoTime();
@@ -81,6 +84,7 @@ public final class ClipScanner {
     }
 
     private ClipScanner(ytz root, BooleanSupplier cancelled, Consumer<ScanResult> onDone) {
+        this.root = root;
         this.cancelled = cancelled;
         this.onDone = onDone;
         this.stack.push(new Node(root, ""));
@@ -117,7 +121,15 @@ public final class ClipScanner {
                 drf.EO().asyncExec(this::slice);
                 return;
             }
-            List<ClipEntry> deduped = ClipDeduplicator.deduplicate(found);
+            if (dedup == null) dedup = new ClipDeduplicator.Session(found);
+            while (!dedup.done() && System.nanoTime() < until) {
+                dedup.step();
+            }
+            if (!dedup.done()) {
+                drf.EO().asyncExec(this::slice);
+                return;
+            }
+            List<ClipEntry> deduped = dedup.finish(root);
             if (onDone != null && (cancelled == null || !cancelled.getAsBoolean())) {
                 onDone.accept(new ScanResult(deduped, found.size(), index));
             }
@@ -240,8 +252,9 @@ public final class ClipScanner {
         return null;
     }
 
-    private static String lastSummary = "";
-    private static String lastWalkKey = "";
+    /** Last logged walk / summary per project (several projects can be open), so each logs only its changes. */
+    private static final java.util.Map<Object, String> lastWalkKey = new java.util.WeakHashMap<>();
+    private static final java.util.Map<Object, String> lastSummary = new java.util.WeakHashMap<>();
 
     /**
      * Logs one line when the walk's result changes (tracks, clips, whether the cap cut it short). The cap is a safety
@@ -250,20 +263,16 @@ public final class ClipScanner {
     private void logWalk() {
         boolean capped = looked >= MAX_OBJECTS;
         String key = tracksSeen + "/" + found.size() + "/" + capped;
-        if (key.equals(lastWalkKey)) return;
-        lastWalkKey = key;
+        if (key.equals(lastWalkKey.put(root, key))) return;
         ClipPanelHooks.log("Walk: " + tracksSeen + " track(s), " + found.size() + " clip(s), " + looked + " object(s), "
                 + devicesSkipped + " device(s) skipped, " + (System.nanoTime() - startedNanos) / 1_000_000 + " ms"
                 + (capped ? " - CAP REACHED, " + stack.size() + " left unvisited: some tracks are missing" : ""));
     }
     private static boolean globalMismatchLogged;
 
-    /** Logs a summary only when it differs from the previous one (scans repeat every 1.5 s). */
-    private static void logOnce(String message) {
-        if (!message.equals(lastSummary)) {
-            lastSummary = message;
-            ClipPanelHooks.log(message);
-        }
+    /** Logs a summary only when it differs from this project's previous one. */
+    private void logOnce(String message) {
+        if (!message.equals(lastSummary.put(root, message))) ClipPanelHooks.log(message);
     }
 
     private static boolean isCueChannel(PiT channel) {

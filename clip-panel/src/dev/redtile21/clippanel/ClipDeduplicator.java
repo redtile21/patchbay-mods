@@ -107,80 +107,116 @@ public final class ClipDeduplicator {
         }
     }
 
-    /** Deduplicates scanned clips, counts identical replicates, and sorts the result for display ({@link #DISPLAY_ORDER}). */
-    public static List<ClipEntry> deduplicate(List<RawClip> rawClips) {
-        if (rawClips == null || rawClips.isEmpty()) return List.of();
-        Map<String, RawClip> representatives = new LinkedHashMap<>();
-        Map<String, Integer> counts = new LinkedHashMap<>();
-        Map<String, List<String>> sampleTokensByKey = new LinkedHashMap<>();
-        Map<String, java.util.LinkedHashSet<String>> arrangementsByKey = new LinkedHashMap<>();
+    /**
+     * Deduplicates scanned clips, counts identical replicates, and sorts the result for display
+     * ({@link #DISPLAY_ORDER}). Fingerprinting is the expensive part (a live clip's whole content is hashed), so it
+     * runs one clip per {@link #step()}: the scanner calls it in its UI-thread time slices, so a big project doesn't
+     * freeze the screen. {@link #finish} then only groups the keys.
+     *
+     * Live clips first: their full fingerprint (content included) is registered under an alias key that a parked copy
+     * of the same clip can also compute (its content can't be read while detached).
+     */
+    public static final class Session {
+        private final List<RawClip> ordered;
+        private final String[] aliases;
+        private final String[] fingerprints;
+        private final Map<String, String> fpByAlias = new java.util.HashMap<>();
+        private final Map<String, List<String>> sampleTokensByKey = new java.util.HashMap<>();
+        private final Set<String> liveFingerprints = new java.util.HashSet<>();
+        private int next;
 
-        // Live clips first: their full fingerprint (content included), registered under an alias key that a parked
-        // copy of the same clip can also compute (its content can't be read while detached).
-        Map<String, String> fpByAlias = new java.util.HashMap<>();
-        List<RawClip> ordered = new ArrayList<>(rawClips.size());
-        for (RawClip raw : rawClips) if (!raw.parked()) ordered.add(raw);
-        for (RawClip raw : rawClips) if (raw.parked()) ordered.add(raw);
-        int parkedMatched = 0, parkedTotal = 0;
+        public Session(List<RawClip> rawClips) {
+            ordered = new ArrayList<>(rawClips == null ? 0 : rawClips.size());
+            if (rawClips != null) {
+                for (RawClip raw : rawClips) if (!raw.parked()) ordered.add(raw);
+                for (RawClip raw : rawClips) if (raw.parked()) ordered.add(raw);
+            }
+            aliases = new String[ordered.size()];
+            fingerprints = new String[ordered.size()];
+        }
 
-        for (RawClip raw : ordered) {
-            List<String> tokens;
-            String fp;
+        public boolean done() {
+            return next >= ordered.size();
+        }
+
+        /** Keys one clip. Parked clips are keyed after all live ones (ordered), so their lookup sees every live clip. */
+        public void step() {
+            int i = next++;
+            RawClip raw = ordered.get(i);
             String alias = aliasKey(raw);
-            if (!raw.parked()) {
-                tokens = collectAllTokens(raw.clip(), raw.kind(), raw.name());
-                fp = hashTokens(tokens);
-                if (alias != null) fpByAlias.putIfAbsent(alias, fp);
-            } else {
-                parkedTotal++;
-                tokens = List.of("PARKED", alias == null ? "" : alias);
-                String live = alias == null ? null : fpByAlias.get(alias);
-                if (live != null) parkedMatched++;
-                fp = live != null ? live : "P:" + hashTokens(tokens);
-            }
-            String nameKey = raw.kind() + ":" + (raw.name() == null ? "" : raw.name());
+            aliases[i] = alias;
             if (raw.parked()) {
-                // nothing to diff: a parked clip's tokens are only its alias key
-            } else if (!loggedDiff && sampleTokensByKey.containsKey(nameKey) && !representatives.containsKey(fp)) {
-                loggedDiff = true;
-                logFirstDiff(nameKey, sampleTokensByKey.get(nameKey), tokens);
-            } else {
-                sampleTokensByKey.putIfAbsent(nameKey, tokens);
+                String live = alias == null ? null : fpByAlias.get(alias);
+                fingerprints[i] = live != null ? live : "P:" + hashTokens(List.of("PARKED", alias == null ? "" : alias));
+                return;
             }
-            // Prefer an on-screen clip as the representative (native drag & live preview), else the first parked one.
-            RawClip current = representatives.get(fp);
-            if (current == null || (current.parked() && !raw.parked())) representatives.put(fp, raw);
-            counts.merge(fp, 1, Integer::sum);
-            if (raw.arrangement() != null && !raw.arrangement().isEmpty()) {
-                arrangementsByKey.computeIfAbsent(fp, k -> new java.util.LinkedHashSet<>()).add(raw.arrangement());
+            List<String> tokens = collectAllTokens(raw.clip(), raw.kind(), raw.name());
+            String fp = hashTokens(tokens);
+            fingerprints[i] = fp;
+            if (alias != null) fpByAlias.putIfAbsent(alias, fp);
+            // Log once why two same-named clips didn't merge (keeps one sample per name, only until that happens).
+            if (!loggedDiff) {
+                String nameKey = raw.kind() + ":" + (raw.name() == null ? "" : raw.name());
+                List<String> sample = sampleTokensByKey.get(nameKey);
+                if (sample == null) {
+                    sampleTokensByKey.put(nameKey, tokens);
+                } else if (!liveFingerprints.contains(fp)) {
+                    loggedDiff = true;
+                    logFirstDiff(nameKey, sample, tokens);
+                    sampleTokensByKey.clear();
+                }
             }
+            liveFingerprints.add(fp);
         }
 
-        if (parkedTotal > 0) {
-            String summary = "Dedup: " + parkedMatched + " of " + parkedTotal + " parked clip(s) matched an on-screen clip";
-            if (!summary.equals(lastParkedSummary)) {
-                lastParkedSummary = summary;
-                ClipPanelHooks.log(summary);
+        /** Groups the keyed clips. project: only a key for logging each project's summary once. */
+        public List<ClipEntry> finish(Object project) {
+            while (!done()) step();
+            sampleTokensByKey.clear();
+            if (ordered.isEmpty()) return List.of();
+            Map<String, RawClip> representatives = new LinkedHashMap<>();
+            Map<String, Integer> counts = new LinkedHashMap<>();
+            Map<String, java.util.LinkedHashSet<String>> arrangementsByKey = new LinkedHashMap<>();
+            int parkedMatched = 0, parkedTotal = 0;
+            for (int i = 0; i < ordered.size(); i++) {
+                RawClip raw = ordered.get(i);
+                String fp = fingerprints[i];
+                if (raw.parked()) {
+                    parkedTotal++;
+                    if (!fp.startsWith("P:")) parkedMatched++;
+                }
+                // Prefer an on-screen clip as the representative (native drag & live preview), else the first parked one.
+                RawClip current = representatives.get(fp);
+                if (current == null || (current.parked() && !raw.parked())) representatives.put(fp, raw);
+                counts.merge(fp, 1, Integer::sum);
+                if (raw.arrangement() != null && !raw.arrangement().isEmpty()) {
+                    arrangementsByKey.computeIfAbsent(fp, k -> new java.util.LinkedHashSet<>()).add(raw.arrangement());
+                }
             }
+
+            if (parkedTotal > 0) {
+                String summary = "Dedup: " + parkedMatched + " of " + parkedTotal + " parked clip(s) matched an on-screen clip";
+                if (!summary.equals(lastParkedSummary.put(project, summary))) ClipPanelHooks.log(summary);
+            }
+            List<ClipEntry> result = new ArrayList<>(representatives.size());
+            for (Map.Entry<String, RawClip> entry : representatives.entrySet()) {
+                String fp = entry.getKey();
+                RawClip rep = entry.getValue();
+                result.add(new ClipEntry(
+                        rep.clip(),
+                        rep.kind(),
+                        rep.name(),
+                        rep.trackName(),
+                        rep.lengthBeats(),
+                        fp,
+                        counts.getOrDefault(fp, 1),
+                        List.copyOf(arrangementsByKey.getOrDefault(fp, new java.util.LinkedHashSet<>())),
+                        rep.parked()
+                ));
+            }
+            result.sort(DISPLAY_ORDER);
+            return Collections.unmodifiableList(result);
         }
-        List<ClipEntry> result = new ArrayList<>(representatives.size());
-        for (Map.Entry<String, RawClip> entry : representatives.entrySet()) {
-            String fp = entry.getKey();
-            RawClip rep = entry.getValue();
-            result.add(new ClipEntry(
-                    rep.clip(),
-                    rep.kind(),
-                    rep.name(),
-                    rep.trackName(),
-                    rep.lengthBeats(),
-                    fp,
-                    counts.getOrDefault(fp, 1),
-                    List.copyOf(arrangementsByKey.getOrDefault(fp, new java.util.LinkedHashSet<>())),
-                    rep.parked()
-            ));
-        }
-        result.sort(DISPLAY_ORDER);
-        return Collections.unmodifiableList(result);
     }
 
     /**
@@ -221,7 +257,7 @@ public final class ClipDeduplicator {
         return c != 0 ? c : a.compareTo(b);
     }
 
-    private static String lastParkedSummary = "";
+    private static final Map<Object, String> lastParkedSummary = new java.util.WeakHashMap<>();
 
     /** True while computing shallow tokens: no content walk, and the clip's content reference is left out. */
     private static boolean shallowMode;

@@ -49,7 +49,8 @@ final class ClipPanelView {
     private static final int FILTER_BUTTON_SIZE = 28;
     private static final int FILTER_ICON_SIZE = 20;
     private static final int ROW_ICON_SIZE = 18;
-    private static final long AUTO_REFRESH_MS = 1500L;
+    /** How often the panel checks whether the project changed (cheap: it reads a flag, see ProjectWatcher). */
+    private static final long AUTO_REFRESH_MS = 500L;
 
     private static final ScheduledExecutorService REFRESH_EXEC = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "clip-panel-refresh");
@@ -103,6 +104,9 @@ final class ClipPanelView {
     private int totalRawCount;
     private String lastSnapshotKey = "";
     private ScheduledFuture<?> refreshTask;
+    /** Rescans on the timer only after the project changed (see ProjectWatcher). */
+    private final ProjectWatcher watcher = new ProjectWatcher();
+    private int changeScansLogged;
 
     ClipPanelView(cHs browser, cDe toolbar, dXL rootCol, List<dwF> bitwigBodyRows) {
         this.browser = browser;
@@ -236,6 +240,7 @@ final class ClipPanelView {
     void dispose() {
         disposed = true;
         stopAutoRefresh();
+        watcher.stop();
         scanGeneration++;
         allEntries = List.of();
     }
@@ -328,6 +333,7 @@ final class ClipPanelView {
                 startAutoRefresh();
             } else {
                 stopAutoRefresh();
+                watcher.stop();
                 panelRoot.t_(false);
                 for (int i = 0; i < bitwigBodyRows.size(); i++) {
                     boolean wasVisible = i < savedVisibility.size() ? savedVisibility.get(i) : true;
@@ -345,7 +351,12 @@ final class ClipPanelView {
             if (disposed || !activeProp.getBoolValue()) return;
             try {
                 drf.EO().asyncExec(() -> {
-                    if (!disposed && activeProp.getBoolValue()) {
+                    if (!disposed && activeProp.getBoolValue() && watcher.needsScan(currentProject())) {
+                        if (changeScansLogged < 20) {
+                            changeScansLogged++;
+                            ClipPanelHooks.log("Rescan: the project changed (" + watcher.lastSource() + ")"
+                                    + (changeScansLogged == 20 ? "; not logging further rescans" : ""));
+                        }
                         refreshClips(false);
                     }
                 });
@@ -362,18 +373,23 @@ final class ClipPanelView {
         }
     }
 
+    private Object currentProject() {
+        try {
+            return browser.dNa();
+        } catch (Throwable t) {
+            ClipPanelHooks.logError("Reading browser project failed", t);
+            return null;
+        }
+    }
+
     void refreshClips(boolean showScanning) {
         if (disposed) return;
         final int gen = ++scanGeneration;
         if (showScanning) {
             statusLabel.dvk("Scanning project clips...");
         }
-        Object project = null;
-        try {
-            project = browser.dNa();
-        } catch (Throwable t) {
-            ClipPanelHooks.logError("Reading browser project failed", t);
-        }
+        Object project = currentProject();
+        if (showScanning) watcher.watch(project);
         ClipScanner.scan(project, () -> disposed || gen != scanGeneration, result -> {
             if (disposed || gen != scanGeneration) return;
             try {
