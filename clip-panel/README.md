@@ -2,6 +2,11 @@
 
 Adds a **Project Clips** quick source icon to Bitwig Studio's Side Browser toolbar.
 
+## What's New in 0.1.2
+
+- **No more background rescans:** Clip Panel now rescans only when the project changes. Before, it re-read the whole project every 1.5 seconds, which on big projects made the playhead stutter and typing lag.
+- **Smooth after edits:** a rename, recolor or note edit causes one rescan, once you stop, and it runs in small steps so Bitwig doesn't freeze.
+
 ## Features
 
 - **Quick Source Integration:** Appears right alongside Bitwig's native Quick Sources in the Side Browser toolbar. Clicking any normal Quick Source returns to Bitwig's standard browser immediately.
@@ -9,7 +14,7 @@ Adds a **Project Clips** quick source icon to Bitwig Studio's Side Browser toolb
 - **Automatic Full-Property Deduplication:** Identical clips in the project — including their note, audio, and automation contents — are automatically collapsed into a single entry with a replicate count badge (e.g. `×3`). Editing the notes/content inside one copy splits it into its own entry automatically.
 - **Sorted by Name:** Clips are listed by name (numbers in numeric order, so "Clip 2" comes before "Clip 10"), then by type, track and length. The list keeps its order when clips move or arrangements change.
 - **Selection, Details & Preview:** Click a clip to select it. The pane below the list shows its type, track, length (beats & bars), replicate count, and a preview: notes in a mini piano roll, the audio waveform, or the automation curve with its curve shapes.
-- **Live Auto-Refresh:** Updates automatically as clips are added, edited, duplicated, or deleted (with zero `.bwproject` schema modifications).
+- **Live Auto-Refresh:** Updates automatically as clips are added, edited, duplicated, or deleted (with zero `.bwproject` schema modifications). It rescans only when the project actually changes, a moment after you stop editing, and in small steps that don't hold up Bitwig.
 - **Drag to Timeline (Copy):** Drag any Note, Audio, or Automation clip directly from Clip Panel onto Bitwig's Arranger timeline to insert a copy aligned with the cursor.
 
 ## Arrangements Mod Support
@@ -32,4 +37,4 @@ With **Arranger: Arrangements** installed, Clip Panel lists the clips of **every
 ## Compatibility
 
 - **Built & retargeted against:** `windows 6.1.4 x64` (Patchbay reference build for cross-platform Windows & macOS support).
-- **Tested on:** Bitwig Studio 6.1.7 on macOS (0.1.1) and Windows (0.1.0).
+- **Tested on:** Bitwig Studio 6.1.7 on macOS (0.1.1, 0.1.2) and Windows (0.1.0).
