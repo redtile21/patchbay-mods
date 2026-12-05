@@ -44,6 +44,37 @@ Don't run `loader/prepare-mod.sh` (the offline check) while Bitwig runs from tha
 
 Everything below was written with **Windows 6.1.7 names**; the macOS names differ (mostly `xx_` methods).
 
+## Change detection (0.1.2, macOS 6.1.7 names)
+
+Until 0.1.1 every open panel rescanned its project every 1.5 s whether or not anything changed (a 100k-object
+project plus 2,000 hidden-arrangement clips cost ~0.4 s per scan, and the log filled up). Now `ProjectWatcher`
+listens to the project root and the timer only rescans after a change:
+
+- `com.bitwig.ramona.core.haN` is Ramona's change listener (`aboutToChangeAttributeValue` for each attribute type,
+  `aboutToInsertItem` / `aboutToRemoveItem` / `aboutToRemoveAllItems`, `aboutToChangeOneToOneRelationship`,
+  `signalFired`). `ytz.beI(haN)` adds one to an object, `ytz.Gef(haN)` removes it (a static map keyed by object).
+- Every notification is passed on to the parent (`ytz.K_()`), so a listener on the project root hears every change
+  in the project. The second argument is the object that changed.
+- Changes inside `...core.master.device` are ignored (knob moves); signals are ignored (events, no data).
+- Transient attributes are ignored: `dgm.tWW()` (flag bit 1) marks an attribute that is never saved. Bitwig's
+  serializer (`PPR.beI(dgm)`) skips them and its own "project modified" listener ignores them. Playback writes them
+  all the time (`transport_phase`, `is_playing`, `gui_value`, a clip's `current_seed` / `current_loop_iteration`),
+  and so does the selection. Without this filter the panel rescanned during playback, and each rescan froze the UI,
+  which showed as a stuttering playhead.
+- View state is saved, so it isn't transient, but it can't change the clip list. Ignored by the changed object's
+  class: selection `Muq`, editor panels `AFx` / `ALM` / `Qa`, zoom and scroll `eet` / `gpe`. Ignored by attribute
+  name, for view state on other objects: `cursor_*`, `selected_*`, `last_selected_*`, `last_used_*`, plus a fixed list
+  in `ProjectWatcher.VIEW_STATE_NAMES` (`is_expanded` = a group opened or closed, the editor's `note_lanes` /
+  `audio_lanes` / `automation_layer`, `playback_start_time`, `last_undo_id`, ...). Each was found from a test log;
+  a missed one only costs one extra rescan. The `Rescan:` log line (first 20 per session) names what triggered it.
+- Debounce: the 500 ms timer rescans only once the project has been quiet for 1 s (at most 15 s after the first
+  change). Bitwig writes a clip's name on every keystroke, so without this typing a name rescanned repeatedly.
+- The fingerprinting (`ClipDeduplicator.Session`, one clip per `step()`) runs in the scanner's 4 ms UI-thread
+  slices like the walk does. On the 81-track test project (689 clips, 1,999 hidden-arrangement clips) it is ~0.6 s
+  of work; in one block it froze the screen just after every edit, in slices it doesn't show.
+- The listener follows the browser's project (`cHs.dNa()`), and is removed when the panel is hidden or disposed.
+- Log de-duplication (Walk, Arrangements, Dedup lines) is per project, so two open projects don't alternate.
+
 ## Tools
 
 `tools/*.java` are single-file JDK 25 programs (ClassFile API) that read `bitwig.jar` in place (never extract it):
