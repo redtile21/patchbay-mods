@@ -1,16 +1,16 @@
 package dev.local.arrangements;
 
-import bitwig.obf.PiG; // an event timeline (clips, automation points and clips, cue markers)
-import bitwig.obf.PiT; // a track
-import bitwig.obf.dfZ; // a field descriptor
-import bitwig.obf.SdX; // an audio clip's content reference
-import bitwig.obf.YyC; // a note clip's content reference
-import bitwig.obf.dgf; // an owned list field
-import bitwig.obf.dgg; // an object field (owned or a reference)
-import bitwig.obf.dgs; // a text field
-import bitwig.obf.gZu; // a timed event
-import bitwig.obf.yrG; // the global track
-import com.bitwig.ramona.core.ytz; // a document object
+import bitwig.obf.MAM; // an event timeline (clips, automation points and clips, cue markers)
+import bitwig.obf.fwd; // a track
+import bitwig.obf.dfU; // a field descriptor
+import bitwig.obf.pqI; // an audio clip's content reference
+import bitwig.obf.iun; // a note clip's content reference
+import bitwig.obf.dgb; // an owned list field
+import bitwig.obf.dgc; // an object field (owned or a reference)
+import bitwig.obf.dgp; // a text field
+import bitwig.obf.Rxc; // a timed event
+import bitwig.obf.wli; // the global track
+import com.bitwig.ramona.core.hjh; // a document object
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,49 +37,49 @@ final class Timelines {
     private Timelines() {}
 
     /** A timeline of an owner. {@code points}: Bitwig puts a stand-in point back on it when emptied. */
-    record Slot(String key, PiG timeline, boolean points) {}
+    record Slot(String key, MAM timeline, boolean points) {}
 
-    static List<Slot> of(ytz owner) {
+    static List<Slot> of(hjh owner) {
         List<Slot> slots = new ArrayList<>();
-        if (owner instanceof PiT track) add(slots, "clips", track.bV_(), false);
-        if (owner instanceof yrG) add(slots, "cue", object(owner, "cue_marker_timeline"), false);
-        if (object(owner, "automation_lanes") instanceof ytz lanes) {
+        if (owner instanceof fwd track) add(slots, "clips", track.bV_(), false);
+        if (owner instanceof wli) add(slots, "cue", object(owner, "cue_marker_timeline"), false);
+        if (object(owner, "automation_lanes") instanceof hjh lanes) {
             Map<String, Integer> repeats = new HashMap<>();
             for (Object item : list(lanes, "lanes")) {
-                if (!(item instanceof ytz lane)) continue;
+                if (!(item instanceof hjh lane)) continue;
                 String param = parameterKey(lane);
                 int n = repeats.merge(param, 1, Integer::sum);
                 String key = "auto:" + param + "#" + n;
                 Object arrangement = object(lane, "arrangement_timeline");
                 add(slots, key, arrangement, false);
-                if (arrangement instanceof ytz timeline) add(slots, key + ":points", object(timeline, "outside_timeline"), true);
+                if (arrangement instanceof hjh timeline) add(slots, key + ":points", object(timeline, "outside_timeline"), true);
             }
         }
         return slots;
     }
 
     private static void add(List<Slot> slots, String key, Object timeline, boolean points) {
-        if (timeline instanceof PiG events) slots.add(new Slot(key, events, points));
+        if (timeline instanceof MAM events) slots.add(new Slot(key, events, points));
     }
 
-    static List<gZu> events(Slot slot) {
-        List<gZu> out = new ArrayList<>();
-        for (Object o : slot.timeline().beI()) if (o instanceof gZu event) out.add(event);
+    static List<Rxc> events(Slot slot) {
+        List<Rxc> out = new ArrayList<>();
+        for (Object o : slot.timeline().sxw()) if (o instanceof Rxc event) out.add(event);
         return out;
     }
 
     // ---------- Lane keys ----------
 
     /** "Polysynth|Filter Frequency|CONTENTS/F1FREQ": what a saved lane's atom_reference records. */
-    private static String parameterKey(ytz lane) {
+    private static String parameterKey(hjh lane) {
         Object ref = object(lane, "atom_reference");
-        if (!(ref instanceof ytz atom)) return "lane";
+        if (!(ref instanceof hjh atom)) return "lane";
         String name = text(atom, "atom_name");
         if (name.isEmpty()) {
             // A send's lane can be saved with an empty atom_name (its name comes from the target track); its
             // parameter object (field #65) keeps short_name ("Delay+") and preset_identifier ("AMOUNT").
             try {
-                ytz parameter = atom.nh_().unz(atom, 65);
+                hjh parameter = atom.nh_().cyM(atom, 65);
                 if (parameter != null) {
                     name = text(parameter, "short_name");
                     if (name.isEmpty()) name = text(parameter, "preset_identifier");
@@ -99,13 +99,13 @@ final class Timelines {
      * there (spike: 193 clips, 363 contents). This removes the contents of the given parked clips that no clip left on
      * the track uses, arranger or launcher. Returns the list's old value for rollback, or null if nothing changed.
      */
-    static Runnable dropContents(PiT track, List<gZu> parked) {
+    static Runnable dropContents(fwd track, List<Rxc> parked) {
         Object container = object(track, "clip_content_timelines");
-        if (!(container instanceof ytz contents)) { cleanupNote("no content container (" + kind(container) + ")"); return null; }
-        dfZ field = contents.nh_().beI("timelines");
-        if (!(field instanceof dgf timelines)) { cleanupNote("no content list (" + kind(field) + ")"); return null; }
+        if (!(container instanceof hjh contents)) { cleanupNote("no content container (" + kind(container) + ")"); return null; }
+        dfU field = contents.nh_().sxw("timelines");
+        if (!(field instanceof dgb timelines)) { cleanupNote("no content list (" + kind(field) + ")"); return null; }
         Set<Object> candidates = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (gZu clip : parked) {
+        for (Rxc clip : parked) {
             Object content = entry(object(clip, "content_timeline_reference"));
             if (content != null) candidates.add(content);
         }
@@ -113,7 +113,7 @@ final class Timelines {
         int found = candidates.size();
         Set<Object> inUse = contentsInUse(track);
         candidates.removeAll(inUse);
-        List<?> before = new ArrayList<>(timelines.sCA(contents));
+        List<?> before = new ArrayList<>(timelines.oUy(contents));
         if (candidates.isEmpty()) { cleanupNote(found + " content(s), all still in use (" + inUse.size() + " in use, " + before.size() + " on the track)"); return null; }
         List<Object> after = new ArrayList<>();
         for (Object item : before) if (!candidates.contains(item)) after.add(item);
@@ -122,9 +122,9 @@ final class Timelines {
                     + " (" + kind(candidates.iterator().next()) + " vs " + (before.isEmpty() ? "nothing" : kind(before.get(0))) + ")");
             return null;
         }
-        timelines.beI(contents, after);
+        timelines.sxw(contents, after);
         Fields.MOD.log("dropped " + (before.size() - after.size()) + " unused clip content(s) of a track");
-        return () -> timelines.beI(contents, before);
+        return () -> timelines.sxw(contents, before);
     }
 
     /**
@@ -133,8 +133,8 @@ final class Timelines {
      */
     static Object entry(Object reference) {
         try {
-            if (reference instanceof YyC note) return note.PJ3();
-            if (reference instanceof SdX audio) return audio.PJ3();
+            if (reference instanceof iun note) return note.cAX();
+            if (reference instanceof pqI audio) return audio.cAX();
         } catch (Throwable t) {
             cleanupNote("reading a content reference failed: " + t);
         }
@@ -142,13 +142,13 @@ final class Timelines {
     }
 
     /** How many of these clips have no content entry on the track: a clip that came back empty. */
-    static int withoutContent(PiT track, List<gZu> clips) {
+    static int withoutContent(fwd track, List<Rxc> clips) {
         Object container = object(track, "clip_content_timelines");
-        if (!(container instanceof ytz contents) || !(contents.nh_().beI("timelines") instanceof dgf timelines)) return 0;
+        if (!(container instanceof hjh contents) || !(contents.nh_().sxw("timelines") instanceof dgb timelines)) return 0;
         Set<Object> entries = Collections.newSetFromMap(new IdentityHashMap<>());
-        entries.addAll(timelines.sCA(contents));
+        entries.addAll(timelines.oUy(contents));
         int missing = 0;
-        for (gZu clip : clips) {
+        for (Rxc clip : clips) {
             Object reference = object(clip, "content_timeline_reference");
             if (reference == null) continue; // not a clip with content (no reference field)
             Object e = entry(reference);
@@ -167,13 +167,13 @@ final class Timelines {
     private static String kind(Object o) { return Names.of(o); }
 
     /** The contents the track's remaining clips use: arranger clips and launcher clips. */
-    private static Set<Object> contentsInUse(PiT track) {
+    private static Set<Object> contentsInUse(fwd track) {
         Set<Object> used = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (Object o : track.bV_().beI()) {
+        for (Object o : track.bV_().sxw()) {
             Object content = entry(object(o, "content_timeline_reference"));
             if (content != null) used.add(content);
         }
-        if (object(track, "main_note_clip_lane") instanceof ytz lane && object(lane, "launcher_slots") instanceof ytz launcher) {
+        if (object(track, "main_note_clip_lane") instanceof hjh lane && object(lane, "launcher_slots") instanceof hjh launcher) {
             for (Object slot : list(launcher, "slots")) {
                 Object clip = object(slot, "clip");
                 Object content = entry(object(clip, "content_timeline_reference"));
@@ -187,9 +187,9 @@ final class Timelines {
 
     /** The value of an object field (owned or a reference), found by its serialized name. */
     static Object object(Object owner, String name) {
-        if (!(owner instanceof ytz o)) return null;
+        if (!(owner instanceof hjh o)) return null;
         try {
-            if (o.nh_().beI(name) instanceof dgg field) return field.sCA(o);
+            if (o.nh_().sxw(name) instanceof dgc field) return field.oUy(o);
         } catch (Throwable t) {
             Fields.MOD.log("reading " + name + " failed: " + t);
         }
@@ -198,19 +198,19 @@ final class Timelines {
 
     /** The items of a list field, found by its serialized name. */
     static List<?> list(Object owner, String name) {
-        if (!(owner instanceof ytz o)) return List.of();
+        if (!(owner instanceof hjh o)) return List.of();
         try {
-            if (o.nh_().beI(name) instanceof dgf field) return field.sCA(o);
+            if (o.nh_().sxw(name) instanceof dgb field) return field.oUy(o);
         } catch (Throwable t) {
             Fields.MOD.log("reading " + name + " failed: " + t);
         }
         return List.of();
     }
 
-    static String text(ytz owner, String name) {
+    static String text(hjh owner, String name) {
         try {
-            if (owner.nh_().beI(name) instanceof dgs field) {
-                String value = field.byf(owner);
+            if (owner.nh_().sxw(name) instanceof dgp field) {
+                String value = field.VWV(owner);
                 return value == null ? "" : value;
             }
         } catch (Throwable t) {
@@ -220,9 +220,9 @@ final class Timelines {
     }
 
     /** A text field read by its ID through the schema's generic getter (no name known for field 237). */
-    private static String textById(ytz owner, int id) {
+    private static String textById(hjh owner, int id) {
         try {
-            String value = owner.nh_().MgQ(owner, id);
+            String value = owner.nh_().upb(owner, id);
             return value == null ? "" : value;
         } catch (Throwable t) {
             return "";

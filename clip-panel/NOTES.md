@@ -24,7 +24,7 @@ Open / ideas:
 
 ## Source names (ported to macOS 2026-12-04)
 
-The source now uses **macOS 6.1.7 names**, like the other mods in this repo, and builds on a Mac with `build.sh`
+The source now uses **macOS 6.1.10 names** (ported from macOS 6.1.7 in December 2026 with `tools/port-bitwig-names`), like the other mods in this repo, and builds on a Mac with `build.sh`
 (compile against `build-cache/bitwig-compile.jar`, `bml-modkit finish`, then `../retarget-mod.py` to Windows 6.1.4).
 `sh ../package-mod.sh clip-panel` makes the release ZIP.
 

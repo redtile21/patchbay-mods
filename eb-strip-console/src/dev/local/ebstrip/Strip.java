@@ -1,22 +1,22 @@
 package dev.local.ebstrip;
 
-import bitwig.obf.drf;
-import bitwig.obf.PiT;
-import bitwig.obf.aCG;
-import bitwig.obf.aDs;
-import bitwig.obf.dwF;
-import bitwig.obf.dwe;
-import bitwig.obf.lpr;
+import bitwig.obf.dqY;
+import bitwig.obf.fwd;
+import bitwig.obf.aCy;
+import bitwig.obf.aDi;
+import bitwig.obf.dws;
+import bitwig.obf.dvT;
+import bitwig.obf.rdG;
 import bml.api.Bml;
 import bml.notifications.Notifications;
-import com.bitwig.flt.document.core.iface.bMt;
-import com.bitwig.flt.document.core.iface.uVN;
-import com.bitwig.flt.document.core.master.CmH;
-import com.bitwig.flt.document.core.master.GJy;
-import com.bitwig.flt.document.core.master.device.k3K;
-import com.bitwig.flt.document.core.master.device.utt;
-import com.bitwig.flt.packaging.core.SJF;
-import com.bitwig.flt.packaging.core.odK;
+import com.bitwig.flt.document.core.iface.esF;
+import com.bitwig.flt.document.core.iface.LI;
+import com.bitwig.flt.document.core.master.nB3;
+import com.bitwig.flt.document.core.master.tTS;
+import com.bitwig.flt.document.core.master.device.IXS;
+import com.bitwig.flt.document.core.master.device.OnC;
+import com.bitwig.flt.packaging.core.nkx;
+import com.bitwig.flt.packaging.core.HCJ;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -39,7 +39,7 @@ final class Strip {
 
     private Strip() {}
 
-    private record Ctx(aCG project, GJy root, PiT track) {}
+    private record Ctx(aCy project, tTS root, fwd track) {}
 
     private record Hit(Object object, String path) {}
 
@@ -66,7 +66,7 @@ final class Strip {
     }
 
     /** The nested chain of slot n (1-6): found by the slot's own identifier, because the chain list has no fixed order. */
-    private static Hit slotChain(utt strip, int n) {
+    private static Hit slotChain(OnC strip, int n) {
         String wanted = "SLOT" + n + "_CHAIN";
         Map<Object, Boolean> seen = new IdentityHashMap<>();
         List<Hit> level = new ArrayList<>();
@@ -78,9 +78,9 @@ final class Strip {
             for (Hit hit : level) {
                 if (++nodes > 40000) break;
                 Object o = hit.object;
-                if (o != strip && o instanceof utt) continue;
+                if (o != strip && o instanceof OnC) continue;
                 if (wanted.equals(identifierOf(o))) {
-                    List<Hit> chains = walk(o, k3K.class, 4, 500);
+                    List<Hit> chains = walk(o, IXS.class, 4, 500);
                     if (!chains.isEmpty()) return new Hit(chains.get(0).object, hit.path + chains.get(0).path);
                 }
                 for (Hit child : children(hit)) {
@@ -93,19 +93,19 @@ final class Strip {
         return null;
     }
 
-    private static utt findStrip(Ctx c) {
-        for (Hit d : walk(c.track.YQe(), utt.class, 6, 5000)) {
-            if (STRIP_UUIDS.contains(String.valueOf(((utt) d.object).beI()))) return (utt) d.object;
+    private static OnC findStrip(Ctx c) {
+        for (Hit d : walk(c.track.LQO(), OnC.class, 6, 5000)) {
+            if (STRIP_UUIDS.contains(String.valueOf(((OnC) d.object).sxw()))) return (OnC) d.object;
         }
         return null;
     }
 
     /** The strip's own nested chains: the walk also reaches the chain the strip sits in, which holds the strip itself. */
-    private static List<Hit> slotChains(utt strip) {
+    private static List<Hit> slotChains(OnC strip) {
         List<Hit> chains = new ArrayList<>();
-        for (Hit hit : walk(strip, k3K.class, 8, 20000)) {
+        for (Hit hit : walk(strip, IXS.class, 8, 20000)) {
             boolean parent = false;
-            for (Hit inner : walk(hit.object, utt.class, 2, 500)) {
+            for (Hit inner : walk(hit.object, OnC.class, 2, 500)) {
                 if (inner.object == strip) { parent = true; break; }
             }
             if (!parent) chains.add(hit);
@@ -116,24 +116,24 @@ final class Strip {
     // ---- Watcher: keeps each slot's loaded unit in step with the strip's SLOTn_TYPE dropdown ----
 
     private static final class Watch {
-        final Ctx c; final utt strip;
-        final lpr[] types = new lpr[7];
+        final Ctx c; final OnC strip;
+        final rdG[] types = new rdG[7];
         final Object[] moves = new Object[6]; // MOVE_n buttons: swap slot n with slot n + 1
         Object ab;                             // the A/B switch
         Object os;                             // the strip's 2x (oversampling) switch, passed on to the units
         int side;                              // 0 = A, 1 = B (the side the strip currently shows)
         final Snapshot[] snaps = new Snapshot[2];
-        final k3K[] chains = new k3K[7];
-        final bitwig.obf.xdh[][] knobs = new bitwig.obf.xdh[7][3];   // the strip's own knobs
-        final bitwig.obf.xdh[][] units = new bitwig.obf.xdh[7][3];   // the loaded unit's parameters they drive
-        final bitwig.obf.xdh[] enhanceHigh = new bitwig.obf.xdh[7];  // the EQ's high band, driven with its low band by Enhance
+        final IXS[] chains = new IXS[7];
+        final bitwig.obf.Az[][] knobs = new bitwig.obf.Az[7][3];   // the strip's own knobs
+        final bitwig.obf.Az[][] units = new bitwig.obf.Az[7][3];   // the loaded unit's parameters they drive
+        final bitwig.obf.Az[] enhanceHigh = new bitwig.obf.Az[7];  // the EQ's high band, driven with its low band by Enhance
         final double[][] lo = new double[7][3], hi = new double[7][3];
         final Object[] linked = new Object[7];  // the unit the knobs were last linked to
         final Object[][] sources = new Object[7][3];   // the strip's modulation sources SLOTn_Mk (one per knob)
-        final bitwig.obf.xdh[][] anchors = new bitwig.obf.xdh[7][3]; // SLOTn_Ak: the knob value its unit already has
+        final bitwig.obf.Az[][] anchors = new bitwig.obf.Az[7][3]; // SLOTn_Ak: the knob value its unit already has
         final boolean[][] modulated = new boolean[7][3]; // knob drives its unit through a modulation mapping
         final String[][] knobIds = new String[7][3];     // the unit parameter each knob drives (ENHANCE: the EQ's two bands)
-        Watch(Ctx c, utt strip) { this.c = c; this.strip = strip; }
+        Watch(Ctx c, OnC strip) { this.c = c; this.strip = strip; }
     }
 
     private static final List<Watch> WATCHES = new ArrayList<>();
@@ -144,30 +144,30 @@ final class Strip {
         try {
             Ctx c = context(widget, selection);
             if (c == null) return;
-            utt strip = findStrip(c);
+            OnC strip = findStrip(c);
             if (strip == null) { Notifications.toast("EB Strip: no strip on the selected track"); return; }
             Watch w = new Watch(c, strip);
             for (int n = 1; n <= 6; n++) {
                 Object atom = findByIdentifier(strip, "SLOT" + n + "_TYPE");
                 Hit chain = slotChain(strip, n);
-                if (!(atom instanceof lpr) || chain == null) {
+                if (!(atom instanceof rdG) || chain == null) {
                     MOD.log("watch: slot " + n + " is missing its dropdown or chain");
                     Notifications.toast("EB Strip: this strip has no slot dropdowns (see the log)");
                     return;
                 }
-                w.types[n] = (lpr) atom;
-                w.chains[n] = (k3K) chain.object;
+                w.types[n] = (rdG) atom;
+                w.chains[n] = (IXS) chain.object;
             }
             for (int n = 1; n <= 5; n++) w.moves[n] = findByIdentifier(strip, "MOVE_" + n);
         w.ab = findByIdentifier(strip, "AB");
         w.os = findByIdentifier(strip, "OVERSAMPLING");
-        if (w.ab instanceof bitwig.obf.cbF b) w.side = b.Anf() ? 1 : 0;
+        if (w.ab instanceof bitwig.obf.sxs b) w.side = b.t3() ? 1 : 0;
             for (int n = 1; n <= 6; n++) for (int k = 1; k <= 3; k++) {
                 Object a = findByIdentifier(strip, "SLOT" + n + "_K" + k);
-                if (a instanceof bitwig.obf.xdh x) w.knobs[n][k - 1] = x;
+                if (a instanceof bitwig.obf.Az x) w.knobs[n][k - 1] = x;
                 Object src = findByIdentifier(strip, "SLOT" + n + "_M" + k);
-                if (src instanceof com.bitwig.flt.document.core.master.device.aoy) w.sources[n][k - 1] = src;
-            if (findByIdentifier(strip, "SLOT" + n + "_A" + k) instanceof bitwig.obf.xdh an) w.anchors[n][k - 1] = an;
+                if (src instanceof com.bitwig.flt.document.core.master.device.yXs) w.sources[n][k - 1] = src;
+            if (findByIdentifier(strip, "SLOT" + n + "_A" + k) instanceof bitwig.obf.Az an) w.anchors[n][k - 1] = an;
             }
             synchronized (WATCHES) {
                 WATCHES.removeIf(o -> o.strip == strip);
@@ -187,17 +187,17 @@ final class Strip {
     /** While the expanded view is open, closes it as soon as its strip is gone from the track (a view of deleted chains crashes Bitwig). */
     private static void watchStrip(Watch w) {
         if (watchdog != null) watchdog.cancel();
-        k3K found = null;
+        IXS found = null;
         try {
-            found = (k3K) findUp(w.strip, o -> o instanceof k3K k && k.qJX().contains(w.strip), 4, 3000);
+            found = (IXS) findUp(w.strip, o -> o instanceof IXS k && k.bDu().contains(w.strip), 4, 3000);
         } catch (Throwable t) { MOD.log("watchdog: could not find the strip's chain", t); }
-        final k3K parent = found;
-        watchdog = drf.EO().beI(() -> {
+        final IXS parent = found;
+        watchdog = dqY.qXe().sxw(() -> {
             try {
                 if (!StripViews.hasOpen()) { watchdog.cancel(); return; }
                 boolean alive;
                 try {
-                    alive = parent == null || parent.qJX().contains(w.strip);
+                    alive = parent == null || parent.bDu().contains(w.strip);
                 } catch (Throwable t) { alive = true; if (watchChecks++ < 3) MOD.log("watchdog check failed", t); }
                 if (!alive) {
                     MOD.log("strip is gone; closing the expanded view");
@@ -217,7 +217,7 @@ final class Strip {
             arm(widget, selection);
             Ctx c = context(widget, selection);
             if (c == null) return;
-            utt strip = findStrip(c);
+            OnC strip = findStrip(c);
             Watch watch = null;
             synchronized (WATCHES) {
                 for (Watch w : WATCHES) if (w.strip == strip) watch = w;
@@ -235,17 +235,17 @@ final class Strip {
             Ctx c = w.c;
             java.util.function.Supplier<List<StripView.Entry>> loaded = () -> {
                 List<StripView.Entry> out = new ArrayList<>();
-                for (int n = 1; n <= 6; n++) if (!w.chains[n].qJX().isEmpty()) out.add(new StripView.Entry(w.chains[n], "Slot " + n));
+                for (int n = 1; n <= 6; n++) if (!w.chains[n].bDu().isEmpty()) out.add(new StripView.Entry(w.chains[n], "Slot " + n));
                 return out;
             };
-            StripView view = new StripView((com.bitwig.flt.document.core.iface.bMt) c.root.cc_(), loaded);
+            StripView view = new StripView((com.bitwig.flt.document.core.iface.esF) c.root.cc_(), loaded);
             StripViews.closeAll();
             StripViews.add(view);
             watchStrip(w);
-            drf.EO().runAtEndOfCurrentEvent(() -> {
+            dqY.qXe().runAtEndOfCurrentEvent(() -> {
                 try {
                     view.open(null);
-                    drf.EO().runAtEndOfCurrentEvent(view::measure);
+                    dqY.qXe().runAtEndOfCurrentEvent(view::measure);
                 } catch (Throwable t) {
                     MOD.log("open view failed", t);
                 }
@@ -256,7 +256,7 @@ final class Strip {
         }
     }
 
-    private static Object findByIdentifier(utt strip, String wanted) {
+    private static Object findByIdentifier(OnC strip, String wanted) {
         Map<Object, Boolean> seen = new IdentityHashMap<>();
         List<Hit> level = new ArrayList<>();
         level.add(new Hit(strip, ""));
@@ -267,7 +267,7 @@ final class Strip {
             for (Hit hit : level) {
                 if (++nodes > 40000) break;
                 Object o = hit.object;
-                if (o != strip && o instanceof utt) continue;
+                if (o != strip && o instanceof OnC) continue;
                 if (identifierOf(o, wanted::equals) != null) return o;
                 for (Hit child : children(hit)) {
                     if (child.object == null || seen.put(child.object, true) != null) continue;
@@ -281,7 +281,7 @@ final class Strip {
 
     /** Called by the hook each time Bitwig finishes an undoable change. */
     /** Called after a dropdown atom's value is set: brings that strip's slots in line if the atom is one we watch. */
-    static void valueSet(lpr atom) {
+    static void valueSet(rdG atom) {
         boolean ours = false;
         synchronized (WATCHES) {
             for (Watch w : WATCHES) for (int n = 1; n <= 6; n++) if (w.types[n] == atom) ours = true;
@@ -290,7 +290,7 @@ final class Strip {
         if (!ours && !failedBefore) ours = autoArm(atom);
         String id = identifierOf(atom);
         if (id != null && id.matches("SLOT[1-6]_TYPE"))
-            MOD.log(id + " set to " + atom.sSO() + (ours ? "" : failedBefore ? " (strip not found earlier; ignored)" : " (strip not found)"));
+            MOD.log(id + " set to " + atom.EEN() + (ours ? "" : failedBefore ? " (strip not found earlier; ignored)" : " (strip not found)"));
         if (ours) onChangesEnded();
     }
 
@@ -316,10 +316,10 @@ final class Strip {
         try {
             for (int k = 0; k < 3; k++) { w.units[n][k] = null; w.knobIds[n][k] = null; w.modulated[n][k] = false; }
             w.enhanceHigh[n] = null;
-            String kind = w.types[n].sSO();
+            String kind = w.types[n].EEN();
             int row = -1;
             for (int i = 0; i < KNOB_KINDS.length; i++) if (KNOB_KINDS[i].equals(kind)) row = i;
-            List<?> devices = new ArrayList<>(w.chains[n].qJX());
+            List<?> devices = new ArrayList<>(w.chains[n].bDu());
             w.linked[n] = devices.isEmpty() ? null : devices.get(0);
             if (!devices.isEmpty()) pushOversampling(w, n);
             if (row < 0 || devices.isEmpty()) return;
@@ -327,17 +327,17 @@ final class Strip {
             for (int k = 0; k < 3; k++) {
                 String id = KNOB_PARAMS[row][k];
                 if ("ENHANCE".equals(id)) {
-                    Object low = findByIdentifier((utt) device, "LOW_GAIN"), high = findByIdentifier((utt) device, "HIGH_GAIN");
-                    if (low instanceof bitwig.obf.xdh l && high instanceof bitwig.obf.xdh h) { w.units[n][k] = l; w.enhanceHigh[n] = h; }
-                } else if (findByIdentifier((utt) device, id) instanceof bitwig.obf.xdh x) {
+                    Object low = findByIdentifier((OnC) device, "LOW_GAIN"), high = findByIdentifier((OnC) device, "HIGH_GAIN");
+                    if (low instanceof bitwig.obf.Az l && high instanceof bitwig.obf.Az h) { w.units[n][k] = l; w.enhanceHigh[n] = h; }
+                } else if (findByIdentifier((OnC) device, id) instanceof bitwig.obf.Az x) {
                     w.units[n][k] = x;
                 }
-                bitwig.obf.xdh u = w.units[n][k];
+                bitwig.obf.Az u = w.units[n][k];
                 if (u != null) {
                     w.knobIds[n][k] = id;
-                    bitwig.obf.aG range = u.XdI();
-                    w.lo[n][k] = Math.min(range.scr(), range.ZRB());
-                    w.hi[n][k] = Math.max(range.scr(), range.ZRB());
+                    bitwig.obf.aC range = u.Qm2();
+                    w.lo[n][k] = Math.min(range.Nr(), range.Dmn());
+                    w.hi[n][k] = Math.max(range.Nr(), range.Dmn());
                 } else {
                     MOD.log("slot " + n + " knob " + (k + 1) + ": no parameter " + id + " in " + kind);
                 }
@@ -349,7 +349,7 @@ final class Strip {
             }
             if (any) {
                 // the units are the masters: the strip's knobs (and their anchors) take the units' values
-                drf.EO().runAtEndOfCurrentEvent(() -> mapSlot(w, n));
+                dqY.qXe().runAtEndOfCurrentEvent(() -> mapSlot(w, n));
                 return;
             }
             if (reset) {
@@ -361,15 +361,15 @@ final class Strip {
     }
 
     /** Called after any knob-type atom has its value set: keeps a strip knob and the unit parameter it drives in step. */
-    static void knobSet(bitwig.obf.kh atom, String via) {
-        if (SYNCING.get() || WATCHES.isEmpty() || !(atom instanceof bitwig.obf.xdh)) return;
+    static void knobSet(bitwig.obf.XKL atom, String via) {
+        if (SYNCING.get() || WATCHES.isEmpty() || !(atom instanceof bitwig.obf.Az)) return;
         List<Watch> copy;
         synchronized (WATCHES) { copy = new ArrayList<>(WATCHES); }
         for (Watch w : copy) {
             for (int n = 1; n <= 6; n++) for (int k = 0; k < 3; k++) {
                 if (w.modulated[n][k]) {
                     if (w.knobs[n][k] == atom) { stripKnobSet(w, n, k); return; }
-                    if (w.units[n][k] == atom || (k == 2 && w.enhanceHigh[n] == atom)) { unitSet(w, n, k, (bitwig.obf.xdh) atom); return; }
+                    if (w.units[n][k] == atom || (k == 2 && w.enhanceHigh[n] == atom)) { unitSet(w, n, k, (bitwig.obf.Az) atom); return; }
                     continue;
                 }
                 if (w.knobs[n][k] == atom && w.units[n][k] != null) {
@@ -377,7 +377,7 @@ final class Strip {
                     return;
                 }
                 if (w.units[n][k] == atom || (k == 2 && w.enhanceHigh[n] == atom && w.units[n][k] != null)) {
-                    unitToKnob(w, n, k, (bitwig.obf.xdh) atom);
+                    unitToKnob(w, n, k, (bitwig.obf.Az) atom);
                     return;
                 }
             }
@@ -403,14 +403,14 @@ final class Strip {
 
     /** Sets the knob and its anchor to pct, if they differ. */
     private static void setKnob(Watch w, int n, int k, double pct) {
-        if (Math.abs(w.knobs[n][k].Anf() - pct) > 1e-6) w.knobs[n][k].d_(pct);
-        if (Math.abs(w.anchors[n][k].Anf() - pct) > 1e-6) w.anchors[n][k].d_(pct);
+        if (Math.abs(w.knobs[n][k].t3() - pct) > 1e-6) w.knobs[n][k].d_(pct);
+        if (Math.abs(w.anchors[n][k].t3() - pct) > 1e-6) w.anchors[n][k].d_(pct);
     }
 
     /** A strip knob was set: its stored value moved (a hand change), so the unit and the anchor follow. */
     private static void stripKnobSet(Watch w, int n, int k) {
-        double pct = w.knobs[n][k].Anf();
-        if (Math.abs(w.anchors[n][k].Anf() - pct) <= 1e-6) return;   // only the GUI or modulated value moved (playback)
+        double pct = w.knobs[n][k].t3();
+        if (Math.abs(w.anchors[n][k].t3() - pct) <= 1e-6) return;   // only the GUI or modulated value moved (playback)
         SYNCING.set(true);
         try {
             w.anchors[n][k].d_(pct);
@@ -429,9 +429,9 @@ final class Strip {
     }
 
     /** A unit parameter a knob drives was set: if its stored value moved, the knob and anchor follow. */
-    private static void unitSet(Watch w, int n, int k, bitwig.obf.xdh unit) {
-        double pct = knobFor(w, n, k, unit.Anf());
-        if (Math.abs(w.knobs[n][k].Anf() - pct) <= 1e-4) return;
+    private static void unitSet(Watch w, int n, int k, bitwig.obf.Az unit) {
+        double pct = knobFor(w, n, k, unit.t3());
+        if (Math.abs(w.knobs[n][k].t3() - pct) <= 1e-4) return;
         SYNCING.set(true);
         try {
             setKnob(w, n, k, pct);
@@ -444,35 +444,35 @@ final class Strip {
 
     /** Brings slot n's knobs and anchors to its unit's values and maps each knob's source onto its parameter. */
     private static void mapSlot(Watch w, int n) {
-        CmH changes = w.c.root.cc_();
-        changes.beI("Link slot " + n + " knobs", false);
+        nB3 changes = w.c.root.cc_();
+        changes.sxw("Link slot " + n + " knobs", false);
         SYNCING.set(true);
         try {
             for (int k = 0; k < 3; k++) {
                 if (!w.modulated[n][k]) continue;
-                bitwig.obf.xdh u = w.units[n][k];
-                setKnob(w, n, k, knobFor(w, n, k, u.Anf()));
-                com.bitwig.flt.document.core.master.device.ejZ src = (com.bitwig.flt.document.core.master.device.ejZ) w.sources[n][k];
+                bitwig.obf.Az u = w.units[n][k];
+                setKnob(w, n, k, knobFor(w, n, k, u.t3()));
+                com.bitwig.flt.document.core.master.device.cV src = (com.bitwig.flt.document.core.master.device.cV) w.sources[n][k];
                 // mapping amounts are in the parameter's own units (1.0 = 1 dB on Gain)
                 if (isEnhance(w, n, k)) {
-                    src.Gef((bitwig.obf.Ae2) u, ENHANCE_DB);
-                    src.Gef((bitwig.obf.Ae2) w.enhanceHigh[n], ENHANCE_DB);
+                    src.PDZ((bitwig.obf.HXB) u, ENHANCE_DB);
+                    src.PDZ((bitwig.obf.HXB) w.enhanceHigh[n], ENHANCE_DB);
                 } else {
-                    src.Gef((bitwig.obf.Ae2) u, w.hi[n][k] - w.lo[n][k]);
+                    src.PDZ((bitwig.obf.HXB) u, w.hi[n][k] - w.lo[n][k]);
                 }
             }
         } catch (Throwable t) {
             MOD.log("could not map the knobs of slot " + n, t);
         } finally {
             SYNCING.set(false);
-            changes.beI(false);
+            changes.sxw(false);
         }
     }
 
     private static boolean isEnhance(Watch w, int n, int k) { return w.enhanceHigh[n] != null && k == 2; }
 
     private static void knobToUnit(Watch w, int n, int k) {
-        double pct = w.knobs[n][k].GwM();
+        double pct = w.knobs[n][k].nRx();
         SYNCING.set(true);
         try {
             if (isEnhance(w, n, k)) {
@@ -489,13 +489,13 @@ final class Strip {
         }
     }
 
-    private static void unitToKnob(Watch w, int n, int k, bitwig.obf.xdh source) {
+    private static void unitToKnob(Watch w, int n, int k, bitwig.obf.Az source) {
         if (w.knobs[n][k] == null) return;
         double pct;
-        if (isEnhance(w, n, k)) pct = Math.max(0, Math.min(1, source.GwM() / ENHANCE_DB)) * 100.0;
+        if (isEnhance(w, n, k)) pct = Math.max(0, Math.min(1, source.nRx() / ENHANCE_DB)) * 100.0;
         else {
             double span = w.hi[n][k] - w.lo[n][k];
-            pct = span == 0 ? 0 : Math.max(0, Math.min(1, (source.GwM() - w.lo[n][k]) / span)) * 100.0;
+            pct = span == 0 ? 0 : Math.max(0, Math.min(1, (source.nRx() - w.lo[n][k]) / span)) * 100.0;
         }
         SYNCING.set(true);
         try {
@@ -511,7 +511,7 @@ final class Strip {
     private static long lastButton;
 
     /** Called after one of the strip's buttons is set: Reset, A/B or a slot-move arrow. */
-    static void buttonSet(bitwig.obf.cbF atom, String via) {
+    static void buttonSet(bitwig.obf.sxs atom, String via) {
         if (RESETTING.get()) return;
         if (oversamplingSet(atom)) return;
         long now = System.currentTimeMillis();
@@ -537,7 +537,7 @@ final class Strip {
     // ---- strip-wide 2x: the strip's switch sets the OVERSAMPLING switch of every slot's unit that has one ----
 
     /** True when this is a strip's own 2x switch (then every slot's unit follows it). */
-    private static boolean oversamplingSet(bitwig.obf.cbF atom) {
+    private static boolean oversamplingSet(bitwig.obf.sxs atom) {
         if (!"OVERSAMPLING".equals(identifierOf(atom))) return false;
         boolean known;
         synchronized (WATCHES) { known = WATCHES.stream().anyMatch(w -> w.os == atom || w.strip == null); }
@@ -548,8 +548,8 @@ final class Strip {
             if (w.os != atom) continue;
             // The switch holds its new value only once the click has finished (as with A/B), so read it then.
             final Watch watch = w;
-            drf.EO().runAtEndOfCurrentEvent(() -> {
-                MOD.log("strip 2x " + (atom.Anf() ? "on" : "off"));
+            dqY.qXe().runAtEndOfCurrentEvent(() -> {
+                MOD.log("strip 2x " + (atom.t3() ? "on" : "off"));
                 for (int n = 1; n <= 6; n++) pushOversampling(watch, n);
             });
             return true;
@@ -561,18 +561,18 @@ final class Strip {
     /** Gives slot n's unit the strip's 2x setting, if the unit has an OVERSAMPLING switch. */
     private static void pushOversampling(Watch w, int n) {
         try {
-            if (!(w.os instanceof bitwig.obf.cbF strip) || w.chains[n] == null) return;
-            List<?> devices = new ArrayList<>(w.chains[n].qJX());
-            if (devices.isEmpty() || !(devices.get(0) instanceof utt unit)) return;
-            if (findByIdentifier(unit, "OVERSAMPLING") instanceof bitwig.obf.cbF b && b.Anf() != strip.Anf()) b.Gef(strip.Anf());
+            if (!(w.os instanceof bitwig.obf.sxs strip) || w.chains[n] == null) return;
+            List<?> devices = new ArrayList<>(w.chains[n].bDu());
+            if (devices.isEmpty() || !(devices.get(0) instanceof OnC unit)) return;
+            if (findByIdentifier(unit, "OVERSAMPLING") instanceof bitwig.obf.sxs b && b.t3() != strip.t3()) b.PDZ(strip.t3());
         } catch (Throwable t) {
             MOD.log("could not pass 2x to slot " + n, t);
         }
     }
 
     /** Called (by the hook) as a project closes, while its document still exists. */
-    static void projectClosing(aCG project) {
-        Object document = project.Anf();
+    static void projectClosing(aCy project) {
+        Object document = project.t3();
         if (StripViews.hasOpen()) {
             MOD.log("project closing; closing the expanded view");
             StripViews.closeFor(document);
@@ -588,18 +588,18 @@ final class Strip {
     // A panel can't show device chains (Bitwig's nested_device_chain_slot_panel_item is only a slot button), so the
     // click opens the mod's expanded view and Bitwig's own window is closed straight away.
 
-    private static final Map<Object, utt> WINDOW_OWNERS = Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private static final Map<Object, OnC> WINDOW_OWNERS = Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     /** Called (by the hook) after a device's window is opened or closed from its header button. */
     static void windowSet(Object device, boolean open) {
         if (!open || RESETTING.get()) return;
-        utt strip = windowOwner(device);
+        OnC strip = windowOwner(device);
         if (strip == null) return;
         MOD.log("header window button pressed");
-        drf.EO().runAtEndOfCurrentEvent(() -> {
+        dqY.qXe().runAtEndOfCurrentEvent(() -> {
             try {
                 RESETTING.set(true);
-                ((com.bitwig.flt.document.core.master.device.JHy) device).MgQ(false);
+                ((com.bitwig.flt.document.core.master.device.CbA) device).upb(false);
             } catch (Throwable t) {
                 MOD.log("could not close Bitwig's window", t);
             } finally {
@@ -619,21 +619,21 @@ final class Strip {
     }
 
     /** The strip whose document model (Bitwig's GJP, which owns the window state) this is; null for other devices. */
-    private static utt windowOwner(Object device) {
-        utt known = WINDOW_OWNERS.get(device);
+    private static OnC windowOwner(Object device) {
+        OnC known = WINDOW_OWNERS.get(device);
         if (known != null) return known;
         synchronized (WATCHES) {
             for (Watch w : WATCHES) if (modelOf(w.strip) == device) { WINDOW_OWNERS.put(device, w.strip); return w.strip; }
         }
-        Object found = findUp(device, o -> o instanceof utt u && STRIP_UUIDS.contains(String.valueOf(u.beI())) && modelOf(u) == device, 8, 6000);
-        if (found instanceof utt u) { WINDOW_OWNERS.put(device, u); return u; }
+        Object found = findUp(device, o -> o instanceof OnC u && STRIP_UUIDS.contains(String.valueOf(u.sxw())) && modelOf(u) == device, 8, 6000);
+        if (found instanceof OnC u) { WINDOW_OWNERS.put(device, u); return u; }
         MOD.log("window button: not a strip (" + Names.of(device) + ")");
         return null;
     }
 
-    private static Object modelOf(utt strip) {
+    private static Object modelOf(OnC strip) {
         try {
-            return strip.edx();
+            return strip.fKj();
         } catch (Throwable t) {
             return null;
         }
@@ -641,11 +641,11 @@ final class Strip {
 
     // ---- reorder: the arrows between neighbouring slots swap their units, settings included ----
 
-    private static void springBack(bitwig.obf.cbF atom) {
-        drf.EO().runAtEndOfCurrentEvent(() -> {
+    private static void springBack(bitwig.obf.sxs atom) {
+        dqY.qXe().runAtEndOfCurrentEvent(() -> {
             try {
                 RESETTING.set(true);
-                atom.MgQ(false);
+                atom.upb(false);
             } catch (Throwable t) {
                 MOD.log("could not reset a button", t);
             } finally {
@@ -654,7 +654,7 @@ final class Strip {
         });
     }
 
-    private static void moveSet(bitwig.obf.cbF atom, int a) {
+    private static void moveSet(bitwig.obf.sxs atom, int a) {
         Watch w = null;
         synchronized (WATCHES) { for (Watch o : WATCHES) if (o.moves[a] == atom) w = o; }
         if (w == null && !AUTO_FAILED.contains(atom)) {
@@ -664,46 +664,46 @@ final class Strip {
         springBack(atom);
         if (w == null) { MOD.log("move: no watched strip owns this button"); return; }
         final Watch watch = w;
-        drf.EO().runAtEndOfCurrentEvent(() -> swapSlots(watch, a));
+        dqY.qXe().runAtEndOfCurrentEvent(() -> swapSlots(watch, a));
     }
 
     /** The current settings of the unit loaded in slot n (empty for a bypassed slot). */
     private static Map<String, Object> capture(Watch w, int n) {
         Map<String, Object> values = new LinkedHashMap<>();
-        List<?> devices = new ArrayList<>(w.chains[n].qJX());
-        Set<String> ids = UNIT_PARAMS.get(("eb " + w.types[n].sSO()).toLowerCase());
+        List<?> devices = new ArrayList<>(w.chains[n].bDu());
+        Set<String> ids = UNIT_PARAMS.get(("eb " + w.types[n].EEN()).toLowerCase());
         if (devices.isEmpty() || ids == null) return values;
-        for (Map.Entry<String, Object> e : params((utt) devices.get(0), ids).entrySet()) {
-            if (e.getValue() instanceof bitwig.obf.xdh x) values.put(e.getKey(), x.GwM());
-            else if (e.getValue() instanceof lpr c) values.put(e.getKey(), c.sSO());
-            else if (e.getValue() instanceof bitwig.obf.cbF b) values.put(e.getKey(), b.Anf());
+        for (Map.Entry<String, Object> e : params((OnC) devices.get(0), ids).entrySet()) {
+            if (e.getValue() instanceof bitwig.obf.Az x) values.put(e.getKey(), x.nRx());
+            else if (e.getValue() instanceof rdG c) values.put(e.getKey(), c.EEN());
+            else if (e.getValue() instanceof bitwig.obf.sxs b) values.put(e.getKey(), b.t3());
         }
         return values;
     }
 
-    private static void setChoice(lpr c, String text) {
-        for (int i = 0; i < 16 && !text.equals(c.sSO()); i++) c.MgQ(i);
+    private static void setChoice(rdG c, String text) {
+        for (int i = 0; i < 16 && !text.equals(c.EEN()); i++) c.upb(i);
     }
 
     /** Swaps slot a and slot a + 1: units, their settings, and the macro knobs. One undo step per slot. */
     static void swapSlots(Watch w, int a) {
         int b = a + 1;
         try {
-            String ta = w.types[a].sSO(), tb = w.types[b].sSO();
+            String ta = w.types[a].EEN(), tb = w.types[b].EEN();
             Map<String, Object> va = capture(w, a), vb = capture(w, b);
             MOD.log("swap slots " + a + " (" + ta + ") and " + b + " (" + tb + ")");
             if (ta.equals(tb)) {
                 // same unit in both: just trade the settings
-                CmH changes = w.c.root.cc_();
-                changes.beI("Swap slots " + a + " and " + b, false);
+                nB3 changes = w.c.root.cc_();
+                changes.sxw("Swap slots " + a + " and " + b, false);
                 try {
-                    List<?> da = new ArrayList<>(w.chains[a].qJX()), db = new ArrayList<>(w.chains[b].qJX());
+                    List<?> da = new ArrayList<>(w.chains[a].bDu()), db = new ArrayList<>(w.chains[b].bDu());
                     if (!da.isEmpty() && !db.isEmpty()) {
-                        apply((utt) da.get(0), vb);
-                        apply((utt) db.get(0), va);
+                        apply((OnC) da.get(0), vb);
+                        apply((OnC) db.get(0), va);
                     }
                 } finally {
-                    changes.beI(false);
+                    changes.sxw(false);
                 }
                 relink(w, a, true);
                 relink(w, b, true);
@@ -714,13 +714,13 @@ final class Strip {
             if (!"Bypass".equals(ta)) mem.put(b + "|eb " + ta.toLowerCase(), va);
             if (!"Bypass".equals(tb)) mem.put(a + "|eb " + tb.toLowerCase(), vb);
             BUSY.set(true);
-            CmH changes = w.c.root.cc_();
-            changes.beI("Swap slots " + a + " and " + b, false);
+            nB3 changes = w.c.root.cc_();
+            changes.sxw("Swap slots " + a + " and " + b, false);
             try {
                 setChoice(w.types[a], tb);
                 setChoice(w.types[b], ta);
             } finally {
-                changes.beI(false);
+                changes.sxw(false);
                 BUSY.set(false);
             }
             // the old units are remembered under their old slots by swap(); keep the moved settings for the new ones
@@ -737,13 +737,13 @@ final class Strip {
         onChangesEnded();
     }
 
-    private static void apply(utt device, Map<String, Object> values) {
+    private static void apply(OnC device, Map<String, Object> values) {
         for (Map.Entry<String, Object> e : params(device, values.keySet()).entrySet()) {
             Object saved = values.get(e.getKey());
             try {
-                if (e.getValue() instanceof bitwig.obf.xdh x && saved instanceof Double d) x.d_(d);
-                else if (e.getValue() instanceof lpr c && saved instanceof String text) setChoice(c, text);
-                else if (e.getValue() instanceof bitwig.obf.cbF bt && saved instanceof Boolean on) bt.Gef(on.booleanValue());
+                if (e.getValue() instanceof bitwig.obf.Az x && saved instanceof Double d) x.d_(d);
+                else if (e.getValue() instanceof rdG c && saved instanceof String text) setChoice(c, text);
+                else if (e.getValue() instanceof bitwig.obf.sxs bt && saved instanceof Boolean on) bt.PDZ(on.booleanValue());
             } catch (Throwable t) {
                 MOD.log("could not set " + e.getKey(), t);
             }
@@ -757,23 +757,23 @@ final class Strip {
     private record Snapshot(String[] types, List<Map<String, Object>> units, Map<String, Object> strip) {}
 
     private static Object atomValue(Object a) {
-        if (a instanceof bitwig.obf.xdh x) return x.GwM();
-        if (a instanceof lpr c) return c.sSO();
-        if (a instanceof bitwig.obf.cbF b) return b.Anf();
+        if (a instanceof bitwig.obf.Az x) return x.nRx();
+        if (a instanceof rdG c) return c.EEN();
+        if (a instanceof bitwig.obf.sxs b) return b.t3();
         return null;
     }
 
     private static void setAtom(Object a, Object value) {
-        if (a instanceof bitwig.obf.xdh x && value instanceof Double d) x.d_(d);
-        else if (a instanceof lpr c && value instanceof String text) setChoice(c, text);
-        else if (a instanceof bitwig.obf.cbF b && value instanceof Boolean on) b.Gef(on.booleanValue());
+        if (a instanceof bitwig.obf.Az x && value instanceof Double d) x.d_(d);
+        else if (a instanceof rdG c && value instanceof String text) setChoice(c, text);
+        else if (a instanceof bitwig.obf.sxs b && value instanceof Boolean on) b.PDZ(on.booleanValue());
     }
 
     private static Snapshot snapshot(Watch w) {
         String[] types = new String[7];
         List<Map<String, Object>> units = new ArrayList<>();
         units.add(null);
-        for (int n = 1; n <= 6; n++) { types[n] = w.types[n].sSO(); units.add(capture(w, n)); }
+        for (int n = 1; n <= 6; n++) { types[n] = w.types[n].EEN(); units.add(capture(w, n)); }
         Map<String, Object> strip = new LinkedHashMap<>();
         for (String id : STRIP_PARAMS) {
             Object a = findByIdentifier(w.strip, id);
@@ -786,14 +786,14 @@ final class Strip {
     private static void restore(Watch w, Snapshot snap) {
         Map<String, Map<String, Object>> mem = MEMORY.computeIfAbsent(w.strip, k -> new java.util.concurrent.ConcurrentHashMap<>());
         BUSY.set(true);
-        CmH changes = w.c.root.cc_();
-        changes.beI("Strip A/B", false);
+        nB3 changes = w.c.root.cc_();
+        changes.sxw("Strip A/B", false);
         try {
             for (int n = 1; n <= 6; n++) {
                 String want = snap.types[n];
-                if (want.equals(w.types[n].sSO())) {
-                    List<?> devices = new ArrayList<>(w.chains[n].qJX());
-                    if (!devices.isEmpty()) apply((utt) devices.get(0), snap.units.get(n));
+                if (want.equals(w.types[n].EEN())) {
+                    List<?> devices = new ArrayList<>(w.chains[n].bDu());
+                    if (!devices.isEmpty()) apply((OnC) devices.get(0), snap.units.get(n));
                 } else {
                     // a different unit: the swap that follows the dropdown restores these settings
                     if (!"Bypass".equals(want)) mem.put(n + "|eb " + want.toLowerCase(), snap.units.get(n));
@@ -805,7 +805,7 @@ final class Strip {
                 if (a != null) setAtom(a, e.getValue());
             }
         } finally {
-            changes.beI(false);
+            changes.sxw(false);
             BUSY.set(false);
         }
         onChangesEnded();
@@ -813,7 +813,7 @@ final class Strip {
     }
 
     /** The A/B switch flipped: keep the side being left, show the other (B starts as a copy of A). */
-    private static void abSet(bitwig.obf.cbF atom) {
+    private static void abSet(bitwig.obf.sxs atom) {
         Watch w = null;
         synchronized (WATCHES) { for (Watch o : WATCHES) if (o.ab == atom) w = o; }
         if (w == null && !AUTO_FAILED.contains(atom)) {
@@ -822,9 +822,9 @@ final class Strip {
         }
         if (w == null) { MOD.log("A/B: no watched strip owns this switch"); return; }
         final Watch watch = w;
-        drf.EO().runAtEndOfCurrentEvent(() -> {
+        dqY.qXe().runAtEndOfCurrentEvent(() -> {
             try {
-                int to = atom.Anf() ? 1 : 0;
+                int to = atom.t3() ? 1 : 0;
                 if (to == watch.side) return;
                 watch.snaps[watch.side] = snapshot(watch);
                 watch.side = to;
@@ -851,7 +851,7 @@ final class Strip {
         try {
             String id = identifierOf(atom);
             if (id == null || !id.matches("SLOT[1-6]_TYPE|MOVE_[1-5]|AB|SLOT[1-6]_K[1-3]|OVERSAMPLING")) return false;
-            utt strip = (utt) findUp(atom, o -> o instanceof utt u && STRIP_UUIDS.contains(String.valueOf(u.beI())), 8, 6000);
+            OnC strip = (OnC) findUp(atom, o -> o instanceof OnC u && STRIP_UUIDS.contains(String.valueOf(u.sxw())), 8, 6000);
             if (strip == null || armStrip(strip) == null) { AUTO_FAILED.add(atom); return false; }
             return true;
         } catch (Throwable t) {
@@ -862,9 +862,9 @@ final class Strip {
     }
 
     /** Starts watching this strip (found without a menu selection); null if its track, project or slots can't be found. */
-    private static Watch armStrip(utt strip) {
-        PiT track = (PiT) findUp(strip, o -> o instanceof PiT, 8, 6000);
-        GJy root = track == null ? null : (GJy) findUp(track, o -> o instanceof GJy, 8, 6000);
+    private static Watch armStrip(OnC strip) {
+        fwd track = (fwd) findUp(strip, o -> o instanceof fwd, 8, 6000);
+        tTS root = track == null ? null : (tTS) findUp(track, o -> o instanceof tTS, 8, 6000);
         if (track == null || root == null) {
             MOD.log("arm: track=" + (track != null) + " root=" + (root != null));
             return null;
@@ -873,20 +873,20 @@ final class Strip {
         for (int n = 1; n <= 6; n++) {
             Object a = findByIdentifier(strip, "SLOT" + n + "_TYPE");
             Hit chain = slotChain(strip, n);
-            if (!(a instanceof lpr) || chain == null) { MOD.log("arm: slot " + n + " incomplete"); return null; }
-            w.types[n] = (lpr) a;
-            w.chains[n] = (k3K) chain.object;
+            if (!(a instanceof rdG) || chain == null) { MOD.log("arm: slot " + n + " incomplete"); return null; }
+            w.types[n] = (rdG) a;
+            w.chains[n] = (IXS) chain.object;
         }
         for (int n = 1; n <= 5; n++) w.moves[n] = findByIdentifier(strip, "MOVE_" + n);
         w.ab = findByIdentifier(strip, "AB");
         w.os = findByIdentifier(strip, "OVERSAMPLING");
-        if (w.ab instanceof bitwig.obf.cbF b) w.side = b.Anf() ? 1 : 0;
+        if (w.ab instanceof bitwig.obf.sxs b) w.side = b.t3() ? 1 : 0;
         for (int n = 1; n <= 6; n++) for (int k = 1; k <= 3; k++) {
             Object a = findByIdentifier(strip, "SLOT" + n + "_K" + k);
-            if (a instanceof bitwig.obf.xdh x) w.knobs[n][k - 1] = x;
+            if (a instanceof bitwig.obf.Az x) w.knobs[n][k - 1] = x;
             Object src = findByIdentifier(strip, "SLOT" + n + "_M" + k);
-            if (src instanceof com.bitwig.flt.document.core.master.device.aoy) w.sources[n][k - 1] = src;
-            if (findByIdentifier(strip, "SLOT" + n + "_A" + k) instanceof bitwig.obf.xdh an) w.anchors[n][k - 1] = an;
+            if (src instanceof com.bitwig.flt.document.core.master.device.yXs) w.sources[n][k - 1] = src;
+            if (findByIdentifier(strip, "SLOT" + n + "_A" + k) instanceof bitwig.obf.Az an) w.anchors[n][k - 1] = an;
         }
         synchronized (WATCHES) {
             WATCHES.removeIf(o -> o.strip == strip);
@@ -900,9 +900,9 @@ final class Strip {
 
     /** Called (by the hook) when any device is about to be added to a chain. */
     static void deviceAdded(Object device) {
-        if (!(device instanceof utt strip) || !STRIP_UUIDS.contains(String.valueOf(strip.beI()))) return;
+        if (!(device instanceof OnC strip) || !STRIP_UUIDS.contains(String.valueOf(strip.sxw()))) return;
         // wait until the insert (or a project load) has finished, then look
-        drf.EO().beI(() -> {
+        dqY.qXe().sxw(() -> {
             try {
                 fillNew(strip);
             } catch (Throwable t) {
@@ -911,14 +911,14 @@ final class Strip {
         }, 400L);
     }
 
-    private static void fillNew(utt strip) {
+    private static void fillNew(OnC strip) {
         synchronized (WATCHES) {
             for (Watch w : WATCHES) if (w.strip == strip) return;
         }
         for (int n = 1; n <= 6; n++) {
             Hit chain = slotChain(strip, n);
             if (chain == null) return;                                   // not (or no longer) a whole strip
-            if (!((k3K) chain.object).qJX().isEmpty()) return;          // loaded, duplicated or undone: has its units
+            if (!((IXS) chain.object).bDu().isEmpty()) return;          // loaded, duplicated or undone: has its units
         }
         Watch w = armStrip(strip);
         if (w == null) return;
@@ -958,18 +958,18 @@ final class Strip {
             for (Watch w : copy) {
                 try {
                     for (int n = 1; n <= 6; n++) {
-                        String want = w.types[n].sSO();
-                        List<?> devices = new ArrayList<>(w.chains[n].qJX());
+                        String want = w.types[n].EEN();
+                        List<?> devices = new ArrayList<>(w.chains[n].bDu());
                         String have = "Bypass";
                         if (!devices.isEmpty()) {
                             if (names == null) names = registry();
-                            have = names.getOrDefault(((utt) devices.get(0)).beI(), "?");
+                            have = names.getOrDefault(((OnC) devices.get(0)).sxw(), "?");
                         }
                         String wantDevice = "Bypass".equals(want) ? "Bypass" : "EB " + want;
                         if (devices.size() > 1) {
                             if (names == null) names = registry();
                             devices = tidy(w, n, devices, wantDevice, names);
-                            have = devices.isEmpty() ? "Bypass" : names.getOrDefault(((utt) devices.get(0)).beI(), "?");
+                            have = devices.isEmpty() ? "Bypass" : names.getOrDefault(((OnC) devices.get(0)).sxw(), "?");
                         }
                         if (wantDevice.equalsIgnoreCase(have)) {
                             Object first = devices.isEmpty() ? null : devices.get(0);
@@ -994,42 +994,42 @@ final class Strip {
      */
     private static List<?> tidy(Watch w, int n, List<?> devices, String wantDevice, Map<UUID, String> names) {
         Object keep = null;
-        for (Object d : devices) if (wantDevice.equalsIgnoreCase(names.getOrDefault(((utt) d).beI(), "?"))) keep = d;
-        k3K chain = w.chains[n];
-        CmH changes = w.c.root.cc_();
-        changes.beI("Slot " + n + ": remove leftover units", false);
+        for (Object d : devices) if (wantDevice.equalsIgnoreCase(names.getOrDefault(((OnC) d).sxw(), "?"))) keep = d;
+        IXS chain = w.chains[n];
+        nB3 changes = w.c.root.cc_();
+        changes.sxw("Slot " + n + ": remove leftover units", false);
         int removed = 0;
         try {
-            for (Object d : devices) if (d != keep && chain.qJX().contains(d)) { chain.beI((utt) d); removed++; }
+            for (Object d : devices) if (d != keep && chain.bDu().contains(d)) { chain.sxw((OnC) d); removed++; }
         } finally {
-            changes.beI(false);
+            changes.sxw(false);
         }
         MOD.log("slot " + n + ": removed " + removed + " leftover units");
         relink(w, n, false);
-        return new ArrayList<>(chain.qJX());
+        return new ArrayList<>(chain.bDu());
     }
 
     private static void swap(Watch w, int n, List<?> devices, String haveDevice, String wantDevice) {
-        odK unit = null;
+        HCJ unit = null;
         if (!"Bypass".equals(wantDevice)) {
-            for (Object candidate : SJF.beI()) {
-                if (((odK) candidate).Gef().equalsIgnoreCase(wantDevice)) { unit = (odK) candidate; break; }
+            for (Object candidate : nkx.sxw()) {
+                if (((HCJ) candidate).PDZ().equalsIgnoreCase(wantDevice)) { unit = (HCJ) candidate; break; }
             }
             if (unit == null) { MOD.log("swap: no registered device " + wantDevice); return; }
         }
-        k3K chain = w.chains[n];
-        CmH changes = w.c.root.cc_();
-        changes.beI("Slot " + n + ": " + wantDevice, false);
+        IXS chain = w.chains[n];
+        nB3 changes = w.c.root.cc_();
+        changes.sxw("Slot " + n + ": " + wantDevice, false);
         try {
-            if (!devices.isEmpty()) remember(w, n, haveDevice, (utt) devices.get(0));
-            for (Object d : devices) if (chain.qJX().contains(d)) chain.beI((utt) d);  // Bitwig's own delete (MgQ only hid it)
+            if (!devices.isEmpty()) remember(w, n, haveDevice, (OnC) devices.get(0));
+            for (Object d : devices) if (chain.bDu().contains(d)) chain.sxw((OnC) d);  // Bitwig's own delete (MgQ only hid it)
             if (unit != null) {
-                chain.Gef(utt.byf(unit.beI()), chain.qJX().size(), false, null);
-                List<?> now = new ArrayList<>(chain.qJX());
-                if (!now.isEmpty()) recall(w, n, wantDevice, (utt) now.get(now.size() - 1));
+                chain.PDZ(OnC.VWV(unit.sxw()), chain.bDu().size(), false, null);
+                List<?> now = new ArrayList<>(chain.bDu());
+                if (!now.isEmpty()) recall(w, n, wantDevice, (OnC) now.get(now.size() - 1));
             }
         } finally {
-            changes.beI(false);
+            changes.sxw(false);
         }
         MOD.log("slot " + n + " now " + wantDevice);
         relink(w, n, true);
@@ -1056,7 +1056,7 @@ final class Strip {
         Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     /** The unit's knob and choice atoms by identifier, found in one walk. */
-    private static Map<String, Object> params(utt device, Set<String> ids) {
+    private static Map<String, Object> params(OnC device, Set<String> ids) {
         Map<String, Object> found = new LinkedHashMap<>();
         Map<Object, Boolean> seen = new IdentityHashMap<>();
         List<Hit> level = new ArrayList<>();
@@ -1068,8 +1068,8 @@ final class Strip {
             for (Hit hit : level) {
                 if (++nodes > 40000) break;
                 Object o = hit.object;
-                if (o != device && o instanceof utt) continue;
-                if (o instanceof bitwig.obf.xdh || o instanceof lpr || o instanceof bitwig.obf.cbF) {
+                if (o != device && o instanceof OnC) continue;
+                if (o instanceof bitwig.obf.Az || o instanceof rdG || o instanceof bitwig.obf.sxs) {
                     String id = identifierOf(o, ids::contains);
                     if (id != null && !found.containsKey(id)) found.put(id, o);
                 }
@@ -1083,15 +1083,15 @@ final class Strip {
         return found;
     }
 
-    private static void remember(Watch w, int n, String unitName, utt device) {
+    private static void remember(Watch w, int n, String unitName, OnC device) {
         try {
             Set<String> ids = UNIT_PARAMS.get(unitName.toLowerCase());
             if (ids == null) return;
             Map<String, Object> values = new LinkedHashMap<>();
             for (Map.Entry<String, Object> e : params(device, ids).entrySet()) {
-                if (e.getValue() instanceof bitwig.obf.xdh x) values.put(e.getKey(), x.GwM());
-                else if (e.getValue() instanceof lpr c) values.put(e.getKey(), c.sSO());
-                else if (e.getValue() instanceof bitwig.obf.cbF b) values.put(e.getKey(), b.Anf());   // on/off switch
+                if (e.getValue() instanceof bitwig.obf.Az x) values.put(e.getKey(), x.nRx());
+                else if (e.getValue() instanceof rdG c) values.put(e.getKey(), c.EEN());
+                else if (e.getValue() instanceof bitwig.obf.sxs b) values.put(e.getKey(), b.t3());   // on/off switch
             }
             MEMORY.computeIfAbsent(w.strip, k -> new java.util.concurrent.ConcurrentHashMap<>()).put(n + "|" + unitName.toLowerCase(), values);
             MOD.log("slot " + n + ": remembered " + values.size() + " settings of " + unitName);
@@ -1100,7 +1100,7 @@ final class Strip {
         }
     }
 
-    private static void recall(Watch w, int n, String unitName, utt device) {
+    private static void recall(Watch w, int n, String unitName, OnC device) {
         try {
             Map<String, Map<String, Object>> byStrip = MEMORY.get(w.strip);
             Map<String, Object> values = byStrip == null ? null : byStrip.get(n + "|" + unitName.toLowerCase());
@@ -1109,13 +1109,13 @@ final class Strip {
             for (Map.Entry<String, Object> e : params(device, values.keySet()).entrySet()) {
                 Object saved = values.get(e.getKey());
                 try {
-                    if (e.getValue() instanceof bitwig.obf.xdh x && saved instanceof Double d) { x.d_(d); set++; }
-                    else if (e.getValue() instanceof lpr c && saved instanceof String text) {
+                    if (e.getValue() instanceof bitwig.obf.Az x && saved instanceof Double d) { x.d_(d); set++; }
+                    else if (e.getValue() instanceof rdG c && saved instanceof String text) {
                         // choices are set by index; step through until the label matches
-                        for (int i = 0; i < 16 && !text.equals(c.sSO()); i++) c.MgQ(i);
-                        if (text.equals(c.sSO())) set++;
+                        for (int i = 0; i < 16 && !text.equals(c.EEN()); i++) c.upb(i);
+                        if (text.equals(c.EEN())) set++;
                     }
-                    else if (e.getValue() instanceof bitwig.obf.cbF b && saved instanceof Boolean on) { b.Gef(on.booleanValue()); set++; }
+                    else if (e.getValue() instanceof bitwig.obf.sxs b && saved instanceof Boolean on) { b.PDZ(on.booleanValue()); set++; }
                 } catch (Throwable t) {
                     MOD.log("slot " + n + ": could not restore " + e.getKey(), t);
                 }
@@ -1128,9 +1128,9 @@ final class Strip {
 
     private static Map<UUID, String> registry() {
         Map<UUID, String> names = new LinkedHashMap<>();
-        for (Object candidate : SJF.beI()) {
-            odK entry = (odK) candidate;
-            names.put(entry.beI(), entry.Gef());
+        for (Object candidate : nkx.sxw()) {
+            HCJ entry = (HCJ) candidate;
+            names.put(entry.sxw(), entry.PDZ());
         }
         return names;
     }
@@ -1182,7 +1182,7 @@ final class Strip {
         }
         String name = Names.of(o);
         if (name.contains(".") && !name.startsWith("com.bitwig.")) return out;
-        if (!unrestricted && (o instanceof PiT || o instanceof GJy || o instanceof uVN || o instanceof aCG || o instanceof bMt || o instanceof dwe)) {
+        if (!unrestricted && (o instanceof fwd || o instanceof tTS || o instanceof LI || o instanceof aCy || o instanceof esF || o instanceof dvT)) {
             if (!hit.path.isEmpty()) return out;
         }
         for (Class<?> c = o.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
@@ -1201,15 +1201,15 @@ final class Strip {
     }
 
     private static Ctx context(Object widget, Object menuSelection) {
-        dwe window = findWindow(widget);
-        aCG project = window instanceof aDs projectWindow ? projectWindow.DYQ() : null;
+        dvT window = findWindow(widget);
+        aCy project = window instanceof aDi projectWindow ? projectWindow.MEj() : null;
         if (project == null) {
             MOD.log("no project");
             Notifications.toast("EB Strip: no project");
             return null;
         }
-        uVN root = project.Anf().vNR().GwM();
-        if (!(root instanceof GJy rootTracks)) {
+        LI root = project.t3().stE().nRx();
+        if (!(root instanceof tTS rootTracks)) {
             MOD.log("unexpected track container " + Names.of(root));
             return null;
         }
@@ -1219,25 +1219,25 @@ final class Strip {
         for (Object source : sources) {
             List<Object> tracks = TrackSelection.tracksIn(source);
             for (Object t : tracks) {
-                if (t instanceof PiT track) return new Ctx(project, rootTracks, track);
+                if (t instanceof fwd track) return new Ctx(project, rootTracks, track);
             }
         }
         Notifications.toast("EB Strip: select a track first");
         return null;
     }
 
-    private static dwe findWindow(Object widget) {
-        if (widget instanceof aDs window) return window;
+    private static dvT findWindow(Object widget) {
+        if (widget instanceof aDi window) return window;
         try {
-            if (widget instanceof dwF clicked && clicked.jg_() instanceof aDs owner) return owner;
+            if (widget instanceof dws clicked && clicked.jg_() instanceof aDi owner) return owner;
         } catch (Throwable t) {
             MOD.log("no owning window: " + t);
         }
         try {
-            for (Field f : dwe.class.getDeclaredFields()) {
-                if (Modifier.isStatic(f.getModifiers()) && dwe.class.isAssignableFrom(f.getType())) {
+            for (Field f : dvT.class.getDeclaredFields()) {
+                if (Modifier.isStatic(f.getModifiers()) && dvT.class.isAssignableFrom(f.getType())) {
                     f.setAccessible(true);
-                    if (f.get(null) instanceof aDs window) return window;
+                    if (f.get(null) instanceof aDi window) return window;
                 }
             }
         } catch (Throwable t) {
@@ -1246,10 +1246,10 @@ final class Strip {
         return null;
     }
 
-    private static Object windowSelection(dwe window) {
+    private static Object windowSelection(dvT window) {
         if (window == null) return null;
         try {
-            return window.scr();
+            return window.Nr();
         } catch (Throwable e) {
             MOD.log("window selection failed: " + e);
             return null;

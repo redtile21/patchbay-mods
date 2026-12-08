@@ -14,18 +14,18 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-import bitwig.obf.BVS; // clip interface
-import bitwig.obf.dgm; // Ramona property schema (tWW() == true means transient/not serialized)
-import com.bitwig.flt.document.core.iface.Pb1; // track interface (never walk into tracks)
-import com.bitwig.flt.document.core.iface.bMt; // project interface (never walk into project)
-import com.bitwig.flt.document.core.master.GJy; // group track
-import com.bitwig.flt.document.core.master.file_preview.PPR; // file preview
-import com.bitwig.flt.document.core.master.sJU; // track
-import com.bitwig.ramona.core.EO;  // a property of a Ramona model object
-import com.bitwig.ramona.core.IqI; // a Ramona list element
-import com.bitwig.ramona.core.JDx; // a reference of a Ramona model object
-import com.bitwig.ramona.core.wPc; // a list of a Ramona model object
-import com.bitwig.ramona.core.ytz; // a Ramona model object
+import bitwig.obf.fuq; // clip interface
+import bitwig.obf.dgj; // Ramona property schema (tWW() == true means transient/not serialized)
+import com.bitwig.flt.document.core.iface.iAY; // track interface (never walk into tracks)
+import com.bitwig.flt.document.core.iface.esF; // project interface (never walk into project)
+import com.bitwig.flt.document.core.master.tTS; // group track
+import com.bitwig.flt.document.core.master.file_preview.xF; // file preview
+import com.bitwig.flt.document.core.master.J1X; // track
+import com.bitwig.ramona.core.XVw;  // a property of a Ramona model object
+import com.bitwig.ramona.core.hYU; // a Ramona list element
+import com.bitwig.ramona.core.u3l; // a reference of a Ramona model object
+import com.bitwig.ramona.core.WJi; // a list of a Ramona model object
+import com.bitwig.ramona.core.hjh; // a Ramona model object
 
 /**
  * Computes a full-property canonical SHA-256 fingerprint for any Bitwig clip ({@code ytz})
@@ -290,16 +290,16 @@ public final class ClipDeduplicator {
         try {
             Set<Object> visited = Collections.newSetFromMap(new IdentityHashMap<>());
             int[] budget = new int[] {MAX_NODES};
-            if (clipObj instanceof ytz root) {
+            if (clipObj instanceof hjh root) {
                 collectObject(tokens, root, 0, visited, budget);
             } else if (clipObj != null) {
                 tokens.add("OBJ:" + clipObj);
             }
             // Explicitly hash the clip's content timeline (BVS.ZRB() -> oxD: notes, audio events, automation points)
-            if (clipObj instanceof BVS bvs && !shallowMode) {
+            if (clipObj instanceof fuq bvs && !shallowMode) {
                 try {
-                    Object content = bvs.ZRB();
-                    if (content instanceof ytz contentObj && !isContainerBoundary(contentObj)) {
+                    Object content = bvs.Dmn();
+                    if (content instanceof hjh contentObj && !isContainerBoundary(contentObj)) {
                         tokens.add("CLIP_CONTENT:");
                         collectObject(tokens, contentObj, 1, visited, budget);
                     }
@@ -347,8 +347,8 @@ public final class ClipDeduplicator {
     }
 
     private static boolean isContainerBoundary(Object obj) {
-        return obj instanceof bMt || obj instanceof sJU || obj instanceof GJy
-                || obj instanceof Pb1 || obj instanceof PPR;
+        return obj instanceof esF || obj instanceof J1X || obj instanceof tTS
+                || obj instanceof iAY || obj instanceof xF;
     }
 
     private static String hashTokens(List<String> tokens) {
@@ -365,7 +365,7 @@ public final class ClipDeduplicator {
         }
     }
 
-    private static void collectObject(List<String> out, ytz obj, int depth, Set<Object> visited, int[] budget) {
+    private static void collectObject(List<String> out, hjh obj, int depth, Set<Object> visited, int[] budget) {
         if (obj == null || depth > MAX_DEPTH || budget[0] <= 0) return;
         if (depth > 0 && isContainerBoundary(obj)) {
             out.add("BOUNDARY:" + Names.simple(obj.getClass()));
@@ -380,18 +380,18 @@ public final class ClipDeduplicator {
 
         // 1. All Ramona properties (sorted by property name for determinism)
         try {
-            List<?> props = obj.Dnd();
+            List<?> props = obj.VvC();
             if (props != null && !props.isEmpty()) {
-                List<EO> sorted = new ArrayList<>(props.size());
+                List<XVw> sorted = new ArrayList<>(props.size());
                 for (Object p : props) {
-                    if (p instanceof EO prop) sorted.add(prop);
+                    if (p instanceof XVw prop) sorted.add(prop);
                 }
                 sorted.sort(Comparator.comparing(ClipDeduplicator::propName));
-                for (EO prop : sorted) {
+                for (XVw prop : sorted) {
                     // Skip all transient (non-serialized) Ramona runtime/engine properties!
                     try {
-                        dgm schema = prop.BBg();
-                        if (schema != null && schema.tWW()) continue;
+                        dgj schema = prop.FUU();
+                        if (schema != null && schema.BEU()) continue;
                     } catch (Throwable ignored) {
                     }
                     String key = propName(prop);
@@ -408,13 +408,13 @@ public final class ClipDeduplicator {
 
         // 2. Owned Ramona references only (skip EO properties already hashed in step 1)
         try {
-            List<?> refs = obj.VwA();
+            List<?> refs = obj.UMN();
             if (refs != null) {
                 for (Object r : refs) {
-                    if (!(r instanceof JDx ref) || r instanceof EO) continue;
+                    if (!(r instanceof u3l ref) || r instanceof XVw) continue;
                     if (shallowMode && depth == 0) continue; // a root reference may be the (unresolved) content
                     Object val = ref.getValue();
-                    if (val instanceof ytz child && !isContainerBoundary(child) && child.K_() == obj) {
+                    if (val instanceof hjh child && !isContainerBoundary(child) && child.K_() == obj) {
                         out.add("OWNED_REF:");
                         collectObject(out, child, depth + 1, visited, budget);
                     }
@@ -425,18 +425,18 @@ public final class ClipDeduplicator {
 
         // 3. All owned Ramona lists (notes, audio events, automation points, etc.)
         try {
-            List<?> lists = obj.wzf();
+            List<?> lists = obj.ZiQ();
             if (lists != null) {
                 int listIdx = 0;
                 for (Object l : lists) {
-                    if (!(l instanceof wPc list)) continue;
-                    int size = list.Gef();
+                    if (!(l instanceof WJi list)) continue;
+                    int size = list.PDZ();
                     out.add("LIST:" + (listIdx++) + ":" + size);
                     for (int i = 0; i < size && budget[0] > 0; i++) {
-                        IqI elem = list.sCA(i);
-                        if (elem instanceof ytz child && !isContainerBoundary(child) && child.K_() == obj) {
+                        hYU elem = list.oUy(i);
+                        if (elem instanceof hjh child && !isContainerBoundary(child) && child.K_() == obj) {
                             collectObject(out, child, depth + 1, visited, budget);
-                        } else if (elem != null && !(elem instanceof ytz)) {
+                        } else if (elem != null && !(elem instanceof hjh)) {
                             collectValue(out, elem, obj, depth + 1, false, visited, budget);
                         }
                     }
@@ -451,7 +451,7 @@ public final class ClipDeduplicator {
     private static void collectValue(
             List<String> out,
             Object value,
-            ytz owner,
+            hjh owner,
             int depth,
             boolean followExternal,
             Set<Object> visited,
@@ -488,7 +488,7 @@ public final class ClipDeduplicator {
                 if (budget[0] <= 0) break;
                 collectValue(out, item, owner, depth + 1, false, visited, budget);
             }
-        } else if (value instanceof ytz child) {
+        } else if (value instanceof hjh child) {
             if (!isContainerBoundary(child) && (child.K_() == owner || followExternal)) {
                 collectObject(out, child, depth, visited, budget);
             } else {
@@ -499,9 +499,9 @@ public final class ClipDeduplicator {
         }
     }
 
-    private static String propName(EO prop) {
+    private static String propName(XVw prop) {
         try {
-            String n = prop.ymo();
+            String n = prop.byo();
             return n == null ? "" : n;
         } catch (Throwable t) {
             return "";

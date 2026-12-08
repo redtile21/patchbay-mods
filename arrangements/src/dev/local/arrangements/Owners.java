@@ -1,18 +1,18 @@
 package dev.local.arrangements;
 
-import bitwig.obf.PiT; // a track
-import bitwig.obf.aCG; // an open project
-import bitwig.obf.aDs; // a project window
-import bitwig.obf.dwe; // a window
-import bitwig.obf.spA; // an arranger lane
-import bitwig.obf.yrG; // the global track (tempo, time signature, cue markers)
-import com.bitwig.flt.app.Hvv; // the application's file handling: knows the active project
-import com.bitwig.flt.document.core.iface.bMt; // a project's document model
-import com.bitwig.flt.document.core.iface.uVN; // a track container
-import com.bitwig.flt.document.core.master.CmH; // the project document, which opens and closes Undo steps
-import com.bitwig.flt.document.core.master.GJy; // a track tree (the project's tracks, a group)
-import com.bitwig.flt.document.core.master.sJU; // a node of a track tree
-import com.bitwig.ramona.core.ytz; // a document object
+import bitwig.obf.fwd; // a track
+import bitwig.obf.aCy; // an open project
+import bitwig.obf.aDi; // a project window
+import bitwig.obf.dvT; // a window
+import bitwig.obf.wPZ; // an arranger lane
+import bitwig.obf.wli; // the global track (tempo, time signature, cue markers)
+import com.bitwig.flt.app.ZCd; // the application's file handling: knows the active project
+import com.bitwig.flt.document.core.iface.esF; // a project's document model
+import com.bitwig.flt.document.core.iface.LI; // a track container
+import com.bitwig.flt.document.core.master.nB3; // the project document, which opens and closes Undo steps
+import com.bitwig.flt.document.core.master.tTS; // a track tree (the project's tracks, a group)
+import com.bitwig.flt.document.core.master.J1X; // a node of a track tree
+import com.bitwig.ramona.core.hjh; // a document object
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -33,10 +33,10 @@ final class Owners {
      * active project, the tracks of the window's selection (the route the spike proved), and finally any track or
      * project held in the window's fields. Each miss is logged.
      */
-    static CmH project(Object widget) { return project(widget, true); }
+    static nB3 project(Object widget) { return project(widget, true); }
 
     /** {@code log}: false for the Arrangements block, which asks often and before it's in a window. */
-    static CmH project(Object widget, boolean log) {
+    static nB3 project(Object widget, boolean log) {
         boolean wasQuiet = quiet;
         quiet = !log;
         try { return find(widget); } finally { quiet = wasQuiet; }
@@ -46,20 +46,20 @@ final class Owners {
 
     private static void say(String line) { if (!quiet) Fields.MOD.log(line); }
 
-    private static CmH find(Object widget) {
-        dwe window = null;
+    private static nB3 find(Object widget) {
+        dvT window = null;
         try { window = TrackSelection.findWindow(widget); } catch (Throwable t) { say("finding the window failed: " + t); }
-        CmH project = null;
-        if (window instanceof aDs projectWindow) {
-            try { project = fromOpen(projectWindow.DYQ(), "window project"); } catch (Throwable t) { say("window project failed: " + t); }
+        nB3 project = null;
+        if (window instanceof aDi projectWindow) {
+            try { project = fromOpen(projectWindow.MEj(), "window project"); } catch (Throwable t) { say("window project failed: " + t); }
         }
         if (project == null) {
-            try { project = fromOpen(Hvv.mEL().bvF(), "active project"); } catch (Throwable t) { say("active project failed: " + t); }
+            try { project = fromOpen(ZCd.z31().zGS(), "active project"); } catch (Throwable t) { say("active project failed: " + t); }
         }
         if (project == null && window != null) {
             try {
                 for (Object o : TrackSelection.tracksIn(TrackSelection.windowSelection(window))) {
-                    PiT track = track(o);
+                    fwd track = track(o);
                     if (track != null && (project = track.bU_().cc_()) != null) break;
                 }
                 if (project == null) say("selection gave no project");
@@ -71,22 +71,22 @@ final class Owners {
     }
 
     /** The open project (file and window state) of the window a widget is in, else the active one; null if none. */
-    static aCG open(Object widget) {
+    static aCy open(Object widget) {
         try {
-            dwe window = TrackSelection.findWindow(widget);
-            if (window instanceof aDs projectWindow && projectWindow.DYQ() != null) return projectWindow.DYQ();
+            dvT window = TrackSelection.findWindow(widget);
+            if (window instanceof aDi projectWindow && projectWindow.MEj() != null) return projectWindow.MEj();
         } catch (Throwable ignored) {
             // fall back to the active project
         }
-        try { return Hvv.mEL().bvF(); } catch (Throwable t) { return null; }
+        try { return ZCd.z31().zGS(); } catch (Throwable t) { return null; }
     }
 
     /** The open project whose document is this project: the active one, else any open project window's. */
-    static aCG openOf(CmH project) {
-        aCG seen = OPEN.get(project);
+    static aCy openOf(nB3 project) {
+        aCy seen = OPEN.get(project);
         if (seen != null) return seen;
         try {
-            aCG active = Hvv.mEL().bvF();
+            aCy active = ZCd.z31().zGS();
             if (active != null && projectOf(active) == project) return active;
         } catch (Throwable ignored) {
             // not the active one
@@ -95,16 +95,16 @@ final class Owners {
     }
 
     /** The project document of an open project, or null. */
-    static CmH projectOf(aCG open) {
+    static nB3 projectOf(aCy open) {
         boolean wasQuiet = quiet;
         quiet = true;
         try { return fromOpen(open, "open project"); } catch (Throwable t) { return null; } finally { quiet = wasQuiet; }
     }
 
     /** The project's file, or null while it has never been saved. */
-    static java.io.File file(aCG open) {
+    static java.io.File file(aCy open) {
         try {
-            String path = open == null ? null : open.Anf().iEE();
+            String path = open == null ? null : open.t3().Vll();
             return path == null || path.isEmpty() ? null : new java.io.File(path);
         } catch (Throwable t) {
             return null;
@@ -115,11 +115,11 @@ final class Owners {
      * Each owner's saved identity: Bitwig's own track UUID (track_id, field 2641), which every track keeps in the
      * project file, read through the schema's UUID getter. The global track has none (it's matched as "global").
      */
-    static Map<ytz, String> ids(CmH project) {
-        Map<ytz, String> ids = new IdentityHashMap<>();
+    static Map<hjh, String> ids(nB3 project) {
+        Map<hjh, String> ids = new IdentityHashMap<>();
         int missing = 0;
-        for (ytz owner : all(project)) {
-            if (owner instanceof yrG) continue;
+        for (hjh owner : all(project)) {
+            if (owner instanceof wli) continue;
             String id = ownId(owner);
             if (id != null) ids.put(owner, id); else missing++;
         }
@@ -127,9 +127,9 @@ final class Owners {
         return ids;
     }
 
-    private static String ownId(ytz owner) {
+    private static String ownId(hjh owner) {
         try {
-            java.util.UUID id = owner.nh_().Anf(owner, TRACK_ID);
+            java.util.UUID id = owner.nh_().t3(owner, TRACK_ID);
             return id == null ? null : id.toString();
         } catch (Throwable t) {
             return null;
@@ -143,17 +143,17 @@ final class Owners {
      * A track's name as the user sees it, for matching tracks with no identity and for messages: its own name
      * (field 347), else the name Bitwig shows for it (derived from its instrument when the user never named it).
      */
-    static String label(ytz owner) {
-        if (owner instanceof yrG) return "Global";
+    static String label(hjh owner) {
+        if (owner instanceof wli) return "Global";
         try {
-            String own = owner.nh_().MgQ(owner, NAME_ID);
+            String own = owner.nh_().upb(owner, NAME_ID);
             if (own != null && !own.isBlank()) return own;
         } catch (Throwable ignored) {
             // try the shown name
         }
         try {
-            if (owner instanceof PiT track) {
-                String shown = track.iVK();
+            if (owner instanceof fwd track) {
+                String shown = track.PfW();
                 if (shown != null && !shown.isBlank()) return shown;
             }
         } catch (Throwable ignored) {
@@ -163,29 +163,29 @@ final class Owners {
     }
 
     /** Which open project each project document belongs to, seen whenever one is found (for its file). */
-    private static final Map<CmH, aCG> OPEN = Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private static final Map<nB3, aCy> OPEN = Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
-    private static CmH fromOpen(aCG open, String route) {
+    private static nB3 fromOpen(aCy open, String route) {
         if (open == null) { say(route + ": none"); return null; }
-        bMt document = open.Anf();
-        uVN root = document == null ? null : document.vNR().GwM();
-        if (root instanceof GJy tracks) {
-            CmH project = tracks.cc_();
+        esF document = open.t3();
+        LI root = document == null ? null : document.stE().nRx();
+        if (root instanceof tTS tracks) {
+            nB3 project = tracks.cc_();
             if (project != null) OPEN.put(project, open);
             return project;
         }
-        CmH found = search(open, 0, Collections.newSetFromMap(new IdentityHashMap<>()));
+        nB3 found = search(open, 0, Collections.newSetFromMap(new IdentityHashMap<>()));
         if (found != null) OPEN.put(found, open);
         if (found == null) say(route + ": root is " + name(root) + ", no project in " + name(open));
         return found;
     }
 
     /** Looks through an object's fields (not its methods, which could have effects) for a project or a track. */
-    private static CmH search(Object o, int depth, Set<Object> seen) {
+    private static nB3 search(Object o, int depth, Set<Object> seen) {
         if (o == null || depth > 3 || !seen.add(o)) return null;
-        if (o instanceof CmH project) return project;
-        if (o instanceof GJy tree) { try { return tree.cc_(); } catch (Throwable t) { return null; } }
-        if (o instanceof PiT track) { try { return track.bU_().cc_(); } catch (Throwable t) { return null; } }
+        if (o instanceof nB3 project) return project;
+        if (o instanceof tTS tree) { try { return tree.cc_(); } catch (Throwable t) { return null; } }
+        if (o instanceof fwd track) { try { return track.bU_().cc_(); } catch (Throwable t) { return null; } }
         String pkg = Names.of(o);
         if (!(pkg.startsWith("bitwig.") || pkg.startsWith("com.bitwig."))) return null;
         for (Class<?> c = o.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
@@ -193,7 +193,7 @@ final class Owners {
                 if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) || f.getType().isPrimitive()) continue;
                 try {
                     f.setAccessible(true);
-                    CmH found = search(f.get(o), depth + 1, seen);
+                    nB3 found = search(f.get(o), depth + 1, seen);
                     if (found != null) { say("project found through " + Names.simple(c) + "." + f.getName()); return found; }
                 } catch (Throwable ignored) {
                     // not readable: try the next field
@@ -210,39 +210,39 @@ final class Owners {
      * Sources: the project's own walk (whose nodes give their track through ocs()), both track trees and the
      * project's own track. Spike dev.8 found all 64 tracks of a big project this way.
      */
-    static List<ytz> all(CmH project) {
-        List<ytz> owners = new ArrayList<>();
+    static List<hjh> all(nB3 project) {
+        List<hjh> owners = new ArrayList<>();
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         Map<String, Integer> sources = new LinkedHashMap<>();
         BiConsumer<String, Object> take = (source, node) -> {
-            PiT track = track(node);
+            fwd track = track(node);
             if (track != null && seen.add(track)) {
                 owners.add(track);
                 sources.merge(source, 1, Integer::sum);
             }
         };
-        try (Stream<?> nodes = project.y3f(true)) { nodes.forEach(n -> take.accept("walk", n)); }
+        try (Stream<?> nodes = project.G3A(true)) { nodes.forEach(n -> take.accept("walk", n)); }
         catch (Throwable t) { Fields.MOD.log("project walk failed: " + t); }
-        for (GJy tree : new GJy[] { project.svk(), project.mum() }) {
+        for (tTS tree : new tTS[] { project.eZk(), project.iEL() }) {
             if (tree == null) continue;
-            try (Stream<?> nodes = tree.ogS(true)) { nodes.forEach(n -> take.accept("tree", n)); }
+            try (Stream<?> nodes = tree.Riv(true)) { nodes.forEach(n -> take.accept("tree", n)); }
             catch (Throwable t) { Fields.MOD.log("tree walk failed: " + t); }
         }
-        try { take.accept("project track", project.YuE()); } catch (Throwable t) { Fields.MOD.log("project track failed: " + t); }
-        yrG global = project.jPe();
+        try { take.accept("project track", project.EuM()); } catch (Throwable t) { Fields.MOD.log("project track failed: " + t); }
+        wli global = project.Vyi();
         if (global != null && seen.add(global)) owners.add(global);
         Fields.MOD.log("owners: " + owners.size() + " " + sources + (global != null ? " + global track" : ""));
         return owners;
     }
 
     /** The track behind a node: a track itself, a lane's track, or a tree node's track (a group's channel). */
-    static PiT track(Object node) {
-        if (node instanceof PiT track) return track;
-        if (node instanceof spA lane) {
-            try { return track(lane.HGy()); } catch (Throwable t) { return null; }
+    static fwd track(Object node) {
+        if (node instanceof fwd track) return track;
+        if (node instanceof wPZ lane) {
+            try { return track(lane.yWs()); } catch (Throwable t) { return null; }
         }
-        if (node instanceof sJU treeNode) {
-            try { return treeNode.ocs(); } catch (Throwable t) { return null; }
+        if (node instanceof J1X treeNode) {
+            try { return treeNode.dmb(); } catch (Throwable t) { return null; }
         }
         return null;
     }

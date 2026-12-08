@@ -552,6 +552,9 @@ the same problem; build.sh + `built_against` Windows 6.1.4 is the same fix for e
 
 ## Technical notes (Bitwig 6.1.7 macOS names)
 
+The names in this file are 6.1.7's. Since December 2026 the source uses macOS 6.1.10 names (ported with
+`tools/port-bitwig-names`); the map pack's `macos-6.1.7__macos-6.1.10` remap translates any name here.
+
 The spike's source has the details and comments; the essentials:
 
 - **The hidden field:**

@@ -1,16 +1,16 @@
 package dev.local.arrangements;
 
-import bitwig.obf.Abp; // what a renamable label shows and how it renames
-import bitwig.obf.duF; // a label the user can rename (double-click), as Bitwig's track names
-import bitwig.obf.dwF; // a widget
-import bitwig.obf.dXL; // a row or column of widgets
-import bitwig.obf.drf; // Bitwig's UI thread
+import bitwig.obf.SS; // what a renamable label shows and how it renames
+import bitwig.obf.dus; // a label the user can rename (double-click), as Bitwig's track names
+import bitwig.obf.dws; // a widget
+import bitwig.obf.dXW; // a row or column of widgets
+import bitwig.obf.dqY; // Bitwig's UI thread
 import bml.inspector.BlockContext;
 import bml.inspector.Blocks;
 import bml.inspector.Context;
 import bml.inspector.InspectorProvider;
 import bml.inspector.Rows;
-import com.bitwig.flt.document.core.master.CmH;
+import com.bitwig.flt.document.core.master.nB3;
 
 import java.util.function.Consumer;
 
@@ -48,24 +48,24 @@ public final class ArrangementBlock implements InspectorProvider {
                 },
                 position -> later(panel, refresh, project -> Engine.switchTo(project, position)));
 
-        dXL stepRow = dXL.BBg(3); // side by side
-        stepRow.IvP((dwF) Rows.button(context, "◀ Previous", () -> later(panel, refresh, p -> Engine.next(p, -1)),
+        dXW stepRow = dXW.FUU(3); // side by side
+        stepRow.gs((dws) Rows.button(context, "◀ Previous", () -> later(panel, refresh, p -> Engine.next(p, -1)),
                 () -> position(panel) > 0));
-        stepRow.IvP((dwF) Rows.button(context, "Next ▶", () -> later(panel, refresh, p -> Engine.next(p, 1)),
+        stepRow.gs((dws) Rows.button(context, "Next ▶", () -> later(panel, refresh, p -> Engine.next(p, 1)),
                 () -> position(panel) >= 0 && position(panel) < count(panel) - 1));
 
         Object name = nameRow(context, panel, refresh);
 
-        dXL editRow = dXL.BBg(3); // side by side
-        editRow.IvP((dwF) Rows.button(context, "New", () -> later(panel, refresh, Engine::create)));
-        editRow.IvP((dwF) Rows.button(context, "Duplicate", () -> later(panel, refresh, Engine::duplicate)));
-        editRow.IvP((dwF) Rows.button(context, "Delete", () -> later(panel, refresh, Engine::delete),
+        dXW editRow = dXW.FUU(3); // side by side
+        editRow.gs((dws) Rows.button(context, "New", () -> later(panel, refresh, Engine::create)));
+        editRow.gs((dws) Rows.button(context, "Duplicate", () -> later(panel, refresh, Engine::duplicate)));
+        editRow.gs((dws) Rows.button(context, "Delete", () -> later(panel, refresh, Engine::delete),
                 () -> count(panel) > 1));
 
-        dXL moveRow = dXL.BBg(3);
-        moveRow.IvP((dwF) Rows.button(context, "◀ Move", () -> later(panel, refresh, p -> Engine.move(p, -1)),
+        dXW moveRow = dXW.FUU(3);
+        moveRow.gs((dws) Rows.button(context, "◀ Move", () -> later(panel, refresh, p -> Engine.move(p, -1)),
                 () -> position(panel) > 0));
-        moveRow.IvP((dwF) Rows.button(context, "Move ▶", () -> later(panel, refresh, p -> Engine.move(p, 1)),
+        moveRow.gs((dws) Rows.button(context, "Move ▶", () -> later(panel, refresh, p -> Engine.move(p, 1)),
                 () -> position(panel) < count(panel) - 1));
 
         Object restore = Rows.when(context, () -> offered(panel) != null,
@@ -74,7 +74,7 @@ public final class ArrangementBlock implements InspectorProvider {
                     return backup == null ? "" : "This project lost its arrangements; the backup has "
                             + backup.index().arrangements.size() + ".";
                 }),
-                Rows.button(context, "Restore from Backup", () -> drf.EO().asyncExec(() -> {
+                Rows.button(context, "Restore from Backup", () -> dqY.qXe().asyncExec(() -> {
                     try { Backup.restore(Owners.open(panel)); } catch (Throwable t) { Fields.MOD.log("Restore failed", t); }
                     refresh.run();
                 })));
@@ -89,7 +89,7 @@ public final class ArrangementBlock implements InspectorProvider {
      * filled once the block is shown: after the build, retried for a few frames until the project is found.
      */
     private static void fillWhenShown(Object panel, Runnable refresh, int attempt) {
-        drf.EO().asyncExec(() -> {
+        dqY.qXe().asyncExec(() -> {
             if (Owners.project(panel, false) != null) refresh.run();
             else if (attempt < 20) fillWhenShown(panel, refresh, attempt + 1);
             else Fields.MOD.log("the Arrangements block found no project to show");
@@ -102,18 +102,18 @@ public final class ArrangementBlock implements InspectorProvider {
             Index index = index(panel);
             return index == null ? "" : index.active().name();
         });
-        Abp naming = new Abp() {
-            @Override public String Gef() {
+        SS naming = new SS() {
+            @Override public String PDZ() {
                 Index index = index(panel);
                 return index == null ? "" : index.active().name();
             }
-            @Override public void Gef(String newName) {
+            @Override public void PDZ(String newName) {
                 later(panel, refresh, project -> Engine.rename(project, newName));
             }
         };
         try {
-            duF label = duF.beI(naming, (dwF) shown);
-            label.Gef(true); // rename on double-click
+            dus label = dus.sxw(naming, (dws) shown);
+            label.PDZ(true); // rename on double-click
             return labelled(context, label);
         } catch (Throwable t) {
             Fields.MOD.log("the rename field couldn't be made; the name is shown read-only: " + t);
@@ -125,17 +125,17 @@ public final class ArrangementBlock implements InspectorProvider {
     }
 
     /** The rename field with a "Name" label beside it, as Bitwig's Inspector rows. */
-    private static Object labelled(BlockContext context, duF label) {
-        dXL row = dXL.BBg(3);
-        row.IvP((dwF) Rows.text(context, null, () -> "Name"));
-        row.IvP(label);
+    private static Object labelled(BlockContext context, dus label) {
+        dXW row = dXW.FUU(3);
+        row.gs((dws) Rows.text(context, null, () -> "Name"));
+        row.gs(label);
         return row;
     }
 
     // ---------- The project the block is in ----------
 
     private static Index index(Object panel) {
-        CmH project = Owners.project(panel, false);
+        nB3 project = Owners.project(panel, false);
         if (project == null) return null;
         try { return Engine.index(project); } catch (Throwable t) { return null; }
     }
@@ -163,9 +163,9 @@ public final class ArrangementBlock implements InspectorProvider {
     }
 
     /** Runs an operation after Bitwig has finished handling the current click or change, then refreshes the block. */
-    private static void later(Object panel, Runnable refresh, Consumer<CmH> operation) {
-        drf.EO().asyncExec(() -> {
-            CmH project = Owners.project(panel);
+    private static void later(Object panel, Runnable refresh, Consumer<nB3> operation) {
+        dqY.qXe().asyncExec(() -> {
+            nB3 project = Owners.project(panel);
             if (project == null) {
                 Engine.toast("no open project");
                 return;

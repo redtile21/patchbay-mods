@@ -68,31 +68,31 @@ final class Codec {
     private static final String TAGGED = "T~";
 
     /** {@code object}'s persistent fields in the tagged format, as a project save writes them. */
-    static byte[] bytes(com.bitwig.ramona.core.ytz object) {
-        return object.beI(com.bitwig.base.serial.binary.SJF.beI(), com.bitwig.ramona.serial.qAF.sCA);
+    static byte[] bytes(com.bitwig.ramona.core.hjh object) {
+        return object.sxw(com.bitwig.base.serial.binary.nkx.sxw(), com.bitwig.ramona.serial.Myd.oUy);
     }
 
     /** A stored line for {@code object}. */
-    static String write(com.bitwig.ramona.core.ytz object) { return TAGGED + encode(bytes(object)).substring(1); }
+    static String write(com.bitwig.ramona.core.hjh object) { return TAGGED + encode(bytes(object)).substring(1); }
 
     /** A stored line for bytes from {@link #bytes}. */
     static String writeTagged(byte[] tagged) { return TAGGED + encode(tagged).substring(1); }
 
     /** Reads a stored line back into an object, in whichever format it was written. */
-    static com.bitwig.ramona.core.ytz read(bitwig.obf.dga registry, String line) {
+    static com.bitwig.ramona.core.hjh read(bitwig.obf.dfV registry, String line) {
         byte[] bytes = decode(line);
         if (line.startsWith(TAGGED)) {
-            return registry.beI(com.bitwig.base.serial.binary.SJF.beI().beI(new ByteArrayInputStream(bytes)),
-                    com.bitwig.ramona.serial.VcC.Gef);
+            return registry.sxw(com.bitwig.base.serial.binary.nkx.sxw().sxw(new ByteArrayInputStream(bytes)),
+                    com.bitwig.ramona.serial.Ygq.PDZ);
         }
         try {
-            return registry.beI(bytes, com.bitwig.ramona.serial.VcC.Gef);
+            return registry.sxw(bytes, com.bitwig.ramona.serial.Ygq.PDZ);
         } catch (Throwable first) {
             // Written before a mod added a field to this kind of object (Lock States adds one to notes and to
             // automation): read again expecting Bitwig's own fields only. Bitwig's read errors are checked
             // exceptions (SerializationException extends Exception), so catch them all; the stub jar hides that.
             if (first instanceof Error) throw (Error) first;
-            try { return registry.beI(bytes, BITWIG_FIELDS_ONLY); } catch (Throwable second) { throw Codec.<RuntimeException>sneaky(first); }
+            try { return registry.sxw(bytes, BITWIG_FIELDS_ONLY); } catch (Throwable second) { throw Codec.<RuntimeException>sneaky(first); }
         }
     }
 
@@ -103,9 +103,9 @@ final class Codec {
     private static final int MOD_FIELD_IDS = 0x01000000;
 
     /** Bitwig's standard read options, without any field a mod added. For old compact lines only. */
-    private static final com.bitwig.ramona.serial.VcC BITWIG_FIELDS_ONLY = new com.bitwig.ramona.serial.VcC(
-            field -> com.bitwig.ramona.serial.VcC.Gef.beI.accepts(field)
-                    && !(field instanceof bitwig.obf.dfZ f && (f.ymo() >= MOD_FIELD_IDS || f.ymo() < 0)));
+    private static final com.bitwig.ramona.serial.Ygq BITWIG_FIELDS_ONLY = new com.bitwig.ramona.serial.Ygq(
+            field -> com.bitwig.ramona.serial.Ygq.PDZ.sxw.accepts(field)
+                    && !(field instanceof bitwig.obf.dfU f && (f.byo() >= MOD_FIELD_IDS || f.byo() < 0)));
 
     static boolean isTagged(String line) { return line.startsWith(TAGGED); }
 

@@ -1,8 +1,8 @@
 package dev.local.ebstrip;
 
-import bitwig.obf.cbF;
-import bitwig.obf.kh;
-import bitwig.obf.lpr;
+import bitwig.obf.sxs;
+import bitwig.obf.XKL;
+import bitwig.obf.rdG;
 import bml.api.Arg;
 import bml.api.At;
 import bml.api.Hook;
@@ -10,8 +10,8 @@ import bml.api.This;
 
 /** Runs the strip watcher once a dropdown's value has been set. */
 public final class StripHooks {
-    @Hook(target = lpr.class, method = "MgQ(I)V", at = At.BEFORE_RETURN, id = "dropdown-set")
-    public static void dropdownSet(@This lpr atom) {
+    @Hook(target = rdG.class, method = "upb(I)V", at = At.BEFORE_RETURN, id = "dropdown-set")
+    public static void dropdownSet(@This rdG atom) {
         try {
             Strip.valueSet(atom);
         } catch (Throwable t) {
@@ -19,8 +19,8 @@ public final class StripHooks {
         }
     }
 
-    @Hook(target = cbF.class, method = "ymo(Z)V", at = At.BEFORE_RETURN, id = "button-ymo")
-    public static void buttonymo(@This cbF atom) {
+    @Hook(target = sxs.class, method = "byo(Z)V", at = At.BEFORE_RETURN, id = "button-ymo")
+    public static void buttonymo(@This sxs atom) {
         try {
             Strip.buttonSet(atom, "ymo");
         } catch (Throwable t) {
@@ -29,8 +29,8 @@ public final class StripHooks {
     }
 
 
-    @Hook(target = kh.class, method = "ZRB(D)V", at = At.BEFORE_RETURN, id = "knob-a")
-    public static void knoba(@This kh atom) {
+    @Hook(target = XKL.class, method = "Dmn(D)V", at = At.BEFORE_RETURN, id = "knob-a")
+    public static void knoba(@This XKL atom) {
         try {
             Strip.knobSet(atom, "ZRB");
         } catch (Throwable t) {
@@ -38,8 +38,8 @@ public final class StripHooks {
         }
     }
 
-    @Hook(target = kh.class, method = "wLf(D)V", at = At.BEFORE_RETURN, id = "knob-b")
-    public static void knobb(@This kh atom) {
+    @Hook(target = XKL.class, method = "dKC(D)V", at = At.BEFORE_RETURN, id = "knob-b")
+    public static void knobb(@This XKL atom) {
         try {
             Strip.knobSet(atom, "wLf");
         } catch (Throwable t) {
@@ -47,8 +47,8 @@ public final class StripHooks {
         }
     }
 
-    @Hook(target = kh.class, method = "GwM(D)V", at = At.BEFORE_RETURN, id = "knob-c")
-    public static void knobc(@This kh atom) {
+    @Hook(target = XKL.class, method = "nRx(D)V", at = At.BEFORE_RETURN, id = "knob-c")
+    public static void knobc(@This XKL atom) {
         try {
             Strip.knobSet(atom, "GwM");
         } catch (Throwable t) {
@@ -56,8 +56,8 @@ public final class StripHooks {
         }
     }
 
-    @Hook(target = kh.class, method = "d_(D)V", at = At.BEFORE_RETURN, id = "knob-d")
-    public static void knobd(@This kh atom) {
+    @Hook(target = XKL.class, method = "d_(D)V", at = At.BEFORE_RETURN, id = "knob-d")
+    public static void knobd(@This XKL atom) {
         try {
             Strip.knobSet(atom, "d_");
         } catch (Throwable t) {
@@ -65,8 +65,8 @@ public final class StripHooks {
         }
     }
 
-    @Hook(target = kh.class, method = "e_(D)V", at = At.BEFORE_RETURN, id = "knob-e")
-    public static void knobe(@This kh atom) {
+    @Hook(target = XKL.class, method = "e_(D)V", at = At.BEFORE_RETURN, id = "knob-e")
+    public static void knobe(@This XKL atom) {
         try {
             Strip.knobSet(atom, "e_");
         } catch (Throwable t) {
@@ -74,8 +74,8 @@ public final class StripHooks {
         }
     }
 
-    @Hook(target = kh.class, method = "mEL(D)V", at = At.BEFORE_RETURN, id = "knob-f")
-    public static void knobf(@This kh atom) {
+    @Hook(target = XKL.class, method = "z31(D)V", at = At.BEFORE_RETURN, id = "knob-f")
+    public static void knobf(@This XKL atom) {
         try {
             Strip.knobSet(atom, "mEL");
         } catch (Throwable t) {
@@ -85,8 +85,8 @@ public final class StripHooks {
 
 
     // A project closing: its expanded views must go first (disposing one after the project is gone crashes Bitwig).
-    @Hook(target = bitwig.obf.aCG.class, method = "iy_()V", at = At.ENTRY, id = "project-closing")
-    public static void projectClosing(@This bitwig.obf.aCG project) {
+    @Hook(target = bitwig.obf.aCy.class, method = "iy_()V", at = At.ENTRY, id = "project-closing")
+    public static void projectClosing(@This bitwig.obf.aCy project) {
         try {
             Strip.projectClosing(project);
         } catch (Throwable t) {
@@ -95,10 +95,10 @@ public final class StripHooks {
     }
 
     // The device header's window button calls this on the device's model to open or close its window.
-    @Hook(target = com.bitwig.flt.document.core.master.device.JHy.class, method = "MgQ(Z)V", at = At.BEFORE_RETURN, id = "device-window")
-    public static void deviceWindow(@This com.bitwig.flt.document.core.master.device.JHy device) {
+    @Hook(target = com.bitwig.flt.document.core.master.device.CbA.class, method = "upb(Z)V", at = At.BEFORE_RETURN, id = "device-window")
+    public static void deviceWindow(@This com.bitwig.flt.document.core.master.device.CbA device) {
         try {
-            Strip.windowSet(device, device.jTT());
+            Strip.windowSet(device, device.HYB());
         } catch (Throwable t) {
             // never let the watcher reach Bitwig's code
         }
@@ -112,25 +112,25 @@ public final class StripHooks {
     // The list argument is gone by the method's return, so it is kept on entry (UI thread only).
     static Object helpSourceList;
 
-    @Hook(target = com.bitwig.flt.widget.core.device.CyJ.class, method = "sCA(Ljava/util/List;)V", at = At.ENTRY, id = "help-sources")
+    @Hook(target = com.bitwig.flt.widget.core.device.w3O.class, method = "oUy(Ljava/util/List;)V", at = At.ENTRY, id = "help-sources")
     public static void helpSources(@Arg(0) Object list) {
         helpSourceList = list;
     }
 
-    @Hook(target = com.bitwig.flt.widget.core.device.CyJ.class, method = "sCA(Ljava/util/List;)V", at = At.BEFORE_RETURN, id = "help-sections")
-    public static void helpSections(@This com.bitwig.flt.widget.core.device.CyJ view) {
+    @Hook(target = com.bitwig.flt.widget.core.device.w3O.class, method = "oUy(Ljava/util/List;)V", at = At.BEFORE_RETURN, id = "help-sections")
+    public static void helpSections(@This com.bitwig.flt.widget.core.device.w3O view) {
         Object list = helpSourceList;
         helpSourceList = null;
         if (!(list instanceof java.util.List)) return;
         try {
             java.util.List<Object> sections = null;
             for (Object o : (java.util.List<?>) list) {
-                Object root = ((bitwig.obf.t1D) o).byf();
-                if (!(root instanceof bitwig.obf.IrK)) continue;
-                String id = ((bitwig.obf.wue) root).unz();
+                Object root = ((bitwig.obf.wAV) o).VWV();
+                if (!(root instanceof bitwig.obf.W3k)) continue;
+                String id = ((bitwig.obf.zD3) root).cyM();
                 if (id == null || !id.startsWith("eb.")) continue;
                 if (sections == null) {
-                    @SuppressWarnings("unchecked") java.util.List<Object> l = (java.util.List<Object>) (Object) view.Heb;
+                    @SuppressWarnings("unchecked") java.util.List<Object> l = (java.util.List<Object>) (Object) view.hHo;
                     sections = l;
                 }
                 if (sections != null && !sections.contains(root)) sections.add(root);
@@ -142,8 +142,8 @@ public final class StripHooks {
 
     static int helpFailures;
 
-    @Hook(target = com.bitwig.flt.widget.core.device.CyJ.class, method = "sCA(LZXC;)Ljava/lang/String;", at = At.REPLACE_CALL,
-          callOwner = bitwig.obf.drf.class, call = "wLf", occurrence = 1, id = "help-desc")
+    @Hook(target = com.bitwig.flt.widget.core.device.w3O.class, method = "oUy(LaPC;)Ljava/lang/String;", at = At.REPLACE_CALL,
+          callOwner = bitwig.obf.dqY.class, call = "dKC", occurrence = 1, id = "help-desc")
     public static String helpDesc(String key) {
         try {
             String text = HelpText.get(key);
@@ -151,11 +151,11 @@ public final class StripHooks {
         } catch (Throwable t) {
             // fall through to Bitwig's own text
         }
-        return bitwig.obf.drf.wLf(key);
+        return bitwig.obf.dqY.dKC(key);
     }
 
-    @Hook(target = com.bitwig.flt.widget.core.device.CyJ.class, method = "MgQ(LZXC;)Ljava/lang/String;", at = At.REPLACE_CALL,
-          callOwner = bitwig.obf.drf.class, call = "MgQ(Ljava/lang/String;Z)Ljava/lang/String;", occurrence = 1, id = "help-title")
+    @Hook(target = com.bitwig.flt.widget.core.device.w3O.class, method = "upb(LaPC;)Ljava/lang/String;", at = At.REPLACE_CALL,
+          callOwner = bitwig.obf.dqY.class, call = "upb(Ljava/lang/String;Z)Ljava/lang/String;", occurrence = 1, id = "help-title")
     public static String helpTitle(String key, boolean flag) {
         try {
             String text = HelpText.get(key);
@@ -163,11 +163,11 @@ public final class StripHooks {
         } catch (Throwable t) {
             // fall through
         }
-        return bitwig.obf.drf.MgQ(key, flag);
+        return bitwig.obf.dqY.upb(key, flag);
     }
 
-    @Hook(target = com.bitwig.flt.widget.core.device.CyJ.class, method = "Gef(Lcom/bitwig/graphics/ijY;)V", at = At.REPLACE_CALL,
-          callOwner = bitwig.obf.drf.class, call = "MgQ(Ljava/lang/String;Z)Ljava/lang/String;", occurrence = 1, id = "help-label")
+    @Hook(target = com.bitwig.flt.widget.core.device.w3O.class, method = "PDZ(Lcom/bitwig/graphics/mew;)V", at = At.REPLACE_CALL,
+          callOwner = bitwig.obf.dqY.class, call = "upb(Ljava/lang/String;Z)Ljava/lang/String;", occurrence = 1, id = "help-label")
     public static String helpLabel(String key, boolean flag) {
         try {
             String text = HelpText.get(key + ".title");
@@ -175,11 +175,11 @@ public final class StripHooks {
         } catch (Throwable t) {
             // fall through
         }
-        return bitwig.obf.drf.MgQ(key, flag);
+        return bitwig.obf.dqY.upb(key, flag);
     }
 
-    @Hook(target = com.bitwig.flt.document.core.master.device.vP2.class,
-          method = "Gef(Lcom/bitwig/flt/document/core/master/device/sgH;I)V", at = At.ENTRY, id = "device-added")
+    @Hook(target = com.bitwig.flt.document.core.master.device.SEN.class,
+          method = "PDZ(Lcom/bitwig/flt/document/core/master/device/TKh;I)V", at = At.ENTRY, id = "device-added")
     public static void deviceAdded(@Arg(0) Object device) {
         try {
             Strip.deviceAdded(device);

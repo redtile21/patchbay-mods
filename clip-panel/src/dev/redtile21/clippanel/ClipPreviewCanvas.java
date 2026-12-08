@@ -13,52 +13,52 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import bitwig.obf.BVS; // clip interface (IvP() = display color, ZRB() = content timeline)
-import bitwig.obf.BrN; // automation curve (extends IET extends tvm)
-import bitwig.obf.Clo; // double-valued observable (sample duration in seconds)
-import bitwig.obf.Noi; // automation clip content (ENH extends Noi; np2() = BrN, bcT() = List<fxG>)
-import bitwig.obf.SZB; // RGB/RGBA color (3-arg constructor = opaque RGB)
-import bitwig.obf.ZkN; // note key lane (Anf() = MIDI key 0..127)
-import bitwig.obf.anN;
-import bitwig.obf.cX;  // Bitwig curve math: beI(t, t0, t1, v0, v1, tension) -> interpolated value // audio sample + peak pyramid (beI(Mlq, bins, eGp, ch, start, end, pQW) -> float[])
-import bitwig.obf.aol; // sample peak loader (Gef(File) -> Mlq)
-import bitwig.obf.c1N; // note event (mEL() = ZkN lane, ie() = start beats, oiY() = duration beats)
-import bitwig.obf.drf; // Bitwig UI event loop (EO().asyncExec)
-import bitwig.obf.dXM; // structural container supporting custom painting (iP_() -> true, beI(ijY))
-import bitwig.obf.eGp; // IntToDoubleFunction mapping bin index -> relative seconds
-import bitwig.obf.fxG; // automation clip curve segment (MgQ() = tvm, scr() = time offset)
-import bitwig.obf.kU;  // audio clip content (Epk extends kU; Anf() = List<vQo>, p1J() = List<rDc>)
-import bitwig.obf.mJq; // note lane collection (byf() = List<c1N> flattened notes)
-import bitwig.obf.oq1; // automation point (ie() = time in beats, SQL() = value)
-import bitwig.obf.pQW; // float[] buffer allocator (pQW.Gef = default instance)
-import bitwig.obf.poA; // audio sample event (ie() = start beats, oiY() = dur beats, aKN()/GKF() = sample)
-import bitwig.obf.rDc; // audio lane collection (extends vio extends lgA; byf() = List<poA>)
-import bitwig.obf.tvm; // automation point container (byf() = List<oq1>)
-import bitwig.obf.vQo; // audio track block (BZt() = rDc)
-import bitwig.obf.x2C; // note clip content (beI() = mJq)
+import bitwig.obf.fuq; // clip interface (IvP() = display color, ZRB() = content timeline)
+import bitwig.obf.yHS; // automation curve (extends IET extends tvm)
+import bitwig.obf.umn; // double-valued observable (sample duration in seconds)
+import bitwig.obf.Nw2; // automation clip content (ENH extends Noi; np2() = BrN, bcT() = List<fxG>)
+import bitwig.obf.iK; // RGB/RGBA color (3-arg constructor = opaque RGB)
+import bitwig.obf.PdG; // note key lane (Anf() = MIDI key 0..127)
+import bitwig.obf.anm;
+import bitwig.obf.cH;  // Bitwig curve math: beI(t, t0, t1, v0, v1, tension) -> interpolated value // audio sample + peak pyramid (beI(Mlq, bins, eGp, ch, start, end, pQW) -> float[])
+import bitwig.obf.anJ; // sample peak loader (Gef(File) -> Mlq)
+import bitwig.obf.d2F; // note event (mEL() = ZkN lane, ie() = start beats, oiY() = duration beats)
+import bitwig.obf.dqY; // Bitwig UI event loop (EO().asyncExec)
+import bitwig.obf.dXX; // structural container supporting custom painting (iP_() -> true, beI(ijY))
+import bitwig.obf.eGR; // IntToDoubleFunction mapping bin index -> relative seconds
+import bitwig.obf.aUc; // automation clip curve segment (MgQ() = tvm, scr() = time offset)
+import bitwig.obf.YgO;  // audio clip content (Epk extends kU; Anf() = List<vQo>, p1J() = List<rDc>)
+import bitwig.obf.vg; // note lane collection (byf() = List<c1N> flattened notes)
+import bitwig.obf.QKv; // automation point (ie() = time in beats, SQL() = value)
+import bitwig.obf.KAY; // float[] buffer allocator (pQW.Gef = default instance)
+import bitwig.obf.vNa; // audio sample event (ie() = start beats, oiY() = dur beats, aKN()/GKF() = sample)
+import bitwig.obf.mhh; // audio lane collection (extends vio extends lgA; byf() = List<poA>)
+import bitwig.obf.Iq; // automation point container (byf() = List<oq1>)
+import bitwig.obf.NFU; // audio track block (BZt() = rDc)
+import bitwig.obf.ddJ; // note clip content (beI() = mJq)
 // com.bitwig.base.geom.ijY: 2D widget size (width, height); used by full name (com.bitwig.graphics.ijY is imported)
-import com.bitwig.flt.document.core.master.fRJ; // audio file ref (JTf() = anN)
-import com.bitwig.graphics.ijY; // Bitwig 2D graphics canvas (sCA color -> Gef rect -> scr fill)
-import com.bitwig.samplefile.Mlq; // peak/sample file descriptor
-import com.bitwig.ramona.core.EO;  // Ramona property
-import com.bitwig.ramona.core.IqI; // Ramona list element
-import com.bitwig.ramona.core.JDx; // Ramona reference
-import com.bitwig.ramona.core.wPc; // Ramona list
-import com.bitwig.ramona.core.ytz; // Ramona model object
-import bitwig.obf.Owj; // generic audio event base (dvk() = start, mEL() = duration)
+import com.bitwig.flt.document.core.master.ZTR; // audio file ref (JTf() = anN)
+import com.bitwig.graphics.mew; // Bitwig 2D graphics canvas (sCA color -> Gef rect -> scr fill)
+import com.bitwig.samplefile.FaI; // peak/sample file descriptor
+import com.bitwig.ramona.core.XVw;  // Ramona property
+import com.bitwig.ramona.core.hYU; // Ramona list element
+import com.bitwig.ramona.core.u3l; // Ramona reference
+import com.bitwig.ramona.core.WJi; // Ramona list
+import com.bitwig.ramona.core.hjh; // Ramona model object
+import bitwig.obf.DKd; // generic audio event base (dvk() = start, mEL() = duration)
 
 /**
  * Compact 48 px native canvas rendered inside the Details pane showing a live visual preview
  * of the currently selected clip (piano-roll note bars, automation curve, or audio waveform).
  */
-final class ClipPreviewCanvas extends dXM {
+final class ClipPreviewCanvas extends dXX {
     private static final long PREVIEW_HEIGHT = 48L;
-    private static final SZB BG_COLOR = new SZB(0.09f, 0.09f, 0.10f);
-    private static final SZB GRID_COLOR = new SZB(0.20f, 0.20f, 0.23f);
-    private static final SZB BORDER_COLOR = new SZB(0.30f, 0.30f, 0.34f);
-    private static final SZB DEFAULT_NOTE_COLOR = new SZB(0.25f, 0.72f, 0.95f);
-    private static final SZB DEFAULT_AUDIO_COLOR = new SZB(0.95f, 0.45f, 0.18f);
-    private static final SZB DEFAULT_AUTO_COLOR = new SZB(0.86f, 0.42f, 0.96f);
+    private static final iK BG_COLOR = new iK(0.09f, 0.09f, 0.10f);
+    private static final iK GRID_COLOR = new iK(0.20f, 0.20f, 0.23f);
+    private static final iK BORDER_COLOR = new iK(0.30f, 0.30f, 0.34f);
+    private static final iK DEFAULT_NOTE_COLOR = new iK(0.25f, 0.72f, 0.95f);
+    private static final iK DEFAULT_AUDIO_COLOR = new iK(0.95f, 0.45f, 0.18f);
+    private static final iK DEFAULT_AUTO_COLOR = new iK(0.86f, 0.42f, 0.96f);
 
     private static final AtomicInteger PREVIEW_LOG_COUNT = new AtomicInteger();
     private String lastLogSig = "";
@@ -74,7 +74,7 @@ final class ClipPreviewCanvas extends dXM {
     private record AudioSpan(double time, double duration, float[] peaks) {
     }
 
-    private static final class LinearTimeMap implements eGp {
+    private static final class LinearTimeMap implements eGR {
         private final double stepSec;
 
         LinearTimeMap(double spanSec, int bins) {
@@ -100,7 +100,7 @@ final class ClipPreviewCanvas extends dXM {
 
     private ClipKind kind = ClipKind.ALL;
     private double lengthBeats = 4.0;
-    private SZB accentColor = DEFAULT_NOTE_COLOR;
+    private iK accentColor = DEFAULT_NOTE_COLOR;
     private List<NoteBar> notes = List.of();
     private List<AutoPoint> points = List.of();
     private List<AudioSpan> spans = List.of();
@@ -111,24 +111,24 @@ final class ClipPreviewCanvas extends dXM {
 
     static ClipPreviewCanvas create() {
         ClipPreviewCanvas canvas = new ClipPreviewCanvas();
-        canvas.VsA(); // dXM init
+        canvas.Caa(); // dXM init
         canvas.H_();  // dwF 2-phase init
         return canvas;
     }
 
     @Override
-    public com.bitwig.base.geom.ijY iH_() {
-        return new com.bitwig.base.geom.ijY(160L, PREVIEW_HEIGHT); // preferred size
+    public com.bitwig.base.geom.Gvk iH_() {
+        return new com.bitwig.base.geom.Gvk(160L, PREVIEW_HEIGHT); // preferred size
     }
 
     @Override
-    public com.bitwig.base.geom.ijY mL_() {
-        return new com.bitwig.base.geom.ijY(60L, PREVIEW_HEIGHT);  // minimum size
+    public com.bitwig.base.geom.Gvk mL_() {
+        return new com.bitwig.base.geom.Gvk(60L, PREVIEW_HEIGHT);  // minimum size
     }
 
     @Override
-    public com.bitwig.base.geom.ijY nj_() {
-        return new com.bitwig.base.geom.ijY(4096L, PREVIEW_HEIGHT); // maximum size
+    public com.bitwig.base.geom.Gvk nj_() {
+        return new com.bitwig.base.geom.Gvk(4096L, PREVIEW_HEIGHT); // maximum size
     }
 
     void setEntry(ClipEntry entry) {
@@ -158,16 +158,16 @@ final class ClipPreviewCanvas extends dXM {
         StringBuilder diag = new StringBuilder();
         try {
             Object clipObj = entry.clip();
-            if (clipObj instanceof BVS bvs) {
-                Object content = bvs.ZRB();
+            if (clipObj instanceof fuq bvs) {
+                Object content = bvs.Dmn();
                 diag.append(" content=").append(Names.simple(content == null ? null : content.getClass()));
                 // 1. Fast typed paths
                 try {
-                    if (content instanceof x2C noteContent) {
+                    if (content instanceof ddJ noteContent) {
                         extractNotes(noteContent, foundNotes);
-                    } else if (content instanceof Noi autoContent) {
+                    } else if (content instanceof Nw2 autoContent) {
                         extractAutomation(autoContent, foundPoints);
-                    } else if (content instanceof kU audioContent) {
+                    } else if (content instanceof YgO audioContent) {
                         extractAudio(audioContent, this.lengthBeats, foundSpans);
                     }
                 } catch (Throwable t) {
@@ -175,28 +175,28 @@ final class ClipPreviewCanvas extends dXM {
                 }
                 diag.append(" typed=").append(foundNotes.size() + foundPoints.size() + foundSpans.size());
                 // 2. Robust fallback: walk the owned Ramona tree under the content for event objects
-                if (content instanceof ytz root) {
+                if (content instanceof hjh root) {
                     if (entry.kind() == ClipKind.NOTE && foundNotes.isEmpty()) {
-                        for (c1N note : collect(root, c1N.class)) addNote(note, foundNotes);
+                        for (d2F note : collect(root, d2F.class)) addNote(note, foundNotes);
                         diag.append(" walkNotes=").append(foundNotes.size());
                     } else if (entry.kind() == ClipKind.AUTOMATION && foundPoints.isEmpty()) {
-                        for (oq1 pt : collect(root, oq1.class)) {
-                            double t = pt.ie();
+                        for (QKv pt : collect(root, QKv.class)) {
+                            double t = pt.rTt();
                             double v = pointValue(pt);
                             if (Double.isFinite(t) && Double.isFinite(v)) foundPoints.add(new AutoPoint(t, v, tensionOf(pt)));
                         }
                         diag.append(" walkPoints=").append(foundPoints.size());
                     } else if (entry.kind() == ClipKind.AUDIO && foundSpans.isEmpty()) {
                         double safeLen = Math.max(0.25, this.lengthBeats);
-                        List<poA> evs = collect(root, poA.class);
-                        for (poA ev : evs) addAudioEvent(ev, safeLen, foundSpans);
+                        List<vNa> evs = collect(root, vNa.class);
+                        for (vNa ev : evs) addAudioEvent(ev, safeLen, foundSpans);
                         diag.append(" walkPoA=").append(evs.size());
                         if (foundSpans.isEmpty()) {
-                            List<Owj> generic = collect(root, Owj.class);
+                            List<DKd> generic = collect(root, DKd.class);
                             diag.append(" walkOwj=").append(generic.size());
-                            for (Owj ev : generic) {
-                                double t = ev.dvk();
-                                double d = ev.mEL();
+                            for (DKd ev : generic) {
+                                double t = ev.beK();
+                                double d = ev.z31();
                                 if (Double.isFinite(t) && Double.isFinite(d) && d > 0.0) {
                                     foundSpans.add(new AudioSpan(t, d, null));
                                 }
@@ -266,30 +266,30 @@ final class ClipPreviewCanvas extends dXM {
         repaintSafe();
     }
 
-    private static void extractNotes(x2C noteContent, List<NoteBar> out) {
-        mJq lanes = noteContent.beI();
+    private static void extractNotes(ddJ noteContent, List<NoteBar> out) {
+        vg lanes = noteContent.sxw();
         if (lanes == null) return;
         // lgA.byf() flattens all key lanes and returns List<pVr> (each note is c1N)
-        List<?> noteList = lanes.byf();
+        List<?> noteList = lanes.VWV();
         if (noteList == null) return;
         for (Object noteObj : noteList) {
-            if (noteObj instanceof c1N note) addNote(note, out);
+            if (noteObj instanceof d2F note) addNote(note, out);
         }
     }
 
-    private static void addNote(c1N note, List<NoteBar> out) {
+    private static void addNote(d2F note, List<NoteBar> out) {
         int pitch = -1;
         try {
             // c1N.beI() = mEL().byf() = MIDI key (Hoc byte field). NOT ZkN.Anf()/c1N.BZt(): that is the
             // MIDI channel (Qn byte field) — reads 0 for every note.
-            pitch = note.beI();
+            pitch = note.sxw();
         } catch (Throwable t) {
             ClipPanelHooks.logError("Preview: note pitch read failed", t);
         }
         // ie() = start (POT), ckt() = duration (tMw). NOTE: oiY() (VfZ) is the END time (start + duration),
         // not the duration — using it stretched every note to the clip end and merged them into one bar.
-        double time = note.ie();
-        double dur = note.ckt();
+        double time = note.rTt();
+        double dur = note.xnp();
         if (!Double.isFinite(time)) return;
         if (!Double.isFinite(dur) || dur <= 0.0) dur = 0.25;
         out.add(new NoteBar(time, dur, pitch < 0 ? 60 : pitch));
@@ -320,13 +320,13 @@ final class ClipPreviewCanvas extends dXM {
             if (key == null || PreviewCache.hasAudio(key)) continue;
             done++;
             try {
-                if (!(e.clip() instanceof BVS bvs)) continue;
-                Object content = bvs.ZRB();
+                if (!(e.clip() instanceof fuq bvs)) continue;
+                Object content = bvs.Dmn();
                 double len = e.lengthBeats() > 0.0 ? e.lengthBeats() : 4.0;
                 List<AudioSpan> spans = new ArrayList<>();
-                if (content instanceof kU audio) extractAudio(audio, len, spans);
-                if (spans.isEmpty() && content instanceof ytz root) {
-                    for (poA ev : collect(root, poA.class)) addAudioEvent(ev, Math.max(0.25, len), spans);
+                if (content instanceof YgO audio) extractAudio(audio, len, spans);
+                if (spans.isEmpty() && content instanceof hjh root) {
+                    for (vNa ev : collect(root, vNa.class)) addAudioEvent(ev, Math.max(0.25, len), spans);
                 }
                 rememberAudio(key, spans);
             } catch (Throwable t) {
@@ -336,7 +336,7 @@ final class ClipPreviewCanvas extends dXM {
     }
 
     /** Collects every owned descendant of {@code root} that is an instance of {@code type}. */
-    private static <T> List<T> collect(ytz root, Class<T> type) {
+    private static <T> List<T> collect(hjh root, Class<T> type) {
         List<T> out = new ArrayList<>();
         Set<Object> visited = Collections.newSetFromMap(new IdentityHashMap<>());
         int[] budget = {20000};
@@ -344,7 +344,7 @@ final class ClipPreviewCanvas extends dXM {
         return out;
     }
 
-    private static <T> void walk(ytz obj, Class<T> type, List<T> out, Set<Object> visited, int[] budget, int depth) {
+    private static <T> void walk(hjh obj, Class<T> type, List<T> out, Set<Object> visited, int[] budget, int depth) {
         if (obj == null || depth > 24 || budget[0] <= 0 || !visited.add(obj)) return;
         budget[0]--;
         if (type.isInstance(obj)) {
@@ -352,16 +352,16 @@ final class ClipPreviewCanvas extends dXM {
             return; // events don't nest further events
         }
         try {
-            List<?> props = obj.Dnd();
+            List<?> props = obj.VvC();
             if (props != null) {
                 for (Object p : props) {
-                    if (!(p instanceof EO prop)) continue;
+                    if (!(p instanceof XVw prop)) continue;
                     Object v = prop.getValue();
-                    if (v instanceof ytz child && child.K_() == obj) {
+                    if (v instanceof hjh child && child.K_() == obj) {
                         walk(child, type, out, visited, budget, depth + 1);
                     } else if (v instanceof java.util.Collection<?> col) {
                         for (Object item : col) {
-                            if (item instanceof ytz child && child.K_() == obj) {
+                            if (item instanceof hjh child && child.K_() == obj) {
                                 walk(child, type, out, visited, budget, depth + 1);
                             }
                         }
@@ -371,12 +371,12 @@ final class ClipPreviewCanvas extends dXM {
         } catch (Throwable ignored) {
         }
         try {
-            List<?> refs = obj.VwA();
+            List<?> refs = obj.UMN();
             if (refs != null) {
                 for (Object r : refs) {
-                    if (!(r instanceof JDx ref) || r instanceof EO) continue;
+                    if (!(r instanceof u3l ref) || r instanceof XVw) continue;
                     Object v = ref.getValue();
-                    if (v instanceof ytz child && child.K_() == obj) {
+                    if (v instanceof hjh child && child.K_() == obj) {
                         walk(child, type, out, visited, budget, depth + 1);
                     }
                 }
@@ -384,14 +384,14 @@ final class ClipPreviewCanvas extends dXM {
         } catch (Throwable ignored) {
         }
         try {
-            List<?> lists = obj.wzf();
+            List<?> lists = obj.ZiQ();
             if (lists != null) {
                 for (Object l : lists) {
-                    if (!(l instanceof wPc list)) continue;
-                    int size = list.Gef();
+                    if (!(l instanceof WJi list)) continue;
+                    int size = list.PDZ();
                     for (int i = 0; i < size && budget[0] > 0; i++) {
-                        IqI elem = list.sCA(i);
-                        if (elem instanceof ytz child && child.K_() == obj) {
+                        hYU elem = list.oUy(i);
+                        if (elem instanceof hjh child && child.K_() == obj) {
                             walk(child, type, out, visited, budget, depth + 1);
                         }
                     }
@@ -401,19 +401,19 @@ final class ClipPreviewCanvas extends dXM {
         }
     }
 
-    private static void extractAutomation(Noi autoContent, List<AutoPoint> out) {
-        BrN mainCurve = autoContent.np2();
+    private static void extractAutomation(Nw2 autoContent, List<AutoPoint> out) {
+        yHS mainCurve = autoContent.mDb();
         if (mainCurve != null) {
             addCurvePoints(mainCurve, 0.0, out);
         }
         if (out.isEmpty()) {
-            List<?> segments = autoContent.bcT();
+            List<?> segments = autoContent.rnQ();
             if (segments != null) {
                 for (Object segObj : segments) {
-                    if (!(segObj instanceof fxG seg)) continue;
-                    tvm curve = seg.MgQ();
+                    if (!(segObj instanceof aUc seg)) continue;
+                    Iq curve = seg.upb();
                     if (curve != null) {
-                        double offset = seg.scr();
+                        double offset = seg.Nr();
                         if (!Double.isFinite(offset)) offset = 0.0;
                         addCurvePoints(curve, offset, out);
                     }
@@ -422,12 +422,12 @@ final class ClipPreviewCanvas extends dXM {
         }
     }
 
-    private static void addCurvePoints(tvm curve, double timeOffset, List<AutoPoint> out) {
-        List<?> pts = curve.byf();
+    private static void addCurvePoints(Iq curve, double timeOffset, List<AutoPoint> out) {
+        List<?> pts = curve.VWV();
         if (pts == null) return;
         for (Object ptObj : pts) {
-            if (!(ptObj instanceof oq1 pt)) continue;
-            double t = pt.ie();
+            if (!(ptObj instanceof QKv pt)) continue;
+            double t = pt.rTt();
             double v = pointValue(pt);
             if (Double.isFinite(t) && Double.isFinite(v)) {
                 out.add(new AutoPoint(t + timeOffset, v, tensionOf(pt)));
@@ -443,12 +443,12 @@ final class ClipPreviewCanvas extends dXM {
      * doesn't have (NPE in aG.scr()); then the raw stored value ({@code aus.beI()}) is returned, marked with
      * {@link #RAW_MARK}, and rescaled over the clip's points afterwards.
      */
-    private static double pointValue(oq1 pt) {
+    private static double pointValue(QKv pt) {
         try {
-            return pt.SQL();
+            return pt.Skw();
         } catch (Throwable t) {
-            if (pt instanceof bitwig.obf.aus raw) {
-                double v = raw.beI();
+            if (pt instanceof bitwig.obf.MtF raw) {
+                double v = raw.sxw();
                 if (Double.isFinite(v)) return RAW_MARK + v;
             }
             throw t;
@@ -477,9 +477,9 @@ final class ClipPreviewCanvas extends dXM {
         }
     }
 
-    private static double tensionOf(oq1 pt) {
+    private static double tensionOf(QKv pt) {
         try {
-            double k = pt.af();
+            double k = pt.TYk();
             return Double.isFinite(k) ? k : 0.0;
         } catch (Throwable ignored) {
             return 0.0;
@@ -489,7 +489,7 @@ final class ClipPreviewCanvas extends dXM {
     /** Value of segment a->b at time t using Bitwig's own curve shape; linear if that fails. */
     private static double curveValue(AutoPoint a, AutoPoint b, double t) {
         try {
-            double v = cX.beI(t, a.time, b.time, a.value, b.value, a.tension);
+            double v = cH.sxw(t, a.time, b.time, a.value, b.value, a.tension);
             if (Double.isFinite(v)) return v;
         } catch (Throwable ignored) {
         }
@@ -498,45 +498,45 @@ final class ClipPreviewCanvas extends dXM {
         return a.value + (b.value - a.value) * clamp01(f);
     }
 
-    private static void extractAudio(kU audioContent, double clipLenBeats, List<AudioSpan> out) {
+    private static void extractAudio(YgO audioContent, double clipLenBeats, List<AudioSpan> out) {
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-        List<rDc> laneCollections = new ArrayList<>();
+        List<mhh> laneCollections = new ArrayList<>();
 
-        vQo primary = audioContent.JrT();
-        if (primary != null && primary.BZt() != null && seen.add(primary.BZt())) {
-            laneCollections.add(primary.BZt());
+        NFU primary = audioContent.ugg();
+        if (primary != null && primary.DDn() != null && seen.add(primary.DDn())) {
+            laneCollections.add(primary.DDn());
         }
-        List<?> blocks = audioContent.Anf();
+        List<?> blocks = audioContent.t3();
         if (blocks != null) {
             for (Object b : blocks) {
-                if (b instanceof vQo vqo && vqo.BZt() != null && seen.add(vqo.BZt())) {
-                    laneCollections.add(vqo.BZt());
+                if (b instanceof NFU vqo && vqo.DDn() != null && seen.add(vqo.DDn())) {
+                    laneCollections.add(vqo.DDn());
                 }
             }
         }
-        List<?> direct = audioContent.p1J();
+        List<?> direct = audioContent.ZsA();
         if (direct != null) {
             for (Object d : direct) {
-                if (d instanceof rDc rdc && seen.add(rdc)) {
+                if (d instanceof mhh rdc && seen.add(rdc)) {
                     laneCollections.add(rdc);
                 }
             }
         }
 
         double safeLen = Math.max(0.25, clipLenBeats);
-        for (rDc rdc : laneCollections) {
-            List<?> events = rdc.byf(); // lgA.byf() returns List<poA>
+        for (mhh rdc : laneCollections) {
+            List<?> events = rdc.VWV(); // lgA.byf() returns List<poA>
             if (events == null) continue;
             for (Object evObj : events) {
-                if (!(evObj instanceof poA ev) || !seen.add(ev)) continue;
+                if (!(evObj instanceof vNa ev) || !seen.add(ev)) continue;
                 addAudioEvent(ev, safeLen, out);
             }
         }
     }
 
-    private static void addAudioEvent(poA ev, double safeLen, List<AudioSpan> out) {
-        double time = ev.ie();
-        double dur = ev.ckt(); // duration in beats (oiY() would be the end time)
+    private static void addAudioEvent(vNa ev, double safeLen, List<AudioSpan> out) {
+        double time = ev.rTt();
+        double dur = ev.xnp(); // duration in beats (oiY() would be the end time)
         if (!Double.isFinite(time)) return;
         if (!Double.isFinite(dur) || dur <= 0.0) dur = safeLen;
         int bins = Math.max(20, Math.min(180, (int) Math.round(Math.min(1.0, dur / safeLen) * 180.0)));
@@ -549,22 +549,22 @@ final class ClipPreviewCanvas extends dXM {
         out.add(new AudioSpan(time, dur, peaks));
     }
 
-    private static float[] extractPeaks(poA ev, int numBins) {
+    private static float[] extractPeaks(vNa ev, int numBins) {
         try {
-            anN sample = ev.aKN();
+            anm sample = ev.Fa();
             if (sample == null) {
-                fRJ ref = ev.GKF();
-                if (ref != null) sample = ref.JTf();
+                ZTR ref = ev.oFb();
+                if (ref != null) sample = ref.KoX();
             }
-            if (sample == null || !sample.wLf()) return null;
+            if (sample == null || !sample.dKC()) return null;
 
             double sampleDur = 0.0;
-            Clo durObs = sample.scr();
+            umn durObs = sample.Nr();
             if (durObs != null) {
                 sampleDur = durObs.getDoubleValue();
             }
             if (!Double.isFinite(sampleDur) || sampleDur <= 0.0) {
-                sampleDur = sample.Gef();
+                sampleDur = sample.PDZ();
             }
             if (!Double.isFinite(sampleDur) || sampleDur <= 0.0) return null;
 
@@ -573,8 +573,8 @@ final class ClipPreviewCanvas extends dXM {
             double from = 0.0;
             double to = sampleDur;
             try {
-                double s = ev.odI();
-                double e = ev.oHY();
+                double s = ev.gCT();
+                double e = ev.Qlb();
                 if (Double.isFinite(s) && Double.isFinite(e) && Math.abs(e - s) > 1e-6) {
                     from = Math.max(0.0, Math.min(sampleDur, s));
                     to = Math.max(0.0, Math.min(sampleDur, e));
@@ -585,20 +585,20 @@ final class ClipPreviewCanvas extends dXM {
 
             // anN.beI only reads raw samples (via Mlq) when a bin covers < 64 frames; otherwise it uses the
             // in-memory peak pyramid. Opening an Mlq costs file I/O, so only do it when it can be used.
-            Mlq mlq = null;
+            FaI mlq = null;
             if (Math.abs(to - from) / numBins < 64.0 / 8000.0) {
                 try {
-                    File f = sample.jTs();
-                    aol loader = sample.dvk();
+                    File f = sample.Jib();
+                    anJ loader = sample.beK();
                     if (f != null && f.isFile() && loader != null) {
-                        mlq = loader.Gef(f);
+                        mlq = loader.PDZ(f);
                     }
                 } catch (Throwable ignored) {
                 }
             }
 
-            eGp timeMap = new LinearTimeMap(to - from, numBins); // bin -> seconds relative to 'from'
-            return sample.beI(mlq, numBins, timeMap, -1, from, to, pQW.Gef);
+            eGR timeMap = new LinearTimeMap(to - from, numBins); // bin -> seconds relative to 'from'
+            return sample.sxw(mlq, numBins, timeMap, -1, from, to, KAY.PDZ);
         } catch (Throwable ignored) {
             return null;
         }
@@ -611,11 +611,11 @@ final class ClipPreviewCanvas extends dXM {
      */
     private void repaintSafe() {
         try {
-            eAJ();
+            bd();
         } catch (Throwable ignored) {
         }
         try {
-            OCx();
+            Gcw();
         } catch (Throwable ignored) {
         }
     }
@@ -626,7 +626,7 @@ final class ClipPreviewCanvas extends dXM {
         final int token = selectionToken;
         PEAK_RETRY_EXEC.schedule(() -> {
             try {
-                drf.EO().asyncExec(() -> {
+                dqY.qXe().asyncExec(() -> {
                     if (token != selectionToken || currentEntry != entry) return; // selection changed
                     extractAndApply(entry, attempt + 1);
                 });
@@ -635,11 +635,11 @@ final class ClipPreviewCanvas extends dXM {
         }, PEAK_RETRY_MS, TimeUnit.MILLISECONDS);
     }
 
-    private static SZB extractColor(Object clipObj, ClipKind kind) {
+    private static iK extractColor(Object clipObj, ClipKind kind) {
         try {
-            if (clipObj instanceof BVS bvs) {
-                SZB c = bvs.IvP();
-                if (c != null && !c.iMb()) return c; // iMb() = isTransparent
+            if (clipObj instanceof fuq bvs) {
+                iK c = bvs.gs();
+                if (c != null && !c.pHP()) return c; // iMb() = isTransparent
             }
         } catch (Throwable ignored) {
         }
@@ -657,10 +657,10 @@ final class ClipPreviewCanvas extends dXM {
     }
 
     @Override
-    public void beI(ijY g) {
+    public void sxw(mew g) {
         try {
-            double w = rtK();
-            double h = cBV();
+            double w = vN();
+            double h = COd();
             if (w <= 2 || h <= 2) return;
 
             if (hasSelection && PAINT_LOGGED.compareAndSet(false, true)) {
@@ -757,7 +757,7 @@ final class ClipPreviewCanvas extends dXM {
                             int bins = s.peaks.length / 2;
                             double binW = sw / bins;
                             double drawW = Math.max(1.0, binW);
-                            g.sCA(accentColor);
+                            g.oUy(accentColor);
                             for (int i = 0; i < bins; i++) {
                                 float minV = clampSigned(s.peaks[i * 2]);
                                 float maxV = clampSigned(s.peaks[i * 2 + 1]);
@@ -765,8 +765,8 @@ final class ClipPreviewCanvas extends dXM {
                                 double botY = midY - minV * halfH;
                                 double bh = Math.max(1.0, botY - topY);
                                 double bx = sx + i * binW;
-                                g.Gef(bx, topY, drawW, bh);
-                                g.scr();
+                                g.PDZ(bx, topY, drawW, bh);
+                                g.Nr();
                             }
                         } else {
                             fillRect(g, sx, padY + 8.0, sw, Math.max(4.0, innerH - 16.0), accentColor);
@@ -778,22 +778,22 @@ final class ClipPreviewCanvas extends dXM {
         }
     }
 
-    private static void fillRect(ijY g, double x, double y, double w, double h, SZB color) {
+    private static void fillRect(mew g, double x, double y, double w, double h, iK color) {
         if (w <= 0.0 || h <= 0.0) return;
-        g.sCA(color);
-        g.Gef(x, y, w, h); // verified addRect(x, y, w, h) — target of ijY.beI(long,long,long,long)
-        g.scr();           // fill current path
+        g.oUy(color);
+        g.PDZ(x, y, w, h); // verified addRect(x, y, w, h) — target of ijY.beI(long,long,long,long)
+        g.Nr();           // fill current path
     }
 
-    private static void drawSegment(ijY g, double x1, double y1, double x2, double y2, SZB color) {
+    private static void drawSegment(mew g, double x1, double y1, double x2, double y2, iK color) {
         double dx = x2 - x1;
         double dy = y2 - y1;
         int steps = Math.max(1, Math.min(200, (int) Math.ceil(Math.hypot(dx, dy))));
-        g.sCA(color);
+        g.oUy(color);
         for (int s = 0; s <= steps; s++) {
             double t = (double) s / steps;
-            g.Gef(x1 + dx * t - 1.0, y1 + dy * t - 1.0, 2.0, 2.0);
-            g.scr();
+            g.PDZ(x1 + dx * t - 1.0, y1 + dy * t - 1.0, 2.0, 2.0);
+            g.Nr();
         }
     }
 
