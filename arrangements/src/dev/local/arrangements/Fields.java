@@ -106,6 +106,16 @@ public final class Fields {
         Backup.onSave(open, file);
     }
 
+    // ---------- Project Panel > Sections ----------
+
+    // cMr is the Sections tab of the Project Panel (holding Launcher Scenes and Arrangement in a vertical column).
+    @Hook(target = bitwig.obf.cMe.class, method = "PDZ(Lcom/bitwig/flt/document/core/iface/esF;)V",
+            at = At.BEFORE_RETURN, id = "project-panel-sections")
+    public static void projectPanelSections(@This bitwig.obf.cMe sections,
+                                            @Arg(0) com.bitwig.flt.document.core.iface.esF document) {
+        ArrangementBlock.attachToProjectSections(sections, document);
+    }
+
     // ---------- The six generic accessors, for these fields only ----------
 
     private static int ours(hYU object, int field) {

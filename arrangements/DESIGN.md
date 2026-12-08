@@ -550,6 +550,27 @@ this Mac: prepare translates it back with all 20 targets MAPPED, no helper warni
 The other mods (default-tracks, eb-strip-console, save-new-version) are built against macOS 6.1.7 too and have
 the same problem; build.sh + `built_against` Windows 6.1.4 is the same fix for each.
 
+## 0.5.2: the block moves to Project Panel > Sections
+
+The Track Inspector block showed only while a track was selected (see M2). 0.5.2-dev.1 puts the same block at the
+top of **Project Panel > Sections**, above Launcher Scenes, where it shows whenever that tab is open. It came from a
+local modification (0.5.2, built for macOS 6.1.7 only, author "Scott") and was brought into the repository here.
+
+- **No framework covers that spot**, so the mod has its own hook: `BEFORE_RETURN` on `cMr.Gef(bMt)`, the Sections
+  view's build (6.1.7 macOS names; in 6.1.10 the view is `cMe` and the document `esF`). It inserts the block at index 0 of the view's column (`cMr.jE_()`, a `dXL`).
+  If the content isn't a column, it logs and adds nothing.
+- **The frame is built by hand** from Bitwig's widgets to look like an Inspector block: a "Bold Smaller" title
+  (`dwy`), and a padded body (`doV`) using the theme's "Inspector Section" style. The rows inside are still the
+  Inspector framework's (`bml.inspector.Rows`), through a `BlockContext` the mod creates itself
+  (`new BlockContext(null, host)`), so the framework stays in `requires` and on the build classpath. That
+  constructor isn't a documented entry point: check it after each Inspector framework update.
+- **Finding the project:** the build hook gets the panel's document (`bMt`), so the block asks it first
+  (`document.vNR().GwM()` → `GJy.cc_()`), then falls back to `Owners.project(widget)` as before.
+- The Inspector registration (`inspector-blocks.properties`, `ArrangementBlock implements InspectorProvider`) is
+  gone; the block isn't in the Track Inspector any more.
+- Open: confirm live that the block appears after reopening the Project Panel, switching projects and closing
+  one, and that it refreshes on Undo. The README screenshot still shows the Track Inspector.
+
 ## Technical notes (Bitwig 6.1.7 macOS names)
 
 The names in this file are 6.1.7's. Since December 2026 the source uses macOS 6.1.10 names (ported with

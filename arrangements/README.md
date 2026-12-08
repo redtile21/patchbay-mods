@@ -18,9 +18,9 @@ Devices, mixer settings, sends and launcher clips are shared by all arrangements
 
 ## The Arrangements block
 
-At the top of the Track Inspector (select any track):
+At the top of **Project Panel > Sections** (above Launcher Scenes):
 
-![The Arrangements block at the top of the Track Inspector](images/arrangements-block.png)
+![The Arrangements block](images/arrangements-block.png)
 
 - **Arrangement**: choose one to switch to it.
 - **◀ Previous**, **Next ▶**: switch to the arrangement before or after the current one.
