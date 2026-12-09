@@ -26,12 +26,22 @@
       "consumer": "action-menu-composition-framework",
       "descriptor": "actions.properties",
       "jar": "helper.jar"
+    },
+    {
+      "id": "panels",
+      "consumer": "panel-management-framework",
+      "descriptor": "panels.properties",
+      "jar": "helper.jar"
     }
   ],
   "requires": [
     {
       "id": "action-menu-composition-framework",
       "min_version": "0.8.0-dev.1"
+    },
+    {
+      "id": "panel-management-framework",
+      "min_version": "0.3.0-dev.8"
     },
     {
       "id": "notifications-framework",
@@ -43,6 +53,11 @@
       "kind": "file",
       "path": "README.md",
       "media_type": "text/markdown"
+    },
+    "wavetable_editor_icon": {
+      "kind": "file",
+      "path": "icons/wavetable-editor.svg",
+      "media_type": "image/svg+xml"
     }
   }
 }

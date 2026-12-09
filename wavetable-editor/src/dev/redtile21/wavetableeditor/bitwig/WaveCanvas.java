@@ -1,0 +1,327 @@
+package dev.redtile21.wavetableeditor.bitwig;
+
+// Bitwig names are Windows 6.1.7 (compile jar); retarget.py translates them to Windows 6.1.4 for release.
+import bitwig.obf.SZB; // an RGB colour
+import bitwig.obf.dLf; // a mouse press, delivered to the controller only on a real press (not a hover probe)
+import bitwig.obf.dLg; // a mouse release
+import bitwig.obf.dLk; // a mouse drag
+import bitwig.obf.dXM; // a container that paints itself (iP_() true, beI(ijY) paints)
+import bitwig.obf.dtt; // a mouse gesture controller
+import bitwig.obf.eqr; // a key-down event
+import bitwig.obf.eqv; // modifier keys
+import bitwig.obf.eqw; // a mouse button (eqw.beI: the left button)
+import com.bitwig.base.geom.uXa; // a widget size
+import com.bitwig.graphics.ijY; // Bitwig's 2D graphics
+import com.bitwig.graphics.uDD; // how stroked path segments join
+import dev.redtile21.wavetableeditor.core.EditorModel;
+
+/**
+ * The selected frame, large, drawn into with the mouse. Freehand: each drag step draws a straight segment from the
+ * last point. Line: one straight segment from the press to the pointer, redrawn as it moves. With Snap, points land
+ * on the grid (16 steps across, 8 down). One stroke is one Undo step.
+ *
+ * <p>Sizes are in layout units turned into device pixels with {@code wGt}, so the panel follows Panel Scale and HiDPI.
+ */
+final class WaveCanvas extends dXM {
+
+    static final SZB BG = new SZB(0.09f, 0.09f, 0.10f);
+    static final SZB GRID = new SZB(0.17f, 0.17f, 0.19f);
+    static final SZB AXIS = new SZB(0.30f, 0.30f, 0.34f);
+    static final SZB BORDER = new SZB(0.30f, 0.30f, 0.34f);
+    static final SZB WAVE = new SZB(0.98f, 0.62f, 0.20f);
+    static final int GRID_X = 16;
+    static final int GRID_Y = 8;
+    /** Points per stroke call: long paths are stroked in pieces. */
+    private static final int CHUNK = 512;
+
+    enum Tool { FREEHAND, LINE }
+
+    private EditorModel model;
+    Tool tool = Tool.FREEHAND;
+    boolean snap;
+    private static boolean dragLogged;
+
+    static WaveCanvas create(EditorModel model) {
+        WaveCanvas c = new WaveCanvas();
+        c.VsA(); // dXM init
+        c.I_(); // widget init
+        c.model = model;
+        return c;
+    }
+
+    @Override
+    public uXa iI_() {
+        return BBg(640L, 260L); // preferred, in layout units scaled to device pixels
+    }
+
+    @Override
+    public uXa mM_() {
+        return BBg(160L, 100L); // minimum
+    }
+
+    @Override
+    public uXa nk_() {
+        return new uXa(Integer.MAX_VALUE, Integer.MAX_VALUE); // grows with the panel
+    }
+
+    @Override
+    public boolean iP_() {
+        return true; // paints itself
+    }
+
+    @Override
+    public boolean g_(double x, double y) {
+        return true; // the whole area takes the mouse
+    }
+
+    void repaint() {
+        try {
+            OCx(); // repaint
+        } catch (Throwable ignored) {
+            // not showing
+        }
+    }
+
+    private double pad() {
+        return wGt(6L);
+    }
+
+    // ----- painting -----
+
+    @Override
+    public void beI(ijY g) {
+        try {
+            double w = rtK();
+            double h = cBV();
+            if (w <= 2 || h <= 2 || model == null) return;
+            double pad = pad();
+            rect(g, 0, 0, w, h, BG);
+            double iw = w - 2 * pad;
+            double ih = h - 2 * pad;
+            for (int i = 1; i < GRID_X; i++) rect(g, Math.floor(pad + iw * i / GRID_X), pad, 1, ih, GRID);
+            for (int i = 1; i < GRID_Y; i++) rect(g, pad, Math.floor(pad + ih * i / GRID_Y), iw, 1, GRID);
+            rect(g, pad, Math.floor(pad + ih / 2), iw, 1, AXIS);
+            drawWave(g, model.selectedFrame(), pad, pad, iw, ih, WAVE, Math.max(1.0, wGt(2L)));
+            rect(g, 0, 0, w, 1, BORDER);
+            rect(g, 0, h - 1, w, 1, BORDER);
+            rect(g, 0, 0, 1, h, BORDER);
+            rect(g, w - 1, 0, 1, h, BORDER);
+        } catch (Throwable t) {
+            WavetableEditorMod.log("painting the waveform failed", t);
+        }
+    }
+
+    /**
+     * One frame as a stroked line across {@code w}, ending on the first sample again (a frame is one cycle). With more
+     * samples than pixel columns, each column contributes its lowest and highest sample, in the order that continues
+     * the line, so narrow peaks stay visible. Bevel joins keep sharp corners from spiking past the peaks.
+     */
+    static void drawWave(ijY g, float[] f, double x, double y, double w, double h, SZB colour, double width) {
+        int n = f.length;
+        double half = h / 2;
+        double mid = y + half;
+        int cols = Math.max(1, (int) Math.floor(w));
+        g.ZRB(); // save
+        try {
+            g.sCA(colour);
+            g.BBg(width); // line width
+            g.beI(uDD.sCA); // bevel joins
+            g.gNZ(); // new path
+            Path p = new Path(g);
+            if (n <= 2 * cols) {
+                for (int i = 0; i <= n; i++) p.to(x + w * i / n, mid - clamp(f[i % n]) * half);
+            } else {
+                double lastY = mid - clamp(f[0]) * half;
+                p.to(x, lastY);
+                for (int c = 0; c < cols; c++) {
+                    int s0 = (int) ((long) c * n / cols);
+                    int s1 = (int) ((long) (c + 1) * n / cols);
+                    float lo = Float.MAX_VALUE;
+                    float hi = -Float.MAX_VALUE;
+                    for (int s = s0; s < Math.max(s0 + 1, s1); s++) {
+                        float v = f[s];
+                        if (v < lo) lo = v;
+                        if (v > hi) hi = v;
+                    }
+                    double yLo = mid - clamp(lo) * half;
+                    double yHi = mid - clamp(hi) * half;
+                    double cx = x + c + 0.5;
+                    // From the previous point, visit the nearer extreme first.
+                    if (Math.abs(yLo - lastY) < Math.abs(yHi - lastY)) {
+                        p.to(cx, yLo);
+                        p.to(cx, yHi);
+                        lastY = yHi;
+                    } else {
+                        p.to(cx, yHi);
+                        p.to(cx, yLo);
+                        lastY = yLo;
+                    }
+                }
+                p.to(x + w, mid - clamp(f[0]) * half);
+            }
+            g.wLf(); // stroke what is left
+        } finally {
+            g.jTs(); // restore
+        }
+    }
+
+    /** Builds a polyline, stroking it every {@link #CHUNK} points and carrying on from the last point. */
+    private static final class Path {
+        private final ijY g;
+        private int count;
+        private double lx;
+        private double ly;
+
+        Path(ijY g) {
+            this.g = g;
+        }
+
+        void to(double x, double y) {
+            if (count == 0) g.Gef(x, y); // move to
+            else g.beI(x, y); // line to
+            count++;
+            lx = x;
+            ly = y;
+            if (count % CHUNK == 0) {
+                g.wLf(); // stroke
+                g.gNZ();
+                g.Gef(lx, ly); // the line carries on from here
+            }
+        }
+    }
+
+    static void rect(ijY g, double x, double y, double w, double h, SZB colour) {
+        if (w <= 0 || h <= 0) return;
+        g.sCA(colour);
+        g.Gef(x, y, w, h);
+        g.scr();
+    }
+
+    private static double clamp(double v) {
+        return Double.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0;
+    }
+
+    // ----- drawing with the mouse -----
+
+    /** 0..1 across the frame. */
+    private double toX(double px) {
+        double pad = pad();
+        double x = Math.max(0, Math.min(1, (px - pad) / Math.max(1, rtK() - 2 * pad)));
+        return snap ? Math.round(x * GRID_X) / (double) GRID_X : x;
+    }
+
+    /** -1..1, up is positive. */
+    private double toY(double py) {
+        double pad = pad();
+        double y = Math.max(-1, Math.min(1, 1 - 2 * (py - pad) / Math.max(1, cBV() - 2 * pad)));
+        return snap ? Math.round((y + 1) / 2 * GRID_Y) / (double) GRID_Y * 2 - 1 : y;
+    }
+
+    /** Keys while the waveform has keyboard focus: see {@link EditorKeys}. */
+    @Override
+    public boolean Gef(eqr key) {
+        return model != null && EditorKeys.keyDown(key, model) || super.Gef(key);
+    }
+
+    /** Takes keyboard focus (a click), so Ctrl+Z here undoes the editor's strokes. */
+    void takeFocus() {
+        try {
+            jv_();
+        } catch (Throwable ignored) {
+            // not in a window
+        }
+    }
+
+    // Bitwig asks for the primary gesture (beI) before the fallback (Gef); both start a stroke.
+    @Override
+    public dtt beI(eqw button, double x, double y, eqv mods, int clickCount) {
+        if (button != eqw.beI || model == null) return super.beI(button, x, y, mods, clickCount);
+        // Bitwig also calls this while hovering, to ask whether a click would be handled; only act on the press.
+        return new Stroke(x, y);
+    }
+
+    @Override
+    public dtt Gef(eqw button, double x, double y, eqv mods, int clickCount) {
+        if (button != eqw.beI || model == null) return super.Gef(button, x, y, mods, clickCount);
+        return new Stroke(x, y);
+    }
+
+    /**
+     * One stroke. The press position (x, y) is in this widget's own coordinates; later points add how far the pointer
+     * has moved since the press, which is the same in any coordinate space.
+     */
+    private final class Stroke extends dtt {
+        private final double pressX;
+        private final double pressY;
+        private double startEvX;
+        private double startEvY;
+        private double lastX;
+        private double lastY;
+        private boolean active;
+
+        Stroke(double x, double y) {
+            pressX = x;
+            pressY = y;
+        }
+
+        /** A drag gesture: keep sending the drag events after the press (without this, none arrive). */
+        @Override
+        public boolean jD_() {
+            return true;
+        }
+
+        @Override
+        public void beI(dLf press) {
+            super.beI(press);
+            EditorSession.run("starting a stroke", () -> {
+                startEvX = press.wLf();
+                startEvY = press.dvk();
+                active = true;
+                lastX = toX(pressX);
+                lastY = toY(pressY);
+                takeFocus();
+                model.beginEdit();
+                if (tool == Tool.FREEHAND) model.drawSegment(lastX, lastY, lastX, lastY);
+            });
+        }
+
+        @Override
+        public void beI(dLk drag) {
+            super.beI(drag);
+            if (!active) return;
+            EditorSession.run("drawing", () -> {
+                double px = pressX + (drag.wLf() - startEvX);
+                double py = pressY + (drag.dvk() - startEvY);
+                if (!dragLogged) {
+                    dragLogged = true;
+                    WavetableEditorMod.log("first drag: press local " + pressX + "," + pressY + " press event "
+                            + startEvX + "," + startEvY + " drag event " + drag.wLf() + "," + drag.dvk()
+                            + " -> local " + px + "," + py + " of " + rtK() + "x" + cBV());
+                }
+                double x = toX(px);
+                double y = toY(py);
+                if (tool == Tool.LINE) {
+                    model.redrawLine(toX(pressX), toY(pressY), x, y);
+                } else {
+                    model.drawSegment(lastX, lastY, x, y);
+                    lastX = x;
+                    lastY = y;
+                }
+            });
+        }
+
+        @Override
+        public void beI(dLg release) {
+            active = false;
+            super.beI(release);
+            takeFocus(); // Bitwig's own click handling can take focus back after the press
+        }
+
+        /** The gesture was cancelled (focus lost, Escape): the stroke so far stays, as one Undo step. */
+        @Override
+        public void jW_() {
+            active = false;
+            super.jW_();
+        }
+    }
+}

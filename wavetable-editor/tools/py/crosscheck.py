@@ -57,6 +57,35 @@ def main():
     lerp = t[0] + (t[-1] - t[0]) * k
     check(np.abs(t - lerp).max() < 2 * lsb, "middle frames are a linear crossfade sine -> saw")
 
+    # Basic shapes (float32): each is the textbook series up to the highest harmonic below Nyquist, scaled to 0.98.
+    size, count, flags, s = read_wt(folder / "shapes-1024x4.wt")
+    check((size, count, flags & 0x04) == (1024, 4, 0), "shapes table: 1024 x 4, float32")
+    hh = np.arange(1, size // 2)
+    expected = {
+        "sine": np.where(hh == 1, 1.0, 0.0),
+        "saw": 1.0 / hh,
+        "square": np.where(hh % 2 == 1, 1.0 / hh, 0.0),
+        "triangle": np.where(hh % 2 == 1, 1.0 / hh ** 2, 0.0),
+    }
+    for i, (name, want) in enumerate(expected.items()):
+        frame = s[i]
+        got = np.abs(np.fft.rfft(frame))[1:size // 2]
+        got = got / got[0]
+        dev = np.abs(got - want).max()
+        check(dev < 1e-4, f"{name}: harmonic amplitudes match the series (max dev {dev:.2e})")
+        check(abs(np.abs(frame).max() - 0.98) < 1e-5 and abs(frame.mean()) < 1e-5, f"{name}: peak 0.98, no DC")
+        check(np.abs(np.fft.rfft(frame))[size // 2] < 1e-6 * np.abs(np.fft.rfft(frame))[1], f"{name}: nothing at Nyquist")
+
+    # Resampling 2048 -> 256 keeps harmonics 1..127 (below the new Nyquist) in level and phase, and nothing at 128.
+    # Reference: the 1024-point saw above, the same series, already checked against 1/h; its phases are the saw's.
+    size, count, flags, r = read_wt(folder / "saw-2048-resampled-256.wt")
+    ref = np.fft.rfft(s[1])[1:128]
+    rspec = np.fft.rfft(r[0])
+    ratio = rspec[1:128] / ref
+    dev = np.abs(ratio / ratio[0] - 1).max()
+    check(size == 256 and dev < 1e-4, f"resampled saw keeps harmonics 1..127 in level and phase (max dev {dev:.2e})")
+    check(np.abs(rspec[128]) < 1e-4 * np.abs(rspec[1]), "resampled saw has nothing at its Nyquist (harmonic 128)")
+
     print("CROSSCHECK_OK" if not fails else f"CROSSCHECK_FAILED {len(fails)}")
     sys.exit(1 if fails else 0)
 

@@ -1,0 +1,300 @@
+package dev.redtile21.wavetableeditor.core;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The editor's state, independent of Bitwig: the table being edited, the selected frame, where it came from and
+ * where it will be saved, and a snapshot Undo (one step per stroke or command). Views read it and repaint on
+ * {@link #addListener change}; every edit goes through here.
+ */
+public final class EditorModel {
+
+    /** New tables never get more frames than this (Bitwig's own tables go to 446; 256 is the common editor limit). */
+    public static final int MAX_FRAMES = 256;
+    public static final int[] FRAME_SIZES = {256, 512, 1024, 2048};
+    private static final int UNDO_DEPTH = 64;
+
+    private Wavetable table = new Wavetable(2048, List.of(FrameOps.shape(FrameOps.Shape.SINE, 2048)));
+    private int selected;
+    /** The file the table was opened from, or null for a new one. */
+    private File source;
+    /** Opened from Bitwig's own content: never written; saving makes a copy. */
+    private boolean sourceReadOnly;
+    private String name = "Untitled";
+    private boolean dirty;
+    private final Deque<Wavetable> undo = new ArrayDeque<>();
+    private final Deque<Wavetable> redo = new ArrayDeque<>();
+    private final List<Runnable> listeners = new ArrayList<>();
+
+    public void addListener(Runnable r) {
+        listeners.add(r);
+    }
+
+    public void removeListener(Runnable r) {
+        listeners.remove(r);
+    }
+
+    private void changed() {
+        for (Runnable r : new ArrayList<>(listeners)) r.run();
+    }
+
+    // ----- reading -----
+
+    public Wavetable table() {
+        return table;
+    }
+
+    public int selected() {
+        return selected;
+    }
+
+    public float[] selectedFrame() {
+        return table.frame(selected);
+    }
+
+    public File source() {
+        return source;
+    }
+
+    public boolean sourceReadOnly() {
+        return sourceReadOnly;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public boolean dirty() {
+        return dirty;
+    }
+
+    public boolean canUndo() {
+        return !undo.isEmpty();
+    }
+
+    public boolean canRedo() {
+        return !redo.isEmpty();
+    }
+
+    // ----- loading -----
+
+    /** Starts a new table: {@code frames} copies of a basic shape. */
+    public void newTable(FrameOps.Shape shape, int frameSize, int frames) {
+        List<float[]> list = new ArrayList<>();
+        float[] f = FrameOps.shape(shape, frameSize);
+        for (int i = 0; i < frames; i++) list.add(f.clone());
+        replace(new Wavetable(frameSize, list), null, false, "Untitled");
+        dirty = true;
+        changed();
+    }
+
+    /** Starts a new, unsaved table from a ready-made one. */
+    public void newTable(Wavetable w, String newName) {
+        replace(w, null, false, newName);
+        dirty = true;
+        changed();
+    }
+
+    /** Opens a file. {@code readOnly}: Bitwig's own content, which is only ever copied. */
+    public void open(File file, boolean readOnly) throws IOException {
+        Wavetable w = WtCodec.read(file.toPath());
+        replace(w, file, readOnly, baseName(file));
+        changed();
+    }
+
+    private void replace(Wavetable w, File src, boolean readOnly, String newName) {
+        table = w;
+        selected = 0;
+        source = src;
+        sourceReadOnly = readOnly;
+        name = newName;
+        dirty = false;
+        undo.clear();
+        redo.clear();
+    }
+
+    // ----- editing (each public edit is one Undo step) -----
+
+    /** Call before a stroke or command: snapshots the table for Undo. */
+    public void beginEdit() {
+        undo.push(table.copy());
+        while (undo.size() > UNDO_DEPTH) undo.removeLast();
+        redo.clear();
+    }
+
+    /** Draws into the selected frame (part of a stroke started with {@link #beginEdit}). */
+    public void drawSegment(double x0, double y0, double x1, double y1) {
+        FrameOps.drawSegment(selectedFrame(), x0, y0, x1, y1);
+        dirty = true;
+        changed();
+    }
+
+    /**
+     * The line tool: puts the selected frame back as it was when the stroke began ({@link #beginEdit}), then draws one
+     * straight segment, so dragging moves the line instead of smearing it.
+     */
+    public void redrawLine(double x0, double y0, double x1, double y1) {
+        Wavetable start = undo.peek();
+        if (start != null && start.frameSize() == table.frameSize() && start.frameCount() == table.frameCount()) {
+            System.arraycopy(start.frame(selected), 0, selectedFrame(), 0, table.frameSize());
+        }
+        drawSegment(x0, y0, x1, y1);
+    }
+
+    public void select(int frame) {
+        int f = Math.max(0, Math.min(table.frameCount() - 1, frame));
+        if (f == selected) return;
+        selected = f;
+        changed();
+    }
+
+    /** Inserts a copy of the selected frame after it and selects the copy. */
+    public boolean duplicateFrame() {
+        if (table.frameCount() >= MAX_FRAMES) return false;
+        beginEdit();
+        List<float[]> frames = new ArrayList<>(table.frames());
+        frames.add(selected + 1, selectedFrame().clone());
+        setFrames(table.frameSize(), frames);
+        selected++;
+        changed();
+        return true;
+    }
+
+    public boolean deleteFrame() {
+        if (table.frameCount() <= 1) return false;
+        beginEdit();
+        List<float[]> frames = new ArrayList<>(table.frames());
+        frames.remove(selected);
+        setFrames(table.frameSize(), frames);
+        selected = Math.min(selected, frames.size() - 1);
+        changed();
+        return true;
+    }
+
+    /** Resamples every frame to {@code size} (band-limited; see {@link FrameOps#resample}). */
+    public void setFrameSize(int size) {
+        if (size == table.frameSize() || !Wavetable.isValidFrameSize(size)) return;
+        beginEdit();
+        List<float[]> frames = new ArrayList<>();
+        for (float[] f : table.frames()) frames.add(FrameOps.resample(f, size));
+        setFrames(size, frames);
+        changed();
+    }
+
+    /** Replaces the selected frame with a basic shape. */
+    public void setShape(FrameOps.Shape shape) {
+        beginEdit();
+        System.arraycopy(FrameOps.shape(shape, table.frameSize()), 0, selectedFrame(), 0, table.frameSize());
+        dirty = true;
+        changed();
+    }
+
+    public void normalizeTable() {
+        beginEdit();
+        FrameOps.normalizeTable(table, 0.98f);
+        dirty = true;
+        changed();
+    }
+
+    public void removeDc() {
+        beginEdit();
+        for (float[] f : table.frames()) FrameOps.removeDc(f);
+        dirty = true;
+        changed();
+    }
+
+    private void setFrames(int size, List<float[]> frames) {
+        Wavetable w = new Wavetable(size, frames);
+        w.format = table.format;
+        table = w;
+        dirty = true;
+    }
+
+    public void undo() {
+        if (undo.isEmpty()) return;
+        redo.push(table);
+        table = undo.pop();
+        selected = Math.min(selected, table.frameCount() - 1);
+        dirty = true;
+        changed();
+    }
+
+    public void redo() {
+        if (redo.isEmpty()) return;
+        undo.push(table);
+        table = redo.pop();
+        selected = Math.min(selected, table.frameCount() - 1);
+        dirty = true;
+        changed();
+    }
+
+    // ----- saving -----
+
+    /**
+     * Where Save writes: the opened file when it is one of the user's own, else {@code <folder>/<name>.wt}
+     * (Bitwig's own tables are never written).
+     */
+    public File saveTarget(File folder) {
+        if (source != null && !sourceReadOnly) return source;
+        return new File(folder, safeFileName(name) + ".wt");
+    }
+
+    /** {@code <folder>/<name> 2.wt}, {@code <name> 3.wt}, ...: the first name not taken. */
+    public File newNameTarget(File folder) {
+        String base = safeFileName(name).replaceAll(" \\d+$", "");
+        for (int i = 2; i < 10_000; i++) {
+            File f = new File(folder, base + " " + i + ".wt");
+            if (!f.exists()) return f;
+        }
+        throw new IllegalStateException("no free name for " + base);
+    }
+
+    /** Writes the table; afterwards the file is the table's own source (later saves go there). */
+    public void saveTo(File file) throws IOException {
+        Path p = file.toPath();
+        WtCodec.write(table, p);
+        source = file;
+        sourceReadOnly = false;
+        name = baseName(file);
+        dirty = false;
+        changed();
+    }
+
+    public void setName(String n) {
+        String s = n == null ? "" : n.trim();
+        if (s.isEmpty() || s.equals(name)) return;
+        name = s;
+        if (source != null && !sourceReadOnly && !baseName(source).equals(s)) {
+            source = null; // a new name means a new file
+        }
+        changed();
+    }
+
+    static String baseName(File f) {
+        String n = f.getName();
+        return n.toLowerCase(Locale.ROOT).endsWith(".wt") ? n.substring(0, n.length() - 3) : n;
+    }
+
+    /** Keeps letters, digits, spaces and a few safe marks; everything else becomes '-'. Never empty. */
+    public static String safeFileName(String s) {
+        String t = s.replaceAll("[^A-Za-z0-9 _.()&+,'-]", "-").replaceAll("^[ .]+|[ .]+$", "");
+        return t.isEmpty() ? "Untitled" : t;
+    }
+
+    /**
+     * Bitwig's own content: anything inside its installed packages or its program folder. Those files are only ever
+     * read; editing one saves a copy.
+     */
+    public static boolean isBitwigContent(File f) {
+        String p = f.getAbsolutePath().replace('\\', '/').toLowerCase(Locale.ROOT);
+        return p.contains("/installed-packages/") || p.contains("/program files/bitwig studio/")
+                || p.contains("/bitwig studio.app/") || p.contains("/opt/bitwig-studio/") || !f.canWrite();
+    }
+}

@@ -42,6 +42,90 @@ public final class FrameOps {
         }
     }
 
+    /** Basic single-cycle shapes, band-limited to the frame's Nyquist. */
+    public enum Shape {
+        SINE, SAW, SQUARE, TRIANGLE
+    }
+
+    /** One frame of {@code shape}, peak-normalised to 0.98. */
+    public static float[] shape(Shape shape, int frameSize) {
+        int maxH = shape == Shape.SINE ? 1 : frameSize / 2 - 1;
+        float[] f = new float[frameSize];
+        for (int i = 0; i < frameSize; i++) {
+            double x = 2 * Math.PI * i / frameSize;
+            double s = 0;
+            for (int h = 1; h <= maxH; h++) {
+                switch (shape) {
+                    case SINE -> s += Math.sin(x);
+                    case SAW -> s += ((h & 1) == 1 ? 1 : -1) * Math.sin(h * x) / h;
+                    case SQUARE -> s += (h & 1) == 1 ? Math.sin(h * x) / h : 0;
+                    case TRIANGLE -> s += (h & 1) == 1 ? (((h - 1) / 2 & 1) == 0 ? 1 : -1) * Math.sin(h * x) / ((double) h * h) : 0;
+                }
+            }
+            f[i] = (float) s;
+        }
+        normalize(f, 0.98f);
+        return f;
+    }
+
+    /**
+     * Resamples one cycle to {@code newSize} through its spectrum: harmonics both sizes can hold are kept exactly,
+     * the rest dropped, so shrinking a frame never aliases and growing it adds nothing.
+     */
+    public static float[] resample(float[] frame, int newSize) {
+        int n = frame.length;
+        if (n == newSize) return frame.clone();
+        double[] re = new double[n];
+        double[] im = new double[n];
+        for (int i = 0; i < n; i++) re[i] = frame[i];
+        Fft.forward(re, im);
+        double[] r2 = new double[newSize];
+        double[] i2 = new double[newSize];
+        int keep = Math.min(n, newSize) / 2 - 1; // highest harmonic kept (below both Nyquists)
+        double scale = (double) newSize / n;
+        r2[0] = re[0] * scale;
+        for (int h = 1; h <= keep; h++) {
+            r2[h] = re[h] * scale;
+            i2[h] = im[h] * scale;
+            r2[newSize - h] = re[n - h] * scale;
+            i2[newSize - h] = im[n - h] * scale;
+        }
+        Fft.inverse(r2, i2);
+        float[] out = new float[newSize];
+        for (int i = 0; i < newSize; i++) out[i] = (float) r2[i];
+        return out;
+    }
+
+    /**
+     * Draws a straight segment into a frame between two points in frame coordinates: x 0..1 across the cycle,
+     * y -1..1. Every sample between the two x positions is set, so a fast mouse stroke leaves no gaps.
+     */
+    public static void drawSegment(float[] f, double x0, double y0, double x1, double y1) {
+        int n = f.length;
+        int i0 = index(x0, n);
+        int i1 = index(x1, n);
+        if (i0 > i1) {
+            int ti = i0;
+            i0 = i1;
+            i1 = ti;
+            double t = y0;
+            y0 = y1;
+            y1 = t;
+        }
+        for (int i = i0; i <= i1; i++) {
+            double t = i1 == i0 ? 0 : (double) (i - i0) / (i1 - i0);
+            f[i] = (float) clamp(y0 + (y1 - y0) * t, -1, 1);
+        }
+    }
+
+    private static int index(double x, int n) {
+        return (int) Math.max(0, Math.min(n - 1, Math.round(x * n)));
+    }
+
+    static double clamp(double v, double lo, double hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
+
     /**
      * A band-limited sine-to-saw morph: frame 0 is a sine, the last frame a sawtooth with harmonics up to Nyquist of
      * the frame. Used by the M1 spike's "apply test table" and as a known signal for the offline cross-check.

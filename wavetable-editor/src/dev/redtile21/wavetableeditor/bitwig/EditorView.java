@@ -1,0 +1,251 @@
+package dev.redtile21.wavetableeditor.bitwig;
+
+// Bitwig names are Windows 6.1.7 (compile jar); retarget.py translates them to Windows 6.1.4 for release.
+import bitwig.obf.CNg; // an observable boolean (a toggle's or checkbox's state)
+import bitwig.obf.dAW; // a checkbox
+import bitwig.obf.dBC; // a toggle button
+import bitwig.obf.dBz; // a push button: label + action
+import bitwig.obf.cjx; // a fixed size, in layout units
+import bitwig.obf.dXL; // a row or column of widgets
+import bitwig.obf.doV; // padding around a widget
+import bitwig.obf.dwy; // a label
+import bitwig.obf.SZB; // an RGB colour
+import bitwig.obf.edN; // a text field
+import bitwig.obf.egG; // a named colour (a widget background)
+import bitwig.obf.eem; // binds a text field to a text value
+import bitwig.obf.xEo; // a text value of our own
+import bml.panels.ViewContext;
+import dev.redtile21.wavetableeditor.core.EditorModel;
+import dev.redtile21.wavetableeditor.core.FrameOps;
+
+/**
+ * The Wavetable Editor panel: what it edits and applies to, tools, the waveform, the frames, frame commands, a
+ * question row when one is pending, and the name with Save / Save as New Name / Apply. One of these per place the panel
+ * is shown; they all show the one {@link EditorSession}.
+ */
+final class EditorView {
+
+    private final ViewContext context;
+    private final EditorSession session = EditorSession.INSTANCE;
+    private final EditorModel model = session.model();
+
+    private final dXL root;
+    private final dwy title;
+    private final dwy targetLabel;
+    private final dBz nextTarget;
+    private final WaveCanvas wave;
+    private final FrameStrip strip;
+    private final dwy frameLabel;
+    private final dXL promptRow;
+    private EditorSession.Prompt shownPrompt;
+    private final dwy statusLabel;
+    private final xEo nameValue = new xEo("");
+    private final CNg freehand = new CNg(true);
+    private final CNg line = new CNg(false);
+    private final CNg snap = new CNg(false);
+    private boolean settingTools;
+    private boolean settingName;
+    private String shownName;
+
+    static Object create(ViewContext context) {
+        try {
+            EditorView v = new EditorView(context);
+            EditorSession.INSTANCE.addView(v);
+            v.refresh();
+            return v.root;
+        } catch (Throwable t) {
+            WavetableEditorMod.log("building the editor panel failed", t);
+            return dwy.GwM("Wavetable Editor failed to start; see the Patchbay log.");
+        }
+    }
+
+    private EditorView(ViewContext context) {
+        this.context = context;
+        root = dXL.unz(4); // column
+
+        // What is being edited, and where Apply goes.
+        dXL header = dXL.BBg(8); // row
+        header.unz(0.5f);
+        title = dwy.LYs("");
+        header.beI(title, 1.0f);
+        targetLabel = dwy.GwM("");
+        header.IvP(targetLabel);
+        nextTarget = button("Next Wavetable", session::nextTarget);
+        header.IvP(nextTarget);
+        root.IvP(doV.beI(header, 8, 8, 6, 0));
+
+        // Tools and whole-frame shapes.
+        dXL tools = dXL.BBg(4);
+        tools.unz(0.5f);
+        tools.IvP(toggle("Draw", freehand));
+        tools.IvP(toggle("Line", line));
+        tools.IvP(dAW.beI("Snap", snap)); // a checkbox on our own value
+        tools.IvP(dwy.GwM("   Frame:"));
+        tools.IvP(button("Sine", () -> model.setShape(FrameOps.Shape.SINE)));
+        tools.IvP(button("Saw", () -> model.setShape(FrameOps.Shape.SAW)));
+        tools.IvP(button("Square", () -> model.setShape(FrameOps.Shape.SQUARE)));
+        tools.IvP(button("Triangle", () -> model.setShape(FrameOps.Shape.TRIANGLE)));
+        tools.ocs();
+        tools.IvP(button("Undo", model::undo));
+        tools.IvP(button("Redo", model::redo));
+        root.IvP(doV.beI(tools, 8, 8, 0, 0));
+
+        wave = WaveCanvas.create(model);
+        root.beI(doV.beI(wave, 8, 8, 0, 0), 1.0f);
+        strip = FrameStrip.create(model);
+        root.IvP(doV.beI(strip, 8, 8, 0, 0));
+
+        // Frame and table commands.
+        dXL frames = dXL.BBg(4);
+        frames.unz(0.5f);
+        frameLabel = dwy.GwM("");
+        frames.IvP(frameLabel);
+        frames.IvP(button("Duplicate Frame", () -> {
+            if (!model.duplicateFrame()) setStatusText("A table holds at most " + EditorModel.MAX_FRAMES + " frames.");
+        }));
+        frames.IvP(button("Delete Frame", () -> {
+            if (!model.deleteFrame()) setStatusText("A table needs at least one frame.");
+        }));
+        frames.ocs();
+        frames.IvP(dwy.GwM("Size:"));
+        for (int size : EditorModel.FRAME_SIZES) frames.IvP(button(String.valueOf(size), () -> model.setFrameSize(size)));
+        frames.IvP(button("Normalize", model::normalizeTable));
+        frames.IvP(button("Remove DC", model::removeDc));
+        root.IvP(doV.beI(frames, 8, 8, 0, 0));
+
+        // A pending question (overwrite? discard?), hidden otherwise; rebuilt for each question.
+        promptRow = dXL.BBg(6);
+        promptRow.unz(0.5f);
+        root.IvP(doV.beI(promptRow, 8, 8, 2, 2));
+
+        // The name, saving and applying.
+        dXL save = dXL.BBg(6);
+        save.unz(0.5f);
+        save.IvP(dwy.GwM("Name:"));
+        edN nameField = edN.beI(new eem(nameValue));
+        nameField.a_(new cjx(260L)); // width
+        nameField.Gef(new cjx(18L)); // height: one line (the editor is multi-line and would take any height)
+        save.IvP(fieldBox(nameField));
+        save.IvP(button("Save", session::save));
+        save.IvP(button("Save as New Name", session::saveAsNewName));
+        save.IvP(button("Apply to Device", session::apply));
+        save.ocs();
+        root.IvP(doV.beI(save, 8, 8, 0, 2));
+        statusLabel = dwy.GwM("");
+        root.IvP(doV.beI(statusLabel, 8, 8, 0, 8));
+
+        freehand.addListener(e -> chooseTool(WaveCanvas.Tool.FREEHAND));
+        line.addListener(e -> chooseTool(WaveCanvas.Tool.LINE));
+        snap.addListener(e -> wave.snap = snap.getBoolValue());
+        nameValue.addListener(e -> {
+            if (settingName) return;
+            EditorSession.run("renaming", () -> {
+                String typed = nameValue.f_() == null ? "" : nameValue.f_().trim();
+                if (!typed.isEmpty()) shownName = typed; // before setName refreshes: the field is already right
+                model.setName(typed);
+            });
+        });
+    }
+
+    boolean shown() {
+        try {
+            return context.shown();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Puts the session's state on screen. */
+    void refresh() {
+        String from = model.sourceReadOnly() ? "   (Bitwig's own table: saving makes a copy)" : "";
+        title.dvk((model.dirty() ? "* " : "") + model.table().frameCount() + " frames × " + model.table().frameSize()
+                + " samples" + from);
+        targetLabel.dvk(session.targetText());
+        nextTarget.t_(session.hasSeveralTargets());
+        frameLabel.dvk("Frame " + (model.selected() + 1) + " of " + model.table().frameCount() + "  ");
+        // Only when the name changes in the model (a table opened, saved under a new name), never while typing:
+        // a field cleared to retype a name must stay empty.
+        if (!model.name().equals(shownName)) {
+            shownName = model.name();
+            settingName = true;
+            try {
+                nameValue.setValue(model.name());
+            } finally {
+                settingName = false;
+            }
+        }
+        showPrompt(session.prompt());
+        statusLabel.dvk(session.status());
+        wave.repaint();
+        strip.repaint();
+    }
+
+    private void showPrompt(EditorSession.Prompt p) {
+        if (p == shownPrompt) return;
+        shownPrompt = p;
+        promptRow.PBq(); // remove the old question's widgets
+        if (p != null) {
+            promptRow.IvP(dwy.LYs(p.text()));
+            for (int i = 0; i < p.labels().size(); i++) {
+                int index = i;
+                promptRow.IvP(button(p.labels().get(i), () -> session.answer(index)));
+            }
+            promptRow.ocs();
+        }
+        promptRow.t_(p != null);
+    }
+
+    private void setStatusText(String s) {
+        statusLabel.dvk(s);
+    }
+
+    private void chooseTool(WaveCanvas.Tool tool) {
+        if (settingTools) return;
+        settingTools = true;
+        try {
+            // A radio pair: the clicked one on, the other off (clicking the lit one keeps it lit).
+            freehand.setBoolValue(tool == WaveCanvas.Tool.FREEHAND);
+            line.setBoolValue(tool == WaveCanvas.Tool.LINE);
+            wave.tool = tool;
+        } finally {
+            settingTools = false;
+        }
+    }
+
+    private static final egG FIELD_BORDER = egG.beI("wavetable_editor_field_border", new SZB(0.36f, 0.36f, 0.39f));
+    private static final egG FIELD_FILL = egG.beI("wavetable_editor_field_fill", new SZB(0.11f, 0.11f, 0.12f));
+
+    /**
+     * Bitwig's text editor draws no frame of its own: a 1-unit border and a dark inset with padding, as Bitwig's
+     * own fields look, so it reads as somewhere to type.
+     */
+    private static dXL fieldBox(edN field) {
+        dXL fill = dXL.BBg(0);
+        fill.unz(0.5f);
+        fill.unz(FIELD_FILL); // background
+        fill.IvP(doV.beI(field, 5, 5, 2, 2));
+        dXL border = dXL.BBg(0);
+        border.unz(FIELD_BORDER);
+        border.IvP(doV.beI(fill, 1, 1, 1, 1));
+        return border;
+    }
+
+    private static dBC toggle(String label, CNg prop) {
+        dBC b = dBC.beI(prop);
+        b.BBg(label);
+        b.a_(new cjx(width(label)));
+        return b;
+    }
+
+    /** A button's width from its label (layout units): buttons otherwise share out the whole row. */
+    private static long width(String label) {
+        return Math.max(48L, 7L * label.length() + 24L);
+    }
+
+    /** Bitwig's push button; the action is logged instead of thrown into Bitwig's event loop. */
+    private static dBz button(String label, Runnable run) {
+        dBz b = dBz.beI(label, () -> EditorSession.run(label, run));
+        b.a_(new cjx(width(label)));
+        return b;
+    }
+}
