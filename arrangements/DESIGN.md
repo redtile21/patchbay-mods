@@ -553,8 +553,9 @@ the same problem; build.sh + `built_against` Windows 6.1.4 is the same fix for e
 ## 0.5.2: the block moves to Project Panel > Sections
 
 The Track Inspector block showed only while a track was selected (see M2). 0.5.2-dev.1 puts the same block at the
-top of **Project Panel > Sections**, above Launcher Scenes, where it shows whenever that tab is open. It came from a
-local modification (0.5.2, built for macOS 6.1.7 only, author "Scott") and was brought into the repository here.
+top of **Project Panel > Sections**, above Launcher Scenes, where it shows whenever that tab is open. It came from
+[Mike8040](https://github.com/Mike8040)'s modification (0.5.2, built for macOS 6.1.7 only) and was brought into the
+repository here.
 
 - **No framework covers that spot**, so the mod has its own hook: `BEFORE_RETURN` on `cMr.Gef(bMt)`, the Sections
   view's build (6.1.7 macOS names; in 6.1.10 the view is `cMe` and the document `esF`). It inserts the block at index 0 of the view's column (`cMr.jE_()`, a `dXL`).

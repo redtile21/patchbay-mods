@@ -20,7 +20,7 @@ Devices, mixer settings, sends and launcher clips are shared by all arrangements
 
 At the top of **Project Panel > Sections** (above Launcher Scenes):
 
-![The Arrangements block](images/arrangements-block.png)
+![The Arrangements block at the top of Project Panel > Sections](images/arrangements-block.png)
 
 - **Arrangement**: choose one to switch to it.
 - **◀ Previous**, **Next ▶**: switch to the arrangement before or after the current one.
@@ -83,3 +83,7 @@ The project's comment also says how many arrangements the project holds, for any
 - Samples that only other arrangements use are copied into the project on Save As (and from Bitwig's temp folder
   on a first save). Collect and Save doesn't yet collect such samples from outside the project: they keep
   working on this computer, but not on another.
+
+## Credits
+
+- [Mike8040](https://github.com/Mike8040): the Arrangements block's move to Project Panel > Sections (0.5.2).
