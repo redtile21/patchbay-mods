@@ -1,20 +1,20 @@
 package dev.local.defaulttracks;
 
-import bitwig.obf.Fx;
-import bitwig.obf.UXW;
-import bitwig.obf.lYN;
-import bitwig.obf.rtB;
-import bitwig.obf.XAe;
-import bitwig.obf.fV;
-import bitwig.obf.gwa;
-import bitwig.obf.yzh;
+import bitwig.obf.FD;
+import bitwig.obf.kNU;
+import bitwig.obf.KfO;
+import bitwig.obf.zqh;
+import bitwig.obf.eKH;
+import bitwig.obf.fB;
+import bitwig.obf.qmP;
+import bitwig.obf.DM;
 import bml.notifications.Notifications;
-import com.bitwig.base.async.PPR;
+import com.bitwig.base.async.xF;
 import com.bitwig.flt.document.core.iface.clipboard.track.TrackHeaderInsertionPoint;
-import com.bitwig.flt.document.core.iface.zCn;
-import com.bitwig.flt.document.core.master.CmH;
-import com.bitwig.flt.document.core.master.GJy;
-import com.bitwig.flt.document.file.JSA;
+import com.bitwig.flt.document.core.iface.y1s;
+import com.bitwig.flt.document.core.master.nB3;
+import com.bitwig.flt.document.core.master.tTS;
+import com.bitwig.flt.document.file.jkG;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -55,8 +55,8 @@ final class TrackPresetFiles {
 
     /** The kind of track this is, or null for one the mod can't make (a group, an FX track, the master). */
     static Kind kindOf(Object track) {
-        if (!(track instanceof yzh t)) return null;
-        fV type = t.jTT();
+        if (!(track instanceof DM t)) return null;
+        fB type = t.HYB();
         for (Kind kind : Kind.values()) if (kind.type == type) return kind;
         return null;
     }
@@ -64,7 +64,7 @@ final class TrackPresetFiles {
     // ------------------------------------------------------------------ save
 
     /** Saves the track from the given project as the default track of its kind (replacing the last one). */
-    static void save(Object track, CmH source, Kind kind) throws Exception {
+    static void save(Object track, nB3 source, Kind kind) throws Exception {
         File dir = folder();
         File target = file(kind);
         DefaultTracks.MOD.log("saving the " + kind.label + " track to " + target);
@@ -85,15 +85,15 @@ final class TrackPresetFiles {
             }
         }
 
-        CmH doc = CmH.qbl();      // a new, unopened project
-        doc.byf(source.ckt());
+        nB3 doc = nB3.uLg();      // a new, unopened project
+        doc.VWV(source.xnp());
         AtomicBoolean written = new AtomicBoolean();
         Runnable write = () -> {
             if (!written.compareAndSet(false, true)) return;
             try {
-                int n = doc.svk().qaW();
+                int n = doc.eZk().J3n();
                 if (n == 0) DefaultTracks.MOD.log("the copy of the track is empty; saving it anyway");
-                JSA.sCA().Gef(doc, target);
+                jkG.oUy().PDZ(doc, target);
                 if (!target.isFile()) {
                     DefaultTracks.MOD.log("Bitwig reported no error but " + target + " was not written");
                     Notifications.toast("Default Tracks: could not save to " + dir + " (see the log)");
@@ -111,20 +111,20 @@ final class TrackPresetFiles {
             }
         };
         // copying can finish later (plug-in states come from the audio engine): write when it reports back
-        doc.svk().beI(new ArrayList<Object>(List.of(track)), 0, true, new PPR() {
+        doc.eZk().sxw(new ArrayList<Object>(List.of(track)), 0, true, new xF() {
             @Override
-            public void beI(Object result) { Fx.Gef(write); }
+            public void sxw(Object result) { FD.PDZ(write); }
 
             @Override
-            public void beI(Exception e) {
+            public void sxw(Exception e) {
                 DefaultTracks.MOD.log("copying the track failed", e);
-                Fx.Gef(write);
+                FD.PDZ(write);
             }
         }, null);
         // in case the copy never reports back
         new java.util.Timer(true).schedule(new java.util.TimerTask() {
             @Override
-            public void run() { Fx.beI(write); }
+            public void run() { FD.sxw(write); }
         }, 8000);
     }
 
@@ -138,7 +138,7 @@ final class TrackPresetFiles {
      */
     static void embedPluginStates(File target) {
         try {
-            File dir = XAe.cCV();
+            File dir = eKH.tUk();
             byte[] data = Files.readAllBytes(target.toPath());
             if (data.length < 40 || data[0] != 'B' || data[1] != 't' || data[2] != 'W' || data[3] != 'g') {
                 DefaultTracks.MOD.log(target.getName() + " has an unexpected header; plug-in states not added");
@@ -220,21 +220,21 @@ final class TrackPresetFiles {
     /** The saved track, read from its file (in a project of its own), or null when the file holds none. */
     static Object read(File file) {
         try {
-            gwa.beI(file);   // unpack the preset's plug-in states, as Bitwig does for packaged files
+            qmP.sxw(file);   // unpack the preset's plug-in states, as Bitwig does for packaged files
         } catch (Throwable ignored) {
             // none inside
         }
-        CmH preset = CmH.beI(file, XAe.unz());
-        GJy tracks = preset.svk();
-        for (Object child : tracks.xDy()) {
-            if (child instanceof yzh) return child;
+        nB3 preset = nB3.sxw(file, eKH.cyM());
+        tTS tracks = preset.eZk();
+        for (Object child : tracks.aLZ()) {
+            if (child instanceof DM) return child;
         }
         return null;
     }
 
     /** Puts the saved track into the container at the index (Bitwig copies it over from the preset's project). */
-    static void insert(Object track, GJy into, int index) {
-        into.MgQ(new ArrayList<Object>(List.of(track)), index, true, null);
+    static void insert(Object track, tTS into, int index) {
+        into.upb(new ArrayList<Object>(List.of(track)), index, true, null);
     }
 
     /**
@@ -242,11 +242,11 @@ final class TrackPresetFiles {
      * point's index, before the track there (its "drop onto" and "insert before" flags made no difference). So: at the
      * next track's index when there is one, otherwise at the end of the project or of the group.
      */
-    static void insertAfter(Object track, GJy parent, zCn after, GJy root) {
-        int at = parent.beI(after);
-        int count = parent.qaW();
+    static void insertAfter(Object track, tTS parent, y1s after, tTS root) {
+        int at = parent.sxw(after);
+        int count = parent.J3n();
         if (at >= 0 && at + 1 < count) {
-            paste(track, parent, new TrackHeaderInsertionPoint(parent, UXW.beI, at + 1, false, false), "before the next track");
+            paste(track, parent, new TrackHeaderInsertionPoint(parent, kNU.sxw, at + 1, false, false), "before the next track");
         } else if (parent == root) {
             DefaultTracks.MOD.log("pasting at the end of the project (" + count + ")");
             insert(track, parent, count);
@@ -259,21 +259,21 @@ final class TrackPresetFiles {
      * Adds the saved track at the end of a group: a paste into the group at its track count. (Bitwig's paste here
      * ignores "drop onto": pointing at the group from outside put the track above the group.)
      */
-    static void insertIntoGroup(Object track, GJy group) {
-        paste(track, group, new TrackHeaderInsertionPoint(group, UXW.beI, group.qaW(), false, false), "at the end of the group");
+    static void insertIntoGroup(Object track, tTS group) {
+        paste(track, group, new TrackHeaderInsertionPoint(group, kNU.sxw, group.J3n(), false, false), "at the end of the group");
     }
 
-    private static void paste(Object track, GJy receiver, TrackHeaderInsertionPoint point, String what) {
-        com.bitwig.flt.document.core.iface.clipboard.track.PPR clip =
-                com.bitwig.flt.document.core.iface.clipboard.track.PPR.beI(new ArrayList<Object>(List.of(track)), UXW.beI);
+    private static void paste(Object track, tTS receiver, TrackHeaderInsertionPoint point, String what) {
+        com.bitwig.flt.document.core.iface.clipboard.track.xF clip =
+                com.bitwig.flt.document.core.iface.clipboard.track.xF.sxw(new ArrayList<Object>(List.of(track)), kNU.sxw);
         DefaultTracks.MOD.log("pasting " + what + ": " + point);
         // the paste comes back as an operation to run, as in Bitwig's own insert (GJy's List/int/boolean/PPR insert)
-        com.bitwig.flt.document.core.master.gHg paste = receiver.sCA(clip, point, lYN.beI.beI(rtB.Gef, true));
+        com.bitwig.flt.document.core.master.m2G paste = receiver.oUy(clip, point, KfO.sxw.sxw(zqh.PDZ, true));
         if (paste == null) {
             DefaultTracks.MOD.log("Bitwig could not paste the saved track " + what + "; adding it at the end instead");
-            insert(track, receiver, receiver.qaW());
+            insert(track, receiver, receiver.J3n());
             return;
         }
-        paste.Gef(null);
+        paste.PDZ(null);
     }
 }

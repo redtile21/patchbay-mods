@@ -12,7 +12,7 @@ my-bitwig-mods/
 ├── README.md                  # Overview table of mods
 ├── LICENSE                    # e.g., MIT (covers your code only)
 ├── .gitignore                 # Ignore build/, out/, build-cache/, Bitwig JARs
-├── retarget-mod.py            # Optional: retarget macOS 6.1.7 -> Windows 6.1.4
+├── retarget-mod.py            # Optional: retarget macOS 6.1.10 -> Windows 6.1.4
 ├── package-mod.sh             # Builds & zips <mod-id>-<version>.zip with SHA256SUMS.txt
 └── <mod-id>/                  # Folder name MUST equal mod.id
     ├── mod.json               # Source manifest (and/or synced with packaged metadata)

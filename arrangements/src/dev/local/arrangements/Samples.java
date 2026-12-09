@@ -1,7 +1,7 @@
 package dev.local.arrangements;
 
-import com.bitwig.flt.document.core.master.CmH;
-import com.bitwig.ramona.core.ytz;
+import com.bitwig.flt.document.core.master.nB3;
+import com.bitwig.ramona.core.hjh;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -28,13 +28,13 @@ final class Samples {
     record Ref(String name, String projectPath, Set<String> absolutes) {}
 
     /** Every file reference in the stored arrangements (and the Unplaced), by project path. */
-    static Map<String, Ref> parked(CmH project) {
+    static Map<String, Ref> parked(nB3 project) {
         Map<String, Ref> refs = new LinkedHashMap<>();
         Index index = Engine.index(project);
-        for (ytz owner : Owners.all(project)) {
-            if (!(owner instanceof bitwig.obf.PiT)) continue; // only tracks hold audio clips
+        for (hjh owner : Owners.all(project)) {
+            if (!(owner instanceof bitwig.obf.fwd)) continue; // only tracks hold audio clips
             for (Index.Arrangement a : index.arrangements) {
-                for (String line : Codec.parse(Fields.slot(a.slot()).byf(owner)).getOrDefault("clips", List.of())) {
+                for (String line : Codec.parse(Fields.slot(a.slot()).VWV(owner)).getOrDefault("clips", List.of())) {
                     try {
                         scan(Codec.decode(line), Codec.isTagged(line), refs);
                     } catch (Throwable t) {
@@ -142,7 +142,7 @@ final class Samples {
      * Called as Bitwig starts saving into {@code target}: copies each stored-only file that isn't in the target
      * project yet. Never throws. Returns the paths that couldn't be found anywhere.
      */
-    static List<String> beforeSave(CmH project, File oldFile, File target) {
+    static List<String> beforeSave(nB3 project, File oldFile, File target) {
         List<String> missing = new ArrayList<>();
         long t0 = System.nanoTime();
         int copied = 0;
@@ -179,7 +179,7 @@ final class Samples {
     }
 
     /** For Check: the stored-only files missing from the project (none of their known places has them). */
-    static List<String> missing(CmH project, File projectFile) {
+    static List<String> missing(nB3 project, File projectFile) {
         List<String> missing = new ArrayList<>();
         if (projectFile == null) return missing;
         File folder = projectFile.getParentFile();

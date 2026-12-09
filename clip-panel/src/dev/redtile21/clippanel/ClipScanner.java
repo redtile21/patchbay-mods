@@ -10,23 +10,23 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-import bitwig.obf.BVS; // clip interface (Note, Audio, Automation)
-import bitwig.obf.DrA; // Note clip
-import bitwig.obf.DyF; // Audio clip
-import bitwig.obf.PiT; // channel
-import bitwig.obf.drf; // Bitwig UI event loop
-import bitwig.obf.eOj; // Automation clip (Bitwig 6)
-import bitwig.obf.yrG; // global track (tempo, time signature, cue markers; not a user track)
-import com.bitwig.flt.document.core.iface.Pb1; // track displayed name
-import com.bitwig.flt.document.core.master.CmH; // project document (jPe() = its global track)
-import com.bitwig.flt.document.core.master.GJy; // group track
-import com.bitwig.flt.document.core.master.file_preview.PPR; // browser file preview (skip!)
-import com.bitwig.flt.document.core.master.sJU; // track
-import com.bitwig.ramona.core.EO;  // Ramona property
-import com.bitwig.ramona.core.IqI; // Ramona list element
-import com.bitwig.ramona.core.JDx; // Ramona reference
-import com.bitwig.ramona.core.wPc; // Ramona list
-import com.bitwig.ramona.core.ytz; // Ramona model object
+import bitwig.obf.fuq; // clip interface (Note, Audio, Automation)
+import bitwig.obf.aGL; // Note clip
+import bitwig.obf.fgE; // Audio clip
+import bitwig.obf.fwd; // channel
+import bitwig.obf.dqY; // Bitwig UI event loop
+import bitwig.obf.OfM; // Automation clip (Bitwig 6)
+import bitwig.obf.wli; // global track (tempo, time signature, cue markers; not a user track)
+import com.bitwig.flt.document.core.iface.iAY; // track displayed name
+import com.bitwig.flt.document.core.master.nB3; // project document (jPe() = its global track)
+import com.bitwig.flt.document.core.master.tTS; // group track
+import com.bitwig.flt.document.core.master.file_preview.xF; // browser file preview (skip!)
+import com.bitwig.flt.document.core.master.J1X; // track
+import com.bitwig.ramona.core.XVw;  // Ramona property
+import com.bitwig.ramona.core.hYU; // Ramona list element
+import com.bitwig.ramona.core.u3l; // Ramona reference
+import com.bitwig.ramona.core.WJi; // Ramona list
+import com.bitwig.ramona.core.hjh; // Ramona model object
 
 /**
  * Walks the open project's Ramona model on Bitwig's UI thread in short 4 ms slices,
@@ -42,7 +42,7 @@ public final class ClipScanner {
     private static final int MAX_OBJECTS = 2_000_000;
     /** Devices (and everything in them: parameters, modulators, chains) never hold arranger clips: not walked. */
     static final String DEVICE_PACKAGE =
-            packageOf(Names.of(com.bitwig.flt.document.core.master.device.k3K.class)) + "."; // k3K: a group's devices
+            packageOf(Names.of(com.bitwig.flt.document.core.master.device.IXS.class)) + "."; // k3K: a group's devices
     private static final long SLICE_NANOS = 4_000_000L;
 
     /** {@code index}: the Arrangements mod's arrangements ({@link ArrangementsBridge#NONE} without that mod). */
@@ -53,20 +53,20 @@ public final class ClipScanner {
     }
 
     /** A track (or the global track) that may hold parked arrangements, with the name clips on it are listed under. */
-    private record Owner(ytz track, String trackName) {
+    private record Owner(hjh track, String trackName) {
     }
 
-    private record Node(ytz object, String trackName) {
+    private record Node(hjh object, String trackName) {
     }
 
-    private final ytz root;
+    private final hjh root;
     private final BooleanSupplier cancelled;
     private final Consumer<ScanResult> onDone;
     private final Deque<Node> stack = new ArrayDeque<>();
     private final Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
     private final List<ClipDeduplicator.RawClip> found = new ArrayList<>();
     private final List<Owner> owners = new ArrayList<>();
-    private ytz global;
+    private hjh global;
     private int looked;
     /** Phase 2 (after the walk): one task per (owner, hidden arrangement), run in the same time slices. */
     private Deque<Runnable> parkedWork;
@@ -83,7 +83,7 @@ public final class ClipScanner {
         return dot < 0 ? "" : className.substring(0, dot);
     }
 
-    private ClipScanner(ytz root, BooleanSupplier cancelled, Consumer<ScanResult> onDone) {
+    private ClipScanner(hjh root, BooleanSupplier cancelled, Consumer<ScanResult> onDone) {
         this.root = root;
         this.cancelled = cancelled;
         this.onDone = onDone;
@@ -91,12 +91,12 @@ public final class ClipScanner {
     }
 
     public static void scan(Object project, BooleanSupplier cancelled, Consumer<ScanResult> onDone) {
-        if (!(project instanceof ytz root)) {
+        if (!(project instanceof hjh root)) {
             if (onDone != null) onDone.accept(new ScanResult(List.of(), 0));
             return;
         }
         ClipScanner scanner = new ClipScanner(root, cancelled, onDone);
-        drf.EO().asyncExec(scanner::slice);
+        dqY.qXe().asyncExec(scanner::slice);
     }
 
     private void slice() {
@@ -107,7 +107,7 @@ public final class ClipScanner {
                 step(stack.pop());
             }
             if (!stack.isEmpty() && looked < MAX_OBJECTS) {
-                drf.EO().asyncExec(this::slice);
+                dqY.qXe().asyncExec(this::slice);
                 return;
             }
             if (parkedWork == null) {
@@ -118,7 +118,7 @@ public final class ClipScanner {
                 parkedWork.pop().run();
             }
             if (!parkedWork.isEmpty()) {
-                drf.EO().asyncExec(this::slice);
+                dqY.qXe().asyncExec(this::slice);
                 return;
             }
             if (dedup == null) dedup = new ClipDeduplicator.Session(found);
@@ -126,7 +126,7 @@ public final class ClipScanner {
                 dedup.step();
             }
             if (!dedup.done()) {
-                drf.EO().asyncExec(this::slice);
+                dqY.qXe().asyncExec(this::slice);
                 return;
             }
             List<ClipEntry> deduped = dedup.finish(root);
@@ -142,12 +142,12 @@ public final class ClipScanner {
     }
 
     private void step(Node node) {
-        ytz obj = node.object();
+        hjh obj = node.object();
         if (obj == null || !seen.add(obj)) return;
         looked++;
 
         // Skip browser file preview documents
-        if (obj instanceof PPR) return;
+        if (obj instanceof xF) return;
 
         String trackName = node.trackName();
         if (isUserTrack(obj)) {
@@ -156,19 +156,19 @@ public final class ClipScanner {
             tracksSeen++;
         }
 
-        if (obj instanceof yrG) {
+        if (obj instanceof wli) {
             global = obj;
-        } else if (obj instanceof PiT channel && !isCueChannel(channel)) {
+        } else if (obj instanceof fwd channel && !isCueChannel(channel)) {
             owners.add(new Owner(obj, trackName));
         }
 
-        if (obj instanceof BVS clip) {
+        if (obj instanceof fuq clip) {
             ClipKind kind = classify(clip);
             if (kind != null) {
                 String name = clipName(clip, obj);
                 double len = 0.0;
                 try {
-                    len = clip.GwM();
+                    len = clip.nRx();
                 } catch (Throwable ignored) {
                 }
                 found.add(new ClipDeduplicator.RawClip(clip, kind, name, trackName, len));
@@ -183,7 +183,7 @@ public final class ClipScanner {
             return;
         }
 
-        List<ytz> children = childrenOf(obj);
+        List<hjh> children = childrenOf(obj);
         for (int i = children.size() - 1; i >= 0; i--) {
             stack.push(new Node(children.get(i), trackName));
         }
@@ -195,7 +195,7 @@ public final class ClipScanner {
      */
     private void planParked() {
         parkedWork = new ArrayDeque<>();
-        ytz projectGlobal = projectGlobalTrack();
+        hjh projectGlobal = projectGlobalTrack();
         if (projectGlobal != null) {
             if (global != projectGlobal && global != null && !globalMismatchLogged) {
                 globalMismatchLogged = true;
@@ -239,12 +239,12 @@ public final class ClipScanner {
      * The project's own global track, the one the Arrangements mod writes its index to (it uses CmH.jPe()):
      * track -> arranger lane (bV_) -> project (cd_) -> global track (jPe). Null if no track gives one.
      */
-    private ytz projectGlobalTrack() {
+    private hjh projectGlobalTrack() {
         for (Owner owner : owners) {
             try {
-                if (owner.track() instanceof PiT track && track.bU_() != null) {
-                    CmH project = track.bU_().cc_();
-                    if (project != null && project.jPe() != null) return project.jPe();
+                if (owner.track() instanceof fwd track && track.bU_() != null) {
+                    nB3 project = track.bU_().cc_();
+                    if (project != null && project.Vyi() != null) return project.Vyi();
                 }
             } catch (Throwable ignored) {
             }
@@ -275,34 +275,34 @@ public final class ClipScanner {
         if (!message.equals(lastSummary.put(root, message))) ClipPanelHooks.log(message);
     }
 
-    private static boolean isCueChannel(PiT channel) {
+    private static boolean isCueChannel(fwd channel) {
         try {
-            return channel.jZa();
+            return channel.Eix();
         } catch (Throwable t) {
             return false;
         }
     }
 
-    private static ClipKind classify(BVS clip) {
-        if (clip instanceof DrA) return ClipKind.NOTE;
-        if (clip instanceof DyF) return ClipKind.AUDIO;
-        if (clip instanceof eOj) return ClipKind.AUTOMATION;
+    private static ClipKind classify(fuq clip) {
+        if (clip instanceof aGL) return ClipKind.NOTE;
+        if (clip instanceof fgE) return ClipKind.AUDIO;
+        if (clip instanceof OfM) return ClipKind.AUTOMATION;
         return null;
     }
 
-    private static boolean isUserTrack(ytz obj) {
-        if (!(obj instanceof sJU track)) return false;
-        if (obj instanceof yrG) return false; // global track
-        GJy group = track.QJW();
+    private static boolean isUserTrack(hjh obj) {
+        if (!(obj instanceof J1X track)) return false;
+        if (obj instanceof wli) return false; // global track
+        tTS group = track.gCR();
         if (group == null) return false; // root group
-        if (obj instanceof PiT ch && ch.jZa()) return false; // cue channel
-        if (obj instanceof PiT && group.smz() == obj) {
-            return group.QJW() == null; // master channel
+        if (obj instanceof fwd ch && ch.Eix()) return false; // cue channel
+        if (obj instanceof fwd && group.hwQ() == obj) {
+            return group.gCR() == null; // master channel
         }
         return true;
     }
 
-    private static String clipName(BVS clip, ytz obj) {
+    private static String clipName(fuq clip, hjh obj) {
         try {
             String shown = clip.dH_();
             if (shown != null && !shown.isBlank()) return shown;
@@ -311,16 +311,16 @@ public final class ClipScanner {
         return displayName(obj);
     }
 
-    private static String displayName(ytz obj) {
+    private static String displayName(hjh obj) {
         try {
-            if (obj instanceof Pb1 track) {
+            if (obj instanceof iAY track) {
                 String shown = track.cb_();
                 if (shown != null && !shown.isBlank()) return shown;
             }
-            List<?> props = obj.Dnd();
+            List<?> props = obj.VvC();
             if (props != null) {
                 for (Object f : props) {
-                    if (f instanceof EO prop && "name".equals(prop.ymo())
+                    if (f instanceof XVw prop && "name".equals(prop.byo())
                             && prop.getValue() instanceof String s && !s.isBlank()) {
                         return s;
                     }
@@ -331,28 +331,28 @@ public final class ClipScanner {
         return "";
     }
 
-    private static List<ytz> childrenOf(ytz obj) {
-        List<ytz> children = new ArrayList<>();
+    private static List<hjh> childrenOf(hjh obj) {
+        List<hjh> children = new ArrayList<>();
         try {
-            List<?> lists = obj.wzf();
+            List<?> lists = obj.ZiQ();
             if (lists != null) {
                 for (Object field : lists) {
-                    if (!(field instanceof wPc list)) continue;
-                    int size = list.Gef();
+                    if (!(field instanceof WJi list)) continue;
+                    int size = list.PDZ();
                     for (int i = 0; i < size; i++) {
-                        IqI elem = list.sCA(i);
-                        if (elem instanceof ytz child && child.K_() == obj) {
+                        hYU elem = list.oUy(i);
+                        if (elem instanceof hjh child && child.K_() == obj) {
                             children.add(child);
                         }
                     }
                 }
             }
-            List<?> refs = obj.VwA();
+            List<?> refs = obj.UMN();
             if (refs != null) {
                 for (Object field : refs) {
-                    if (!(field instanceof JDx ref)) continue;
+                    if (!(field instanceof u3l ref)) continue;
                     Object val = ref.getValue();
-                    if (val instanceof ytz child && child.K_() == obj) {
+                    if (val instanceof hjh child && child.K_() == obj) {
                         children.add(child);
                     }
                 }

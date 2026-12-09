@@ -1,6 +1,6 @@
 package dev.local.arrangements;
 
-import com.bitwig.flt.document.core.master.CmH;
+import com.bitwig.flt.document.core.master.nB3;
 
 /**
  * A line in the project's comment (Bitwig's project info) saying the project holds arrangements, so someone who
@@ -34,14 +34,14 @@ final class Marker {
     }
 
     /** Writes the marker for {@code index}, recording how to put the old comment back. */
-    static void write(CmH project, Index index, Engine.Journal journal) {
+    static void write(nB3 project, Index index, Engine.Journal journal) {
         try {
-            String before = project.rac();
+            String before = project.CJw();
             java.io.File file = Owners.file(Owners.openOf(project));
             String after = comment(before, index, file == null ? null : Backup.fileFor(file).getName());
             if (after.equals(before == null ? "" : before)) return;
-            project.XzC(after);
-            journal.push(() -> project.XzC(before == null ? "" : before));
+            project.DjA(after);
+            journal.push(() -> project.DjA(before == null ? "" : before));
         } catch (Throwable t) {
             Fields.MOD.log("updating the project comment failed (the arrangements are unaffected): " + t);
         }

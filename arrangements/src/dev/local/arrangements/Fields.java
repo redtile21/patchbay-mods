@@ -1,22 +1,22 @@
 package dev.local.arrangements;
 
-import bitwig.obf.NVD; // property listener
-import bitwig.obf.dfZ; // a field descriptor
-import bitwig.obf.ZdL; // the generic schema the track schemas pass unknown field IDs up to
-import bitwig.obf.dgR; // Bitwig's change recorder (Undo)
-import bitwig.obf.dgs; // a text field descriptor
-import bitwig.obf.drf; // Bitwig's UI thread
-import bitwig.obf.uLF; // listener list
+import bitwig.obf.BVh; // property listener
+import bitwig.obf.dfU; // a field descriptor
+import bitwig.obf.wYu; // the generic schema the track schemas pass unknown field IDs up to
+import bitwig.obf.dgS; // Bitwig's change recorder (Undo)
+import bitwig.obf.dgp; // a text field descriptor
+import bitwig.obf.dqY; // Bitwig's UI thread
+import bitwig.obf.xKW; // listener list
 import bml.api.AddField;
 import bml.api.Arg;
 import bml.api.At;
 import bml.api.Bml;
 import bml.api.Hook;
 import bml.api.This;
-import com.bitwig.flt.document.core.master.WNY; // the schema tracks and the global track share
-import com.bitwig.flt.document.core.master.kd; // its text-field accessors, which tracks and the global track inherit
-import com.bitwig.ramona.core.IqI; // a document object (interface)
-import com.bitwig.ramona.core.ytz; // a document object
+import com.bitwig.flt.document.core.master.uZU; // the schema tracks and the global track share
+import com.bitwig.flt.document.core.master.TEe; // its text-field accessors, which tracks and the global track inherit
+import com.bitwig.ramona.core.hYU; // a document object (interface)
+import com.bitwig.ramona.core.hjh; // a document object
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
@@ -46,19 +46,19 @@ public final class Fields {
     static final int MAX_CHARACTERS = 64 * 1024 * 1024;
     private static final int COUNT = SLOTS + 1; // index + slots
 
-    private static final dgs[] PROPERTIES = new dgs[COUNT];
+    private static final dgp[] PROPERTIES = new dgp[COUNT];
 
     private Fields() {}
 
-    static dgs index() { return property(0); }
+    static dgp index() { return property(0); }
 
-    static dgs slot(int n) {
+    static dgp slot(int n) {
         if (n < 0 || n >= SLOTS) throw new IllegalArgumentException("slot " + n);
         return property(n + 1);
     }
 
-    private static dgs property(int i) {
-        dgs p = PROPERTIES[i];
+    private static dgp property(int i) {
+        dgp p = PROPERTIES[i];
         if (p == null) throw new IllegalStateException("Arrangements fields were not declared; restart Bitwig with the mod on");
         return p;
     }
@@ -77,20 +77,20 @@ public final class Fields {
 
     // WNY declares the fields every track kind shares; the track schema (bgS) and the global track's (Bi) both
     // call it first, so the fields land on tracks (group channels, effect tracks, the master) and the global track.
-    @Hook(target = WNY.class, method = "beI(Ljava/util/List;)V", at = At.BEFORE_RETURN, id = "arrangement-fields")
-    public static void trackFields(@This WNY schema, @Arg(0) List<dfZ> fields) {
+    @Hook(target = uZU.class, method = "sxw(Ljava/util/List;)V", at = At.BEFORE_RETURN, id = "arrangement-fields")
+    public static void trackFields(@This uZU schema, @Arg(0) List<dfU> fields) {
         try {
-            for (dfZ field : fields) {
-                if (field.ymo() == INDEX_ID) return; // already declared (a schema that inherits from another)
+            for (dfU field : fields) {
+                if (field.byo() == INDEX_ID) return; // already declared (a schema that inherits from another)
             }
             for (int i = 0; i < COUNT; i++) {
                 if (PROPERTIES[i] == null) {
-                    dgs p = new dgs(key(i), id(i), WNY.beI, "", null, 0, MAX_CHARACTERS, 410);
-                    p.beI("not_engine", Boolean.TRUE);         // project data, never sent to the audio engine
-                    p.beI("dont_send_to_slave", Boolean.TRUE);
+                    dgp p = new dgp(key(i), id(i), uZU.sxw, "", null, 0, MAX_CHARACTERS, 410);
+                    p.sxw("not_engine", Boolean.TRUE);         // project data, never sent to the audio engine
+                    p.sxw("dont_send_to_slave", Boolean.TRUE);
                     PROPERTIES[i] = p;
                 }
-                schema.beI(PROPERTIES[i], fields);
+                schema.sxw(PROPERTIES[i], fields);
             }
         } catch (Throwable t) {
             MOD.log("declaring the arrangement fields failed", t);
@@ -100,16 +100,16 @@ public final class Fields {
     // ---------- Backup on save ----------
 
     // Bitwig's save to a file: Save, Save As and Save New Version all pass through it, after asking where to save.
-    @Hook(target = com.bitwig.flt.app.gEH.class, method = "Gef(LaCG;Ljava/io/File;ZZLcom/bitwig/base/async/Pv;)V",
+    @Hook(target = com.bitwig.flt.app.OMF.class, method = "PDZ(LaCy;Ljava/io/File;ZZLcom/bitwig/base/async/jQN;)V",
             at = At.ENTRY, id = "backup-on-save")
-    public static void beforeSave(@Arg(0) bitwig.obf.aCG open, @Arg(1) java.io.File file) {
+    public static void beforeSave(@Arg(0) bitwig.obf.aCy open, @Arg(1) java.io.File file) {
         Backup.onSave(open, file);
     }
 
     // ---------- The six generic accessors, for these fields only ----------
 
-    private static int ours(IqI object, int field) {
-        return object instanceof com.bitwig.flt.document.core.master.YjF ? position(field) : -1;
+    private static int ours(hYU object, int field) {
+        return object instanceof com.bitwig.flt.document.core.master.ht3 ? position(field) : -1;
     }
 
     // The track schemas' text-field accessors (kd, which every track kind's schema and the global track's inherit)
@@ -118,72 +118,72 @@ public final class Fields {
     // field's own calls to the schema instead; Lock States hooks those same calls, and two mods can't both replace
     // one call, so the two mods couldn't load together.) Anything not ours throws exactly what Bitwig throws.
 
-    @Hook(target = kd.class, method = "MgQ(Lcom/bitwig/flt/document/core/master/gEH;I)Ljava/lang/String;", at = At.REPLACE_CALL,
-            callOwner = ZdL.class, call = "MgQ(Lcom/bitwig/ramona/core/IqI;I)Ljava/lang/String;", id = "read-arrangement-field")
-    public static String readField(ZdL schema, IqI object, int field) {
+    @Hook(target = TEe.class, method = "upb(Lcom/bitwig/flt/document/core/master/OMF;I)Ljava/lang/String;", at = At.REPLACE_CALL,
+            callOwner = wYu.class, call = "upb(Lcom/bitwig/ramona/core/hYU;I)Ljava/lang/String;", id = "read-arrangement-field")
+    public static String readField(wYu schema, hYU object, int field) {
         int i = ours(object, field);
-        if (i < 0) throw schema.BBg(field);
+        if (i < 0) throw schema.FUU(field);
         return cell(object).values[i];
     }
 
-    @Hook(target = kd.class, method = "beI(Lcom/bitwig/flt/document/core/master/gEH;ILjava/lang/String;)V", at = At.REPLACE_CALL,
-            callOwner = ZdL.class, call = "beI(Lcom/bitwig/ramona/core/IqI;ILjava/lang/String;)V", id = "edit-arrangement-field")
-    public static void editField(ZdL schema, IqI object, int field, String value) {
+    @Hook(target = TEe.class, method = "sxw(Lcom/bitwig/flt/document/core/master/OMF;ILjava/lang/String;)V", at = At.REPLACE_CALL,
+            callOwner = wYu.class, call = "sxw(Lcom/bitwig/ramona/core/hYU;ILjava/lang/String;)V", id = "edit-arrangement-field")
+    public static void editField(wYu schema, hYU object, int field, String value) {
         int i = ours(object, field);
-        if (i < 0) throw schema.BBg(field);
+        if (i < 0) throw schema.FUU(field);
         set(object, i, value, true);
     }
 
-    @Hook(target = kd.class, method = "Gef(Lcom/bitwig/flt/document/core/master/gEH;ILjava/lang/String;)V", at = At.REPLACE_CALL,
-            callOwner = ZdL.class, call = "sCA(Lcom/bitwig/ramona/core/IqI;ILjava/lang/String;)V", id = "restore-arrangement-field")
-    public static void restoreField(ZdL schema, IqI object, int field, String value) {
+    @Hook(target = TEe.class, method = "PDZ(Lcom/bitwig/flt/document/core/master/OMF;ILjava/lang/String;)V", at = At.REPLACE_CALL,
+            callOwner = wYu.class, call = "oUy(Lcom/bitwig/ramona/core/hYU;ILjava/lang/String;)V", id = "restore-arrangement-field")
+    public static void restoreField(wYu schema, hYU object, int field, String value) {
         int i = ours(object, field);
-        if (i < 0) throw schema.BBg(field);
+        if (i < 0) throw schema.FUU(field);
         set(object, i, value, true);
     }
 
-    @Hook(target = kd.class, method = "sCA(Lcom/bitwig/flt/document/core/master/gEH;ILjava/lang/String;)V", at = At.REPLACE_CALL,
-            callOwner = ZdL.class, call = "Gef(Lcom/bitwig/ramona/core/IqI;ILjava/lang/String;)V", id = "initialize-arrangement-field")
-    public static void initializeField(ZdL schema, IqI object, int field, String value) {
+    @Hook(target = TEe.class, method = "oUy(Lcom/bitwig/flt/document/core/master/OMF;ILjava/lang/String;)V", at = At.REPLACE_CALL,
+            callOwner = wYu.class, call = "PDZ(Lcom/bitwig/ramona/core/hYU;ILjava/lang/String;)V", id = "initialize-arrangement-field")
+    public static void initializeField(wYu schema, hYU object, int field, String value) {
         int i = ours(object, field);
-        if (i < 0) throw schema.BBg(field);
+        if (i < 0) throw schema.FUU(field);
         set(object, i, value, false);
     }
 
-    @Hook(target = kd.class, method = "BBg(Lcom/bitwig/flt/document/core/master/gEH;ILNVD;)V", at = At.REPLACE_CALL,
-            callOwner = ZdL.class, call = "byf(Lcom/bitwig/ramona/core/IqI;ILNVD;)V", id = "observe-arrangement-field")
-    public static void addListener(ZdL schema, IqI object, int field, NVD listener) {
+    @Hook(target = TEe.class, method = "FUU(Lcom/bitwig/flt/document/core/master/OMF;ILBVh;)V", at = At.REPLACE_CALL,
+            callOwner = wYu.class, call = "VWV(Lcom/bitwig/ramona/core/hYU;ILBVh;)V", id = "observe-arrangement-field")
+    public static void addListener(wYu schema, hYU object, int field, BVh listener) {
         int i = ours(object, field);
-        if (i < 0) throw schema.BBg(field);
+        if (i < 0) throw schema.FUU(field);
         cell(object).listeners(i).addListener(listener);
     }
 
-    @Hook(target = kd.class, method = "unz(Lcom/bitwig/flt/document/core/master/gEH;ILNVD;)V", at = At.REPLACE_CALL,
-            callOwner = ZdL.class, call = "Anf(Lcom/bitwig/ramona/core/IqI;ILNVD;)V", id = "unobserve-arrangement-field")
-    public static void removeListener(ZdL schema, IqI object, int field, NVD listener) {
+    @Hook(target = TEe.class, method = "cyM(Lcom/bitwig/flt/document/core/master/OMF;ILBVh;)V", at = At.REPLACE_CALL,
+            callOwner = wYu.class, call = "t3(Lcom/bitwig/ramona/core/hYU;ILBVh;)V", id = "unobserve-arrangement-field")
+    public static void removeListener(wYu schema, hYU object, int field, BVh listener) {
         int i = ours(object, field);
-        if (i < 0) throw schema.BBg(field);
+        if (i < 0) throw schema.FUU(field);
         cell(object).listeners(i).removeListener(listener);
     }
 
     // ---------- Storage ----------
 
-    private static void set(IqI object, int i, String value, boolean guarded) {
+    private static void set(hYU object, int i, String value, boolean guarded) {
         Objects.requireNonNull(value);
         if (value.length() > MAX_CHARACTERS) throw new IllegalArgumentException("arrangement data exceeds the size limit");
         Cell cell = cell(object);
         if (value.equals(cell.values[i])) return;
-        ytz owner = (ytz) object;
-        dgs property = PROPERTIES[i];
-        if (guarded && dgR.sCA) { // as a generated setter does while Bitwig validates a change
-            dgR.beI(owner, property, () -> set(object, i, value, false));
+        hjh owner = (hjh) object;
+        dgp property = PROPERTIES[i];
+        if (guarded && dgS.oUy) { // as a generated setter does while Bitwig validates a change
+            dgS.sxw(owner, property, () -> set(object, i, value, false));
             return;
         }
-        owner.beI(property, owner, value); // records the old value for Undo and marks the project changed
+        owner.sxw(property, owner, value); // records the old value for Undo and marks the project changed
         String before = cell.values[i];
         cell.values[i] = value;
-        uLF listeners = cell.listeners[i];
-        if (listeners != null) listeners.fireValueChanged(property.beI(owner), value, before);
+        xKW listeners = cell.listeners[i];
+        if (listeners != null) listeners.fireValueChanged(property.sxw(owner), value, before);
         if (i == 0) indexChanged();
     }
 
@@ -203,7 +203,7 @@ public final class Fields {
         if (INDEX_WATCHERS.isEmpty() || indexNoticePending) return;
         indexNoticePending = true;
         try {
-            drf.EO().asyncExec(() -> {
+            dqY.qXe().asyncExec(() -> {
                 indexNoticePending = false;
                 for (Runnable refresh : INDEX_WATCHERS) {
                     try { refresh.run(); } catch (Throwable t) { MOD.log("refreshing after an index change failed: " + t); }
@@ -237,24 +237,24 @@ public final class Fields {
 
     private static final class Cell {
         final String[] values = new String[COUNT];
-        final uLF[] listeners = new uLF[COUNT];
+        final xKW[] listeners = new xKW[COUNT];
 
         Cell() { java.util.Arrays.fill(values, ""); }
 
-        synchronized uLF listeners(int i) {
-            if (listeners[i] == null) listeners[i] = new uLF();
+        synchronized xKW listeners(int i) {
+            if (listeners[i] == null) listeners[i] = new xKW();
             return listeners[i];
         }
     }
 
     private static final class Storage {
         // The base class of tracks (PiT) and the global track (yrG).
-        @AddField(target = com.bitwig.flt.document.core.master.YjF.class, name = "arrangements$data", type = Object.class)
+        @AddField(target = com.bitwig.flt.document.core.master.ht3.class, name = "arrangements$data", type = Object.class)
         static final VarHandle DATA = handle();
 
         private static VarHandle handle() {
             try {
-                Class<?> base = com.bitwig.flt.document.core.master.YjF.class;
+                Class<?> base = com.bitwig.flt.document.core.master.ht3.class;
                 return MethodHandles.privateLookupIn(base, MethodHandles.lookup())
                         .findVarHandle(base, "arrangements$data", Object.class);
             } catch (ReflectiveOperationException error) {

@@ -2,36 +2,36 @@ package dev.redtile21.clippanel;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import bitwig.obf.AFx; // editor panel state (cursor clip / lane / layer, selected mode)
-import bitwig.obf.ALM; // editor note / audio / automation groups
-import bitwig.obf.Muq; // selection (cursor_position, selected_items, time selection)
-import bitwig.obf.Qa;  // editor layer lists
-import bitwig.obf.SZB; // color
-import bitwig.obf.eet; // timeline zoom and scroll (time_per_dip, timeline_scroll_position)
-import bitwig.obf.gpe; // vertical zoom and scroll (dips_per_value, scroll_position)
-import bitwig.obf.dfB; // boolean attribute
-import bitwig.obf.dfC; // byte[] attribute
-import bitwig.obf.dfF; // color attribute
-import bitwig.obf.dfH; // attribute descriptor base (PfH() = name)
-import bitwig.obf.dfJ; // double[] attribute
-import bitwig.obf.dfK; // double attribute
-import bitwig.obf.dfL; // WG attribute
-import bitwig.obf.dfP; // float[] attribute
-import bitwig.obf.dfQ; // float attribute
-import bitwig.obf.dfR; // short[] attribute
-import bitwig.obf.dfS; // int[] attribute
-import bitwig.obf.dfT; // int attribute
-import bitwig.obf.dfV; // long attribute
-import bitwig.obf.dgf; // list
-import bitwig.obf.dgm; // attribute flags (tWW() = transient)
-import bitwig.obf.dgg; // one-to-one relationship
-import bitwig.obf.dgq; // signal
-import bitwig.obf.dgr; // String[] attribute
-import bitwig.obf.dgs; // String attribute
-import bitwig.obf.dgt; // UUID attribute
-import com.bitwig.ramona.core.WG;  // Ramona value
-import com.bitwig.ramona.core.haN; // Ramona change listener
-import com.bitwig.ramona.core.ytz; // Ramona model object
+import bitwig.obf.puS; // editor panel state (cursor clip / lane / layer, selected mode)
+import bitwig.obf.Uzl; // editor note / audio / automation groups
+import bitwig.obf.wSp; // selection (cursor_position, selected_items, time selection)
+import bitwig.obf.JzX;  // editor layer lists
+import bitwig.obf.iK; // color
+import bitwig.obf.LXU; // timeline zoom and scroll (time_per_dip, timeline_scroll_position)
+import bitwig.obf.Czi; // vertical zoom and scroll (dips_per_value, scroll_position)
+import bitwig.obf.dft; // boolean attribute
+import bitwig.obf.dfu; // byte[] attribute
+import bitwig.obf.dfx; // color attribute
+import bitwig.obf.dfz; // attribute descriptor base (PfH() = name)
+import bitwig.obf.dfB; // double[] attribute
+import bitwig.obf.dfC; // double attribute
+import bitwig.obf.dfD; // WG attribute
+import bitwig.obf.dfK; // float[] attribute
+import bitwig.obf.dfL; // float attribute
+import bitwig.obf.dfM; // short[] attribute
+import bitwig.obf.dfN; // int[] attribute
+import bitwig.obf.dfO; // int attribute
+import bitwig.obf.dfQ; // long attribute
+import bitwig.obf.dgb; // list
+import bitwig.obf.dgj; // attribute flags (tWW() = transient)
+import bitwig.obf.dgc; // one-to-one relationship
+import bitwig.obf.dgn; // signal
+import bitwig.obf.dgo; // String[] attribute
+import bitwig.obf.dgp; // String attribute
+import bitwig.obf.dgq; // UUID attribute
+import com.bitwig.ramona.core.QOD;  // Ramona value
+import com.bitwig.ramona.core.mXe; // Ramona change listener
+import com.bitwig.ramona.core.hjh; // Ramona model object
 
 /**
  * Tells the panel when its project changed, so it rescans only then instead of on every timer tick.
@@ -53,11 +53,11 @@ import com.bitwig.ramona.core.ytz; // Ramona model object
  * A change doesn't rescan at once: the panel waits until the project has been quiet for QUIET_NANOS, so typing a
  * clip's name (one change per keystroke) rescans once, after the last key. MAX_WAIT_NANOS bounds the wait.
  */
-final class ProjectWatcher implements haN {
+final class ProjectWatcher implements mXe {
     private static final long QUIET_NANOS = 1_000_000_000L;
     private static final long MAX_WAIT_NANOS = 15_000_000_000L;
 
-    private static final Class<?>[] VIEW_STATE = {Muq.class, AFx.class, ALM.class, Qa.class, eet.class, gpe.class};
+    private static final Class<?>[] VIEW_STATE = {wSp.class, puS.class, Uzl.class, JzX.class, LXU.class, Czi.class};
 
     /** Objects whose changes can't change the clip list: devices and view state. */
     private static final ClassValue<Boolean> IGNORED = new ClassValue<>() {
@@ -71,7 +71,7 @@ final class ProjectWatcher implements haN {
     private final AtomicBoolean dirty = new AtomicBoolean(true);
     private volatile long firstChange;
     private volatile long lastChange;
-    private ytz watched;
+    private hjh watched;
     private String lastSource = "";
 
     /**
@@ -88,12 +88,12 @@ final class ProjectWatcher implements haN {
 
     /** Follows the browser's project; true when it is a different one than before. */
     boolean watch(Object project) {
-        ytz root = project instanceof ytz y ? y : null;
+        hjh root = project instanceof hjh y ? y : null;
         if (root == watched) return false;
         stop();
         if (root != null) {
             try {
-                root.beI(this);
+                root.sxw(this);
                 watched = root;
             } catch (Throwable t) {
                 ClipPanelHooks.logError("Watching the project for changes failed", t);
@@ -105,11 +105,11 @@ final class ProjectWatcher implements haN {
 
     /** Removes the listener (panel closed or hidden). The next watch() starts over. */
     void stop() {
-        ytz old = watched;
+        hjh old = watched;
         watched = null;
         if (old != null) {
             try {
-                old.Gef(this);
+                old.PDZ(this);
             } catch (Throwable t) {
                 ClipPanelHooks.logError("Removing the project listener failed", t);
             }
@@ -121,12 +121,12 @@ final class ProjectWatcher implements haN {
         return lastSource;
     }
 
-    private void changed(ytz source, String op, dfH attr) {
-        if (attr instanceof dgm m && m.tWW()) return; // transient: never saved, can't change the clip list
+    private void changed(hjh source, String op, dfz attr) {
+        if (attr instanceof dgj m && m.BEU()) return; // transient: never saved, can't change the clip list
         if (source != null && IGNORED.get(source.getClass())) return;
         String name = "?";
         try {
-            if (attr != null) name = attr.PfH();
+            if (attr != null) name = attr.iwf();
         } catch (Throwable ignored) {
         }
         if (isViewStateName(name)) return;
@@ -158,26 +158,26 @@ final class ProjectWatcher implements haN {
                 || name.startsWith("last_used_") || VIEW_STATE_NAMES.contains(name);
     }
 
-    @Override public void aboutToChangeAttributeValue(dfB a, ytz o, boolean v) { changed(o, "", a); }
-    @Override public void aboutToChangeAttributeValue(dfT a, ytz o, int v) { changed(o, "", a); }
-    @Override public void aboutToChangeAttributeValue(dfV a, ytz o, long v) { changed(o, "", a); }
-    @Override public void aboutToChangeAttributeValue(dfK a, ytz o, double v) { changed(o, "", a); }
-    @Override public void aboutToChangeAttributeValue(dfQ a, ytz o, float v) { changed(o, "", a); }
-    @Override public void aboutToChangeAttributeValue(dgs a, ytz o, String v) { changed(o, "", a); }
-    @Override public void aboutToChangeAttributeValue(dfL a, ytz o, WG v) { changed(o, "", a); }
-    @Override public void aboutToChangeAttributeValue(dfF a, ytz o, SZB v) { changed(o, "", a); }
-    @Override public void aboutToChangeAttributeValue(dgt a, ytz o, java.util.UUID v) { changed(o, "", a); }
-    @Override public void aboutToChangeAttributeValue(dfC a, ytz o, byte[] v) { changed(o, "", a); }
-    @Override public void aboutToChangeAttributeValue(dfR a, ytz o, short[] v) { changed(o, "", a); }
-    @Override public void aboutToChangeAttributeValue(dfS a, ytz o, int[] v) { changed(o, "", a); }
-    @Override public void aboutToChangeAttributeValue(dfP a, ytz o, float[] v) { changed(o, "", a); }
-    @Override public void aboutToChangeAttributeValue(dfJ a, ytz o, double[] v) { changed(o, "", a); }
-    @Override public void aboutToChangeAttributeValue(dgr a, ytz o, String[] v) { changed(o, "", a); }
-    @Override public void aboutToInsertItem(dgf l, ytz owner, ytz item, int index) { changed(owner, "insert ", l); }
-    @Override public void aboutToRemoveItem(dgf l, ytz owner, ytz item, int index, boolean b) { changed(owner, "remove ", l); }
-    @Override public void aboutToRemoveAllItems(dgf l, ytz owner) { changed(owner, "clear ", l); }
-    @Override public void aboutToChangeOneToOneRelationship(dgg r, ytz owner, ytz value, boolean b) { changed(owner, "ref ", r); }
-    @Override public void signalFired(dgq s, ytz o, Object value) {
+    @Override public void aboutToChangeAttributeValue(dft a, hjh o, boolean v) { changed(o, "", a); }
+    @Override public void aboutToChangeAttributeValue(dfO a, hjh o, int v) { changed(o, "", a); }
+    @Override public void aboutToChangeAttributeValue(dfQ a, hjh o, long v) { changed(o, "", a); }
+    @Override public void aboutToChangeAttributeValue(dfC a, hjh o, double v) { changed(o, "", a); }
+    @Override public void aboutToChangeAttributeValue(dfL a, hjh o, float v) { changed(o, "", a); }
+    @Override public void aboutToChangeAttributeValue(dgp a, hjh o, String v) { changed(o, "", a); }
+    @Override public void aboutToChangeAttributeValue(dfD a, hjh o, QOD v) { changed(o, "", a); }
+    @Override public void aboutToChangeAttributeValue(dfx a, hjh o, iK v) { changed(o, "", a); }
+    @Override public void aboutToChangeAttributeValue(dgq a, hjh o, java.util.UUID v) { changed(o, "", a); }
+    @Override public void aboutToChangeAttributeValue(dfu a, hjh o, byte[] v) { changed(o, "", a); }
+    @Override public void aboutToChangeAttributeValue(dfM a, hjh o, short[] v) { changed(o, "", a); }
+    @Override public void aboutToChangeAttributeValue(dfN a, hjh o, int[] v) { changed(o, "", a); }
+    @Override public void aboutToChangeAttributeValue(dfK a, hjh o, float[] v) { changed(o, "", a); }
+    @Override public void aboutToChangeAttributeValue(dfB a, hjh o, double[] v) { changed(o, "", a); }
+    @Override public void aboutToChangeAttributeValue(dgo a, hjh o, String[] v) { changed(o, "", a); }
+    @Override public void aboutToInsertItem(dgb l, hjh owner, hjh item, int index) { changed(owner, "insert ", l); }
+    @Override public void aboutToRemoveItem(dgb l, hjh owner, hjh item, int index, boolean b) { changed(owner, "remove ", l); }
+    @Override public void aboutToRemoveAllItems(dgb l, hjh owner) { changed(owner, "clear ", l); }
+    @Override public void aboutToChangeOneToOneRelationship(dgc r, hjh owner, hjh value, boolean b) { changed(owner, "ref ", r); }
+    @Override public void signalFired(dgn s, hjh o, Object value) {
         // Signals are events (no stored data), so they don't change the clip list.
     }
 }

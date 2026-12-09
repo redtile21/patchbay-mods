@@ -9,20 +9,20 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.zip.GZIPInputStream;
 
-import bitwig.obf.BVS; // clip interface
-import bitwig.obf.DrA; // Note clip
-import bitwig.obf.DyF; // Audio clip
-import bitwig.obf.dfZ; // a field descriptor (ymo() = field ID)
-import bitwig.obf.dga; // class registry: reads objects back from bytes
-import bitwig.obf.dgs; // a text field descriptor (byf(owner) = value)
-import bitwig.obf.PiG; // an event timeline (add MgQ(gZu), remove beI(gZu, false), list beI())
-import bitwig.obf.PiT; // a track (bV_() = its arranger lane)
-import bitwig.obf.dgf; // an owned list field
-import bitwig.obf.dgg; // an object field (owned or a reference)
-import bitwig.obf.eOj; // Automation clip (Bitwig 6)
-import bitwig.obf.gZu; // a timed event (JrT(t) sets its start, oiY() its end)
-import com.bitwig.flt.document.core.master.CmH; // the project document (beI(label, false) / beI(false) = one Undo step)
-import com.bitwig.ramona.core.ytz; // Ramona model object
+import bitwig.obf.fuq; // clip interface
+import bitwig.obf.aGL; // Note clip
+import bitwig.obf.fgE; // Audio clip
+import bitwig.obf.dfU; // a field descriptor (ymo() = field ID)
+import bitwig.obf.dfV; // class registry: reads objects back from bytes
+import bitwig.obf.dgp; // a text field descriptor (byf(owner) = value)
+import bitwig.obf.MAM; // an event timeline (add MgQ(gZu), remove beI(gZu, false), list beI())
+import bitwig.obf.fwd; // a track (bV_() = its arranger lane)
+import bitwig.obf.dgb; // an owned list field
+import bitwig.obf.dgc; // an object field (owned or a reference)
+import bitwig.obf.OfM; // Automation clip (Bitwig 6)
+import bitwig.obf.Rxc; // a timed event (JrT(t) sets its start, oiY() its end)
+import com.bitwig.flt.document.core.master.nB3; // the project document (beI(label, false) / beI(false) = one Undo step)
+import com.bitwig.ramona.core.hjh; // Ramona model object
 
 /**
  * Read-only, zero-coupling bridge to the "Arranger: Arrangements" mod.
@@ -49,9 +49,9 @@ final class ArrangementsBridge {
     private static final int MOD_FIELD_IDS = 0x01000000;
 
     /** Bitwig's standard read options without any mod-added field: for old compact-format lines only. */
-    private static final com.bitwig.ramona.serial.VcC BITWIG_FIELDS_ONLY = new com.bitwig.ramona.serial.VcC(
-            field -> com.bitwig.ramona.serial.VcC.Gef.beI.accepts(field)
-                    && !(field instanceof dfZ f && (f.ymo() >= MOD_FIELD_IDS || f.ymo() < 0)));
+    private static final com.bitwig.ramona.serial.Ygq BITWIG_FIELDS_ONLY = new com.bitwig.ramona.serial.Ygq(
+            field -> com.bitwig.ramona.serial.Ygq.PDZ.sxw.accepts(field)
+                    && !(field instanceof dfU f && (f.byo() >= MOD_FIELD_IDS || f.byo() < 0)));
 
     private ArrangementsBridge() {
     }
@@ -79,7 +79,7 @@ final class ArrangementsBridge {
      * where it came from: the owner track, the timeline key ({@code clips} or {@code auto:...}) and the stored line,
      * so a fresh copy can be staged for dragging.
      */
-    record ParkedClip(Object clip, ClipKind kind, String name, double lengthBeats, ytz owner, String key, String line) {
+    record ParkedClip(Object clip, ClipKind kind, String name, double lengthBeats, hjh owner, String key, String line) {
     }
 
     /** Detached clip -> where it came from. Rebuilt per slot whenever that slot is decoded again. */
@@ -94,13 +94,13 @@ final class ArrangementsBridge {
     }
 
     /** owner -> slot -> last decoded text and its clips. Weak keys: tracks that go away drop their cache. */
-    private static final Map<ytz, Decoded[]> CACHE = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<hjh, Decoded[]> CACHE = Collections.synchronizedMap(new WeakHashMap<>());
 
     private static int problemsLogged;
 
     // ---------- Index ----------
 
-    static Index readIndex(ytz global) {
+    static Index readIndex(hjh global) {
         if (global == null) return NONE;
         String text = readText(global, INDEX_FIELD, INDEX_ID);
         if (text == null || text.isBlank()) return NONE;
@@ -131,7 +131,7 @@ final class ArrangementsBridge {
      * The Note, Audio and Automation clips parked in {@code arrangement}'s slot on {@code owner}. Cached: decodes
      * only when the slot's text changed since the last call.
      */
-    static List<ParkedClip> parkedClips(ytz owner, Arrangement arrangement) {
+    static List<ParkedClip> parkedClips(hjh owner, Arrangement arrangement) {
         int slot = arrangement.slot();
         if (owner == null || slot < 0 || slot >= SLOTS) return List.of();
         String raw = readText(owner, slotField(slot), SLOT_BASE_ID + slot);
@@ -148,11 +148,11 @@ final class ArrangementsBridge {
         return clips;
     }
 
-    private static List<ParkedClip> decode(ytz owner, String raw) {
+    private static List<ParkedClip> decode(hjh owner, String raw) {
         List<ParkedClip> out = new ArrayList<>();
-        dga registry;
+        dfV registry;
         try {
-            registry = owner.nh_().sUk();
+            registry = owner.nh_().RfK();
         } catch (Throwable t) {
             note("no class registry for a track: " + t);
             return out;
@@ -164,14 +164,14 @@ final class ArrangementsBridge {
             String key = tab < 0 ? "clips" : line.substring(0, tab);
             if (!isClipKey(key)) continue;
             String data = tab < 0 ? line : line.substring(tab + 1);
-            ytz object;
+            hjh object;
             try {
                 object = read(registry, data);
             } catch (Throwable t) {
                 if (unreadable++ == 0) note("a parked " + key + " line didn't read: " + t);
                 continue;
             }
-            if (!(object instanceof BVS clip)) continue;
+            if (!(object instanceof fuq clip)) continue;
             ClipKind kind = classify(clip);
             if (kind == null) continue;
             String name = "";
@@ -182,7 +182,7 @@ final class ArrangementsBridge {
             }
             double len = 0.0;
             try {
-                len = clip.GwM();
+                len = clip.nRx();
             } catch (Throwable ignored) {
             }
             out.add(new ParkedClip(clip, kind, name, len, owner, key, data));
@@ -195,17 +195,17 @@ final class ArrangementsBridge {
         return key.equals("clips") || (key.startsWith("auto:") && !key.endsWith(":points"));
     }
 
-    private static ClipKind classify(BVS clip) {
-        if (clip instanceof DrA) return ClipKind.NOTE;
-        if (clip instanceof DyF) return ClipKind.AUDIO;
-        if (clip instanceof eOj) return ClipKind.AUTOMATION;
+    private static ClipKind classify(fuq clip) {
+        if (clip instanceof aGL) return ClipKind.NOTE;
+        if (clip instanceof fgE) return ClipKind.AUDIO;
+        if (clip instanceof OfM) return ClipKind.AUTOMATION;
         return null;
     }
 
     // ---------- Staging a parked clip for dragging ----------
 
     /** A fresh copy of a parked clip put on its owner's timeline so Bitwig's own clip drag (PFV) can use it. */
-    record Staged(gZu clip, PiG timeline, CmH project) {
+    record Staged(Rxc clip, MAM timeline, nB3 project) {
     }
 
     /**
@@ -216,39 +216,39 @@ final class ArrangementsBridge {
      */
     static Staged stage(ParkedClip parked) {
         try {
-            if (!(parked.owner() instanceof PiT track)) {
+            if (!(parked.owner() instanceof fwd track)) {
                 ClipPanelHooks.log("drag: can't stage a clip parked on " + Names.simple(parked.owner().getClass()));
                 return null;
             }
-            PiG timeline = timelineFor(parked.owner(), parked.key());
+            MAM timeline = timelineFor(parked.owner(), parked.key());
             if (timeline == null) {
                 ClipPanelHooks.log("drag: no timeline " + parked.key() + " on the clip's track now");
                 return null;
             }
-            CmH project = track.bU_() == null ? null : track.bU_().cc_();
+            nB3 project = track.bU_() == null ? null : track.bU_().cc_();
             if (project == null) {
                 ClipPanelHooks.log("drag: no project for the clip's track");
                 return null;
             }
-            ytz object = read(parked.owner().nh_().sUk(), parked.line());
-            if (!(object instanceof gZu fresh)) {
+            hjh object = read(parked.owner().nh_().RfK(), parked.line());
+            if (!(object instanceof Rxc fresh)) {
                 ClipPanelHooks.log("drag: the parked line read back as " + (object == null ? "nothing" : Names.simple(object.getClass())));
                 return null;
             }
             double end = 0.0;
-            for (Object o : timeline.beI()) {
-                if (o instanceof gZu e) {
-                    double t = e.oiY();
+            for (Object o : timeline.sxw()) {
+                if (o instanceof Rxc e) {
+                    double t = e.nOX();
                     if (Double.isFinite(t)) end = Math.max(end, t);
                 }
             }
             double stageAt = Math.ceil(end / 4.0) * 4.0 + 64.0; // a bar boundary well past the last event
-            project.beI("Clip Panel: Drag Clip", false);
+            project.sxw("Clip Panel: Drag Clip", false);
             try {
-                timeline.MgQ(fresh);
-                fresh.JrT(stageAt);
+                timeline.upb(fresh);
+                fresh.ugg(stageAt);
             } finally {
-                project.beI(false);
+                project.sxw(false);
             }
             ClipPanelHooks.log("drag: staged a parked " + parked.kind() + " clip at beat " + stageAt);
             return new Staged(fresh, timeline, project);
@@ -263,18 +263,18 @@ final class ArrangementsBridge {
         if (staged == null) return;
         try {
             boolean present = false;
-            for (Object o : staged.timeline().beI()) {
+            for (Object o : staged.timeline().sxw()) {
                 if (o == staged.clip()) {
                     present = true;
                     break;
                 }
             }
             if (!present) return;
-            staged.project().beI("Clip Panel: Drag Clip", false);
+            staged.project().sxw("Clip Panel: Drag Clip", false);
             try {
-                staged.timeline().beI(staged.clip(), false);
+                staged.timeline().sxw(staged.clip(), false);
             } finally {
-                staged.project().beI(false);
+                staged.project().sxw(false);
             }
         } catch (Throwable t) {
             ClipPanelHooks.logError("drag: removing a staged clip failed", t);
@@ -282,32 +282,32 @@ final class ArrangementsBridge {
     }
 
     /** The owner's timeline for a stored key: {@code clips} = the arranger lane; {@code auto:...} = that lane's clips. */
-    static PiG timelineFor(ytz owner, String key) {
+    static MAM timelineFor(hjh owner, String key) {
         if (key.equals("clips")) {
             // Windows 6.1.7: PiT.bW_() is the track's clip timeline (the Arrangements source's macOS name is bV_();
             // on Windows bV_() is the arranger lane, spA, which leads to the project instead).
-            return owner instanceof PiT track && ((Object) track.bV_()) instanceof PiG timeline ? timeline : null;
+            return owner instanceof fwd track && ((Object) track.bV_()) instanceof MAM timeline ? timeline : null;
         }
-        if (!key.startsWith("auto:") || !(object(owner, "automation_lanes") instanceof ytz lanes)) return null;
+        if (!key.startsWith("auto:") || !(object(owner, "automation_lanes") instanceof hjh lanes)) return null;
         Map<String, Integer> repeats = new java.util.HashMap<>();
         for (Object item : list(lanes, "lanes")) {
-            if (!(item instanceof ytz lane)) continue;
+            if (!(item instanceof hjh lane)) continue;
             String param = parameterKey(lane);
             int n = repeats.merge(param, 1, Integer::sum);
             if (key.equals("auto:" + param + "#" + n)) {
-                return object(lane, "arrangement_timeline") instanceof PiG timeline ? timeline : null;
+                return object(lane, "arrangement_timeline") instanceof MAM timeline ? timeline : null;
             }
         }
         return null;
     }
 
     /** As the Arrangements mod keys a lane: "location|name|parameter ID" from its atom_reference. */
-    private static String parameterKey(ytz lane) {
-        if (!(object(lane, "atom_reference") instanceof ytz atom)) return "lane";
+    private static String parameterKey(hjh lane) {
+        if (!(object(lane, "atom_reference") instanceof hjh atom)) return "lane";
         String name = text(atom, "atom_name");
         if (name.isEmpty()) {
             try {
-                ytz parameter = atom.nh_().unz(atom, 65);
+                hjh parameter = atom.nh_().cyM(atom, 65);
                 if (parameter != null) {
                     name = text(parameter, "short_name");
                     if (name.isEmpty()) name = text(parameter, "preset_identifier");
@@ -317,7 +317,7 @@ final class ArrangementsBridge {
         }
         String id;
         try {
-            id = atom.nh_().MgQ(atom, 237);
+            id = atom.nh_().upb(atom, 237);
         } catch (Throwable t) {
             id = null;
         }
@@ -325,27 +325,27 @@ final class ArrangementsBridge {
     }
 
     static Object object(Object owner, String name) {
-        if (!(owner instanceof ytz o)) return null;
+        if (!(owner instanceof hjh o)) return null;
         try {
-            if (o.nh_().beI(name) instanceof dgg field) return field.sCA(o);
+            if (o.nh_().sxw(name) instanceof dgc field) return field.oUy(o);
         } catch (Throwable ignored) {
         }
         return null;
     }
 
     private static List<?> list(Object owner, String name) {
-        if (!(owner instanceof ytz o)) return List.of();
+        if (!(owner instanceof hjh o)) return List.of();
         try {
-            if (o.nh_().beI(name) instanceof dgf field) return field.sCA(o);
+            if (o.nh_().sxw(name) instanceof dgb field) return field.oUy(o);
         } catch (Throwable ignored) {
         }
         return List.of();
     }
 
-    private static String text(ytz owner, String name) {
+    private static String text(hjh owner, String name) {
         try {
-            if (owner.nh_().beI(name) instanceof dgs field) {
-                String value = field.byf(owner);
+            if (owner.nh_().sxw(name) instanceof dgp field) {
+                String value = field.VWV(owner);
                 return value == null ? "" : value;
             }
         } catch (Throwable ignored) {
@@ -362,8 +362,8 @@ final class ArrangementsBridge {
      */
     static String referenceKey(Object clip) {
         try {
-            if (!(object(clip, "content_timeline_reference") instanceof ytz reference)) return null;
-            byte[] bytes = reference.beI(com.bitwig.base.serial.binary.SJF.beI(), com.bitwig.ramona.serial.qAF.sCA);
+            if (!(object(clip, "content_timeline_reference") instanceof hjh reference)) return null;
+            byte[] bytes = reference.sxw(com.bitwig.base.serial.binary.nkx.sxw(), com.bitwig.ramona.serial.Myd.oUy);
             java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
             return Base64.getEncoder().encodeToString(md.digest(bytes));
         } catch (Throwable t) {
@@ -373,18 +373,18 @@ final class ArrangementsBridge {
 
     // ---------- Decoding (mirrors the Arrangements mod's Codec, read side only) ----------
 
-    private static ytz read(dga registry, String line) throws Exception {
+    private static hjh read(dfV registry, String line) throws Exception {
         byte[] bytes = decodeData(line);
         if (line.startsWith(TAGGED)) {
-            return registry.beI(com.bitwig.base.serial.binary.SJF.beI().beI(new ByteArrayInputStream(bytes)),
-                    com.bitwig.ramona.serial.VcC.Gef);
+            return registry.sxw(com.bitwig.base.serial.binary.nkx.sxw().sxw(new ByteArrayInputStream(bytes)),
+                    com.bitwig.ramona.serial.Ygq.PDZ);
         }
         try {
-            return registry.beI(bytes, com.bitwig.ramona.serial.VcC.Gef);
+            return registry.sxw(bytes, com.bitwig.ramona.serial.Ygq.PDZ);
         } catch (Throwable first) {
             // Compact lines written before a mod (e.g. Lock States) added a field: read with Bitwig's fields only.
             if (first instanceof Error e) throw e;
-            return registry.beI(bytes, BITWIG_FIELDS_ONLY);
+            return registry.sxw(bytes, BITWIG_FIELDS_ONLY);
         }
     }
 
@@ -408,19 +408,19 @@ final class ArrangementsBridge {
      * {@code dgs.byf} calls and what the Arrangements mod hooks): fields a mod adds to a schema's field list are not
      * necessarily in its name lookup.
      */
-    private static String readText(ytz owner, String name, int id) {
+    private static String readText(hjh owner, String name, int id) {
         Throwable byName = null;
         try {
-            dfZ field = owner.nh_().beI(name);
-            if (field instanceof dgs text) {
+            dfU field = owner.nh_().sxw(name);
+            if (field instanceof dgp text) {
                 route("by name");
-                return text.byf(owner);
+                return text.VWV(owner);
             }
         } catch (Throwable t) {
             byName = t;
         }
         try {
-            String value = owner.nh_().MgQ(owner, id);
+            String value = owner.nh_().upb(owner, id);
             route("by field ID");
             return value;
         } catch (Throwable byId) {

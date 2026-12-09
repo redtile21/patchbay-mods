@@ -1,20 +1,20 @@
 package dev.local.arrangements;
 
-import bitwig.obf.PiT;
-import bitwig.obf.SdX; // an audio clip's content reference
-import bitwig.obf.YCD; // a track, as the track tree creates it
-import bitwig.obf.YyC; // a note clip's content reference
-import bitwig.obf.aCG; // an open project
-import bitwig.obf.fV;  // a track kind: beI instrument, Gef audio, sCA hybrid
-import com.bitwig.flt.document.core.iface.bMt; // a project's document model
-import com.bitwig.flt.document.core.iface.uVN; // a track container
-import com.bitwig.flt.document.core.master.GJy; // the project's track tree
-import com.bitwig.ramona.serial.VcC; // read options
-import bitwig.obf.gZu; // a timed event
-import bitwig.obf.yrG; // the global track
-import com.bitwig.flt.document.core.master.CmH;
-import com.bitwig.ramona.core.ytz;
-import com.bitwig.ramona.serial.qAF; // write options
+import bitwig.obf.fwd;
+import bitwig.obf.pqI; // an audio clip's content reference
+import bitwig.obf.kDX; // a track, as the track tree creates it
+import bitwig.obf.iun; // a note clip's content reference
+import bitwig.obf.aCy; // an open project
+import bitwig.obf.fB;  // a track kind: beI instrument, Gef audio, sCA hybrid
+import com.bitwig.flt.document.core.iface.esF; // a project's document model
+import com.bitwig.flt.document.core.iface.LI; // a track container
+import com.bitwig.flt.document.core.master.tTS; // the project's track tree
+import com.bitwig.ramona.serial.Ygq; // read options
+import bitwig.obf.Rxc; // a timed event
+import bitwig.obf.wli; // the global track
+import com.bitwig.flt.document.core.master.nB3;
+import com.bitwig.ramona.core.hjh;
+import com.bitwig.ramona.serial.Myd; // write options
 
 import java.io.File;
 import java.io.IOException;
@@ -130,16 +130,16 @@ final class Trash {
      * Keeps the active arrangement, about to be deleted: everything on the timelines plus what was unplaced in its
      * slot. Returns false when there's nowhere to keep it (a project never saved).
      */
-    static boolean keepArrangement(CmH project, Index index) {
+    static boolean keepArrangement(nB3 project, Index index) {
         File file = Owners.file(Owners.openOf(project));
         if (file == null) return false;
         Index.Arrangement active = index.active();
-        Map<ytz, String> ids = Owners.ids(project);
+        Map<hjh, String> ids = Owners.ids(project);
         List<Part> parts = new ArrayList<>();
-        for (ytz owner : Owners.all(project)) {
-            Map<String, List<String>> data = Codec.parse(Fields.slot(active.slot()).byf(owner));
+        for (hjh owner : Owners.all(project)) {
+            Map<String, List<String>> data = Codec.parse(Fields.slot(active.slot()).VWV(owner));
             for (Timelines.Slot s : Timelines.of(owner)) {
-                for (gZu event : Timelines.events(s)) {
+                for (Rxc event : Timelines.events(s)) {
                     data.computeIfAbsent(s.key(), k -> new ArrayList<>()).add(Codec.write(event));
                 }
             }
@@ -160,7 +160,7 @@ final class Trash {
      * timeline and stored arrangements, as of the previous save) with the arrangement list of that time, so Restore
      * Deleted Track can bring it back as it was. Tracks without a saved identity can't be told apart and are skipped.
      */
-    static void keepDeletedTracks(CmH project, File file, Backup.Contents previous) {
+    static void keepDeletedTracks(nB3 project, File file, Backup.Contents previous) {
         // Each kept track: its stored arrangements, plus what was on its timelines (the arrangement showing then).
         if (previous == null) return;
         Set<String> present = new java.util.HashSet<>(Owners.ids(project).values());
@@ -194,13 +194,13 @@ final class Trash {
     private static final String WHOLE = "@whole";
     private static final String INDEX = "@index";
 
-    private static String idOf(ytz owner, Map<ytz, String> ids) {
-        return owner instanceof yrG ? "global" : ids.getOrDefault(owner, "-");
+    private static String idOf(hjh owner, Map<hjh, String> ids) {
+        return owner instanceof wli ? "global" : ids.getOrDefault(owner, "-");
     }
 
     // ---------- Bringing things back ----------
 
-    static void show(CmH project) {
+    static void show(nB3 project) {
         File file = Owners.file(Owners.openOf(project));
         if (file == null) { Engine.toast("the trash needs a saved project"); return; }
         try {
@@ -222,7 +222,7 @@ final class Trash {
     }
 
     /** The most recently deleted arrangement comes back as a new arrangement after the active one. */
-    static void restoreArrangement(CmH project) {
+    static void restoreArrangement(nB3 project) {
         File file = Owners.file(Owners.openOf(project));
         if (file == null) { Engine.toast("the trash needs a saved project"); return; }
         try {
@@ -234,25 +234,25 @@ final class Trash {
             Index index = Engine.index(project);
             int slot = index.freeSlot();
             if (slot < 0) { Engine.toast("all " + Fields.SLOTS + " arrangements are in use"); return; }
-            Map<ytz, Map<String, List<String>>> planned = place(project, entry.parts(), null);
+            Map<hjh, Map<String, List<String>>> planned = place(project, entry.parts(), null);
             Index after = index.copy();
             String title = entry.title();
             boolean taken = index.arrangements.stream().anyMatch(a -> a.name().equalsIgnoreCase(title));
             Index.Arrangement restored = new Index.Arrangement(Index.newId(), slot, taken ? title + " (restored)" : title);
             after.arrangements.add(index.position(index.active) + 1, restored);
             Engine.Journal journal = new Engine.Journal();
-            project.beI("Restore Deleted Arrangement", false);
+            project.sxw("Restore Deleted Arrangement", false);
             try {
-                for (Map.Entry<ytz, Map<String, List<String>>> e : planned.entrySet()) {
+                for (Map.Entry<hjh, Map<String, List<String>>> e : planned.entrySet()) {
                     journal.set(Fields.slot(slot), e.getKey(), Codec.format(e.getValue()));
                 }
-                journal.set(Fields.index(), project.jPe(), after.format());
+                journal.set(Fields.index(), project.Vyi(), after.format());
                 Marker.write(project, after, journal);
             } catch (Throwable t) {
                 journal.rollBack(t);
                 throw t;
             } finally {
-                project.beI(false);
+                project.sxw(false);
             }
             markRestored(entries, entry);
             write(trash, entries);
@@ -271,8 +271,8 @@ final class Trash {
      * switching away and back. Devices aren't restored, so their automation stays Unplaced on the new track. One
      * Undo step.
      */
-    static void restoreTrack(CmH project, List<Object> selected) {
-        aCG open = Owners.openOf(project);
+    static void restoreTrack(nB3 project, List<Object> selected) {
+        aCy open = Owners.openOf(project);
         File file = Owners.file(open);
         if (file == null) { Engine.toast("the trash needs a saved project"); return; }
         try {
@@ -298,20 +298,20 @@ final class Trash {
                 }
             }
             if (planned.isEmpty()) { Engine.toast(entry.title() + " had nothing to restore"); return; }
-            fV kind = kindFor(project, planned);
-            bMt document = open.Anf();
-            if (!(document.vNR().GwM() instanceof GJy root)) { Engine.toast("couldn't find the project's tracks"); return; }
+            fB kind = kindFor(project, planned);
+            esF document = open.t3();
+            if (!(document.stE().nRx() instanceof tTS root)) { Engine.toast("couldn't find the project's tracks"); return; }
             String name = entry.title() + " (restored)";
             Engine.Journal journal = new Engine.Journal();
-            YCD created;
-            project.beI("Restore Deleted Track", false);
+            kDX created;
+            project.sxw("Restore Deleted Track", false);
             try {
-                created = root.beI(kind);
-                if (kind != fV.Gef) created.beI(document.dvk()); // instrument defaults, as Bitwig's own creation does
+                created = root.sxw(kind);
+                if (kind != fB.PDZ) created.sxw(document.beK()); // instrument defaults, as Bitwig's own creation does
                 Place place = placeAfter(root, selected);
-                place.container().beI(created, place.index(), true, null); // below the selected track
-                if (!(created instanceof PiT track)) throw new IllegalStateException("the new track is a " + Names.of(created));
-                try { track.nh_().beI(track, 347, name); } catch (Throwable t) { Fields.MOD.log("naming the restored track failed: " + t); }
+                place.container().sxw(created, place.index(), true, null); // below the selected track
+                if (!(created instanceof fwd track)) throw new IllegalStateException("the new track is a " + Names.of(created));
+                try { track.nh_().sxw(track, 347, name); } catch (Throwable t) { Fields.MOD.log("naming the restored track failed: " + t); }
                 for (Map.Entry<Integer, Map<String, List<String>>> e : planned.entrySet()) {
                     Map<String, List<String>> data = e.getValue();
                     if (e.getKey() == index.active().slot()) data = placeAll(track, data, journal); // showing now
@@ -321,11 +321,11 @@ final class Trash {
                 journal.rollBack(t);
                 throw t;
             } finally {
-                project.beI(false);
+                project.sxw(false);
             }
             markRestored(entries, entry);
             write(trash, entries);
-            String kindName = kind == fV.Gef ? "audio" : kind == fV.sCA ? "hybrid" : "instrument";
+            String kindName = kind == fB.PDZ ? "audio" : kind == fB.oUy ? "hybrid" : "instrument";
             Fields.MOD.log("restored deleted track " + entry.title() + " as a new " + kindName + " track (" + selected.size() + " selected): " + placed + " item(s)");
             Engine.toast(name + " is back as a new " + kindName + " track with its clips and automation (" + placed
                     + " item(s)); its instruments and effects can't be restored yet"
@@ -350,7 +350,7 @@ final class Trash {
         return out;
     }
 
-    private static Map<String, List<String>> placeAll(PiT track, Map<String, List<String>> data, Engine.Journal journal) {
+    private static Map<String, List<String>> placeAll(fwd track, Map<String, List<String>> data, Engine.Journal journal) {
         return placeAll(track, data, journal, Map.of());
     }
 
@@ -358,21 +358,21 @@ final class Trash {
      * Puts stored lines straight onto the track's timelines (the arrangement showing). Lines with no timeline on the
      * track, or that Bitwig doesn't take, are returned to be kept as Unplaced, together with {@code alsoKeep}.
      */
-    private static Map<String, List<String>> placeAll(PiT track, Map<String, List<String>> data, Engine.Journal journal,
+    private static Map<String, List<String>> placeAll(fwd track, Map<String, List<String>> data, Engine.Journal journal,
                                                       Map<String, List<String>> alsoKeep) {
         Map<String, List<String>> left = new LinkedHashMap<>();
         for (Map.Entry<String, List<String>> e : alsoKeep.entrySet()) left.computeIfAbsent(e.getKey(), k -> new ArrayList<>()).addAll(e.getValue());
         Map<String, Timelines.Slot> byKey = new HashMap<>();
         for (Timelines.Slot s : Timelines.of(track)) byKey.put(s.key(), s);
-        bitwig.obf.dga registry = track.nh_().sUk();
+        bitwig.obf.dfV registry = track.nh_().RfK();
         for (Map.Entry<String, List<String>> e : data.entrySet()) {
             Timelines.Slot s = byKey.get(e.getKey());
             if (s == null) { left.computeIfAbsent(e.getKey(), k -> new ArrayList<>()).addAll(e.getValue()); continue; }
-            if (s.points()) for (gZu standIn : Timelines.events(s)) journal.remove(s, standIn);
+            if (s.points()) for (Rxc standIn : Timelines.events(s)) journal.remove(s, standIn);
             for (String line : e.getValue()) {
                 boolean ok = false;
                 try {
-                    if (Codec.read(registry, line) instanceof gZu event) {
+                    if (Codec.read(registry, line) instanceof Rxc event) {
                         journal.add(s, event);
                         ok = Timelines.events(s).contains(event)
                                 && (!e.getKey().equals("clips") || Timelines.withoutContent(track, List.of(event)) == 0);
@@ -388,31 +388,31 @@ final class Trash {
     }
 
     /** A track container (the project or a group) and a position in it. */
-    private record Place(uVN container, int index) {}
+    private record Place(LI container, int index) {}
 
     /**
      * Right below the selected track, in the group that holds it; a selected group gets it at the end of its own
      * tracks; nothing selected, the end of the project. As Default Tracks places new tracks.
      */
-    private static Place placeAfter(GJy root, List<Object> selected) {
+    private static Place placeAfter(tTS root, List<Object> selected) {
         for (int i = selected.size() - 1; i >= 0; i--) {
             Object track = selected.get(i);
-            if (track instanceof GJy group && group != root) return new Place(group, group.qaW());
+            if (track instanceof tTS group && group != root) return new Place(group, group.J3n());
             Place found = locate(root, track, 0);
             if (found != null) return new Place(found.container(), found.index() + 1);
         }
-        return new Place(root, root.qaW());
+        return new Place(root, root.J3n());
     }
 
-    private static Place locate(uVN container, Object track, int depth) {
-        List<?> children = container.xDy();
+    private static Place locate(LI container, Object track, int depth) {
+        List<?> children = container.aLZ();
         for (int i = 0; i < children.size(); i++) {
             Object child = children.get(i);
             if (child == track || child.equals(track) || same(child, track)) return new Place(container, i);
         }
         if (depth > 6) return null;
         for (Object child : children) {
-            if (child instanceof uVN sub) {
+            if (child instanceof LI sub) {
                 Place found = locate(sub, track, depth + 1);
                 if (found != null) return found;
             }
@@ -422,27 +422,27 @@ final class Trash {
 
     /** A tree node and the track behind it count as the same track. */
     private static boolean same(Object a, Object b) {
-        PiT x = Owners.track(a), y = Owners.track(b);
+        fwd x = Owners.track(a), y = Owners.track(b);
         return x != null && x == y;
     }
 
     /** Instrument, audio or hybrid, from the clips: their content reference says note or audio. */
-    private static fV kindFor(CmH project, Map<Integer, Map<String, List<String>>> planned) {
+    private static fB kindFor(nB3 project, Map<Integer, Map<String, List<String>>> planned) {
         boolean notes = false, audio = false;
-        ytz reader = project.jPe();
+        hjh reader = project.Vyi();
         for (Map<String, List<String>> slot : planned.values()) {
             for (String line : slot.getOrDefault("clips", List.of())) {
                 try {
-                    Object clip = Codec.read(reader.nh_().sUk(), line);
+                    Object clip = Codec.read(reader.nh_().RfK(), line);
                     Object reference = Timelines.object(clip, "content_timeline_reference");
-                    if (reference instanceof SdX) audio = true;
-                    else if (reference instanceof YyC) notes = true;
+                    if (reference instanceof pqI) audio = true;
+                    else if (reference instanceof iun) notes = true;
                 } catch (Throwable t) {
                     Fields.MOD.log("reading a stored clip's kind failed: " + t);
                 }
             }
         }
-        return notes && audio ? fV.sCA : audio ? fV.Gef : fV.beI;
+        return notes && audio ? fB.oUy : audio ? fB.PDZ : fB.sxw;
     }
 
     /**
@@ -462,22 +462,22 @@ final class Trash {
     }
 
     /** Where each part goes: its track by identity, then by a unique name, else the global track as Unplaced. */
-    private static Map<ytz, Map<String, List<String>>> place(CmH project, List<Part> parts, Void unused) {
-        Map<ytz, String> ids = Owners.ids(project);
-        Map<String, ytz> byId = new HashMap<>();
-        Map<String, List<ytz>> byName = new HashMap<>();
-        yrG global = project.jPe();
-        for (ytz o : Owners.all(project)) {
-            if (o instanceof yrG) continue;
+    private static Map<hjh, Map<String, List<String>>> place(nB3 project, List<Part> parts, Void unused) {
+        Map<hjh, String> ids = Owners.ids(project);
+        Map<String, hjh> byId = new HashMap<>();
+        Map<String, List<hjh>> byName = new HashMap<>();
+        wli global = project.Vyi();
+        for (hjh o : Owners.all(project)) {
+            if (o instanceof wli) continue;
             String id = ids.get(o);
             if (id != null) byId.put(id, o);
             byName.computeIfAbsent(Owners.label(o), k -> new ArrayList<>()).add(o);
         }
-        Map<ytz, Map<String, List<String>>> planned = new LinkedHashMap<>();
+        Map<hjh, Map<String, List<String>>> planned = new LinkedHashMap<>();
         for (Part p : parts) {
-            ytz target = p.ownerId().equals("global") ? global : byId.get(p.ownerId());
+            hjh target = p.ownerId().equals("global") ? global : byId.get(p.ownerId());
             if (target == null) {
-                List<ytz> named = byName.getOrDefault(p.ownerName(), List.of());
+                List<hjh> named = byName.getOrDefault(p.ownerName(), List.of());
                 if (named.size() == 1) target = named.get(0);
             }
             boolean lost = target == null;

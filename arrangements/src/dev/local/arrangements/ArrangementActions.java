@@ -4,7 +4,7 @@ import bml.actions.ActionProvider;
 import bml.actions.Actions;
 import bml.actions.Menu;
 import bml.actions.Submenu;
-import com.bitwig.flt.document.core.master.CmH;
+import com.bitwig.flt.document.core.master.nB3;
 
 import java.util.function.Consumer;
 
@@ -56,7 +56,7 @@ public final class ArrangementActions implements ActionProvider {
         menu.action("arrangements_restore_track", "Restore Deleted Track")
             .menuOnly()
             .onRun(context -> {
-                CmH project = Owners.project(context.widget());
+                nB3 project = Owners.project(context.widget());
                 if (project == null) { Engine.toast("no open project"); return; }
                 guarded("Restore Deleted Track",
                         () -> Trash.restoreTrack(project, TrackSelection.forAction(context.selection(), context.widget())));
@@ -68,10 +68,10 @@ public final class ArrangementActions implements ActionProvider {
     }
 
     /** Runs the operation on the action's project, logging and reporting a failure. */
-    private static void add(bml.actions.Action action, String label, Consumer<CmH> run) {
+    private static void add(bml.actions.Action action, String label, Consumer<nB3> run) {
         action.category(CATEGORY)
               .onRun(context -> {
-                  CmH project = Owners.project(context.widget());
+                  nB3 project = Owners.project(context.widget());
                   if (project == null) {
                       Engine.toast("no open project");
                       return;

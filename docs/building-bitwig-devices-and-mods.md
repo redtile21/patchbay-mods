@@ -15,9 +15,10 @@ The stack:
   `writing.md`, `mods.md` and `building.md`.
 - Everything here was verified on **Bitwig Studio 6.1.7, macOS**, Patchbay loader 0.36. Bitwig's internal (obfuscated)
   class and method names in this file are 6.1.7-macOS names: they are different on every Bitwig build and platform.
-  Treat them as examples of what to look for, not as names to paste. The mods are still compiled on macOS 6.1.7 but
-  ship with Windows 6.1.4 names, so they load on Windows too (see
-  [Windows and other Bitwig builds](#windows-and-other-bitwig-builds)).
+  Treat them as examples of what to look for, not as names to paste. Since December 2026 the sources use **macOS
+  6.1.10** names and are compiled on macOS 6.1.10 (see [Porting the sources to a new Bitwig
+  build](#porting-the-sources-to-a-new-bitwig-build)); they still ship with Windows 6.1.4 names, so they load on
+  Windows too (see [Windows and other Bitwig builds](#windows-and-other-bitwig-builds)).
 
 ## Rules for the agent
 
@@ -300,7 +301,7 @@ load everywhere.
 The fix keeps compiling against the Mac's Bitwig and translates the result before release. That's
 [`retarget-mod.py`](../retarget-mod.py), which each mod's `build.sh` runs:
 
-1. It turns the map pack's `windows-6.1.4__macos-6.1.7` remap around.
+1. It turns the map pack's `windows-6.1.4__macos-<this Mac's build>` remap around (`HERE_BUILD` in the script).
 2. It translates `helper.jar` with Patchbay's own `HelperBytecodeRemapper` (in `loader/tools/`), and the target
    names and bridge descriptors in `mod.json`. `mod.json` then says `built_against` Windows 6.1.4 x64.
 3. It stops the build if:
@@ -321,6 +322,29 @@ Rules for code that has to survive translation:
 - Walking fields and methods by type (`getDeclaredFields()`, `isAssignableFrom`) is fine: it names no strings.
 - After retargeting, run the offline prepare on the Mac. It translates the mod back, and every target should be
   `MAPPED`.
+
+Two traps in that check, both found when the base build moved to 6.1.10 (fixed in the script):
+
+- **Names can mean different classes in the two builds.** 6.1.10 has a class `dmQ` with no 6.1.4 counterpart,
+  while 6.1.4's own `dmQ` is 6.1.10's `dnY`. Checking the *translated* jar for 6.1.10-only names flagged the correct
+  6.1.4 `dmQ`. New-only classes are now looked for in the jar *before* translation, where names are unambiguous.
+- **`[J` is `long[]`, not class `J`.** Stripping the `[` from a primitive array type gave a class name, and 6.1.10
+  happens to have a class `J`.
+
+### Porting the sources to a new Bitwig build
+
+When the Mac's Bitwig is updated, the sources stop compiling: every obfuscated name changes. Don't rename by text
+(`x.beI()` maps by the type of `x`). [`tools/port-bitwig-names`](../tools/port-bitwig-names/README.md) renames a
+compile jar back to the old names so javac can resolve every symbol, then rewrites the sources by symbol with the
+map pack's `macos-<old>__macos-<new>` remap. Then:
+
+1. Set `HERE_BUILD` in `retarget-mod.py` to the new build, and update the comments in each `build.sh`.
+2. Build every mod and compare its retargeted `helper.jar` with the last release (`javap -c -p -s -constants`, with
+   constant-pool numbers removed): the code must be identical, apart from javac's private `lambda$<method>$n` names.
+   Compare `mod.json` by target content, not by target ID: the IDs come from the build's names.
+3. Run the offline prepare on the new build (`PREPARE_OK`, every target `MAPPED`).
+
+The 6.1.7 → 6.1.10 port went this way with no hand edits to the sources.
 
 This was checked offline and tested live on macOS. On Windows it has so far only been checked offline. Ask a Windows
 user to try each new release. Built `.bwdevice` files don't go through this. They should load on any platform

@@ -1,10 +1,10 @@
 package dev.local.arrangements;
 
-import bitwig.obf.aCG; // an open project
-import bitwig.obf.dgs; // a text field
-import bitwig.obf.yrG; // the global track
-import com.bitwig.flt.document.core.master.CmH;
-import com.bitwig.ramona.core.ytz;
+import bitwig.obf.aCy; // an open project
+import bitwig.obf.dgp; // a text field
+import bitwig.obf.wli; // the global track
+import com.bitwig.flt.document.core.master.nB3;
+import com.bitwig.ramona.core.hjh;
 
 import java.io.File;
 import java.io.IOException;
@@ -54,7 +54,7 @@ final class Backup {
      * ("Projects/Song/Song.bwproject"). So for those the mod waits until the project's file has changed, and works
      * in the folder Bitwig actually used. (dev.2 wrote into the picked folder.)
      */
-    static void onSave(aCG open, File file) {
+    static void onSave(aCy open, File file) {
         try {
             if (open == null || file == null) return;
             File oldFile = Owners.file(open);
@@ -66,7 +66,7 @@ final class Backup {
                         Thread.sleep(250);
                         File now = Owners.file(open);
                         if (now != null && !now.equals(oldFile) && now.getParentFile() != null && now.getParentFile().isDirectory()) {
-                            bitwig.obf.drf.EO().asyncExec(() -> afterSave(open, oldFile, now));
+                            bitwig.obf.dqY.qXe().asyncExec(() -> afterSave(open, oldFile, now));
                             return;
                         }
                     }
@@ -83,12 +83,12 @@ final class Backup {
     }
 
     /** The backup and the stored arrangements' samples, for the project now saved as {@code file}. Never throws. */
-    private static void afterSave(aCG open, File oldFile, File file) {
+    private static void afterSave(aCy open, File oldFile, File file) {
         try {
-            CmH project = Owners.projectOf(open);
+            nB3 project = Owners.projectOf(open);
             if (project == null || file == null) return;
-            yrG global = project.jPe();
-            String index = global == null ? "" : Fields.index().byf(global);
+            wli global = project.Vyi();
+            String index = global == null ? "" : Fields.index().VWV(global);
             if (index.isBlank()) return; // the mod was never used in this project: nothing to back up
             // Samples only stored arrangements use: into the project's folder, from the old one if it moved.
             Samples.beforeSave(project, oldFile, file);
@@ -112,23 +112,23 @@ final class Backup {
         }
     }
 
-    private static String format(CmH project, String index) {
+    private static String format(nB3 project, String index) {
         StringBuilder out = new StringBuilder(HEADER).append('\n');
         out.append("saved ").append(Instant.now()).append('\n');
         out.append("index\n");
         lines(out, index);
-        Map<ytz, String> ids = Owners.ids(project);
+        Map<hjh, String> ids = Owners.ids(project);
         long wholeBytes = 0;
-        for (ytz owner : Owners.all(project)) {
+        for (hjh owner : Owners.all(project)) {
             StringBuilder slots = new StringBuilder();
             // What's on the track's timelines now (the arrangement showing), as switching stores it, so a track
             // deleted before the next save can get it back. (dev.6 kept the whole track; reading that back crashed
             // Bitwig, because devices read that way miss what Bitwig sets up when it loads them.)
-            if (owner instanceof bitwig.obf.PiT) {
+            if (owner instanceof bitwig.obf.fwd) {
                 try {
                     Map<String, List<String>> live = new LinkedHashMap<>();
                     for (Timelines.Slot s : Timelines.of(owner)) {
-                        for (bitwig.obf.gZu event : Timelines.events(s)) {
+                        for (bitwig.obf.Rxc event : Timelines.events(s)) {
                             live.computeIfAbsent(s.key(), k -> new ArrayList<>()).add(Codec.write(event));
                         }
                     }
@@ -143,13 +143,13 @@ final class Backup {
                 }
             }
             for (int n = 0; n < Fields.SLOTS; n++) {
-                String value = Fields.slot(n).byf(owner);
+                String value = Fields.slot(n).VWV(owner);
                 if (value == null || value.isEmpty()) continue;
                 slots.append("slot ").append(n).append('\n');
                 lines(slots, value);
             }
             if (slots.length() == 0) continue;
-            String id = owner instanceof yrG ? "global" : ids.getOrDefault(owner, "-");
+            String id = owner instanceof wli ? "global" : ids.getOrDefault(owner, "-");
             out.append("owner ").append(id).append('\t').append(clean(Owners.label(owner))).append('\n').append(slots);
         }
         Fields.MOD.log("backup: timelines " + wholeBytes / 1024 + " KB");
@@ -236,11 +236,11 @@ final class Backup {
      * The backup to offer for this project, or null: only when the project has no arrangement index (it was saved
      * without the mod, which drops the hidden fields) and its backup holds more than the one arrangement shown.
      */
-    static Contents offered(aCG open) {
+    static Contents offered(aCy open) {
         File file = Owners.file(open);
-        CmH project = Owners.projectOf(open);
-        if (file == null || project == null || project.jPe() == null) return null;
-        if (!Fields.index().byf(project.jPe()).isBlank()) return null;
+        nB3 project = Owners.projectOf(open);
+        if (file == null || project == null || project.Vyi() == null) return null;
+        if (!Fields.index().VWV(project.Vyi()).isBlank()) return null;
         File backup = fileFor(file);
         if (!backup.isFile()) return null;
         Seen seen = CACHE.get(backup.getPath());
@@ -254,9 +254,9 @@ final class Backup {
     }
 
     /** Restores the backup next to the project, in one Undo step. Tracks are matched by identity, then by name. */
-    static void restore(aCG open) {
+    static void restore(aCy open) {
         File file = Owners.file(open);
-        CmH project = Owners.projectOf(open);
+        nB3 project = Owners.projectOf(open);
         if (file == null || project == null) { Engine.toast("save the project first: the backup sits next to its file"); return; }
         File backupFile = fileFor(file);
         if (!backupFile.isFile()) { Engine.toast("no backup next to this project (" + backupFile.getName() + ")"); return; }
@@ -264,27 +264,27 @@ final class Backup {
         try { backup = read(backupFile); }
         catch (Throwable t) { Fields.MOD.log("reading the backup failed", t); Engine.toast("the backup couldn't be read: " + t.getMessage()); return; }
 
-        List<ytz> owners = Owners.all(project);
-        Map<ytz, String> ids = Owners.ids(project);
-        Map<String, ytz> byId = new HashMap<>();
-        Map<String, List<ytz>> byName = new HashMap<>();
-        yrG global = project.jPe();
-        for (ytz o : owners) {
-            if (o instanceof yrG) continue;
+        List<hjh> owners = Owners.all(project);
+        Map<hjh, String> ids = Owners.ids(project);
+        Map<String, hjh> byId = new HashMap<>();
+        Map<String, List<hjh>> byName = new HashMap<>();
+        wli global = project.Vyi();
+        for (hjh o : owners) {
+            if (o instanceof wli) continue;
             String id = ids.get(o);
             if (id != null) byId.put(id, o);
             byName.computeIfAbsent(Owners.label(o), k -> new ArrayList<>()).add(o);
         }
         // Where each backed-up owner's slots go. Tracks that no longer exist: onto the global track, under keys no
         // timeline has, so they stay Unplaced (kept, reported) instead of being lost.
-        Map<ytz, Map<Integer, Map<String, List<String>>>> planned = new LinkedHashMap<>();
+        Map<hjh, Map<Integer, Map<String, List<String>>>> planned = new LinkedHashMap<>();
         int matchedById = 0, matchedByName = 0, missing = 0;
         for (Owner o : backup.owners()) {
-            ytz target;
+            hjh target;
             if (o.id().equals("global")) target = global;
             else if ((target = byId.get(o.id())) != null) matchedById++;
             else {
-                List<ytz> named = byName.getOrDefault(o.name(), List.of());
+                List<hjh> named = byName.getOrDefault(o.name(), List.of());
                 target = named.size() == 1 ? named.get(0) : null;
                 if (target != null) matchedByName++;
             }
@@ -301,9 +301,9 @@ final class Backup {
             }
         }
         Engine.Journal journal = new Engine.Journal();
-        project.beI("Restore Arrangements from Backup", false);
+        project.sxw("Restore Arrangements from Backup", false);
         try {
-            for (ytz owner : owners) {
+            for (hjh owner : owners) {
                 Map<Integer, Map<String, List<String>>> slots = planned.getOrDefault(owner, Map.of());
                 for (int n = 0; n < Fields.SLOTS; n++) {
                     Map<String, List<String>> data = slots.get(n);
@@ -318,7 +318,7 @@ final class Backup {
             Engine.toast("Restore failed; nothing changed (see the log)");
             return;
         } finally {
-            project.beI(false);
+            project.sxw(false);
         }
         Fields.MOD.log("restored " + backupFile + " (saved " + backup.saved() + "): " + matchedById + " track(s) by identity, "
                 + matchedByName + " by name, " + missing + " missing");

@@ -1,8 +1,8 @@
 package dev.local.arrangements;
 
-import bitwig.obf.aCG; // an open project
-import bitwig.obf.drf; // Bitwig's UI thread
-import com.bitwig.flt.document.core.master.CmH;
+import bitwig.obf.aCy; // an open project
+import bitwig.obf.dqY; // Bitwig's UI thread
+import com.bitwig.flt.document.core.master.nB3;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -28,9 +28,9 @@ final class Export {
     private static final String EXTENSION = ".bwproject";
     private static boolean running;
 
-    static void run(aCG open) {
+    static void run(aCy open) {
         if (running) { Engine.toast("an export is already running"); return; }
-        CmH project = Owners.projectOf(open);
+        nB3 project = Owners.projectOf(open);
         File file = Owners.file(open);
         if (project == null) { Engine.toast("no open project"); return; }
         if (file == null || !file.getName().endsWith(EXTENSION)) { Engine.toast("save the project first, then export"); return; }
@@ -41,7 +41,7 @@ final class Export {
         step(open, project, file, new ArrayList<>(index.arrangements), 0, index.active, new ArrayList<>());
     }
 
-    private static void step(aCG open, CmH project, File file, List<Index.Arrangement> list, int i, String startId,
+    private static void step(aCy open, nB3 project, File file, List<Index.Arrangement> list, int i, String startId,
                              List<String> written) {
         try {
             if (i == list.size()) {
@@ -76,7 +76,7 @@ final class Export {
     }
 
     /** Stops after a failure: shows the starting arrangement again (not saved, so the user decides). */
-    private static void stop(aCG open, CmH project, File file, String startId, List<String> written, String why) {
+    private static void stop(aCy open, nB3 project, File file, String startId, List<String> written, String why) {
         try { showArrangement(project, startId); } catch (Throwable t) { Fields.MOD.log("export: switching back failed", t); }
         finish(written, file, why);
     }
@@ -89,19 +89,19 @@ final class Export {
     }
 
     /** Shows the arrangement with this ID. True when it's the active one afterwards. */
-    private static boolean showArrangement(CmH project, String id) {
+    private static boolean showArrangement(nB3 project, String id) {
         Index index = Engine.index(project);
         if (!id.equals(index.active)) Engine.switchTo(project, index.position(id));
         return id.equals(Engine.index(project).active);
     }
 
     /** Bitwig's own save of the project to its file; the callback runs on the UI thread once it has finished. */
-    private static void save(aCG open, File file, Runnable done, java.util.function.Consumer<String> failed) {
-        com.bitwig.flt.app.gEH.xw3().beI(open, file, false, false, new com.bitwig.base.async.Pv() {
-            @Override public void taskCompleted() { drf.EO().asyncExec(done); }
-            @Override public void beI(Exception e) { drf.EO().asyncExec(() -> failed.accept(String.valueOf(e))); }
-            @Override public void beI(String message) { drf.EO().asyncExec(() -> failed.accept(message)); }
-            @Override public void beI(Object error) { drf.EO().asyncExec(() -> failed.accept(String.valueOf(error))); }
+    private static void save(aCy open, File file, Runnable done, java.util.function.Consumer<String> failed) {
+        com.bitwig.flt.app.OMF.WQ().sxw(open, file, false, false, new com.bitwig.base.async.jQN() {
+            @Override public void taskCompleted() { dqY.qXe().asyncExec(done); }
+            @Override public void sxw(Exception e) { dqY.qXe().asyncExec(() -> failed.accept(String.valueOf(e))); }
+            @Override public void sxw(String message) { dqY.qXe().asyncExec(() -> failed.accept(message)); }
+            @Override public void sxw(Object error) { dqY.qXe().asyncExec(() -> failed.accept(String.valueOf(error))); }
         });
     }
 

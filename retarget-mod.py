@@ -3,25 +3,25 @@
 
 A mod names Bitwig's obfuscated classes and members in the names of its `built_against` build, and Patchbay can
 only load it where the installed build's map pack has a remap from that build. Every pack (so far) has remaps
-from the 6.1.3 and 6.1.4 builds, and none from the newest one, so a mod built against macOS 6.1.7 runs only on
-macOS 6.1.7. The frameworks are built against Windows 6.1.4, which every pack knows.
+from the 6.1.3 and 6.1.4 builds, and none from the newest one, so a mod built against macOS 6.1.10 runs only on
+macOS 6.1.10. The frameworks are built against Windows 6.1.4, which every pack knows.
 
-The mod is still compiled here, against this Mac's Bitwig (macOS 6.1.7), and its mod.json declares the build
+The mod is still compiled here, against this Mac's Bitwig (macOS 6.1.10), and its mod.json declares the build
 it ships for (`built_against`, e.g. Windows 6.1.4). This turns a pack's remap around
-(`<that build>__macos-6.1.7.tsv.gz`, that build → this one, becomes this one → that build) and translates the
+(`<that build>__macos-6.1.10.tsv.gz`, that build → this one, becomes this one → that build) and translates the
 built helper.jar (with Patchbay's own HelperBytecodeRemapper) and the names in the built mod.json. It stops if
 anything the mod uses has no counterpart in that build, and checks that translating back gives the same code.
 
     python3 retarget-mod.py <built mod folder>
 
-build.sh runs it on out/<mod> when mod.json's `built_against` isn't macOS 6.1.7. Then check that the mod still
+build.sh runs it on out/<mod> when mod.json's `built_against` isn't macOS 6.1.10. Then check that the mod still
 prepares on this Mac (loader/prepare-mod.sh), which translates it back through the same remap.
 """
 import gzip, json, os, re, shutil, subprocess, sys, tempfile, zipfile
 
 PB = os.environ.get("PATCHBAY", os.path.expanduser("~/Desktop/Bitwig Patchbay"))
 JDK = os.environ.get("JAVA_HOME", os.path.expanduser("~/.local/jdk/jdk-25.0.5+8/Contents/Home"))
-HERE_BUILD = "macos-6.1.7"
+HERE_BUILD = "macos-6.1.10"
 BITWIG_JAR = "/Applications/Bitwig Studio.app/Contents/Java/bitwig.jar"
 
 
@@ -57,6 +57,22 @@ BITWIG = set()
 def bitwig_class(c): return c in BITWIG
 
 
+def new_only_used(javap, jar, names, classes):
+    """Classes of this build with no counterpart that the helper refers to, read before translation."""
+    new_only = BITWIG - set(classes)
+    text = subprocess.run([javap, "-v", "-p", "-cp", jar] + names, check=True, capture_output=True, text=True).stdout
+    used = set()
+    for m in re.finditer(r"= Class\s+\S+\s+// (\S+)", text):
+        ref = m.group(1).strip('"')
+        c = ref.lstrip("[")
+        if c.startswith("L"): c = c[1:-1]
+        elif c != ref: continue  # an array of a primitive type ("[J" is long[], not class J)
+        if c in new_only: used.add(c)
+    for d in re.findall(r"L([^;<>]+);", text):
+        if d in new_only: used.add(d)
+    return used
+
+
 def check_names(javap, jar, names, classes, members, edges):
     """Every Bitwig class and member the translated helper refers to, that the old build doesn't have. A name only
     the new build has stays untranslated both ways, so the round trip can't catch it."""
@@ -64,7 +80,11 @@ def check_names(javap, jar, names, classes, members, edges):
     old_members = {(k[0], v[0], v[1], v[2]) for k, v in members.items()}
     parents = {}
     for c, p in edges: parents.setdefault(c, []).append(p)
-    new_only = BITWIG - set(classes)  # this build's classes with no counterpart
+    # This build's classes with no counterpart. The jar checked here is already in the old build's names, and a
+    # name can exist in both builds for unrelated classes (6.1.10's `dmQ` has no 6.1.4 counterpart, while 6.1.4's
+    # own `dmQ` is 6.1.10's `dnY`), so only a name the old build doesn't have is reported here; new_only_used()
+    # checks the jar before translation, where the names are unambiguous.
+    new_only = BITWIG - set(classes) - old_classes
 
     def bitwig(c): return c in old_classes or c in new_only
 
@@ -101,6 +121,7 @@ def check_names(javap, jar, names, classes, members, edges):
         if kind == "Class":
             c = ref.lstrip("[")
             if c.startswith("L"): c = c[1:-1]
+            elif c != ref: continue  # an array of a primitive type ("[J" is long[], not class J)
             if c in new_only: unknown.add(c)
             continue
         owner, rest = ref.rsplit(".", 1) if "." in ref.split(":")[0] else (None, ref)
@@ -195,7 +216,7 @@ def main():
     if code(helper) != code(back): fail("translating back doesn't give the same code")
     with zipfile.ZipFile(out) as z:
         if any("bridge" in n for n in z.namelist()): fail("the remapper added its reflection bridge")
-    unknown = check_names(javap, out, names, classes, members, edges)
+    unknown = check_names(javap, out, names, classes, members, edges) | new_only_used(javap, helper, names, classes)
     if unknown: fail("only in " + HERE_BUILD + ", not in " + key + ": " + ", ".join(sorted(unknown)[:20]))
 
     shutil.copyfile(out, helper)

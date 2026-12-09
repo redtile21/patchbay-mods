@@ -1,7 +1,7 @@
 package dev.local.defaulttracks;
 
-import bitwig.obf.YCD;
-import com.bitwig.flt.document.core.master.GJy;
+import bitwig.obf.kDX;
+import com.bitwig.flt.document.core.master.tTS;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -28,7 +28,7 @@ final class TrackSelection {
 
     private static void collect(Object o, List<Object> out, int depth) {
         if (o == null || depth > 3) return;
-        if (o instanceof YCD || o instanceof GJy) {   // a track, or a group (which holds tracks of its own)
+        if (o instanceof kDX || o instanceof tTS) {   // a track, or a group (which holds tracks of its own)
             if (!out.contains(o)) out.add(o);
             return;
         }
@@ -81,7 +81,7 @@ final class TrackSelection {
     }
 
     private static boolean holdsTracks(Class<?> type) {
-        return YCD.class.isAssignableFrom(type) || GJy.class.isAssignableFrom(type) || Collection.class.isAssignableFrom(type)
+        return kDX.class.isAssignableFrom(type) || tTS.class.isAssignableFrom(type) || Collection.class.isAssignableFrom(type)
                 || (type.isArray() && !type.getComponentType().isPrimitive());
     }
 }

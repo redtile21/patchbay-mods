@@ -1,15 +1,15 @@
 package dev.local.defaulttracks;
 
-import bitwig.obf.PiT;
-import bitwig.obf.aCG;
-import bitwig.obf.aDs;
-import bitwig.obf.dog;
-import bitwig.obf.dom;
-import bitwig.obf.drf;
-import bitwig.obf.dwF;
-import bitwig.obf.dwe;
+import bitwig.obf.fwd;
+import bitwig.obf.aCy;
+import bitwig.obf.aDi;
+import bitwig.obf.dnY;
+import bitwig.obf.dof;
+import bitwig.obf.dqY;
+import bitwig.obf.dws;
+import bitwig.obf.dvT;
 import bml.notifications.Notifications;
-import com.bitwig.flt.document.core.iface.uVN;
+import com.bitwig.flt.document.core.iface.LI;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -39,12 +39,12 @@ final class BounceToDefault {
                 Notifications.toast("Default Tracks: no Default Audio Track yet. Right-click an audio track > Save as Default Track");
                 return;
             }
-            dwe window = DefaultTracks.findWindowFor(widget);
-            if (!(window instanceof aDs projectWindow)) { DefaultTracks.MOD.log("bounce: no project window"); return; }
-            aCG project = projectWindow.DYQ();
-            uVN root = project.Anf().vNR().GwM();
-            dom action = drf.EO().mEL("bounce");
-            dog binding = action == null || !(widget instanceof dwF clicked) ? null : clicked.MgQ(action);
+            dvT window = DefaultTracks.findWindowFor(widget);
+            if (!(window instanceof aDi projectWindow)) { DefaultTracks.MOD.log("bounce: no project window"); return; }
+            aCy project = projectWindow.MEj();
+            LI root = project.t3().stE().nRx();
+            dof action = dqY.qXe().z31("bounce");
+            dnY binding = action == null || !(widget instanceof dws clicked) ? null : clicked.upb(action);
             if (binding == null) {
                 DefaultTracks.MOD.log("bounce: no Bounce binding here (action " + action + ", widget "
                         + (Names.of(widget)) + ")");
@@ -63,12 +63,12 @@ final class BounceToDefault {
     }
 
     /** Polls on Bitwig's event queue until the bounce has made its track, then gives it the chain. */
-    private static void watch(uVN root, Set<Object> before, File preset) {
+    private static void watch(LI root, Set<Object> before, File preset) {
         TimerTask[] self = new TimerTask[1];
         int[] polls = {0};
-        self[0] = drf.EO().beI(() -> {
+        self[0] = dqY.qXe().sxw(() -> {
             try {
-                List<PiT> fresh = new ArrayList<>();
+                List<fwd> fresh = new ArrayList<>();
                 collect(root, null, fresh);
                 fresh.removeIf(before::contains);
                 if (!fresh.isEmpty()) {
@@ -86,11 +86,11 @@ final class BounceToDefault {
         }, POLL_MS, POLL_MS);
     }
 
-    private static void collect(uVN container, Set<Object> all, List<PiT> tracks) {
-        for (Object child : container.xDy()) {
+    private static void collect(LI container, Set<Object> all, List<fwd> tracks) {
+        for (Object child : container.aLZ()) {
             if (all != null) all.add(child);
-            if (tracks != null && child instanceof PiT track) tracks.add(track);
-            if (child instanceof uVN sub) collect(sub, all, tracks);
+            if (tracks != null && child instanceof fwd track) tracks.add(track);
+            if (child instanceof LI sub) collect(sub, all, tracks);
         }
     }
 }

@@ -1,10 +1,10 @@
 package dev.local.arrangements;
 
-import bitwig.obf.YCD;
-import bitwig.obf.aDs; // a project window
-import bitwig.obf.dwF; // a widget
-import bitwig.obf.dwe; // a window
-import com.bitwig.flt.document.core.master.GJy;
+import bitwig.obf.kDX;
+import bitwig.obf.aDi; // a project window
+import bitwig.obf.dws; // a widget
+import bitwig.obf.dvT; // a window
+import com.bitwig.flt.document.core.master.tTS;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -31,18 +31,18 @@ final class TrackSelection {
     }
 
     /** The project window: the widget itself, the window owning a clicked widget, or the active window. */
-    static dwe findWindow(Object widget) {
-        if (widget instanceof aDs window) return window;
+    static dvT findWindow(Object widget) {
+        if (widget instanceof aDi window) return window;
         try {
-            if (widget instanceof dwF clicked && clicked.jg_() instanceof aDs owner) return owner;
+            if (widget instanceof dws clicked && clicked.jg_() instanceof aDi owner) return owner;
         } catch (Throwable t) {
             Fields.MOD.log("no owning window: " + t);
         }
         try {
-            for (Field f : dwe.class.getDeclaredFields()) {
-                if (Modifier.isStatic(f.getModifiers()) && dwe.class.isAssignableFrom(f.getType())) {
+            for (Field f : dvT.class.getDeclaredFields()) {
+                if (Modifier.isStatic(f.getModifiers()) && dvT.class.isAssignableFrom(f.getType())) {
                     f.setAccessible(true);
-                    if (f.get(null) instanceof aDs window) return window;
+                    if (f.get(null) instanceof aDi window) return window;
                 }
             }
         } catch (Throwable t) {
@@ -52,11 +52,11 @@ final class TrackSelection {
     }
 
     /** What Bitwig's debug tooling calls the window's selection. */
-    static Object windowSelection(dwe window) {
+    static Object windowSelection(dvT window) {
         if (window == null) return null;
         try {
             // a direct call, not a lookup by name: a name in a string isn't translated for other Bitwig builds
-            return window.scr();
+            return window.Nr();
         } catch (Throwable t) {
             Fields.MOD.log("window selection failed: " + t);
             return null;
@@ -74,7 +74,7 @@ final class TrackSelection {
 
     private static void collect(Object o, List<Object> out, int depth) {
         if (o == null || depth > 3) return;
-        if (o instanceof YCD || o instanceof GJy || o instanceof com.bitwig.flt.document.core.master.sJU) { // a track, a group, any track-tree node
+        if (o instanceof kDX || o instanceof tTS || o instanceof com.bitwig.flt.document.core.master.J1X) { // a track, a group, any track-tree node
             if (!out.contains(o)) out.add(o);
             return;
         }
@@ -127,8 +127,8 @@ final class TrackSelection {
     }
 
     private static boolean holdsTracks(Class<?> type) {
-        return YCD.class.isAssignableFrom(type) || GJy.class.isAssignableFrom(type)
-                || com.bitwig.flt.document.core.master.sJU.class.isAssignableFrom(type) || Collection.class.isAssignableFrom(type)
+        return kDX.class.isAssignableFrom(type) || tTS.class.isAssignableFrom(type)
+                || com.bitwig.flt.document.core.master.J1X.class.isAssignableFrom(type) || Collection.class.isAssignableFrom(type)
                 || (type.isArray() && !type.getComponentType().isPrimitive());
     }
 }

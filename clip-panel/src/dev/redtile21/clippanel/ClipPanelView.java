@@ -10,36 +10,36 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
-import bitwig.obf.BVS; // clip interface (Note, Audio, Automation)
-import bitwig.obf.CNg; // standalone observable boolean (lIU)
-import bitwig.obf.PFV; // unified clip drag/clipboard payload (Note, Audio, Automation)
-import bitwig.obf.VfZ; // clip / timeline owner (for PFV drag payload)
-import bitwig.obf.cDe; // Quick Sources toolbar
-import bitwig.obf.cHs; // Side Browser
-import bitwig.obf.cjx; // fixed layout size (HLP)
-import bitwig.obf.dAx; // button content style adapter
-import bitwig.obf.dBC; // toggle button
-import bitwig.obf.dKo; // drag-source gesture controller
-import bitwig.obf.epE; // drag session (dKo.beI(epD) = drag finished)
-import bitwig.obf.dLf; // mouse-press event (delivered to the controller only on a real press)
-import bitwig.obf.dUr; // scroll pane
-import bitwig.obf.dXL; // horizontal/vertical box container
-import bitwig.obf.dYZ; // horizontal separator
-import bitwig.obf.doV; // padded widget
-import bitwig.obf.drf; // Bitwig UI event loop
-import bitwig.obf.dsq; // full-color native SVG icon widget
-import bitwig.obf.dtt; // mouse/gesture controller
-import bitwig.obf.dwF; // base widget
-import bitwig.obf.dwy; // label
-import bitwig.obf.eeb; // native search field
-import bitwig.obf.eeg; // search field filter factory
-import bitwig.obf.egG; // color role (egG.Gef = transparent/no tint)
-import bitwig.obf.ehb; // font style (for dAx adapter)
-import bitwig.obf.epL; // drag payload
-import bitwig.obf.eqw; // modifier keys
-import bitwig.obf.eqx; // mouse button enum
-import com.bitwig.base.geom.mLC; // orientation enum
-import com.bitwig.ramona.core.ytz; // Ramona model object
+import bitwig.obf.fuq; // clip interface (Note, Audio, Automation)
+import bitwig.obf.BcP; // standalone observable boolean (lIU)
+import bitwig.obf.Q3L; // unified clip drag/clipboard payload (Note, Audio, Automation)
+import bitwig.obf.LKG; // clip / timeline owner (for PFV drag payload)
+import bitwig.obf.cCR; // Quick Sources toolbar
+import bitwig.obf.cHg; // Side Browser
+import bitwig.obf.SAo; // fixed layout size (HLP)
+import bitwig.obf.dAm; // button content style adapter
+import bitwig.obf.dBp; // toggle button
+import bitwig.obf.dKe; // drag-source gesture controller
+import bitwig.obf.epR; // drag session (dKo.beI(epD) = drag finished)
+import bitwig.obf.dKW; // mouse-press event (delivered to the controller only on a real press)
+import bitwig.obf.dUp; // scroll pane
+import bitwig.obf.dXW; // horizontal/vertical box container
+import bitwig.obf.dZm; // horizontal separator
+import bitwig.obf.doR; // padded widget
+import bitwig.obf.dqY; // Bitwig UI event loop
+import bitwig.obf.dse; // full-color native SVG icon widget
+import bitwig.obf.dtg; // mouse/gesture controller
+import bitwig.obf.dws; // base widget
+import bitwig.obf.dwm; // label
+import bitwig.obf.eet; // native search field
+import bitwig.obf.eey; // search field filter factory
+import bitwig.obf.egT; // color role (egG.Gef = transparent/no tint)
+import bitwig.obf.eho; // font style (for dAx adapter)
+import bitwig.obf.epY; // drag payload
+import bitwig.obf.eqJ; // modifier keys
+import bitwig.obf.eqK; // mouse button enum
+import com.bitwig.base.geom.hGj; // orientation enum
+import com.bitwig.ramona.core.hjh; // Ramona model object
 
 /**
  * Native Side Browser view for Clip Panel.
@@ -58,39 +58,39 @@ final class ClipPanelView {
         return t;
     });
 
-    private static final dAx NO_OP_BUTTON_STYLE = new dAx() {
-        @Override public void sCA(dwF w, egG c) {}
-        @Override public void Gef(dwF w, egG c) {}
-        @Override public void Gef(dwF w, String s) {}
-        @Override public void beI(dwF w, double d) {}
-        @Override public void beI(dwF w, egG c) {}
-        @Override public void beI(dwF w, ehb f) {}
-        @Override public void beI(dwF w, String s) {}
+    private static final dAm NO_OP_BUTTON_STYLE = new dAm() {
+        @Override public void oUy(dws w, egT c) {}
+        @Override public void PDZ(dws w, egT c) {}
+        @Override public void PDZ(dws w, String s) {}
+        @Override public void sxw(dws w, double d) {}
+        @Override public void sxw(dws w, egT c) {}
+        @Override public void sxw(dws w, eho f) {}
+        @Override public void sxw(dws w, String s) {}
     };
 
-    private final cHs browser;
-    private final cDe toolbar;
-    private final List<dwF> bitwigBodyRows;
+    private final cHg browser;
+    private final cCR toolbar;
+    private final List<dws> bitwigBodyRows;
     private final List<Boolean> savedVisibility = new ArrayList<>();
 
-    private final CNg activeProp = new CNg(false);
-    private final dwF quickSourceButton;
-    private final dwF panelRoot;
+    private final BcP activeProp = new BcP(false);
+    private final dws quickSourceButton;
+    private final dws panelRoot;
 
-    private final Map<ClipKind, CNg> filterProps = new EnumMap<>(ClipKind.class);
-    private final dXL listCol;
-    private final dwy statusLabel;
+    private final Map<ClipKind, BcP> filterProps = new EnumMap<>(ClipKind.class);
+    private final dXW listCol;
+    private final dwm statusLabel;
 
     // Details pane preview + labels
     private final ClipPreviewCanvas previewCanvas;
-    private final dwy detailTitle;
-    private final dwy detailType;
-    private final dwy detailTrack;
-    private final dwy detailLength;
-    private final dwy detailCopies;
-    private final dwy detailArrangements;
+    private final dwm detailTitle;
+    private final dwm detailType;
+    private final dwm detailTrack;
+    private final dwm detailLength;
+    private final dwm detailCopies;
+    private final dwm detailArrangements;
     private ArrangementsBridge.Index arrangementIndex = ArrangementsBridge.NONE;
-    private final dwF detailsPane;
+    private final dws detailsPane;
 
     private volatile boolean disposed;
     private boolean updatingToggle;
@@ -108,7 +108,7 @@ final class ClipPanelView {
     private final ProjectWatcher watcher = new ProjectWatcher();
     private int changeScansLogged;
 
-    ClipPanelView(cHs browser, cDe toolbar, dXL rootCol, List<dwF> bitwigBodyRows) {
+    ClipPanelView(cHg browser, cCR toolbar, dXW rootCol, List<dws> bitwigBodyRows) {
         this.browser = browser;
         this.toolbar = toolbar;
         this.bitwigBodyRows = new ArrayList<>(bitwigBodyRows);
@@ -117,18 +117,18 @@ final class ClipPanelView {
         this.quickSourceButton = buildQuickSourceButton();
 
         // 2. Clip Panel body
-        dXL col = dXL.unz(4);
+        dXW col = dXW.cyM(4);
 
         // Header row: "Project Clips" centered + Refresh button on right
-        dXL headerRow = dXL.BBg(4);
-        headerRow.unz(0.5f);
-        headerRow.ocs();
-        headerRow.IvP(dwy.LYs("Project Clips"));
-        headerRow.ocs();
-        CNg refreshProp = new CNg(false);
-        dBC refreshBtn = dBC.beI(refreshProp);
-        refreshBtn.BBg("Refresh");
-        refreshBtn.PJ3("Borderless");
+        dXW headerRow = dXW.FUU(4);
+        headerRow.cyM(0.5f);
+        headerRow.dmb();
+        headerRow.gs(dwm.gou("Project Clips"));
+        headerRow.dmb();
+        BcP refreshProp = new BcP(false);
+        dBp refreshBtn = dBp.sxw(refreshProp);
+        refreshBtn.FUU("Refresh");
+        refreshBtn.cAX("Borderless");
         refreshProp.addListener(ev -> {
             if (refreshProp.getBoolValue()) {
                 refreshProp.setBoolValue(false);
@@ -136,80 +136,80 @@ final class ClipPanelView {
                 refreshClips(true);
             }
         });
-        headerRow.IvP(refreshBtn);
-        col.IvP(doV.beI(headerRow, 7, 7, 6, 0));
+        headerRow.gs(refreshBtn);
+        col.gs(doR.sxw(headerRow, 7, 7, 6, 0));
 
         // Filter icon buttons row: All / Note / Audio / Automation (native full-color icons!)
-        dXL filterRow = dXL.BBg(6);
-        filterRow.unz(0.5f);
-        filterRow.ocs();
-        filterRow.IvP(buildAllFilterButton());
-        filterRow.IvP(buildIconFilterButton(ClipKind.NOTE));
-        filterRow.IvP(buildIconFilterButton(ClipKind.AUDIO));
-        filterRow.IvP(buildIconFilterButton(ClipKind.AUTOMATION));
-        filterRow.ocs();
-        col.IvP(doV.beI(filterRow, 7, 7, 2, 2));
+        dXW filterRow = dXW.FUU(6);
+        filterRow.cyM(0.5f);
+        filterRow.dmb();
+        filterRow.gs(buildAllFilterButton());
+        filterRow.gs(buildIconFilterButton(ClipKind.NOTE));
+        filterRow.gs(buildIconFilterButton(ClipKind.AUDIO));
+        filterRow.gs(buildIconFilterButton(ClipKind.AUTOMATION));
+        filterRow.dmb();
+        col.gs(doR.sxw(filterRow, 7, 7, 2, 2));
 
         // Native search field
-        eeb searchField = eeb.IKw();
-        searchField.beI((eeg) query -> {
+        eet searchField = eet.MdY();
+        searchField.sxw((eey) query -> {
             searchQuery = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
             rebuildListRows();
             return null;
         });
-        col.IvP(doV.beI(searchField, 7, 7, 0, 2));
+        col.gs(doR.sxw(searchField, 7, 7, 0, 2));
 
         // Status / summary line
-        this.statusLabel = dwy.GwM("0 clips");
-        col.IvP(doV.beI(statusLabel, 9, 7, 0, 2));
+        this.statusLabel = dwm.nRx("0 clips");
+        col.gs(doR.sxw(statusLabel, 9, 7, 0, 2));
 
         // Dark native browser results list (matches Bitwig's results pane background egM.VNw())
-        this.listCol = dXL.unz(1);
-        dUr scrollPane = dUr.Gef(doV.beI(listCol, 4, 4, 4, 6));
+        this.listCol = dXW.cyM(1);
+        dUp scrollPane = dUp.PDZ(doR.sxw(listCol, 4, 4, 4, 6));
         try {
-            scrollPane.unz(browser.mum().VNw());
+            scrollPane.cyM(browser.iEL().PL());
         } catch (Throwable ignored) {
         }
-        col.beI(scrollPane, 1.0f);
+        col.sxw(scrollPane, 1.0f);
 
         // Separator + Details / Metadata pane below the list
-        dYZ sep = dYZ.IKw();
+        dZm sep = dZm.MdY();
         try {
-            sep.unz(browser.mum().MvA());
+            sep.cyM(browser.iEL().voz());
         } catch (Throwable ignored) {
         }
-        col.IvP(sep);
+        col.gs(sep);
 
-        dXL detailsCol = dXL.unz(2);
+        dXW detailsCol = dXW.cyM(2);
         this.previewCanvas = ClipPreviewCanvas.create();
-        this.detailTitle = dwy.LYs("Select a clip");
-        this.detailType = dwy.GwM("");
-        this.detailTrack = dwy.GwM("");
-        this.detailLength = dwy.GwM("");
-        this.detailCopies = dwy.GwM("");
-        this.detailArrangements = dwy.GwM("");
-        detailsCol.IvP(doV.beI(previewCanvas, 0, 0, 0, 4));
-        detailsCol.IvP(detailTitle);
-        detailsCol.IvP(detailType);
-        detailsCol.IvP(detailTrack);
-        detailsCol.IvP(detailLength);
-        detailsCol.IvP(detailCopies);
-        detailsCol.IvP(detailArrangements);
-        this.detailsPane = doV.beI(detailsCol, 8, 8, 5, 7);
+        this.detailTitle = dwm.gou("Select a clip");
+        this.detailType = dwm.nRx("");
+        this.detailTrack = dwm.nRx("");
+        this.detailLength = dwm.nRx("");
+        this.detailCopies = dwm.nRx("");
+        this.detailArrangements = dwm.nRx("");
+        detailsCol.gs(doR.sxw(previewCanvas, 0, 0, 0, 4));
+        detailsCol.gs(detailTitle);
+        detailsCol.gs(detailType);
+        detailsCol.gs(detailTrack);
+        detailsCol.gs(detailLength);
+        detailsCol.gs(detailCopies);
+        detailsCol.gs(detailArrangements);
+        this.detailsPane = doR.sxw(detailsCol, 8, 8, 5, 7);
         this.detailsPane.t_(false); // only shown once a clip is clicked
-        col.IvP(this.detailsPane);
+        col.gs(this.detailsPane);
 
         this.panelRoot = col;
         this.panelRoot.t_(false);
 
         // Attach to Side Browser root column (child 5, initially hidden)
-        rootCol.beI(this.panelRoot, 1.0f);
+        rootCol.sxw(this.panelRoot, 1.0f);
 
         // Listen to toolbar "All Sources" toggle so opening All Sources exits Clip Panel
         try {
-            if (toolbar != null && toolbar.ie() != null) {
-                toolbar.ie().addListener(ev -> {
-                    if (activeProp.getBoolValue() && toolbar.ie().getBoolValue()) {
+            if (toolbar != null && toolbar.rTt() != null) {
+                toolbar.rTt().addListener(ev -> {
+                    if (activeProp.getBoolValue() && toolbar.rTt().getBoolValue()) {
                         deactivate();
                     }
                 });
@@ -218,7 +218,7 @@ final class ClipPanelView {
         }
     }
 
-    dwF quickSourceButton() {
+    dws quickSourceButton() {
         return quickSourceButton;
     }
 
@@ -245,18 +245,18 @@ final class ClipPanelView {
         allEntries = List.of();
     }
 
-    private dwF buildQuickSourceButton() {
-        dsq icon = dsq.beI("browser/kind_clip.svg", egG.Gef);
-        cjx iconSize = new cjx(20);
+    private dws buildQuickSourceButton() {
+        dse icon = dse.sxw("browser/kind_clip.svg", egT.PDZ);
+        SAo iconSize = new SAo(20);
         icon.a_(iconSize);
-        icon.Gef(iconSize);
+        icon.PDZ(iconSize);
 
-        dBC btn = dBC.Gef(icon, NO_OP_BUTTON_STYLE);
-        btn.Gef(btn.vce(), activeProp);
-        btn.PJ3("Borderless");
-        cjx size = new cjx(QUICK_BUTTON_SIZE);
+        dBp btn = dBp.PDZ(icon, NO_OP_BUTTON_STYLE);
+        btn.PDZ(btn.BAQ(), activeProp);
+        btn.cAX("Borderless");
+        SAo size = new SAo(QUICK_BUTTON_SIZE);
         btn.a_(size);
-        btn.Gef(size);
+        btn.PDZ(size);
 
         activeProp.addListener(ev -> {
             if (disposed || updatingToggle) return;
@@ -266,46 +266,46 @@ final class ClipPanelView {
     }
 
     /** "All" filter button using Bitwig's monochrome browser/all.svg icon. */
-    private dBC buildAllFilterButton() {
-        CNg prop = new CNg(true);
+    private dBp buildAllFilterButton() {
+        BcP prop = new BcP(true);
         filterProps.put(ClipKind.ALL, prop);
 
-        dBC btn = dBC.beI(prop);
-        btn.byf("browser/all.svg");
-        cjx size = new cjx(FILTER_BUTTON_SIZE);
+        dBp btn = dBp.sxw(prop);
+        btn.VWV("browser/all.svg");
+        SAo size = new SAo(FILTER_BUTTON_SIZE);
         btn.a_(size);
-        btn.Gef(size);
-        btn.beI(18.0 / 34.0);
+        btn.PDZ(size);
+        btn.sxw(18.0 / 34.0);
         attachFilterListener(ClipKind.ALL, prop);
         return btn;
     }
 
     /** Note / Audio / Automation filter button using Bitwig's full-color clip SVG icon. */
-    private dBC buildIconFilterButton(ClipKind kind) {
-        CNg prop = new CNg(false);
+    private dBp buildIconFilterButton(ClipKind kind) {
+        BcP prop = new BcP(false);
         filterProps.put(kind, prop);
 
-        dsq icon = dsq.beI(kind.iconPath(), egG.Gef);
-        cjx iconSize = new cjx(FILTER_ICON_SIZE);
+        dse icon = dse.sxw(kind.iconPath(), egT.PDZ);
+        SAo iconSize = new SAo(FILTER_ICON_SIZE);
         icon.a_(iconSize);
-        icon.Gef(iconSize);
+        icon.PDZ(iconSize);
 
-        dBC btn = dBC.Gef(icon, NO_OP_BUTTON_STYLE);
-        btn.Gef(btn.vce(), prop);
-        cjx size = new cjx(FILTER_BUTTON_SIZE);
+        dBp btn = dBp.PDZ(icon, NO_OP_BUTTON_STYLE);
+        btn.PDZ(btn.BAQ(), prop);
+        SAo size = new SAo(FILTER_BUTTON_SIZE);
         btn.a_(size);
-        btn.Gef(size);
+        btn.PDZ(size);
         attachFilterListener(kind, prop);
         return btn;
     }
 
-    private void attachFilterListener(ClipKind kind, CNg prop) {
+    private void attachFilterListener(ClipKind kind, BcP prop) {
         prop.addListener(ev -> {
             if (disposed || updatingFilters) return;
             updatingFilters = true;
             try {
                 selectedKind = kind;
-                for (Map.Entry<ClipKind, CNg> e : filterProps.entrySet()) {
+                for (Map.Entry<ClipKind, BcP> e : filterProps.entrySet()) {
                     e.getValue().setBoolValue(e.getKey() == kind);
                 }
             } finally {
@@ -319,12 +319,12 @@ final class ClipPanelView {
         if (disposed) return;
         try {
             if (active) {
-                if (toolbar != null && toolbar.ie() != null && toolbar.ie().getBoolValue()) {
-                    toolbar.ie().setBoolValue(false);
+                if (toolbar != null && toolbar.rTt() != null && toolbar.rTt().getBoolValue()) {
+                    toolbar.rTt().setBoolValue(false);
                 }
                 savedVisibility.clear();
-                for (dwF row : bitwigBodyRows) {
-                    savedVisibility.add(row.KrW());
+                for (dws row : bitwigBodyRows) {
+                    savedVisibility.add(row.uKt());
                     row.t_(false);
                 }
                 panelRoot.t_(true);
@@ -350,7 +350,7 @@ final class ClipPanelView {
         refreshTask = REFRESH_EXEC.scheduleWithFixedDelay(() -> {
             if (disposed || !activeProp.getBoolValue()) return;
             try {
-                drf.EO().asyncExec(() -> {
+                dqY.qXe().asyncExec(() -> {
                     if (!disposed && activeProp.getBoolValue() && watcher.needsScan(currentProject())) {
                         if (changeScansLogged < 20) {
                             changeScansLogged++;
@@ -375,7 +375,7 @@ final class ClipPanelView {
 
     private Object currentProject() {
         try {
-            return browser.dNa();
+            return browser.Njf();
         } catch (Throwable t) {
             ClipPanelHooks.logError("Reading browser project failed", t);
             return null;
@@ -386,7 +386,7 @@ final class ClipPanelView {
         if (disposed) return;
         final int gen = ++scanGeneration;
         if (showScanning) {
-            statusLabel.dvk("Scanning project clips...");
+            statusLabel.beK("Scanning project clips...");
         }
         Object project = currentProject();
         if (showScanning) watcher.watch(project);
@@ -437,19 +437,19 @@ final class ClipPanelView {
         return sb.toString();
     }
 
-    private void selectRow(ClipRow row, ClipEntry entry, egG selectBg) {
+    private void selectRow(ClipRow row, ClipEntry entry, egT selectBg) {
         if (entry == null) return;
         selectedFingerprint = entry.fingerprint();
         if (selectedRow != null && selectedRow != row) {
             try {
-                selectedRow.unz(egG.Gef);
+                selectedRow.cyM(egT.PDZ);
             } catch (Throwable ignored) {
             }
         }
         selectedRow = row;
         if (row != null && selectBg != null) {
             try {
-                row.unz(selectBg);
+                row.cyM(selectBg);
             } catch (Throwable ignored) {
             }
         }
@@ -464,12 +464,12 @@ final class ClipPanelView {
         }
         previewCanvas.setEntry(entry);
         if (entry == null) {
-            detailTitle.dvk("Select a clip");
-            detailType.dvk("");
-            detailTrack.dvk("");
-            detailLength.dvk("");
-            detailCopies.dvk("");
-            detailArrangements.dvk("");
+            detailTitle.beK("Select a clip");
+            detailType.beK("");
+            detailTrack.beK("");
+            detailLength.beK("");
+            detailCopies.beK("");
+            detailArrangements.beK("");
             return;
         }
         String typeStr = switch (entry.kind()) {
@@ -478,29 +478,29 @@ final class ClipPanelView {
             case AUTOMATION -> "Type: Automation Clip";
             case ALL -> "Type: Clip";
         };
-        detailTitle.dvk(entry.name());
-        detailType.dvk(typeStr);
-        detailTrack.dvk(entry.trackName().isEmpty() ? "Track: —" : "Track: " + entry.trackName());
-        detailLength.dvk("Length: " + entry.formattedLength());
-        detailCopies.dvk(entry.count() > 1
+        detailTitle.beK(entry.name());
+        detailType.beK(typeStr);
+        detailTrack.beK(entry.trackName().isEmpty() ? "Track: —" : "Track: " + entry.trackName());
+        detailLength.beK("Length: " + entry.formattedLength());
+        detailCopies.beK(entry.count() > 1
                 ? "Copies: " + entry.count() + " identical in project"
                 : "Copies: 1 (unique)");
-        detailArrangements.dvk(arrangementsLine(entry));
+        detailArrangements.beK(arrangementsLine(entry));
     }
 
     private void rebuildListRows() {
         if (disposed) return;
         try {
-            listCol.PBq();
+            listCol.vnG();
             selectedRow = null;
             int shown = 0;
             ClipEntry selectedEntry = null;
-            egG selectBg = null;
+            egT selectBg = null;
             try {
-                selectBg = browser.mum().MvA();
+                selectBg = browser.iEL().voz();
             } catch (Throwable ignored) {
             }
-            final egG finalSelectBg = selectBg;
+            final egT finalSelectBg = selectBg;
 
             for (ClipEntry entry : allEntries) {
                 if (selectedKind != ClipKind.ALL && entry.kind() != selectedKind) continue;
@@ -516,14 +516,14 @@ final class ClipPanelView {
                         () -> selectRow(holder[0], entry, finalSelectBg));
                 holder[0] = row;
                 if (isSelected) selectedRow = row;
-                listCol.IvP(row);
+                listCol.gs(row);
                 shown++;
             }
             if (shown == 0) {
                 String msg = allEntries.isEmpty()
                         ? "No clips in project"
                         : "No matching clips";
-                listCol.IvP(doV.beI(dwy.GwM(msg), 6, 6, 8, 8));
+                listCol.gs(doR.sxw(dwm.nRx(msg), 6, 6, 8, 8));
             }
             updateDetailsPane(selectedEntry);
 
@@ -532,7 +532,7 @@ final class ClipPanelView {
             if (dupRemoved > 0) {
                 summary += " (" + dupRemoved + " duplicate" + (dupRemoved == 1 ? "" : "s") + " hidden)";
             }
-            statusLabel.dvk(summary);
+            statusLabel.beK(summary);
         } catch (Throwable t) {
             ClipPanelHooks.logError("rebuildListRows failed", t);
         }
@@ -545,16 +545,16 @@ final class ClipPanelView {
      */
     private static Object buildDragPayload(Object clipObj) {
         try {
-            if (!(clipObj instanceof BVS clip) || !(clipObj instanceof ytz modelObj)) {
+            if (!(clipObj instanceof fuq clip) || !(clipObj instanceof hjh modelObj)) {
                 return clipObj;
             }
-            VfZ owner = findAncestor(modelObj, VfZ.class);
-            if (owner == null && modelObj instanceof VfZ self) {
+            LKG owner = findAncestor(modelObj, LKG.class);
+            if (owner == null && modelObj instanceof LKG self) {
                 owner = self;
             }
             if (owner != null) {
-                PFV payload = new PFV(List.of(clip), owner, owner.ie(), null);
-                payload.beI(true); // COPY instead of MOVE
+                Q3L payload = new Q3L(List.of(clip), owner, owner.rTt(), null);
+                payload.sxw(true); // COPY instead of MOVE
                 return payload;
             }
         } catch (Throwable t) {
@@ -563,8 +563,8 @@ final class ClipPanelView {
         return clipObj;
     }
 
-    private static <T> T findAncestor(ytz start, Class<T> type) {
-        for (ytz cur = start.K_(); cur != null; cur = cur.K_()) {
+    private static <T> T findAncestor(hjh start, Class<T> type) {
+        for (hjh cur = start.K_(); cur != null; cur = cur.K_()) {
             if (type.isInstance(cur)) {
                 return type.cast(cur);
             }
@@ -585,7 +585,7 @@ final class ClipPanelView {
     }
 
     /** One native-looking, selectable, draggable clip row in the Clip Panel list. */
-    private static final class ClipRow extends dXL {
+    private static final class ClipRow extends dXW {
         private final ClipEntry entry;
         private final Runnable onSelect;
 
@@ -594,46 +594,46 @@ final class ClipPanelView {
             this.onSelect = onSelect;
         }
 
-        static ClipRow create(ClipEntry entry, boolean selected, egG selectBg, Runnable onSelect) {
+        static ClipRow create(ClipEntry entry, boolean selected, egT selectBg, Runnable onSelect) {
             ClipRow row = new ClipRow(entry, onSelect);
-            row.MgQ(mLC.beI); // horizontal
+            row.upb(hGj.sxw); // horizontal
             row.H_();         // Bitwig 2-phase widget init
-            row.byf(6);       // horizontal gap
-            row.unz(0.5f);    // vertical center
+            row.VWV(6);       // horizontal gap
+            row.cyM(0.5f);    // vertical center
             if (selected && selectBg != null) {
-                row.unz(selectBg);
+                row.cyM(selectBg);
             }
 
             // Full-color native Bitwig clip icon (cyan Note, orange Audio, Automation)
-            dsq icon = dsq.beI(entry.kind().iconPath(), egG.Gef);
-            cjx iconSize = new cjx(ROW_ICON_SIZE);
+            dse icon = dse.sxw(entry.kind().iconPath(), egT.PDZ);
+            SAo iconSize = new SAo(ROW_ICON_SIZE);
             icon.a_(iconSize);
-            icon.Gef(iconSize);
-            icon.IKw(true);
-            doV iconPad = doV.beI(icon, 4, 0, 3, 3);
-            iconPad.IKw(true);
-            row.IvP(iconPad);
+            icon.PDZ(iconSize);
+            icon.MdY(true);
+            doR iconPad = doR.sxw(icon, 4, 0, 3, 3);
+            iconPad.MdY(true);
+            row.gs(iconPad);
 
             // Clip name
-            dwy nameLabel = dwy.LYs(entry.name());
-            nameLabel.IKw(true);
-            row.beI(nameLabel, 1.0f);
+            dwm nameLabel = dwm.gou(entry.name());
+            nameLabel.MdY(true);
+            row.sxw(nameLabel, 1.0f);
 
             // Replicate count badge (when > 1)
             String badge = entry.countBadge();
             if (!badge.isEmpty()) {
-                dwy badgeLabel = dwy.LYs(badge);
-                badgeLabel.IKw(true);
-                row.IvP(badgeLabel);
+                dwm badgeLabel = dwm.gou(badge);
+                badgeLabel.MdY(true);
+                row.gs(badgeLabel);
             }
 
             // Subtle track name on right
             if (!entry.trackName().isEmpty()) {
-                dwy trackLabel = dwy.GwM(entry.trackName());
-                trackLabel.IKw(true);
-                doV trackPad = doV.beI(trackLabel, 2, 6, 0, 0);
-                trackPad.IKw(true);
-                row.IvP(trackPad);
+                dwm trackLabel = dwm.nRx(entry.trackName());
+                trackLabel.MdY(true);
+                doR trackPad = doR.sxw(trackLabel, 2, 6, 0, 0);
+                trackPad.MdY(true);
+                row.gs(trackPad);
             }
             return row;
         }
@@ -644,15 +644,15 @@ final class ClipPanelView {
         }
 
         @Override
-        public dtt beI(eqx button, double x, double y, eqw modifiers, int clickCount) {
-            if (button == eqx.beI) { // SELECTION (left mouse button)
+        public dtg sxw(eqK button, double x, double y, eqJ modifiers, int clickCount) {
+            if (button == eqK.sxw) { // SELECTION (left mouse button)
                 // Do NOT select here: Bitwig also calls this handler while hovering, as a
                 // "would a click be handled here?" probe (dwF.beI(x, y, mods, rect) -> boolean),
                 // and to build status-bar hints. Only a real press delivers a dLf event to the controller.
-                return new dKo() {
+                return new dKe() {
                     @Override
-                    public void beI(dLf press) {
-                        super.beI(press);
+                    public void sxw(dKW press) {
+                        super.sxw(press);
                         if (onSelect != null) {
                             try {
                                 onSelect.run();
@@ -666,7 +666,7 @@ final class ClipPanelView {
                     private ArrangementsBridge.Staged staged;
 
                     @Override
-                    public void beI(epL drag) {
+                    public void sxw(epY drag) {
                         Object clip = entry.clip();
                         if (clip == null) return;
                         ArrangementsBridge.ParkedClip parked = ArrangementsBridge.parkedOf(clip);
@@ -680,18 +680,18 @@ final class ClipPanelView {
                         }
                         Object payload = buildDragPayload(clip);
                         if (payload == null) return;
-                        drag.beI(payload);
+                        drag.sxw(payload);
                     }
 
                     /** Drag finished (dropped or cancelled): take the staged copy off again, after the drop is done. */
                     @Override
-                    public void beI(epE finished) {
-                        super.beI(finished);
+                    public void sxw(epR finished) {
+                        super.sxw(finished);
                         ArrangementsBridge.Staged done = staged;
                         staged = null;
                         if (done == null) return;
                         try {
-                            drf.EO().asyncExec(() -> {
+                            dqY.qXe().asyncExec(() -> {
                                 if (pendingStaged == done) pendingStaged = null;
                                 ArrangementsBridge.unstage(done);
                             });
@@ -701,7 +701,7 @@ final class ClipPanelView {
                     }
                 };
             }
-            return super.beI(button, x, y, modifiers, clickCount);
+            return super.sxw(button, x, y, modifiers, clickCount);
         }
     }
 }

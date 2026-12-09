@@ -17,15 +17,15 @@ Every Patchbay map pack ships remaps **from the reference builds (6.1.3 and 6.1.
 - Patchbay's own official frameworks declare `built_against: windows 6.1.4 x64`, which every map pack knows.
 
 ### The Retargeting Solution (`retarget-mod.py`)
-If you develop on a newer build (e.g., macOS 6.1.7), you don't need to keep a Windows 6.1.4 machine just to compile. Instead, compile locally and **retarget** the built mod before packaging (see [`retarget-mod.py`](../../retarget-mod.py)):
-1. Invert the map pack's `windows-6.1.4__macos-6.1.7.tsv.gz` remap (`macos-6.1.7` → `windows-6.1.4`).
+If you develop on a newer build (e.g., macOS 6.1.10), you don't need to keep a Windows 6.1.4 machine just to compile. Instead, compile locally and **retarget** the built mod before packaging (see [`retarget-mod.py`](../../retarget-mod.py)):
+1. Invert the map pack's `windows-6.1.4__macos-6.1.10.tsv.gz` remap (`macos-6.1.10` → `windows-6.1.4`).
 2. Translate `helper.jar` using Patchbay's own `loader/tools/bitwig-helper-remapper.jar` (`HelperBytecodeRemapper`), and translate `targets`, `hooks[].bridge.descriptor`, and `fields[].descriptor` in `mod.json`.
 3. Set `built_against` in `mod.json` to `windows` / `6.1.4` / `x64`.
 4. **Verify strictly (fail the build if any check fails):**
-   - Every Bitwig class and member in the translated `helper.jar` actually exists in `windows-6.1.4` (6.1.7-only symbols pass through unchanged in both directions, so a naive round-trip misses them).
+   - Every Bitwig class and member in the translated `helper.jar` actually exists in `windows-6.1.4` (6.1.10-only symbols pass through unchanged in both directions, so a naive round-trip misses them).
    - Translating back with the original forward remap produces identical `javap` disassembly and signatures.
    - Zero `runtime_reflection_bridge_calls` and no injected bridge classes.
-5. Run offline `prepare-mod.sh` on your Mac — Patchbay translates the `windows-6.1.4` mod back to `macos-6.1.7` and every target must report `MAPPED`.
+5. Run offline `prepare-mod.sh` on your Mac — Patchbay translates the `windows-6.1.4` mod back to `macos-6.1.10` and every target must report `MAPPED`.
 
 ---
 
