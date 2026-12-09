@@ -77,6 +77,48 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
   of the frame's range (harmonic 256 of a 2048 frame), where drawn waves have almost no energy. Build 3.1 makes it a
   Gaussian blur on the harmonics (`exp(-(h/16)^2/2)`): audible, never overshoots, the same at every frame size, and
   each press smooths further. Checked against a NumPy model (3e-8); live-tested, works well.
+  Committed as 3c7f5bf.
+
+- **2026-12-09, M4 build 4.0 (not live-tested yet).**
+  - **Settings** (Framework: Settings, a *Wavetable Editor* section on the Behaviour page; values in
+    `MOD.settings()`): Save samples as (As opened / 16-bit / 32-bit float), new table frame size, frame count and
+    starting shape, and the WAV frame size used when a file has no `clm` chunk. 16-bit saves switch to Bitwig's
+    15-bit scaling (room up to 2.0) instead of clipping when a table peaks above 1.0.
+  - **A removed device unlinks the editor** instead of closing it (closing would lose unsaved work). Each target's
+    owner-chain top (`ytz.L_()` to the end) is recorded when targeted and compared once a second; on a change the
+    target line says the device was removed and Apply refuses. Logged as `target gone/back: owner-chain top …` so
+    the live test shows whether deletion really detaches (and whether closing a project does).
+  - **Edit Selected Device's Wavetable** (`wavetable_editor_edit_selected`) in the Commander, so it can take a
+    shortcut. The selected device: `Hvv.mEL().cCV().tWW().DYQ()` (project) `.nhI().BBg().tWW()` (current track,
+    a `Pb1`) `.mEL().rcd().scr().beI()` (its cursor device, an `sgf`); in 6.1.4 names this is bo3k's
+    insert-device-via-shortcut path.
+  - **Not done: a click on the wavetable display itself.** No framework reaches that widget, and the compile jar is
+    stubs, so finding the widget that draws it means runtime probing plus a hook on Bitwig's device UI builder. The
+    right-click menus, the browser item and the Commander action cover the same need, so this is dropped unless a
+    framework adds it.
+  - Multi-mod prepare: every build prepares with all 14 enabled mods (`PREPARE_OK mods=14`).
+
+- **2026-12-09, live test 4 (build 4.0):** Settings and the Commander action work. Deleting the target device was
+  detected (owner-chain top became `PiT` or the device `utt` instead of the project `CmH`), but **Undo didn't
+  relink**: Bitwig's Undo restores a *copy* of the device, not the deleted objects, so our atom stays detached.
+  Closing the project closes the panel, so that case couldn't be seen. A table drawn past full scale looked flat
+  (the view clamped at ±1) and came back with different harmonics: it peaked above 2.0, past what even 15-bit can
+  hold, so the save clipped it.
+  Build 4.1:
+  - **Relink after Undo**: each target keeps its child-index path from the project (`ytz.vUU(null)` indices) and
+    the file it last held; while it is gone, the watch resolves the path again and takes an atom of the same class
+    holding the same file (the device that slides into a deleted slot usually holds another file).
+  - **Which device**: the target bar names it, "Track › Device › module", from `lNI.aH_()` display names up the owner
+    chain (bo3k's `Smw.aG_()` in 6.1.4 names); the track is the first channel (`Pb1`) that isn't a device (`sgf`).
+  - The target line is a coloured bar (green linked, red removed, amber none); the status line has its own band.
+  - **Past full scale**: the title shows the peak, the view zooms out to fit with red ±1.0 lines, and a save that
+    would clip 16-bit (peak above 2.0) asks: Normalize and Save / Save as 32-bit Float / Cancel.
+- **2026-12-09, live test 4.1:** both loud-save answers work; two Polymers: deleting one doesn't link to the other;
+  relinking after Undo works (the first took longer, likely the restored device loading its table before the file
+  check matched). The discard-changes question was easy to miss when opening from the browser. Build 4.2: the
+  question sits in an amber band under the title, and a question raised from outside the panel also toasts.
+  The 1 s watch costs microseconds while linked (a dozen owner hops and one file read on the UI thread) and a few
+  child lookups while the device is gone; it only runs while a target is set.
   - **Editor keys** (`EditorKeys`): `dwF.Gef(eqr)` on both canvases; Ctrl/Cmd+Z, Ctrl+Shift+Z, Ctrl+Y and Left/Right.
     The canvases take focus with `jv_()` on press and again on release. The first key is logged, to confirm the
     widget sees Ctrl+Z before Bitwig's own shortcut.
@@ -208,6 +250,10 @@ Best references, all Windows 6.1.7 unless noted:
   `%LOCALAPPDATA%\Bitwig Studio\BitwigStudio.log`.
 - **Test tables are int16 unless told otherwise**: a `Wavetable` written for a NumPy check rounds by up to 1.5e-5;
   set `format = FLOAT32` when the check is tighter than that.
+- **Undo restores copies**: after Undo of a delete, the document holds new objects; references kept from before
+  stay detached. Find the restored object again by its place, not by identity.
+- **Static order in a singleton**: `static final INSTANCE = new X()` runs the constructor before later static
+  fields exist; anything the constructor needs from them (an executor) must start lazily.
 - **Test folders persist between runs**: tests that count files (the `<name> N` naming) must clear their folder first.
 - **Research sites blocked**: the fetch proxy refuses vital.audio, forum.vital.audio, davidmvogel.com (Vital docs
   mirror) and carvetoy.online. doc.carvetoy.online and databroth.com load.

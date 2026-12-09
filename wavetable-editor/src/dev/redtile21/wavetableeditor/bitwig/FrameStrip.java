@@ -79,6 +79,7 @@ final class FrameStrip extends dXM {
             WaveCanvas.rect(g, 0, 0, w, h, WaveCanvas.BG);
             Wavetable t = model.table();
             int n = t.frameCount();
+            double range = WaveCanvas.viewRange(model.peak());
             double cw = w / n;
             double gap = cw >= 6 ? 1 : 0;
             double inset = wGt(4L);
@@ -90,7 +91,7 @@ final class FrameStrip extends dXM {
                 WaveCanvas.rect(g, x0, 0, Math.max(1, x1 - x0 - gap), h, sel ? SELECTED : CELL);
                 if (x1 - x0 - gap >= 3) {
                     WaveCanvas.drawWave(g, t.frame(i), x0 + 1, inset, x1 - x0 - gap - 2, h - 2 * inset,
-                            sel ? WaveCanvas.WAVE : THUMB, line);
+                            sel ? WaveCanvas.WAVE : THUMB, line, range);
                 }
                 if (model.isKeyframe(i)) WaveCanvas.rect(g, x0, 0, Math.max(1, x1 - x0 - gap), wGt(3L), KEY);
             }

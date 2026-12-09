@@ -5,6 +5,7 @@ import bml.notifications.Notifications;
 import dev.redtile21.wavetableeditor.core.EditorModel;
 import dev.redtile21.wavetableeditor.core.FrameOps;
 import dev.redtile21.wavetableeditor.core.WavImport;
+import dev.redtile21.wavetableeditor.core.Wavetable;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -20,8 +21,6 @@ import java.util.WeakHashMap;
 public final class EditorSession {
 
     public static final EditorSession INSTANCE = new EditorSession();
-    static final int NEW_FRAME_SIZE = 2048;
-    static final int NEW_FRAMES = 16;
 
     /** A question shown in the view's prompt row until one of its answers is clicked. */
     public record Prompt(String text, List<String> labels, List<Runnable> answers) {
@@ -29,6 +28,16 @@ public final class EditorSession {
 
     private final EditorModel model = new EditorModel();
     private List<VPK> targets = List.of();
+    /**
+     * Per target, where it was: its owner-chain top (the project's document) and its child-index path from there, and
+     * the file it last held. A deleted device is detached (its chain ends elsewhere); Bitwig's Undo puts back a copy,
+     * not the same objects, so the copy is found again by path, class and file.
+     */
+    private List<Object> targetRoots = List.of();
+    private List<int[]> targetPaths = List.of();
+    private List<File> targetFiles = new ArrayList<>();
+    private boolean shownAlive = true;
+    private boolean watching;
     private int targetIndex;
     private Prompt prompt;
     private String status = "Right-click a Wavetable oscillator, module or LFO and choose Edit Wavetable.";
@@ -38,6 +47,71 @@ public final class EditorSession {
 
     private EditorSession() {
         model.addListener(this::refreshViews);
+    }
+
+    /** Once a second: when the target device goes away (or comes back with Undo), update the views. */
+    private void watch() {
+        if (targets.isEmpty()) return;
+        try {
+            bitwig.obf.drf.EO().asyncExec(() -> run("checking the device", this::check));
+        } catch (Throwable t) {
+            WavetableEditorMod.log("scheduling the device check failed", t);
+        }
+    }
+
+    private void check() {
+        if (targets.isEmpty()) return;
+        boolean alive = targetAlive();
+        if (alive) {
+            rememberFile(targetIndex);
+        } else if (relink()) {
+            alive = true;
+        }
+        if (alive == shownAlive) return;
+        shownAlive = alive;
+        VPK atom = targets.get(targetIndex);
+        WavetableEditorMod.log("target " + (alive ? "back" : "gone") + ": owner-chain top now "
+                + Names.of(DeviceWavetables.root(atom)) + ", was " + Names.of(targetRoots.get(targetIndex)));
+        if (alive) setStatus("The device is back; Apply goes to " + DeviceWavetables.place(atom) + " again.");
+        else setStatus("The device this table applies to was removed. Undo in Bitwig brings it back.");
+    }
+
+    private void rememberFile(int i) {
+        try {
+            targetFiles.set(i, DeviceWavetables.currentFile(targets.get(i)));
+        } catch (Throwable ignored) {
+            // keeps the last file it had
+        }
+    }
+
+    /** After Undo of a delete: the restored copy, at the same place, of the same kind, holding the same file. */
+    private boolean relink() {
+        try {
+            int i = targetIndex;
+            VPK old = targets.get(i);
+            VPK found = DeviceWavetables.resolve(targetRoots.get(i), targetPaths.get(i));
+            if (found == null || found == old || found.getClass() != old.getClass()) return false;
+            if (DeviceWavetables.root(found) != targetRoots.get(i)) return false;
+            if (!java.util.Objects.equals(DeviceWavetables.currentFile(found), targetFiles.get(i))) return false;
+            List<VPK> next = new ArrayList<>(targets);
+            next.set(i, found);
+            targets = next;
+            WavetableEditorMod.log("relinked target " + (i + 1) + " to the restored device");
+            return true;
+        } catch (Throwable t) {
+            WavetableEditorMod.log("relinking failed", t);
+            return false;
+        }
+    }
+
+    /** Whether the current target is still where it was targeted (false once its device is deleted). */
+    private boolean targetAlive() {
+        if (targets.isEmpty()) return false;
+        try {
+            return DeviceWavetables.root(targets.get(targetIndex)) == targetRoots.get(targetIndex);
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     public EditorModel model() {
@@ -73,7 +147,7 @@ public final class EditorSession {
         return false;
     }
 
-    private static final java.util.concurrent.ScheduledExecutorService LATER =
+    static final java.util.concurrent.ScheduledExecutorService LATER =
             java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
                 Thread t = new Thread(r, "wavetable-editor-later");
                 t.setDaemon(true);
@@ -133,14 +207,26 @@ public final class EditorSession {
 
     // ----- targets -----
 
+    /** How the target line looks. */
+    public enum Link { NONE, LINKED, REMOVED }
+
+    public Link link() {
+        if (targets.isEmpty()) return Link.NONE;
+        return targetAlive() ? Link.LINKED : Link.REMOVED;
+    }
+
+    /** "Apply goes to: Track › Device › module (wavetable 1 of 2), now holding saw.wt". */
     public String targetText() {
-        if (targets.isEmpty()) return "Not linked to a device";
-        String t = "Applies to wavetable " + (targetIndex + 1) + " of " + targets.size();
+        if (targets.isEmpty()) return "Not linked: Apply needs a device. Right-click a wavetable device → Edit or New Wavetable.";
+        String where = DeviceWavetables.place(targets.get(targetIndex));
+        String which = targets.size() > 1 ? " (wavetable " + (targetIndex + 1) + " of " + targets.size() + ")" : "";
+        if (!targetAlive()) return "REMOVED: " + where + which + " was deleted. Undo in Bitwig brings it back.";
+        String t = "Apply goes to:  " + where + which;
         try {
             File f = DeviceWavetables.currentFile(targets.get(targetIndex));
-            if (f != null) t += " (now " + f.getName() + ")";
+            if (f != null) t += ",  now holding " + f.getName();
         } catch (Throwable ignored) {
-            // a removed device: the text stays without its file
+            // the text stays without its file
         }
         return t;
     }
@@ -152,6 +238,7 @@ public final class EditorSession {
     public void nextTarget() {
         if (targets.isEmpty()) return;
         targetIndex = (targetIndex + 1) % targets.size();
+        shownAlive = targetAlive();
         refreshViews();
     }
 
@@ -166,9 +253,10 @@ public final class EditorSession {
     public void newTable(List<VPK> atoms) {
         whenDiscardAllowed(atoms, () -> {
             setTargets(atoms);
-            model.newTable(FrameOps.sineToSaw(NEW_FRAME_SIZE, NEW_FRAMES), "Untitled");
+            startNew();
             confirmed = null;
-            setStatus("New table: " + NEW_FRAMES + " frames of " + NEW_FRAME_SIZE + " samples, sine to saw.");
+            setStatus("New table: " + model.table().frameCount() + " frames of " + model.table().frameSize()
+                    + " samples, " + EditorSettings.newStartLabel() + ".");
         });
     }
 
@@ -180,7 +268,7 @@ public final class EditorSession {
             String n = f.getName().toLowerCase(java.util.Locale.ROOT);
             try {
                 if (n.endsWith(".wav")) {
-                    WavImport.Result r = model.importWav(f, NEW_FRAME_SIZE);
+                    WavImport.Result r = model.importWav(f, EditorSettings.importFrameSize());
                     String s = "Imported " + f.getName() + ": " + r.table().frames().size() + " frames of "
                             + r.frameSize() + (r.declared() ? "" : " (no frame size in the file; assumed "
                             + r.frameSize() + ")");
@@ -199,13 +287,25 @@ public final class EditorSession {
         });
     }
 
+    /** A new table as Settings say: frame size, frame count and what it starts as. */
+    private void startNew() {
+        int size = EditorSettings.newFrameSize();
+        int frames = EditorSettings.newFrames();
+        FrameOps.Shape shape = EditorSettings.newStart();
+        if (shape == null) model.newTable(FrameOps.sineToSaw(size, frames), "Untitled");
+        else model.newTable(shape, size, frames);
+    }
+
     private void whenDiscardAllowed(List<VPK> atoms, Runnable then) {
         if (!model.dirty()) {
             then.run();
             announce();
             return;
         }
-        ask("'" + model.name() + "' has unsaved changes.",
+        // Asked from a menu, the browser or the Commander: the panel may be hidden or out of view, so say so too.
+        Notifications.toast("Wavetable Editor: '" + model.name() + "' has unsaved changes. Answer in the editor "
+                + "panel: Discard Them or Keep Editing.");
+        ask("'" + model.name() + "' has unsaved changes. Discard them to open the other table?",
                 "Discard Them", then,
                 "Keep Editing", () -> {
                     if (atoms == targets) {
@@ -222,6 +322,35 @@ public final class EditorSession {
     private void setTargets(List<VPK> atoms) {
         targets = List.copyOf(atoms);
         targetIndex = 0;
+        List<Object> roots = new ArrayList<>();
+        List<int[]> paths = new ArrayList<>();
+        List<File> files = new ArrayList<>();
+        for (VPK a : targets) {
+            roots.add(DeviceWavetables.root(a));
+            int[] path = null;
+            File file = null;
+            try {
+                path = DeviceWavetables.path(a);
+                file = DeviceWavetables.currentFile(a);
+            } catch (Throwable t) {
+                WavetableEditorMod.log("recording where a wavetable is failed", t);
+            }
+            paths.add(path);
+            files.add(file);
+        }
+        targetRoots = roots;
+        targetPaths = paths;
+        targetFiles = files;
+        shownAlive = true;
+        if (!watching) {
+            // Started here, not in the constructor: INSTANCE is built before the static LATER exists.
+            watching = true;
+            LATER.scheduleWithFixedDelay(this::watch, 1, 1, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        if (!targets.isEmpty()) {
+            WavetableEditorMod.log("target: " + DeviceWavetables.place(targets.get(0)) + ", owner-chain top "
+                    + Names.of(roots.get(0)) + ", path " + java.util.Arrays.toString(paths.get(0)));
+        }
     }
 
     private void openCurrent(List<VPK> atoms) {
@@ -229,12 +358,12 @@ public final class EditorSession {
         confirmed = null;
         File f = atoms.isEmpty() ? null : DeviceWavetables.currentFile(atoms.get(0));
         if (f == null || !f.isFile()) {
-            model.newTable(FrameOps.sineToSaw(NEW_FRAME_SIZE, NEW_FRAMES), "Untitled");
+            startNew();
             setStatus("This wavetable has no file to open; started a new table instead.");
             return;
         }
         if (!f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".wt")) {
-            model.newTable(FrameOps.sineToSaw(NEW_FRAME_SIZE, NEW_FRAMES), "Untitled");
+            startNew();
             setStatus("'" + f.getName() + "' isn't a .wt file (WAV import comes later); started a new table.");
             return;
         }
@@ -244,7 +373,7 @@ public final class EditorSession {
             setStatus("Opened " + f.getName() + (readOnly ? " (Bitwig's own table: saving makes a copy)" : "."));
         } catch (Throwable t) {
             WavetableEditorMod.log("opening " + f + " failed", t);
-            model.newTable(FrameOps.sineToSaw(NEW_FRAME_SIZE, NEW_FRAMES), "Untitled");
+            startNew();
             setStatus("Couldn't open " + f.getName() + " (" + t.getMessage() + "); started a new table.");
         }
     }
@@ -272,6 +401,11 @@ public final class EditorSession {
             setStatus("Nothing to apply to: right-click a wavetable device and choose Edit or New Wavetable.");
             return;
         }
+        if (!targetAlive()) {
+            setStatus("Not applied: the device was removed. Undo the removal in Bitwig, or right-click another "
+                    + "wavetable and choose Edit Wavetable (Keep Editing keeps this table).");
+            return;
+        }
         File src = model.source();
         if (!model.dirty() && src != null && src.isFile()) {
             load(src); // unchanged: load the file as it is, even Bitwig's own
@@ -281,6 +415,23 @@ public final class EditorSession {
     }
 
     private void save(boolean newName, boolean thenApply) {
+        save(newName, thenApply, EditorSettings.saveFormat(), false);
+    }
+
+    private void save(boolean newName, boolean thenApply, EditorModel.SaveFormat format, boolean loudOk) {
+        double peak = model.peak();
+        if (!loudOk && EditorModel.formatFor(model.table(), format) != Wavetable.SampleFormat.FLOAT32
+                && peak > EditorModel.INT16_LIMIT) {
+            ask(String.format(java.util.Locale.ROOT, "'%s' peaks at %.2f; 16-bit holds up to 2.0, so saving would clip it.",
+                            model.name(), peak),
+                    "Normalize and Save", () -> {
+                        model.normalizeTable();
+                        save(newName, thenApply, format, true);
+                    },
+                    "Save as 32-bit Float", () -> save(newName, thenApply, EditorModel.SaveFormat.FLOAT32, true),
+                    "Cancel", () -> setStatus("Not saved."));
+            return;
+        }
         File folder = WavetableEditorMod.tableFolder();
         if (folder == null) {
             setStatus("Bitwig has no user library folder to save into.");
@@ -289,22 +440,22 @@ public final class EditorSession {
         File target = newName ? model.newNameTarget(folder) : model.saveTarget(folder);
         if (target.exists() && !target.equals(confirmed)) {
             ask("'" + target.getName() + "' already exists.",
-                    "Overwrite", () -> write(target, thenApply),
-                    "Save as New Name", () -> write(model.newNameTarget(folder), thenApply),
+                    "Overwrite", () -> write(target, thenApply, format),
+                    "Save as New Name", () -> write(model.newNameTarget(folder), thenApply, format),
                     "Cancel", () -> setStatus("Not saved."));
             return;
         }
-        write(target, thenApply);
+        write(target, thenApply, format);
     }
 
-    private void write(File file, boolean thenApply) {
+    private void write(File file, boolean thenApply, EditorModel.SaveFormat format) {
         try {
             File dir = file.getParentFile();
             if (dir != null && !dir.isDirectory() && !dir.mkdirs()) {
                 setStatus("Couldn't create " + dir);
                 return;
             }
-            model.saveTo(file);
+            model.saveTo(file, format);
             confirmed = file;
             WavetableEditorMod.log("saved " + file);
             if (thenApply) {
@@ -323,7 +474,9 @@ public final class EditorSession {
         try {
             DeviceWavetables.load(atom, file);
             WavetableEditorMod.log("applied " + file + " to " + DeviceWavetables.describe(atom));
-            setStatus("Applied " + file.getName() + " to the device (Ctrl+Z in Bitwig undoes it).");
+            rememberFile(targetIndex);
+            setStatus("Applied " + file.getName() + " to " + DeviceWavetables.place(atom)
+                    + " (Ctrl+Z in Bitwig undoes it).");
             refreshSoon(); // the device takes its new table a moment later: show it in the target line
         } catch (Throwable t) {
             WavetableEditorMod.log("applying " + file + " failed", t);

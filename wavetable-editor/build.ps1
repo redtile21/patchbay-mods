@@ -48,7 +48,8 @@ $HooksJson = Join-Path $BuildDir "hooks.json"
 
 Write-Host "==> Compiling $($SrcFiles.Count) Java sources (--release 21)..."
 # Frameworks this mod compiles against (their helper jars; BML provides them at runtime, never shipped).
-$FrameworkJars = @("action-menu-composition-framework", "notifications-framework", "panel-management-framework") |
+$FrameworkJars = @("action-menu-composition-framework", "notifications-framework", "panel-management-framework",
+    "preferences-composition-framework") |
     ForEach-Object { Join-Path $BmlDir "mods\$_\helper.jar" }
 $cp = (@($CompileJar, $ApiJar, $LibsJar) + $FrameworkJars) -join ";"
 & $Javac --release 21 -proc:none -encoding UTF-8 -implicit:none `

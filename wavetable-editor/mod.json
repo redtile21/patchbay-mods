@@ -32,6 +32,12 @@
       "consumer": "panel-management-framework",
       "descriptor": "panels.properties",
       "jar": "helper.jar"
+    },
+    {
+      "id": "preferences",
+      "consumer": "preferences-composition-framework",
+      "descriptor": "preferences.properties",
+      "jar": "helper.jar"
     }
   ],
   "requires": [
@@ -46,6 +52,10 @@
     {
       "id": "notifications-framework",
       "min_version": "0.3.0-dev.1"
+    },
+    {
+      "id": "preferences-composition-framework",
+      "min_version": "1.0.0"
     }
   ],
   "resources": {

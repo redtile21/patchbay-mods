@@ -97,6 +97,106 @@ public final class DeviceWavetables {
         }
     }
 
+    /**
+     * The active window's selected device: the cursor device of the current track, as the controller API's cursor
+     * device follows it (the path bo3k's insert-device-via-shortcut uses, in 6.1.7 names). Null when there is none.
+     */
+    public static sgf selectedDevice() {
+        com.bitwig.flt.app.Hvv app = com.bitwig.flt.app.Hvv.mEL(); // the application
+        if (app == null) return null;
+        bitwig.obf.aDE active = app.cCV(); // the active window
+        if (active == null) return null;
+        bitwig.obf.aDs window = active.tWW(); // its project window
+        if (window == null) return null;
+        bitwig.obf.aCG project = window.DYQ(); // the window's project (document and selections)
+        if (project == null) return null;
+        bitwig.obf.bkE tracks = project.nhI(); // its track selection
+        if (tracks == null) return null;
+        bitwig.obf.AuR selection = tracks.BBg(); // the selection with its cursor
+        if (selection == null) return null;
+        Object cursor = selection.tWW(); // the current track
+        if (!(cursor instanceof com.bitwig.flt.document.core.iface.Pb1 track)) return null;
+        bitwig.obf.YCD holder = track.mEL(); // what holds the track's devices
+        if (holder == null || holder.rcd() == null) return null;
+        bitwig.obf.xKO devices = holder.rcd().scr(); // its device selection
+        return devices == null ? null : devices.beI(); // the cursor device
+    }
+
+    /**
+     * The top of the atom's owner chain. While the device is in a project this is the project's document; a deleted
+     * device is detached, so its chain ends lower down (and Bitwig's Undo puts it back under the same top).
+     */
+    public static Object root(VPK atom) {
+        ytz node = atom;
+        for (int i = 0; i < 10_000; i++) {
+            ytz up = node.L_(); // the owner
+            if (up == null) return node;
+            node = up;
+        }
+        return node;
+    }
+
+    /** The atom's place under its owner-chain top: the index of each object among its owner's children. */
+    public static int[] path(VPK atom) {
+        ArrayDeque<Integer> steps = new ArrayDeque<>();
+        ytz node = atom;
+        for (int guard = 0; guard < 10_000; guard++) {
+            ytz up = node.L_(); // the owner
+            if (up == null) break;
+            List<?> children = up.vUU(null); // every owned child
+            int index = -1;
+            for (int i = 0; children != null && i < children.size(); i++) {
+                if (children.get(i) == node) {
+                    index = i;
+                    break;
+                }
+            }
+            if (index < 0) return null;
+            steps.addFirst(index);
+            node = up;
+        }
+        int[] out = new int[steps.size()];
+        int i = 0;
+        for (int step : steps) out[i++] = step;
+        return out;
+    }
+
+    /** What is at {@code path} under {@code root} now, if it is a wavetable atom. */
+    public static VPK resolve(Object root, int[] path) {
+        if (!(root instanceof ytz node) || path == null) return null;
+        for (int step : path) {
+            List<?> children = node.vUU(null);
+            if (children == null || step >= children.size() || !(children.get(step) instanceof ytz child)) return null;
+            node = child;
+        }
+        return node instanceof VPK atom ? atom : null;
+    }
+
+    /**
+     * Where the atom is, by the names Bitwig shows: its track, the devices it is nested in and its module, as in
+     * "Bass › Polymer › Wavetable". Falls back to "a wavetable device".
+     */
+    public static String place(VPK atom) {
+        ArrayDeque<String> parts = new ArrayDeque<>();
+        try {
+            ytz o = atom;
+            for (int guard = 0; o != null && guard < 64; guard++) {
+                boolean track = o instanceof com.bitwig.flt.document.core.iface.Pb1 && !(o instanceof sgf);
+                // The project's root group is a channel with no channel above it: not shown.
+                if (track && o.L_() != null && o.L_().unz(com.bitwig.flt.document.core.iface.Pb1.class) == null) break;
+                if ((track || o instanceof sgf || o instanceof ZFS) && o instanceof bitwig.obf.lNI named) {
+                    String n = named.aH_(); // the display name
+                    if (n != null && !n.isBlank() && !n.trim().equals(parts.peekFirst())) parts.addFirst(n.trim());
+                }
+                if (track) break; // the track is the outermost part
+                o = o.L_();
+            }
+        } catch (Throwable t) {
+            WavetableEditorMod.log("naming a wavetable's place failed", t);
+        }
+        return parts.isEmpty() ? "a wavetable device" : String.join(" › ", parts);
+    }
+
     /** The file the atom's current table came from, or null when it has none. */
     public static File currentFile(VPK atom) {
         Uzf ref = atom.TaR(); // the atom's current wavetable reference

@@ -39,6 +39,18 @@ public final class WavetableActions implements ActionProvider {
                 .visibleWhen(WavetableActions::hasWavetable)
                 .onRun(c -> run("New Wavetable", () -> EditorSession.INSTANCE.newTable(atoms(c))));
 
+        // For the Commander and a shortcut: the current track's selected device.
+        actions.action("wavetable_editor_edit_selected", "Wavetable Editor: Edit Selected Device's Wavetable")
+                .onRun(c -> run("Edit Selected Device's Wavetable", () -> {
+                    List<VPK> atoms = selectedAtoms();
+                    if (atoms.isEmpty()) {
+                        Notifications.toast("Wavetable Editor: select a device with a wavetable (Polymer, Poly Grid, "
+                                + "a Wavetable LFO) first.");
+                        return;
+                    }
+                    EditorSession.INSTANCE.edit(atoms);
+                }));
+
         actions.action("wavetable_editor_open_file", "Wavetable Editor: Open in Wavetable Editor")
                 .menuLabel("Open in Wavetable Editor")
                 .in(Menu.BROWSER_ITEM)
@@ -48,6 +60,17 @@ public final class WavetableActions implements ActionProvider {
                     File f = browserFile(c);
                     if (f != null) EditorSession.INSTANCE.openFile(f);
                 }));
+    }
+
+    private static List<VPK> selectedAtoms() {
+        Object device = null;
+        try {
+            device = DeviceWavetables.selectedDevice();
+            return device == null ? Collections.emptyList() : DeviceWavetables.find(device);
+        } catch (Throwable t) {
+            WavetableEditorMod.log("finding the selected device's wavetables failed on " + Names.of(device), t);
+            return Collections.emptyList();
+        }
     }
 
     /** The .wt or .wav file of the browser result right-clicked, or null. */

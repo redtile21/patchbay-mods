@@ -10,7 +10,7 @@ at it.
 |---|---|
 | Artifact | One Patchbay mod, no Nitro device. `mod.id` `wavetable-editor`, name `Devices: Wavetable Editor`. |
 | Targets (v1) | Polymer's Wavetable oscillator, Grid **Wavetable** module, **Wavetable LFO** (modulator and Grid module). Later: our own wavetable devices (waveshaper, filter) built as Nitro devices that read the same `.wt` files. |
-| Entry | Device / parameter right-click menu items + Commander action (Framework: Actions and Menus), and a modifier-click on the wavetable display (`bml.actions.Clicks`). No custom hook on Bitwig's wavetable picker. |
+| Entry | Device / parameter / selection right-click menu items, a browser item action for `.wt`/`.wav` files, and a Commander action on the selected device (Framework: Actions and Menus). No custom hooks: a click on the wavetable display itself was dropped in M4 (no framework reaches it; `Clicks` needs a Bitwig button and our own builder hook). |
 | Editor host | Docked view (Framework: Panels) that follows the selected device. |
 | Format | Bitwig compatibility first: `.wt` ("vawt"), int16 full range (flags `0x0C`), 2048-sample frames by default, the format of most factory tables. Float32 as an option in Settings. |
 | Saving | User library `Wavetables/Wavetable Editor/`. Writes are atomic. Saving over an existing file asks first and offers **Save under a new name**. Factory tables (anything under Bitwig's `installed-packages`) are never written: editing one always saves a copy. |
@@ -92,5 +92,5 @@ set closed in `finally` (one Undo step).
 | M1 ✅ | Spike: device menu action logs the selected device's wavetable path; "Apply test table" writes the sine-to-saw table and points the device at it | `PREPARE_OK`, then live test 1 (caching after overwrite, Undo) |
 | M2 ✅ | Editor MVP in a Panels view: open, frame strip, draw (freehand, line, snap), shapes, size and count, own Undo per stroke, Save / Save as New Name with the overwrite prompt, Apply | Core + model tests, NumPy shape/resample checks, `PREPARE_OK`, live tests 2–2.3 |
 | M3 ✅ | Keyframes and morphing (spectral or crossfade, kept in a `.wt.json` sidecar), harmonic editor, WAV import (browser right-click), Reverse/Invert/Smooth; the typed name field came in M2 | Core tests, NumPy DSP checks, `PREPARE_OK`, live test 3 |
-| M4 | Settings, notifications, a right-click menu and modifier-click on the wavetable display itself (needs our own hook: no framework reaches that widget), closing the view when the device or project goes away, multi-mod prepare | Live lifetime tests |
+| M4 | Settings (save format, new-table defaults, WAV fallback size), a Commander action on the selected device, unlinking when the target device goes away, multi-mod prepare. The display click is dropped (see Entry). | Live test 4: settings, Commander, delete/undo device |
 | M5 | Release 0.1.0 | KB 08 §5 checklist, Launcher **Check** |

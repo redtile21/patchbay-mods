@@ -33,11 +33,14 @@ final class EditorView {
     private final dXL root;
     private final dwy title;
     private final dwy targetLabel;
+    private final dXL targetBar;
+    private EditorSession.Link shownLink;
     private final dBz nextTarget;
     private final WaveCanvas wave;
     private final FrameStrip strip;
     private final dwy frameLabel;
     private final dXL promptRow;
+    private dXL promptBand;
     private EditorSession.Prompt shownPrompt;
     private final dwy statusLabel;
     private final xEo nameValue = new xEo("");
@@ -74,11 +77,23 @@ final class EditorView {
         header.unz(0.5f);
         title = dwy.LYs("");
         header.beI(title, 1.0f);
-        targetLabel = dwy.GwM("");
-        header.IvP(targetLabel);
-        nextTarget = button("Next Wavetable", session::nextTarget);
-        header.IvP(nextTarget);
         root.IvP(doV.beI(header, 8, 8, 6, 0));
+
+        // A pending question (discard unsaved changes? overwrite?), at the top on a bright band; hidden otherwise.
+        promptRow = dXL.BBg(6);
+        promptRow.unz(0.5f);
+        promptBand = bar(promptRow, PROMPT_FILL);
+        promptBand.t_(false); // until a question comes
+        root.IvP(doV.beI(promptBand, 8, 8, 2, 2));
+
+        // Where Apply goes, on a bar coloured by its state (linked, removed, none).
+        targetBar = dXL.BBg(8);
+        targetBar.unz(0.5f);
+        targetLabel = dwy.LYs("");
+        targetBar.beI(targetLabel, 1.0f);
+        nextTarget = button("Next Wavetable", session::nextTarget);
+        targetBar.IvP(nextTarget);
+        root.IvP(doV.beI(bar(targetBar, LINK_NONE), 8, 8, 0, 0));
 
         // Tools and whole-frame shapes.
         dXL tools = dXL.BBg(4);
@@ -137,9 +152,6 @@ final class EditorView {
         root.IvP(doV.beI(morph, 8, 8, 0, 0));
 
         // A pending question (overwrite? discard?), hidden otherwise; rebuilt for each question.
-        promptRow = dXL.BBg(6);
-        promptRow.unz(0.5f);
-        root.IvP(doV.beI(promptRow, 8, 8, 2, 2));
 
         // The name, saving and applying.
         dXL save = dXL.BBg(6);
@@ -154,8 +166,11 @@ final class EditorView {
         save.IvP(button("Apply to Device", session::apply));
         save.ocs();
         root.IvP(doV.beI(save, 8, 8, 0, 2));
-        statusLabel = dwy.GwM("");
-        root.IvP(doV.beI(statusLabel, 8, 8, 0, 8));
+        statusLabel = dwy.LYs("");
+        dXL status = dXL.BBg(0);
+        status.unz(0.5f);
+        status.beI(statusLabel, 1.0f);
+        root.IvP(doV.beI(bar(status, STATUS_FILL), 8, 8, 2, 8));
 
         freehand.addListener(e -> chooseTool(WaveCanvas.Tool.FREEHAND));
         line.addListener(e -> chooseTool(WaveCanvas.Tool.LINE));
@@ -185,9 +200,17 @@ final class EditorView {
     /** Puts the session's state on screen. */
     void refresh() {
         String from = model.sourceReadOnly() ? "   (Bitwig's own table: saving makes a copy)" : "";
-        title.dvk((model.dirty() ? "* " : "") + model.table().frameCount() + " frames × " + model.table().frameSize()
-                + " samples" + from);
+        double peak = model.peak();
+        String loud = peak > 1.0005 ? String.format(java.util.Locale.ROOT, "   ·   peak %.2f, over full scale", peak) : "";
+        title.dvk(model.name() + (model.dirty() ? " *" : "") + "   ·   " + model.table().frameCount() + " frames × "
+                + model.table().frameSize() + " samples" + from + loud);
         targetLabel.dvk(session.targetText());
+        EditorSession.Link link = session.link();
+        if (link != shownLink) {
+            shownLink = link;
+            targetFrame.unz(link == EditorSession.Link.LINKED ? LINK_OK : link == EditorSession.Link.REMOVED
+                    ? LINK_GONE : LINK_NONE);
+        }
         nextTarget.t_(session.hasSeveralTargets());
         frameLabel.dvk("Frame " + (model.selected() + 1) + " of " + model.table().frameCount()
                 + (model.isKeyframe(model.selected()) ? " (key)" : "") + "  ");
@@ -221,7 +244,7 @@ final class EditorView {
             }
             promptRow.ocs();
         }
-        promptRow.t_(p != null);
+        promptBand.t_(p != null);
     }
 
     private void setStatusText(String s) {
@@ -279,6 +302,23 @@ final class EditorView {
         }
         session.setStatus("Filled the frames between " + keys + " key frame" + (keys == 1 ? "" : "s") + " ("
                 + (model.morphMode() == Morph.Mode.SPECTRAL ? "spectral" : "crossfade") + ").");
+    }
+
+    private static final egG LINK_OK = egG.beI("wavetable_editor_link_ok", new SZB(0.12f, 0.27f, 0.20f));
+    private static final egG LINK_GONE = egG.beI("wavetable_editor_link_gone", new SZB(0.42f, 0.12f, 0.10f));
+    private static final egG LINK_NONE = egG.beI("wavetable_editor_link_none", new SZB(0.32f, 0.25f, 0.08f));
+    private static final egG PROMPT_FILL = egG.beI("wavetable_editor_prompt", new SZB(0.62f, 0.40f, 0.06f));
+    private static final egG STATUS_FILL = egG.beI("wavetable_editor_status", new SZB(0.17f, 0.18f, 0.22f));
+    private dXL targetFrame;
+
+    /** A full-width band with a background and padding around {@code content}. */
+    private dXL bar(dXL content, egG colour) {
+        dXL band = dXL.BBg(0);
+        band.unz(0.5f);
+        band.unz(colour); // background
+        band.beI(doV.beI(content, 8, 8, 4, 4), 1.0f);
+        if (content == targetBar) targetFrame = band;
+        return band;
     }
 
     private static final egG FIELD_BORDER = egG.beI("wavetable_editor_field_border", new SZB(0.36f, 0.36f, 0.39f));

@@ -34,6 +34,7 @@ final class WaveCanvas extends dXM {
     static final SZB AXIS = new SZB(0.30f, 0.30f, 0.34f);
     static final SZB BORDER = new SZB(0.30f, 0.30f, 0.34f);
     static final SZB WAVE = new SZB(0.98f, 0.62f, 0.20f);
+    static final SZB LIMIT = new SZB(0.80f, 0.22f, 0.18f);
     static final int GRID_X = 16;
     static final int GRID_Y = 8;
     /** Points per stroke call: long paths are stroked in pieces. */
@@ -126,7 +127,12 @@ final class WaveCanvas extends dXM {
         for (int i = 1; i < GRID_X; i++) rect(g, Math.floor(pad + iw * i / GRID_X), pad, 1, ih, GRID);
             for (int i = 1; i < GRID_Y; i++) rect(g, pad, Math.floor(pad + ih * i / GRID_Y), iw, 1, GRID);
             rect(g, pad, Math.floor(pad + ih / 2), iw, 1, AXIS);
-            drawWave(g, model.selectedFrame(), pad, pad, iw, ih, WAVE, Math.max(1.0, wGt(2L)));
+            double range = range();
+            if (range > 1) { // the full-scale lines, inside a view zoomed out to show a louder table
+                rect(g, pad, Math.floor(pad + ih / 2 * (1 - 1 / range)), iw, 1, LIMIT);
+                rect(g, pad, Math.floor(pad + ih / 2 * (1 + 1 / range)), iw, 1, LIMIT);
+            }
+            drawWave(g, model.selectedFrame(), pad, pad, iw, ih, WAVE, Math.max(1.0, wGt(2L)), range);
     }
 
     private int bars() {
@@ -170,9 +176,19 @@ final class WaveCanvas extends dXM {
      * samples than pixel columns, each column contributes its lowest and highest sample, in the order that continues
      * the line, so narrow peaks stay visible. Bevel joins keep sharp corners from spiking past the peaks.
      */
-    static void drawWave(ijY g, float[] f, double x, double y, double w, double h, SZB colour, double width) {
+    /** How far the view reaches up and down: 1.0 (full scale), or more to show a table that peaks above it. */
+    double range() {
+        return viewRange(model.peak());
+    }
+
+    static double viewRange(double peak) {
+        return peak > 1.0005 ? Math.ceil(peak * 4) / 4 : 1.0;
+    }
+
+    static void drawWave(ijY g, float[] f, double x, double y, double w, double h, SZB colour, double width,
+            double range) {
         int n = f.length;
-        double half = h / 2;
+        double half = h / 2 / range;
         double mid = y + half;
         int cols = Math.max(1, (int) Math.floor(w));
         g.ZRB(); // save
@@ -183,9 +199,9 @@ final class WaveCanvas extends dXM {
             g.gNZ(); // new path
             Path p = new Path(g);
             if (n <= 2 * cols) {
-                for (int i = 0; i <= n; i++) p.to(x + w * i / n, mid - clamp(f[i % n]) * half);
+                for (int i = 0; i <= n; i++) p.to(x + w * i / n, mid - clamp(f[i % n], range) * half);
             } else {
-                double lastY = mid - clamp(f[0]) * half;
+                double lastY = mid - clamp(f[0], range) * half;
                 p.to(x, lastY);
                 for (int c = 0; c < cols; c++) {
                     int s0 = (int) ((long) c * n / cols);
@@ -197,8 +213,8 @@ final class WaveCanvas extends dXM {
                         if (v < lo) lo = v;
                         if (v > hi) hi = v;
                     }
-                    double yLo = mid - clamp(lo) * half;
-                    double yHi = mid - clamp(hi) * half;
+                    double yLo = mid - clamp(lo, range) * half;
+                    double yHi = mid - clamp(hi, range) * half;
                     double cx = x + c + 0.5;
                     // From the previous point, visit the nearer extreme first.
                     if (Math.abs(yLo - lastY) < Math.abs(yHi - lastY)) {
@@ -211,7 +227,7 @@ final class WaveCanvas extends dXM {
                         lastY = yLo;
                     }
                 }
-                p.to(x + w, mid - clamp(f[0]) * half);
+                p.to(x + w, mid - clamp(f[0], range) * half);
             }
             g.wLf(); // stroke what is left
         } finally {
@@ -251,8 +267,8 @@ final class WaveCanvas extends dXM {
         g.scr();
     }
 
-    private static double clamp(double v) {
-        return Double.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0;
+    private static double clamp(double v, double range) {
+        return Double.isFinite(v) ? Math.max(-range, Math.min(range, v)) : 0;
     }
 
     // ----- drawing with the mouse -----
@@ -268,7 +284,8 @@ final class WaveCanvas extends dXM {
     private double toY(double py) {
         double pad = pad();
         double y = Math.max(-1, Math.min(1, 1 - 2 * (py - pad) / Math.max(1, cBV() - 2 * pad)));
-        return snap ? Math.round((y + 1) / 2 * GRID_Y) / (double) GRID_Y * 2 - 1 : y;
+        y = snap ? Math.round((y + 1) / 2 * GRID_Y) / (double) GRID_Y * 2 - 1 : y;
+        return y * range(); // the view may reach past full scale
     }
 
     /** Keys while the waveform has keyboard focus: see {@link EditorKeys}. */

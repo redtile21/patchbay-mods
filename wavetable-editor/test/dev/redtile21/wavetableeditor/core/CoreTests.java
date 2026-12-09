@@ -41,6 +41,7 @@ public final class CoreTests {
         sidecar(out);
         wavImport(out);
         keyframeModel(out);
+        saveFormats(out);
 
         System.out.println(failures == 0 ? "CORE_TESTS_OK" : "CORE_TESTS_FAILED " + failures);
         System.exit(failures == 0 ? 0 : 1);
@@ -394,6 +395,35 @@ public final class CoreTests {
             threw = true;
         }
         check(threw, "a WAV without fmt/data is refused");
+    }
+
+    private static void saveFormats(Path out) throws IOException {
+        Wavetable quiet = new Wavetable(256, List.of(FrameOps.shape(FrameOps.Shape.SINE, 256)));
+        Wavetable loud = new Wavetable(256, List.of(FrameOps.shape(FrameOps.Shape.SINE, 256)));
+        for (int i = 0; i < 256; i++) loud.frame(0)[i] *= 1.5f;
+        check(EditorModel.formatFor(quiet, EditorModel.SaveFormat.INT16) == Wavetable.SampleFormat.INT16_FULL
+                        && EditorModel.formatFor(loud, EditorModel.SaveFormat.INT16) == Wavetable.SampleFormat.INT16_15BIT
+                        && EditorModel.formatFor(quiet, EditorModel.SaveFormat.FLOAT32) == Wavetable.SampleFormat.FLOAT32,
+                "16-bit saves full range, or 15-bit when the table peaks above 1; float stays float");
+        quiet.format = Wavetable.SampleFormat.INT16_15BIT;
+        Wavetable f = new Wavetable(256, List.of(new float[256]));
+        f.format = Wavetable.SampleFormat.FLOAT32;
+        check(EditorModel.formatFor(quiet, EditorModel.SaveFormat.AS_OPENED) == Wavetable.SampleFormat.INT16_15BIT
+                        && EditorModel.formatFor(f, EditorModel.SaveFormat.AS_OPENED) == Wavetable.SampleFormat.FLOAT32
+                        && EditorModel.formatFor(loud, EditorModel.SaveFormat.AS_OPENED) == Wavetable.SampleFormat.INT16_15BIT,
+                "'as opened' keeps 15-bit and float tables, and moves a loud full-range table to 15-bit");
+        Path dir = out.resolve("formats");
+        Files.createDirectories(dir);
+        float want = (float) EditorModel.peak(loud); // shapes peak at 0.98, so 1.47
+        EditorModel m = new EditorModel();
+        m.newTable(loud, "Loud");
+        File file = dir.resolve("Loud.wt").toFile();
+        m.saveTo(file, EditorModel.SaveFormat.INT16);
+        Wavetable back = WtCodec.read(file.toPath());
+        float max = 0;
+        for (float v : back.frame(0)) max = Math.max(max, Math.abs(v));
+        check(back.format == Wavetable.SampleFormat.INT16_15BIT && want > 1.2f && Math.abs(max - want) < 1e-3f,
+                "a loud table saved as 16-bit keeps its peak above 1 (" + want + " -> " + max + ")");
     }
 
     private static void keyframeModel(Path out) throws IOException {

@@ -367,7 +367,44 @@ public final class EditorModel {
     }
 
     /** Writes the table; afterwards the file is the table's own source (later saves go there). */
+    /** How Save stores samples (a setting). */
+    public enum SaveFormat { AS_OPENED, INT16, FLOAT32 }
+
+    /**
+     * The sample format a save uses. 16-bit is full range unless the table peaks above 1.0; then it uses Bitwig's
+     * 15-bit scaling (16384 = 1.0, room up to 2.0) rather than clipping. "As opened" keeps a float or 15-bit table's
+     * format; new tables are 16-bit.
+     */
+    public static Wavetable.SampleFormat formatFor(Wavetable t, SaveFormat pref) {
+        if (pref == SaveFormat.FLOAT32 || pref == SaveFormat.AS_OPENED && t.format == Wavetable.SampleFormat.FLOAT32) {
+            return Wavetable.SampleFormat.FLOAT32;
+        }
+        if (pref == SaveFormat.AS_OPENED && t.format == Wavetable.SampleFormat.INT16_15BIT) {
+            return Wavetable.SampleFormat.INT16_15BIT;
+        }
+        return peak(t) > 1.0 ? Wavetable.SampleFormat.INT16_15BIT : Wavetable.SampleFormat.INT16_FULL;
+    }
+
+    /** The loudest a 16-bit table can be: Bitwig's 15-bit scaling, 32767 / 16384. */
+    public static final double INT16_LIMIT = 32767.0 / 16384.0;
+
+    /** The table's largest absolute sample (1.0 is full scale). */
+    public double peak() {
+        return peak(table);
+    }
+
+    public static double peak(Wavetable t) {
+        double p = 0;
+        for (float[] f : t.frames()) for (float v : f) p = Math.max(p, Math.abs(v));
+        return p;
+    }
+
     public void saveTo(File file) throws IOException {
+        saveTo(file, SaveFormat.AS_OPENED);
+    }
+
+    public void saveTo(File file, SaveFormat pref) throws IOException {
+        table.format = formatFor(table, pref);
         Path p = file.toPath();
         WtCodec.write(table, p);
         Sidecar.write(file, new Sidecar.Data(keyframes, morphMode));
