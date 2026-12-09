@@ -3,16 +3,19 @@
 FL Studio-style arrangements for Bitwig Studio: one project, one set of tracks and devices, several arrangements of
 the timeline. Adding or deleting a track changes every arrangement.
 
-First release (0.5.0). It keeps backups and a trash, but it's young: try it on a copy of a project first.
+Version 0.5.2. It keeps backups and a trash, but it's young: try it on a copy of a project first.
+
+**New in 0.5.2:** the Arrangements block moved from the Track Inspector to the top of **Project Panel > Sections**,
+so it's there without selecting a track (thanks to [Mike8040](https://github.com/Mike8040)).
 
 Each arrangement has its own clips, automation (including automation clips), tempo, time signature and cue markers.
 Devices, mixer settings, sends and launcher clips are shared by all arrangements.
 
 ## Requirements
 
-- Patchbay with Bitwig Studio 6.1.7 on macOS or Windows. The mod is developed and tested on macOS 6.1.7 and ships
-  with Bitwig's Windows 6.1.4 names (as the frameworks do), which Patchbay translates for any Bitwig it has a map
-  for. Windows is new in 0.5.1 and not yet tested much: please report what breaks.
+- Patchbay with Bitwig Studio 6.1 on macOS or Windows. 0.5.2 is developed and tested on macOS 6.1.10 (earlier
+  versions on 6.1.7) and ships with Bitwig's Windows 6.1.4 names (as the frameworks do), which Patchbay translates
+  for any Bitwig it has a map for. Windows is new since 0.5.1 and not yet tested much: please report what breaks.
 - Frameworks: Actions and Menus, Notifications, and Inspector (ticked automatically with the mod).
 - Works alongside Polarity's Lock States.
 
