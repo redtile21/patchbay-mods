@@ -53,6 +53,30 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
     project view, and `Views.nodes(view, modId, viewId)` (Panels API) gives the node. The node's tab group is
     `ytz.unz(akJ.class)`, its saved choice `akJ.beI(view.yX3())` (settable `JW`), its name `alJ.Fhl()`, and
     whether it's shown `akJ.Gak()`. Setting the choice to the name shows the tab; it never hides it.
+
+- **2026-12-09, M3 built (not live-tested yet).** Core: `Harmonics` (FFT levels and phases), `Morph` (crossfade or
+  spectral: levels lerped, phases along the shortest way), key frames in `EditorModel` (they move with inserted and
+  deleted frames and come back with Undo), processing (Reverse, Invert, Smooth), `WavImport` (PCM 8–32 bit and float,
+  any channel count mixed to mono, frame size from Serum's `clm ` chunk, else 2048), and the `.wt.json` sidecar for
+  key frames and morph mode. `run-tests.ps1` and the NumPy checks pass (spectral morph levels linear to 4e-9, WAV
+  import identical to Python's `wave`).
+  UI:
+  - **Show: Wave / Harmonics**: the harmonics display is 64 bars (fewer for small frames), height = √level; dragging
+    sets levels (bars skipped between drag events are filled in a straight line) and keeps phases.
+  - **Key Frame** toggles the selected frame (blue bar on top in the strip, "(key)" in the frame label); **Morph**
+    fills the frames between keys; **Spectral / Crossfade** picks the mode.
+  - **Reverse / Invert / Smooth**, on the frame or, with **All Frames**, every frame.
+  - **Open in Wavetable Editor** (`wavetable_editor_open_file`) in the browser's result menu (`Menu.BROWSER_ITEM`) on
+    a `.wt` (opens) or `.wav` (imports) file. Apply keeps going to the last right-clicked device.
+  `PREPARE_OK` (14 mods), all targets `MAPPED`, 0 remap warnings. Installed.
+- **2026-12-09, M3 done: live test 3 on Windows 6.1.7.** Harmonics editing, Key Frame, Morph (spectral and
+  crossfade both fill the frames between two keys; spectral keeps the level through the middle), Reverse and Invert
+  work. **Open in Wavetable Editor** shows on factory `.wt` tables and on `.wav` wavetables, for files the browser
+  lists from the library locations; a factory table opens read-only ("saving makes a copy").
+  Key frames come back after Save and reopen (sidecar). **Smooth barely did anything**: it cut only above a quarter
+  of the frame's range (harmonic 256 of a 2048 frame), where drawn waves have almost no energy. Build 3.1 makes it a
+  Gaussian blur on the harmonics (`exp(-(h/16)^2/2)`): audible, never overshoots, the same at every frame size, and
+  each press smooths further. Checked against a NumPy model (3e-8); live-tested, works well.
   - **Editor keys** (`EditorKeys`): `dwF.Gef(eqr)` on both canvases; Ctrl/Cmd+Z, Ctrl+Shift+Z, Ctrl+Y and Left/Right.
     The canvases take focus with `jv_()` on press and again on release. The first key is logged, to confirm the
     widget sees Ctrl+Z before Bitwig's own shortcut.
@@ -61,8 +85,8 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
 ## UI layer (Windows 6.1.7 names)
 
 - Custom painting: subclass `dXM`, `VsA()` + `I_()` after `new`, `iP_()` true, paint in `beI(ijY)`; sizes from
-  `iI_`/`mM_`/`nk_`. Only rectangles (`sCA` colour, `Gef(x,y,w,h)`, `scr()` fill) are proven, so the waveform is drawn
-  as one min/max bar per pixel column rather than with stroked paths.
+  `iI_`/`mM_`/`nk_`. Rectangles (`sCA` colour, `Gef(x,y,w,h)`, `scr()` fill) and stroked paths (`gNZ` new path,
+  `Gef(x,y)` move, `beI(x,y)` line, `wLf()` stroke, `beI(uDD.sCA)` bevel joins) both work (live test 2.3).
 - Mouse: override `dwF.beI(eqw, x, y, eqv, clicks)` and return a `dtt` subclass (anonymous `dtt` compiles and maps).
   `x, y` there are widget-local; act only in `beI(dLf)` (press), because Bitwig also calls the method while hovering.
   Drag points = press point + (`dLk.wLf()/dvk()` − the press event's), so it works whether events are local or
@@ -168,14 +192,22 @@ Best references, all Windows 6.1.7 unless noted:
   the first program argument. Build the argument array explicitly (`$args = @(...) + @($Roots); & $Java $args`).
 - **The compile jar is stubs**: `javap -c` shows signatures but no bytecode, so which coordinates an event getter
   returns can't be read offline. Design so either answer works, and log the values on the first live use.
-- **Text entry**: Bitwig's field `eeb` binds to a `JW` string value; no settable 6.1.7 implementation has been found
-  yet (plugin-panels' examples are 6.1.4 names, display-only). M2 names copies `<name> 2`, `<name> 3`… instead.
+- **Text entry**: the field is `edN.beI(new eem(xEo))`; `xEo` is a settable string value of our own (read `f_()`,
+  write `setValue`, listen `addListener`). `edN` is multi-line: give it a fixed height.
+- **Browser results** (6.1.7): `ActionContext.item()` is a `bitwig.obf.CT`; `CT.mEL()` is its file (`Lpf`, null for
+  results without one), `Lpf.beI()` the `java.io.File`. In Windows 6.1.4 names that is `CH.tp2()` (shaboogen's
+  add-to-drum-machine). Filter by file extension rather than by the result-kind enum (`CT.hQ_()`, a `qV`).
+- **Files can vanish under corporate DLP**: on a managed machine a data-protection agent may quarantine a file (it
+  is replaced by a `[Quarantined] <name>.txt` notice). If a tracked file goes missing, look for such a notice, stop
+  and ask; don't commit the deletion or the notice, and don't recover the file from the quarantine yourself.
 - **A missing registration passes every offline check.** Live test 2 had no panel button: Bitwig's log said
   `[panel-management-framework] views: 0`. `mod.json` had no Panels registration because a PowerShell multi-line
   `.Replace` with LF newlines matched nothing in the CRLF file, and I had only checked that the JSON still parsed.
   `build.ps1` now fails when a `package/*.properties` descriptor isn't registered or a file resource is missing.
   Edit manifests with the Edit tool, and after an install check the framework's count line in
   `%LOCALAPPDATA%\Bitwig Studio\BitwigStudio.log`.
+- **Test tables are int16 unless told otherwise**: a `Wavetable` written for a NumPy check rounds by up to 1.5e-5;
+  set `format = FLOAT32` when the check is tighter than that.
 - **Test folders persist between runs**: tests that count files (the `<name> N` naming) must clear their folder first.
 - **Research sites blocked**: the fetch proxy refuses vital.audio, forum.vital.audio, davidmvogel.com (Vital docs
   mirror) and carvetoy.online. doc.carvetoy.online and databroth.com load.

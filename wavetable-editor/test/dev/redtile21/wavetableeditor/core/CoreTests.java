@@ -35,6 +35,12 @@ public final class CoreTests {
         fftAndResample();
         shapes(out);
         model(out);
+        harmonics();
+        morph(out);
+        processing(out);
+        sidecar(out);
+        wavImport(out);
+        keyframeModel(out);
 
         System.out.println(failures == 0 ? "CORE_TESTS_OK" : "CORE_TESTS_FAILED " + failures);
         System.exit(failures == 0 ? 0 : 1);
@@ -227,6 +233,204 @@ public final class CoreTests {
                 "installed packages count as Bitwig content");
         check(EditorModel.safeFileName("a/b:c*?").equals("a-b-c--") && EditorModel.safeFileName("  ").equals("Untitled"),
                 "file names are made safe");
+    }
+
+    private static void harmonics() {
+        int n = 1024;
+        float[] f = new float[n];
+        for (int i = 0; i < n; i++) f[i] = (float) (0.5 * Math.sin(2 * Math.PI * 3 * i / n) + 0.25 * Math.cos(2 * Math.PI * 7 * i / n));
+        Harmonics.Spectrum s = Harmonics.analyze(f);
+        check(Math.abs(s.amp()[3] - 0.5) < 1e-6 && Math.abs(s.amp()[7] - 0.25) < 1e-6 && s.amp()[5] < 1e-6,
+                "harmonic amplitudes read as drawn (h3 0.5, h7 0.25)");
+        check(Math.abs(s.phase()[3] + Math.PI / 2) < 1e-6 && Math.abs(s.phase()[7]) < 1e-6, "a sine has phase -pi/2, a cosine 0");
+        float[] back = Harmonics.synthesize(s, n);
+        float d = 0;
+        for (int i = 0; i < n; i++) d = Math.max(d, Math.abs(back[i] - f[i]));
+        check(d < 1e-6f, "analyze then synthesize gives the frame back (" + d + ")");
+        Harmonics.setHarmonic(f, 5, 0.3);
+        Harmonics.Spectrum s2 = Harmonics.analyze(f);
+        check(Math.abs(s2.amp()[5] - 0.3) < 1e-6 && Math.abs(s2.phase()[5] + Math.PI / 2) < 1e-6
+                && Math.abs(s2.amp()[3] - 0.5) < 1e-6, "setting a silent harmonic adds a sine there and leaves the rest");
+        Harmonics.setHarmonic(f, 3, 0.1);
+        check(Math.abs(Harmonics.analyze(f).amp()[3] - 0.1) < 1e-6
+                && Math.abs(Harmonics.analyze(f).phase()[3] + Math.PI / 2) < 1e-6, "changing a harmonic keeps its phase");
+    }
+
+    private static void morph(Path out) throws IOException {
+        int n = 512;
+        float[] a = FrameOps.shape(FrameOps.Shape.SINE, n);
+        float[] b = a.clone();
+        FrameOps.invert(b); // the same sine, opposite phase: the worst case for a crossfade
+        float[] cross = Morph.between(a, b, 0.5, Morph.Mode.CROSSFADE);
+        float[] spec = Morph.between(a, b, 0.5, Morph.Mode.SPECTRAL);
+        check(FrameOps.peak(cross) < 1e-6f, "crossfading a sine into its inverse is silent halfway");
+        check(Math.abs(FrameOps.peak(spec) - 0.98f) < 1e-4f, "the spectral morph keeps the level halfway (" + FrameOps.peak(spec) + ")");
+        float[] end = Morph.between(a, FrameOps.shape(FrameOps.Shape.SAW, n), 1.0, Morph.Mode.SPECTRAL);
+        float d = 0;
+        float[] saw = FrameOps.shape(FrameOps.Shape.SAW, n);
+        for (int i = 0; i < n; i++) d = Math.max(d, Math.abs(end[i] - saw[i]));
+        check(d < 1e-5f, "a spectral morph ends exactly on its target (" + d + ")");
+
+        // Tables for the NumPy check: frame 0 sine, frame 15 saw, the rest filled.
+        for (Morph.Mode mode : Morph.Mode.values()) {
+            List<float[]> frames = new ArrayList<>();
+            for (int i = 0; i < 16; i++) frames.add(new float[1024]);
+            Wavetable w = new Wavetable(1024, frames);
+            System.arraycopy(FrameOps.shape(FrameOps.Shape.SINE, 1024), 0, w.frame(0), 0, 1024);
+            System.arraycopy(FrameOps.shape(FrameOps.Shape.SAW, 1024), 0, w.frame(15), 0, 1024);
+            java.util.TreeSet<Integer> keys = new java.util.TreeSet<>(List.of(0, 15));
+            Morph.fill(w, keys, mode);
+            w.format = Wavetable.SampleFormat.FLOAT32;
+            WtCodec.write(w, out.resolve("morph-" + mode.name().toLowerCase() + ".wt"));
+        }
+        List<float[]> three = new ArrayList<>();
+        for (int i = 0; i < 5; i++) three.add(new float[64]);
+        Wavetable w3 = new Wavetable(64, three);
+        for (int i = 0; i < 64; i++) w3.frame(2)[i] = 0.5f;
+        Morph.fill(w3, new java.util.TreeSet<>(List.of(2)), Morph.Mode.CROSSFADE);
+        check(w3.frame(0)[10] == 0.5f && w3.frame(4)[10] == 0.5f, "frames outside the keyframes copy the nearest one");
+    }
+
+    private static void processing(Path out) throws IOException {
+        float[] f = new float[8];
+        for (int i = 0; i < 8; i++) f[i] = i;
+        FrameOps.reverse(f);
+        check(f[0] == 0 && f[1] == 7 && f[7] == 1, "reverse keeps sample 0 and runs the rest backwards");
+        FrameOps.invert(f);
+        check(f[1] == -7, "invert flips the sign");
+        float[] sq = FrameOps.shape(FrameOps.Shape.SQUARE, 1024);
+        Harmonics.Spectrum before = Harmonics.analyze(sq);
+        float[] orig = sq.clone();
+        FrameOps.smooth(sq, 16);
+        Harmonics.Spectrum s = Harmonics.analyze(sq);
+        boolean gaussian = true;
+        for (int h : new int[] {1, 15, 31, 47}) {
+            double want = before.amp()[h] * Math.exp(-0.5 * (h / 16.0) * (h / 16.0));
+            gaussian &= Math.abs(s.amp()[h] - want) < 1e-5;
+        }
+        float peakBefore = 0, peakAfter = 0;
+        for (int i = 0; i < sq.length; i++) {
+            peakBefore = Math.max(peakBefore, Math.abs(orig[i]));
+            peakAfter = Math.max(peakAfter, Math.abs(sq[i]));
+        }
+        check(gaussian, "smooth scales harmonic h by exp(-(h/16)^2/2)");
+        check(peakAfter <= peakBefore + 1e-5f, "smooth never overshoots (peak " + peakBefore + " -> " + peakAfter + ")");
+        check(s.amp()[15] < 0.7 * before.amp()[15] && s.amp()[47] < 0.02 * before.amp()[47],
+                "smooth is audible: harmonic 15 down a third, 47 nearly gone");
+        Wavetable sm = new Wavetable(1024, List.of(orig, sq));
+        sm.format = Wavetable.SampleFormat.FLOAT32; // the NumPy check compares to 1e-5: int16 would round by 1.5e-5
+        WtCodec.write(sm, out.resolve("smooth-square-1024.wt"));
+    }
+
+    private static void sidecar(Path out) throws IOException {
+        java.util.TreeSet<Integer> keys = new java.util.TreeSet<>(List.of(0, 7, 63));
+        String json = Sidecar.toJson(new Sidecar.Data(keys, Morph.Mode.CROSSFADE));
+        Sidecar.Data d = Sidecar.fromJson(json);
+        check(d.keyframes().equals(keys) && d.mode() == Morph.Mode.CROSSFADE, "sidecar JSON round trip");
+        check(Sidecar.fromJson("{}").keyframes().isEmpty() && Sidecar.fromJson("garbage").mode() == Morph.Mode.SPECTRAL,
+                "an unreadable sidecar gives the defaults");
+        File wt = out.resolve("sidecar-test.wt").toFile();
+        Sidecar.write(wt, new Sidecar.Data(keys, Morph.Mode.SPECTRAL));
+        check(Sidecar.fileFor(wt).getName().equals("sidecar-test.wt.json") && Sidecar.read(wt).keyframes().equals(keys),
+                "the sidecar sits beside the table as <name>.wt.json");
+        Sidecar.write(wt, new Sidecar.Data(new java.util.TreeSet<>(), Morph.Mode.SPECTRAL));
+        check(!Sidecar.fileFor(wt).exists(), "no keyframes: no sidecar");
+    }
+
+    /** A WAV file: 16-bit PCM or 32-bit float, any channels, with an optional clm chunk. */
+    static byte[] wav(float[][] channels, int bits, boolean flt, String clm) {
+        int ch = channels.length;
+        int frames = channels[0].length;
+        int dataLen = frames * ch * bits / 8;
+        byte[] clmBytes = clm == null ? new byte[0] : clm.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        int clmChunk = clm == null ? 0 : 8 + clmBytes.length + (clmBytes.length & 1);
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(12 + 24 + clmChunk + 8 + dataLen)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        b.put("RIFF".getBytes()).putInt(b.capacity() - 8).put("WAVE".getBytes());
+        b.put("fmt ".getBytes()).putInt(16).putShort((short) (flt ? 3 : 1)).putShort((short) ch).putInt(44100)
+                .putInt(44100 * ch * bits / 8).putShort((short) (ch * bits / 8)).putShort((short) bits);
+        if (clm != null) {
+            b.put("clm ".getBytes()).putInt(clmBytes.length).put(clmBytes);
+            if ((clmBytes.length & 1) == 1) b.put((byte) 0);
+        }
+        b.put("data".getBytes()).putInt(dataLen);
+        for (int i = 0; i < frames; i++) {
+            for (float[] c : channels) {
+                if (flt) b.putFloat(c[i]);
+                else b.putShort((short) Math.max(-32768, Math.min(32767, Math.round(c[i] * 32768))));
+            }
+        }
+        return b.array();
+    }
+
+    private static void wavImport(Path out) throws IOException {
+        // Serum-style: 4 frames of 2048 declared in clm, 16-bit stereo (left and right equal).
+        Wavetable src = FrameOps.sineToSaw(2048, 4);
+        float[] all = new float[2048 * 4];
+        for (int i = 0; i < 4; i++) System.arraycopy(src.frame(i), 0, all, i * 2048, 2048);
+        byte[] bytes = wav(new float[][] {all, all}, 16, false, "<!>2048 10000000 wavetable (test)");
+        Files.write(out.resolve("import-test.wav"), bytes);
+        WavImport.Result r = WavImport.toWavetable(WavImport.decode(bytes), 1024);
+        float d = 0;
+        for (int i = 0; i < 4; i++) for (int j = 0; j < 2048; j++) d = Math.max(d, Math.abs(r.table().frame(i)[j] - src.frame(i)[j]));
+        check(r.declared() && r.frameSize() == 2048 && r.table().frameCount() == 4 && d <= 0.5f / 32768 + 1e-7f,
+                "WAV with clm 2048: four frames of 2048, within 16-bit precision (" + d + ")");
+        WtCodec.write(r.table(), out.resolve("import-test.wt"));
+
+        // No clm: the caller's size; float data; a short single cycle is stretched to one frame.
+        float[] cycle = new float[600];
+        for (int i = 0; i < 600; i++) cycle[i] = (float) Math.sin(2 * Math.PI * i / 600);
+        WavImport.Result one = WavImport.toWavetable(WavImport.decode(wav(new float[][] {cycle}, 32, true, null)), 2048);
+        check(!one.declared() && one.table().frameCount() == 1 && one.frameSize() == 2048
+                && Math.abs(one.table().frame(0)[512] - 1f) < 1e-3f, "a short single cycle becomes one 2048 frame");
+        float[] longAudio = new float[64 * 300];
+        WavImport.Result many = WavImport.toWavetable(WavImport.decode(wav(new float[][] {longAudio}, 32, true, "<!>64 x")), 2048);
+        check(many.table().frameCount() == EditorModel.MAX_FRAMES && many.droppedFrames() == 300 - EditorModel.MAX_FRAMES,
+                "frames past the limit are dropped and counted");
+        boolean threw = false;
+        try {
+            WavImport.decode("RIFF....WAVEjunk".getBytes());
+        } catch (IOException e) {
+            threw = true;
+        }
+        check(threw, "a WAV without fmt/data is refused");
+    }
+
+    private static void keyframeModel(Path out) throws IOException {
+        EditorModel m = new EditorModel();
+        m.newTable(FrameOps.Shape.SINE, 512, 8);
+        check(!m.morph(), "morph needs a keyframe");
+        m.select(0);
+        m.toggleKeyframe();
+        m.select(7);
+        m.setShape(FrameOps.Shape.SAW);
+        m.toggleKeyframe();
+        check(m.keyframes().equals(new java.util.TreeSet<>(List.of(0, 7))), "keyframes 0 and 7");
+        m.select(3);
+        m.duplicateFrame();
+        check(m.keyframes().equals(new java.util.TreeSet<>(List.of(0, 8))), "inserting a frame moves later keyframes");
+        m.select(8);
+        m.deleteFrame();
+        check(m.keyframes().equals(new java.util.TreeSet<>(List.of(0))), "deleting a keyframe removes it");
+        m.undo();
+        check(m.keyframes().equals(new java.util.TreeSet<>(List.of(0, 8))), "Undo brings keyframes back with the frames");
+        check(m.morph(), "morph runs");
+        float[] mid = m.table().frame(4);
+        Harmonics.Spectrum s = Harmonics.analyze(mid);
+        check(s.amp()[2] > 0.05 && s.amp()[1] > s.amp()[2], "a middle frame is part way from sine to saw");
+        m.setMorphMode(Morph.Mode.CROSSFADE);
+        File folder = out.resolve("model-keys").toFile();
+        File[] old = folder.listFiles();
+        if (old != null) for (File o : old) o.delete();
+        File f = new File(folder, "Keys.wt");
+        m.saveTo(f);
+        EditorModel back = new EditorModel();
+        back.open(f, false);
+        check(back.keyframes().equals(m.keyframes()) && back.morphMode() == Morph.Mode.CROSSFADE,
+                "keyframes and morph mode come back from the sidecar");
+        m.process(EditorModel.Process.INVERT, false);
+        m.undo();
+        check(Math.abs(m.table().frame(0)[128] - 0.98f) < 1e-4f, "processing is one Undo step");
     }
 
     private static void frameOps() {

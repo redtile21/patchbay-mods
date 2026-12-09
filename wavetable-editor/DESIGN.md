@@ -91,6 +91,6 @@ set closed in `finally` (one Undo step).
 | M0 ✅ | Skeleton, notes, `.wt` codec, sine-to-saw generator | `run-tests.ps1`: 225/225 factory tables byte-identical, NumPy cross-check |
 | M1 ✅ | Spike: device menu action logs the selected device's wavetable path; "Apply test table" writes the sine-to-saw table and points the device at it | `PREPARE_OK`, then live test 1 (caching after overwrite, Undo) |
 | M2 ✅ | Editor MVP in a Panels view: open, frame strip, draw (freehand, line, snap), shapes, size and count, own Undo per stroke, Save / Save as New Name with the overwrite prompt, Apply | Core + model tests, NumPy shape/resample checks, `PREPARE_OK`, live tests 2–2.3 |
-| M3 | Keyframes and morphing, harmonic editor, WAV import, processing, a typed name field for Save As | NumPy DSP checks |
+| M3 ✅ | Keyframes and morphing (spectral or crossfade, kept in a `.wt.json` sidecar), harmonic editor, WAV import (browser right-click), Reverse/Invert/Smooth; the typed name field came in M2 | Core tests, NumPy DSP checks, `PREPARE_OK`, live test 3 |
 | M4 | Settings, notifications, a right-click menu and modifier-click on the wavetable display itself (needs our own hook: no framework reaches that widget), closing the view when the device or project goes away, multi-mod prepare | Live lifetime tests |
 | M5 | Release 0.1.0 | KB 08 §5 checklist, Launcher **Check** |

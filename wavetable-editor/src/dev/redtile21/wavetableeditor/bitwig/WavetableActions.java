@@ -1,5 +1,6 @@
 package dev.redtile21.wavetableeditor.bitwig;
 
+import bitwig.obf.CT; // a result in the browser's list
 import bitwig.obf.VPK; // the wavetable atom (see DeviceWavetables)
 import bml.actions.ActionContext;
 import bml.actions.ActionProvider;
@@ -7,13 +8,15 @@ import bml.actions.Actions;
 import bml.actions.Menu;
 import bml.notifications.Notifications;
 
+import java.io.File;
 import java.util.Collections;
 import java.util.List;
 
 /**
  * <b>Edit Wavetable…</b> and <b>New Wavetable…</b>, in the right-click menus of whatever holds a wavetable: Polymer
  * and Poly Grid devices, a Wavetable oscillator's or Grid module's knobs, Grid modules, the Wavetable LFO. Both open
- * the table in the Wavetable Editor panel; Apply there loads it into the wavetable right-clicked.
+ * the table in the Wavetable Editor panel; Apply there loads it into the wavetable right-clicked. <b>Open in
+ * Wavetable Editor</b>, on a .wt or .wav file in the browser, opens (or imports) that file.
  */
 public final class WavetableActions implements ActionProvider {
 
@@ -35,6 +38,31 @@ public final class WavetableActions implements ActionProvider {
                 .menuOnly()
                 .visibleWhen(WavetableActions::hasWavetable)
                 .onRun(c -> run("New Wavetable", () -> EditorSession.INSTANCE.newTable(atoms(c))));
+
+        actions.action("wavetable_editor_open_file", "Wavetable Editor: Open in Wavetable Editor")
+                .menuLabel("Open in Wavetable Editor")
+                .in(Menu.BROWSER_ITEM)
+                .menuOnly()
+                .visibleWhen(c -> browserFile(c) != null)
+                .onRun(c -> run("Open in Wavetable Editor", () -> {
+                    File f = browserFile(c);
+                    if (f != null) EditorSession.INSTANCE.openFile(f);
+                }));
+    }
+
+    /** The .wt or .wav file of the browser result right-clicked, or null. */
+    private static File browserFile(ActionContext c) {
+        try {
+            if (!(c.item() instanceof CT row)) return null;
+            com.bitwig.base.io.Lpf path = row.mEL(); // the result's file, when it has one
+            File f = path == null ? null : path.beI();
+            if (f == null || !f.isFile()) return null;
+            String n = f.getName().toLowerCase(java.util.Locale.ROOT);
+            return n.endsWith(".wt") || n.endsWith(".wav") ? f : null;
+        } catch (Throwable t) {
+            WavetableEditorMod.log("reading a browser result's file failed on " + Names.of(c.item()), t);
+            return null;
+        }
     }
 
     private static void run(String what, Runnable r) {

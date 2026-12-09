@@ -4,6 +4,7 @@ import bitwig.obf.VPK; // the wavetable atom (see DeviceWavetables)
 import bml.notifications.Notifications;
 import dev.redtile21.wavetableeditor.core.EditorModel;
 import dev.redtile21.wavetableeditor.core.FrameOps;
+import dev.redtile21.wavetableeditor.core.WavImport;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -92,7 +93,7 @@ public final class EditorSession {
         }
     }
 
-    private void setStatus(String s) {
+    void setStatus(String s) {
         status = s;
         refreshViews();
     }
@@ -171,6 +172,33 @@ public final class EditorSession {
         });
     }
 
+    /** Open in Wavetable Editor (browser): a .wt file opens, a .wav file is imported; Apply keeps its target. */
+    public void openFile(File f) {
+        List<VPK> keep = targets;
+        whenDiscardAllowed(keep, () -> {
+            confirmed = null;
+            String n = f.getName().toLowerCase(java.util.Locale.ROOT);
+            try {
+                if (n.endsWith(".wav")) {
+                    WavImport.Result r = model.importWav(f, NEW_FRAME_SIZE);
+                    String s = "Imported " + f.getName() + ": " + r.table().frames().size() + " frames of "
+                            + r.frameSize() + (r.declared() ? "" : " (no frame size in the file; assumed "
+                            + r.frameSize() + ")");
+                    if (r.droppedFrames() > 0) s += "; dropped " + r.droppedFrames() + " frames past "
+                            + EditorModel.MAX_FRAMES;
+                    setStatus(s + ".");
+                } else {
+                    boolean readOnly = EditorModel.isBitwigContent(f);
+                    model.open(f, readOnly);
+                    setStatus("Opened " + f.getName() + (readOnly ? " (Bitwig's own table: saving makes a copy)" : "."));
+                }
+            } catch (Throwable t) {
+                WavetableEditorMod.log("opening " + f + " failed", t);
+                setStatus("Couldn't open " + f.getName() + ": " + t.getMessage());
+            }
+        });
+    }
+
     private void whenDiscardAllowed(List<VPK> atoms, Runnable then) {
         if (!model.dirty()) {
             then.run();
@@ -180,6 +208,10 @@ public final class EditorSession {
         ask("'" + model.name() + "' has unsaved changes.",
                 "Discard Them", then,
                 "Keep Editing", () -> {
+                    if (atoms == targets) {
+                        setStatus("Kept your table.");
+                        return;
+                    }
                     setTargets(atoms);
                     setStatus("Kept your table; Apply now goes to the wavetable you just right-clicked.");
                 },

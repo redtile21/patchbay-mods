@@ -15,13 +15,17 @@ import com.bitwig.graphics.ijY; // Bitwig's 2D graphics
 import dev.redtile21.wavetableeditor.core.EditorModel;
 import dev.redtile21.wavetableeditor.core.Wavetable;
 
-/** Every frame of the table side by side, the selected one lit. Click or drag across it to choose a frame. */
+/**
+ * Every frame of the table side by side, the selected one lit and key frames marked with a bar along the top. Click
+ * or drag across it to choose a frame.
+ */
 final class FrameStrip extends dXM {
 
     static final long HEIGHT = 56L;
     private static final SZB CELL = new SZB(0.12f, 0.12f, 0.13f);
     private static final SZB SELECTED = new SZB(0.26f, 0.24f, 0.20f);
     private static final SZB THUMB = new SZB(0.70f, 0.70f, 0.74f);
+    private static final SZB KEY = WaveCanvas.BAR;
 
     private EditorModel model;
 
@@ -88,6 +92,7 @@ final class FrameStrip extends dXM {
                     WaveCanvas.drawWave(g, t.frame(i), x0 + 1, inset, x1 - x0 - gap - 2, h - 2 * inset,
                             sel ? WaveCanvas.WAVE : THUMB, line);
                 }
+                if (model.isKeyframe(i)) WaveCanvas.rect(g, x0, 0, Math.max(1, x1 - x0 - gap), wGt(3L), KEY);
             }
         } catch (Throwable t) {
             WavetableEditorMod.log("painting the frame strip failed", t);

@@ -86,6 +86,37 @@ def main():
     check(size == 256 and dev < 1e-4, f"resampled saw keeps harmonics 1..127 in level and phase (max dev {dev:.2e})")
     check(np.abs(rspec[128]) < 1e-4 * np.abs(rspec[1]), "resampled saw has nothing at its Nyquist (harmonic 128)")
 
+    # Morphs between keyframe 0 (sine) and 15 (saw), float32.
+    _, _, _, cf = read_wt(folder / "morph-crossfade.wt")
+    _, _, _, sp = read_wt(folder / "morph-spectral.wt")
+    t = np.arange(16)[:, None] / 15
+    check(np.abs(cf - (cf[0] + (cf[15] - cf[0]) * t)).max() < 1e-6, "crossfade morph: every frame is the sample-wise blend")
+    amps = np.abs(np.fft.rfft(sp, axis=1)) / 512
+    want = amps[0] + (amps[15] - amps[0]) * t
+    dev = np.abs(amps - want).max()
+    check(dev < 1e-5, f"spectral morph: each harmonic's level moves linearly from sine to saw (max dev {dev:.1e})")
+    check(np.abs(sp[0] - cf[0]).max() < 1e-7 and np.abs(sp[15] - cf[15]).max() < 1e-7, "both morphs keep the keyframes")
+    # Smooth: frame 1 is frame 0 Gaussian-blurred on its harmonics (width 16), float32.
+    _, _, _, sm = read_wt(folder / "smooth-square-1024.wt")
+    spec = np.fft.rfft(sm[0].astype(np.float64))
+    h = np.arange(spec.size)
+    model = np.fft.irfft(spec * np.exp(-0.5 * (h / 16.0) ** 2), sm.shape[1])
+    dev = np.abs(model - sm[1]).max()
+    check(dev < 1e-5, f"smooth matches a NumPy Gaussian low-pass of the square (max dev {dev:.1e})")
+    check(np.abs(sm[1]).max() <= np.abs(sm[0]).max() + 1e-6, "smoothed square doesn't overshoot the original")
+    # Sine to saw share phase at h1, so a crossfade's harmonic levels are linear too; the spectral one must also keep
+    # the fundamental's level, which both do here. The difference shows on out-of-phase frames (Java test).
+
+    # WAV import: Python's own WAV reading of the test file against the table the importer made.
+    import wave
+    with wave.open(str(folder / "import-test.wav"), "rb") as w:
+        ch, width, frames = w.getnchannels(), w.getsampwidth(), w.getnframes()
+        pcm = np.frombuffer(w.readframes(frames), "<i2").astype(np.float64).reshape(-1, ch).mean(axis=1) / 32768
+    size, count, flags, imp = read_wt(folder / "import-test.wt")
+    check((size, count) == (2048, 4) and width == 2, f"imported table {size} x {count} from 16-bit {ch}-channel WAV")
+    dev = np.abs(imp.reshape(-1) - pcm).max()
+    check(dev <= 1.5 / 32768, f"imported frames equal the WAV's samples, split every 2048 (max dev {dev:.1e})")
+
     print("CROSSCHECK_OK" if not fails else f"CROSSCHECK_FAILED {len(fails)}")
     sys.exit(1 if fails else 0)
 

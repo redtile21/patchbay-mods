@@ -17,10 +17,11 @@ import bitwig.obf.xEo; // a text value of our own
 import bml.panels.ViewContext;
 import dev.redtile21.wavetableeditor.core.EditorModel;
 import dev.redtile21.wavetableeditor.core.FrameOps;
+import dev.redtile21.wavetableeditor.core.Morph;
 
 /**
- * The Wavetable Editor panel: what it edits and applies to, tools, the waveform, the frames, frame commands, a
- * question row when one is pending, and the name with Save / Save as New Name / Apply. One of these per place the panel
+ * The Wavetable Editor panel: what it edits and applies to, tools, the waveform (or its harmonics), the frames, frame
+ * commands, key frames with morphing and processing, a question row when one is pending, and the name with Save / Save as New Name / Apply. One of these per place the panel
  * is shown; they all show the one {@link EditorSession}.
  */
 final class EditorView {
@@ -43,6 +44,11 @@ final class EditorView {
     private final CNg freehand = new CNg(true);
     private final CNg line = new CNg(false);
     private final CNg snap = new CNg(false);
+    private final CNg waveView = new CNg(true);
+    private final CNg harmonicsView = new CNg(false);
+    private final CNg spectral = new CNg(true);
+    private final CNg crossfade = new CNg(false);
+    private final CNg allFrames = new CNg(false);
     private boolean settingTools;
     private boolean settingName;
     private String shownName;
@@ -80,6 +86,9 @@ final class EditorView {
         tools.IvP(toggle("Draw", freehand));
         tools.IvP(toggle("Line", line));
         tools.IvP(dAW.beI("Snap", snap)); // a checkbox on our own value
+        tools.IvP(dwy.GwM("   Show:"));
+        tools.IvP(toggle("Wave", waveView));
+        tools.IvP(toggle("Harmonics", harmonicsView));
         tools.IvP(dwy.GwM("   Frame:"));
         tools.IvP(button("Sine", () -> model.setShape(FrameOps.Shape.SINE)));
         tools.IvP(button("Saw", () -> model.setShape(FrameOps.Shape.SAW)));
@@ -113,6 +122,20 @@ final class EditorView {
         frames.IvP(button("Remove DC", model::removeDc));
         root.IvP(doV.beI(frames, 8, 8, 0, 0));
 
+        // Key frames and morphing; processing the frame or the table.
+        dXL morph = dXL.BBg(4);
+        morph.unz(0.5f);
+        morph.IvP(button("Key Frame", model::toggleKeyframe));
+        morph.IvP(button("Morph", this::morph));
+        morph.IvP(toggle("Spectral", spectral));
+        morph.IvP(toggle("Crossfade", crossfade));
+        morph.ocs();
+        morph.IvP(button("Reverse", () -> model.process(EditorModel.Process.REVERSE, allFrames.getBoolValue())));
+        morph.IvP(button("Invert", () -> model.process(EditorModel.Process.INVERT, allFrames.getBoolValue())));
+        morph.IvP(button("Smooth", () -> model.process(EditorModel.Process.SMOOTH, allFrames.getBoolValue())));
+        morph.IvP(dAW.beI("All Frames", allFrames));
+        root.IvP(doV.beI(morph, 8, 8, 0, 0));
+
         // A pending question (overwrite? discard?), hidden otherwise; rebuilt for each question.
         promptRow = dXL.BBg(6);
         promptRow.unz(0.5f);
@@ -137,6 +160,10 @@ final class EditorView {
         freehand.addListener(e -> chooseTool(WaveCanvas.Tool.FREEHAND));
         line.addListener(e -> chooseTool(WaveCanvas.Tool.LINE));
         snap.addListener(e -> wave.snap = snap.getBoolValue());
+        waveView.addListener(e -> chooseDisplay(WaveCanvas.Display.WAVE));
+        harmonicsView.addListener(e -> chooseDisplay(WaveCanvas.Display.HARMONICS));
+        spectral.addListener(e -> chooseMorph(Morph.Mode.SPECTRAL));
+        crossfade.addListener(e -> chooseMorph(Morph.Mode.CROSSFADE));
         nameValue.addListener(e -> {
             if (settingName) return;
             EditorSession.run("renaming", () -> {
@@ -162,7 +189,9 @@ final class EditorView {
                 + " samples" + from);
         targetLabel.dvk(session.targetText());
         nextTarget.t_(session.hasSeveralTargets());
-        frameLabel.dvk("Frame " + (model.selected() + 1) + " of " + model.table().frameCount() + "  ");
+        frameLabel.dvk("Frame " + (model.selected() + 1) + " of " + model.table().frameCount()
+                + (model.isKeyframe(model.selected()) ? " (key)" : "") + "  ");
+        showMorphMode(model.morphMode()); // a table opened with its sidecar brings its own
         // Only when the name changes in the model (a table opened, saved under a new name), never while typing:
         // a field cleared to retype a name must stay empty.
         if (!model.name().equals(shownName)) {
@@ -210,6 +239,46 @@ final class EditorView {
         } finally {
             settingTools = false;
         }
+    }
+
+    private void chooseDisplay(WaveCanvas.Display d) {
+        if (settingTools) return;
+        settingTools = true;
+        try {
+            waveView.setBoolValue(d == WaveCanvas.Display.WAVE);
+            harmonicsView.setBoolValue(d == WaveCanvas.Display.HARMONICS);
+            wave.display = d;
+            wave.repaint();
+        } finally {
+            settingTools = false;
+        }
+    }
+
+    private void chooseMorph(Morph.Mode mode) {
+        if (settingTools) return;
+        showMorphMode(mode);
+        EditorSession.run("choosing the morph", () -> model.setMorphMode(mode));
+    }
+
+    private void showMorphMode(Morph.Mode mode) {
+        if (settingTools) return;
+        settingTools = true;
+        try {
+            if (spectral.getBoolValue() != (mode == Morph.Mode.SPECTRAL)) spectral.setBoolValue(mode == Morph.Mode.SPECTRAL);
+            if (crossfade.getBoolValue() != (mode == Morph.Mode.CROSSFADE)) crossfade.setBoolValue(mode == Morph.Mode.CROSSFADE);
+        } finally {
+            settingTools = false;
+        }
+    }
+
+    private void morph() {
+        int keys = model.keyframes().size();
+        if (!model.morph()) {
+            session.setStatus("Mark a key frame or two first (Key Frame), then Morph fills the frames between them.");
+            return;
+        }
+        session.setStatus("Filled the frames between " + keys + " key frame" + (keys == 1 ? "" : "s") + " ("
+                + (model.morphMode() == Morph.Mode.SPECTRAL ? "spectral" : "crossfade") + ").");
     }
 
     private static final egG FIELD_BORDER = egG.beI("wavetable_editor_field_border", new SZB(0.36f, 0.36f, 0.39f));

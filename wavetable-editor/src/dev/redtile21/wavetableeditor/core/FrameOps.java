@@ -100,6 +100,38 @@ public final class FrameOps {
      * Draws a straight segment into a frame between two points in frame coordinates: x 0..1 across the cycle,
      * y -1..1. Every sample between the two x positions is set, so a fast mouse stroke leaves no gaps.
      */
+    /** Plays the cycle backwards (sample 0 stays where it is, so the cycle still starts at the same point). */
+    public static void reverse(float[] f) {
+        int n = f.length;
+        for (int i = 1, j = n - 1; i < j; i++, j--) {
+            float t = f[i];
+            f[i] = f[j];
+            f[j] = t;
+        }
+    }
+
+    /** Upside down. */
+    public static void invert(float[] f) {
+        for (int i = 0; i < f.length; i++) f[i] = -f[i];
+    }
+
+    /**
+     * A Gaussian blur of one cycle, done on its harmonics: harmonic {@code h} is scaled by
+     * {@code exp(-(h / width)^2 / 2)}, the DC level stays. In time that is a blur with a positive kernel, so it never
+     * overshoots or rings, and it is the same at every frame size. Smoothing again smooths more (two passes at
+     * {@code width} equal one at {@code width / sqrt 2}).
+     */
+    public static void smooth(float[] f, double width) {
+        Harmonics.Spectrum s = Harmonics.analyze(f);
+        int top = s.size() - 1;
+        for (int h = 1; h <= top; h++) {
+            double r = h / width;
+            s.amp()[h] *= Math.exp(-0.5 * r * r);
+        }
+        float[] out = Harmonics.synthesize(s, f.length);
+        System.arraycopy(out, 0, f, 0, f.length);
+    }
+
     public static void drawSegment(float[] f, double x0, double y0, double x1, double y1) {
         int n = f.length;
         int i0 = index(x0, n);

@@ -7,7 +7,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Collections;
 import java.util.Locale;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
 /**
  * The editor's state, independent of Bitwig: the table being edited, the selected frame, where it came from and
@@ -29,8 +32,16 @@ public final class EditorModel {
     private boolean sourceReadOnly;
     private String name = "Untitled";
     private boolean dirty;
-    private final Deque<Wavetable> undo = new ArrayDeque<>();
-    private final Deque<Wavetable> redo = new ArrayDeque<>();
+    /** Frames the morph keeps; the others are filled in between them. Saved in the sidecar. */
+    private SortedSet<Integer> keyframes = new TreeSet<>();
+    private Morph.Mode morphMode = Morph.Mode.SPECTRAL;
+
+    /** One Undo step: the table and its keyframes. */
+    private record State(Wavetable table, SortedSet<Integer> keyframes) {
+    }
+
+    private final Deque<State> undo = new ArrayDeque<>();
+    private final Deque<State> redo = new ArrayDeque<>();
     private final List<Runnable> listeners = new ArrayList<>();
 
     public void addListener(Runnable r) {
@@ -75,6 +86,18 @@ public final class EditorModel {
         return dirty;
     }
 
+    public SortedSet<Integer> keyframes() {
+        return Collections.unmodifiableSortedSet(keyframes);
+    }
+
+    public boolean isKeyframe(int frame) {
+        return keyframes.contains(frame);
+    }
+
+    public Morph.Mode morphMode() {
+        return morphMode;
+    }
+
     public boolean canUndo() {
         return !undo.isEmpty();
     }
@@ -106,6 +129,11 @@ public final class EditorModel {
     public void open(File file, boolean readOnly) throws IOException {
         Wavetable w = WtCodec.read(file.toPath());
         replace(w, file, readOnly, baseName(file));
+        Sidecar.Data d = Sidecar.read(file);
+        if (d != null) {
+            for (int k : d.keyframes()) if (k < w.frameCount()) keyframes.add(k);
+            morphMode = d.mode();
+        }
         changed();
     }
 
@@ -116,6 +144,7 @@ public final class EditorModel {
         sourceReadOnly = readOnly;
         name = newName;
         dirty = false;
+        keyframes = new TreeSet<>();
         undo.clear();
         redo.clear();
     }
@@ -124,7 +153,7 @@ public final class EditorModel {
 
     /** Call before a stroke or command: snapshots the table for Undo. */
     public void beginEdit() {
-        undo.push(table.copy());
+        undo.push(new State(table.copy(), new TreeSet<>(keyframes)));
         while (undo.size() > UNDO_DEPTH) undo.removeLast();
         redo.clear();
     }
@@ -141,7 +170,7 @@ public final class EditorModel {
      * straight segment, so dragging moves the line instead of smearing it.
      */
     public void redrawLine(double x0, double y0, double x1, double y1) {
-        Wavetable start = undo.peek();
+        Wavetable start = undo.isEmpty() ? null : undo.peek().table();
         if (start != null && start.frameSize() == table.frameSize() && start.frameCount() == table.frameCount()) {
             System.arraycopy(start.frame(selected), 0, selectedFrame(), 0, table.frameSize());
         }
@@ -162,6 +191,7 @@ public final class EditorModel {
         List<float[]> frames = new ArrayList<>(table.frames());
         frames.add(selected + 1, selectedFrame().clone());
         setFrames(table.frameSize(), frames);
+        shiftKeyframes(selected + 1, +1);
         selected++;
         changed();
         return true;
@@ -173,6 +203,8 @@ public final class EditorModel {
         List<float[]> frames = new ArrayList<>(table.frames());
         frames.remove(selected);
         setFrames(table.frameSize(), frames);
+        keyframes.remove(selected);
+        shiftKeyframes(selected + 1, -1);
         selected = Math.min(selected, frames.size() - 1);
         changed();
         return true;
@@ -210,6 +242,80 @@ public final class EditorModel {
         changed();
     }
 
+    /** Moves every keyframe at or after {@code from} by {@code by} frames. */
+    private void shiftKeyframes(int from, int by) {
+        SortedSet<Integer> moved = new TreeSet<>();
+        for (int k : keyframes) moved.add(k >= from ? k + by : k);
+        keyframes = moved;
+    }
+
+    // ----- keyframes and morph -----
+
+    /** Marks the selected frame as a keyframe, or unmarks it. */
+    public void toggleKeyframe() {
+        beginEdit();
+        if (!keyframes.remove(selected)) keyframes.add(selected);
+        dirty = true;
+        changed();
+    }
+
+    public void setMorphMode(Morph.Mode mode) {
+        if (mode == null || mode == morphMode) return;
+        morphMode = mode;
+        dirty = true;
+        changed();
+    }
+
+    /** Fills every frame that isn't a keyframe from the keyframes around it. False (nothing done) without keyframes. */
+    public boolean morph() {
+        if (keyframes.isEmpty()) return false;
+        beginEdit();
+        Morph.fill(table, keyframes, morphMode);
+        dirty = true;
+        changed();
+        return true;
+    }
+
+    // ----- harmonics and processing -----
+
+    /** Sets one harmonic of the selected frame (part of a stroke started with {@link #beginEdit}). */
+    public void setHarmonic(int h, double amplitude) {
+        Harmonics.setHarmonic(selectedFrame(), h, amplitude);
+        dirty = true;
+        changed();
+    }
+
+    /** Frame processing, one Undo step, on the selected frame or every frame. */
+    public enum Process { REVERSE, INVERT, SMOOTH }
+
+    /** Smooth's width in harmonics: harmonic 16 keeps 61 %, 32 keeps 14 %, 48 about 1 %. */
+    static final double SMOOTH_WIDTH = 16;
+
+    public void process(Process p, boolean allFrames) {
+        beginEdit();
+        List<float[]> frames = allFrames ? table.frames() : List.of(selectedFrame());
+        for (float[] f : frames) {
+            switch (p) {
+                case REVERSE -> FrameOps.reverse(f);
+                case INVERT -> FrameOps.invert(f);
+                case SMOOTH -> FrameOps.smooth(f, SMOOTH_WIDTH);
+            }
+        }
+        dirty = true;
+        changed();
+    }
+
+    // ----- import -----
+
+    /** Starts a new, unsaved table from a WAV file (frame size from its clm chunk, else {@code fallbackSize}). */
+    public WavImport.Result importWav(File wav, int fallbackSize) throws IOException {
+        WavImport.Result r = WavImport.toWavetable(WavImport.read(wav.toPath()), fallbackSize);
+        replace(r.table(), null, false, baseName(wav).replaceAll("(?i)\\.wav$", ""));
+        dirty = true;
+        changed();
+        return r;
+    }
+
     private void setFrames(int size, List<float[]> frames) {
         Wavetable w = new Wavetable(size, frames);
         w.format = table.format;
@@ -219,8 +325,10 @@ public final class EditorModel {
 
     public void undo() {
         if (undo.isEmpty()) return;
-        redo.push(table);
-        table = undo.pop();
+        redo.push(new State(table, keyframes));
+        State s = undo.pop();
+        table = s.table();
+        keyframes = new TreeSet<>(s.keyframes());
         selected = Math.min(selected, table.frameCount() - 1);
         dirty = true;
         changed();
@@ -228,8 +336,10 @@ public final class EditorModel {
 
     public void redo() {
         if (redo.isEmpty()) return;
-        undo.push(table);
-        table = redo.pop();
+        undo.push(new State(table, keyframes));
+        State s = redo.pop();
+        table = s.table();
+        keyframes = new TreeSet<>(s.keyframes());
         selected = Math.min(selected, table.frameCount() - 1);
         dirty = true;
         changed();
@@ -260,6 +370,7 @@ public final class EditorModel {
     public void saveTo(File file) throws IOException {
         Path p = file.toPath();
         WtCodec.write(table, p);
+        Sidecar.write(file, new Sidecar.Data(keyframes, morphMode));
         source = file;
         sourceReadOnly = false;
         name = baseName(file);

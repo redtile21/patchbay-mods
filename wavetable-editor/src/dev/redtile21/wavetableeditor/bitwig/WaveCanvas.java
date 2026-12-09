@@ -14,11 +14,16 @@ import com.bitwig.base.geom.uXa; // a widget size
 import com.bitwig.graphics.ijY; // Bitwig's 2D graphics
 import com.bitwig.graphics.uDD; // how stroked path segments join
 import dev.redtile21.wavetableeditor.core.EditorModel;
+import dev.redtile21.wavetableeditor.core.Harmonics;
 
 /**
  * The selected frame, large, drawn into with the mouse. Freehand: each drag step draws a straight segment from the
  * last point. Line: one straight segment from the press to the pointer, redrawn as it moves. With Snap, points land
  * on the grid (16 steps across, 8 down). One stroke is one Undo step.
+ *
+ * <p>In the Harmonics display the frame shows as bars, one per harmonic (1 to {@link #BARS}); dragging across them
+ * sets their levels and keeps their phases. Bar height is the square root of the level, so quiet upper harmonics stay
+ * visible and drawable.
  *
  * <p>Sizes are in layout units turned into device pixels with {@code wGt}, so the panel follows Panel Scale and HiDPI.
  */
@@ -34,10 +39,18 @@ final class WaveCanvas extends dXM {
     /** Points per stroke call: long paths are stroked in pieces. */
     private static final int CHUNK = 512;
 
+    static final SZB BAR = new SZB(0.36f, 0.70f, 0.98f);
+    static final SZB BAR_BG = new SZB(0.13f, 0.13f, 0.15f);
+    /** Harmonics shown and editable, at most (fewer when the frame is small). */
+    static final int BARS = 64;
+
     enum Tool { FREEHAND, LINE }
+
+    enum Display { WAVE, HARMONICS }
 
     private EditorModel model;
     Tool tool = Tool.FREEHAND;
+    Display display = Display.WAVE;
     boolean snap;
     private static boolean dragLogged;
 
@@ -98,10 +111,8 @@ final class WaveCanvas extends dXM {
             rect(g, 0, 0, w, h, BG);
             double iw = w - 2 * pad;
             double ih = h - 2 * pad;
-            for (int i = 1; i < GRID_X; i++) rect(g, Math.floor(pad + iw * i / GRID_X), pad, 1, ih, GRID);
-            for (int i = 1; i < GRID_Y; i++) rect(g, pad, Math.floor(pad + ih * i / GRID_Y), iw, 1, GRID);
-            rect(g, pad, Math.floor(pad + ih / 2), iw, 1, AXIS);
-            drawWave(g, model.selectedFrame(), pad, pad, iw, ih, WAVE, Math.max(1.0, wGt(2L)));
+            if (display == Display.HARMONICS) paintBars(g, pad, iw, ih);
+            else paintWave(g, pad, iw, ih);
             rect(g, 0, 0, w, 1, BORDER);
             rect(g, 0, h - 1, w, 1, BORDER);
             rect(g, 0, 0, 1, h, BORDER);
@@ -109,6 +120,49 @@ final class WaveCanvas extends dXM {
         } catch (Throwable t) {
             WavetableEditorMod.log("painting the waveform failed", t);
         }
+    }
+
+    private void paintWave(ijY g, double pad, double iw, double ih) {
+        for (int i = 1; i < GRID_X; i++) rect(g, Math.floor(pad + iw * i / GRID_X), pad, 1, ih, GRID);
+            for (int i = 1; i < GRID_Y; i++) rect(g, pad, Math.floor(pad + ih * i / GRID_Y), iw, 1, GRID);
+            rect(g, pad, Math.floor(pad + ih / 2), iw, 1, AXIS);
+            drawWave(g, model.selectedFrame(), pad, pad, iw, ih, WAVE, Math.max(1.0, wGt(2L)));
+    }
+
+    private int bars() {
+        return Math.max(1, Math.min(BARS, model.table().frameSize() / 2));
+    }
+
+    /** One bar per harmonic, its height the square root of the harmonic's level (full height: level 1). */
+    private void paintBars(ijY g, double pad, double iw, double ih) {
+        double[] amp = Harmonics.analyze(model.selectedFrame()).amp();
+        int n = bars();
+        double bw = iw / n;
+        double gap = bw >= 5 ? Math.max(1, Math.floor(bw * 0.2)) : 0;
+        for (int i = 0; i < n; i++) {
+            double x0 = Math.floor(pad + i * bw);
+            double x1 = Math.floor(pad + (i + 1) * bw);
+            double bwi = Math.max(1, x1 - x0 - gap);
+            rect(g, x0, pad, bwi, ih, BAR_BG);
+            double a = i + 1 < amp.length ? amp[i + 1] : 0;
+            double bh = Math.floor(Math.sqrt(Math.max(0, Math.min(1, a))) * ih);
+            rect(g, x0, pad + ih - bh, bwi, bh, BAR);
+        }
+        for (int i = 1; i < 4; i++) rect(g, pad, Math.floor(pad + ih * i / 4), iw, 1, GRID); // levels 9/16, 1/4, 1/16
+    }
+
+    /** The bar (0 = harmonic 1) under {@code px}. */
+    private int barAt(double px) {
+        double pad = pad();
+        int n = bars();
+        return (int) Math.max(0, Math.min(n - 1, Math.floor((px - pad) / Math.max(1, rtK() - 2 * pad) * n)));
+    }
+
+    /** The level for a pointer at {@code py}: the square of its height. */
+    private double levelAt(double py) {
+        double pad = pad();
+        double v = Math.max(0, Math.min(1, 1 - (py - pad) / Math.max(1, cBV() - 2 * pad)));
+        return v * v;
     }
 
     /**
@@ -258,6 +312,8 @@ final class WaveCanvas extends dXM {
         private double lastX;
         private double lastY;
         private boolean active;
+        private int lastBar;
+        private double lastLevel;
 
         Stroke(double x, double y) {
             pressX = x;
@@ -281,7 +337,13 @@ final class WaveCanvas extends dXM {
                 lastY = toY(pressY);
                 takeFocus();
                 model.beginEdit();
-                if (tool == Tool.FREEHAND) model.drawSegment(lastX, lastY, lastX, lastY);
+                if (display == Display.HARMONICS) {
+                    lastBar = barAt(pressX);
+                    lastLevel = levelAt(pressY);
+                    model.setHarmonic(lastBar + 1, lastLevel);
+                } else if (tool == Tool.FREEHAND) {
+                    model.drawSegment(lastX, lastY, lastX, lastY);
+                }
             });
         }
 
@@ -298,6 +360,10 @@ final class WaveCanvas extends dXM {
                             + startEvX + "," + startEvY + " drag event " + drag.wLf() + "," + drag.dvk()
                             + " -> local " + px + "," + py + " of " + rtK() + "x" + cBV());
                 }
+                if (display == Display.HARMONICS) {
+                    dragBars(barAt(px), levelAt(py));
+                    return;
+                }
                 double x = toX(px);
                 double y = toY(py);
                 if (tool == Tool.LINE) {
@@ -308,6 +374,19 @@ final class WaveCanvas extends dXM {
                     lastY = y;
                 }
             });
+        }
+
+        /** Sets every bar from the last one to this one, the levels in a straight line between, so none are skipped. */
+        private void dragBars(int bar, double level) {
+            int step = bar >= lastBar ? 1 : -1;
+            int span = Math.abs(bar - lastBar);
+            for (int i = span == 0 ? 0 : 1; i <= span; i++) {
+                int b = lastBar + i * step;
+                double v = span == 0 ? level : lastLevel + (level - lastLevel) * i / span;
+                model.setHarmonic(b + 1, v);
+            }
+            lastBar = bar;
+            lastLevel = level;
         }
 
         @Override
