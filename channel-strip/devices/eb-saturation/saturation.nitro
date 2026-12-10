@@ -350,6 +350,17 @@ component eb_saturation
     process
     {
         f32<> x = in;
+        // A NaN or infinite input sample (from an earlier device) would stick in this device's state and silence it
+        // until Bitwig resets it, so it becomes silence instead. A comparison with NaN is false.
+        f32 finite_in = 0.0;
+        if (fabs(x[0]) < 1.0e30 && fabs(x[1]) < 1.0e30)
+        {
+            finite_in = 1.0;
+        }
+        if (finite_in < 0.5)
+        {
+            x = 0.0;
+        }
         f32 sr = EC.samplerate;
         f32 dr = bound(drive, 0.0, 36.0);
         f32 drive_lin = dbgain(dr);

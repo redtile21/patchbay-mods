@@ -246,6 +246,17 @@ component eb_clipper
             qa1 = (qq * kk - 1.0) / dq;
         }
         f32<> v = in * dbgain(ing);
+        // A NaN or infinite input sample (from an earlier device) would stick in this device's state and silence it
+        // until Bitwig resets it, so it becomes silence instead. A comparison with NaN is false.
+        f32 finite_in = 0.0;
+        if (fabs(v[0]) < 1.0e30 && fabs(v[1]) < 1.0e30)
+        {
+            finite_in = 1.0;
+        }
+        if (finite_in < 0.5)
+        {
+            v = 0.0;
+        }
         f32<> vt = pb0 * v + zpre;
         zpre = pb1 * v - pa1 * vt;
         f32 c_l = clipv(vt[0], c, t);
