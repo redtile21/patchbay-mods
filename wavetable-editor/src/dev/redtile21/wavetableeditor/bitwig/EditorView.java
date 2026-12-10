@@ -16,15 +16,19 @@ import bitwig.obf.eem; // binds a text field to a text value
 import bitwig.obf.xEo; // a text value of our own
 import bml.panels.ViewContext;
 import dev.redtile21.wavetableeditor.core.EditorModel;
-import dev.redtile21.wavetableeditor.core.FrameOps;
 import dev.redtile21.wavetableeditor.core.Grid;
 import dev.redtile21.wavetableeditor.core.Modifier;
 import dev.redtile21.wavetableeditor.core.Morph;
+import dev.redtile21.wavetableeditor.core.Transform;
+import dev.redtile21.wavetableeditor.core.Waveform;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
 
 /**
  * The Wavetable Editor panel: what it edits and applies to, a question row when one is pending, the tool tabs (Draw,
- * Harmonics) with the grid and Snap beside them and the current tab's options under them, the frame modifiers (a
- * row of categories and modifiers, and while one is open its amounts, scope, Apply and Cancel), the waveform (or its
+ * Harmonics) with the grid and Snap beside them and the current tab's options under them, frame shapes and modifiers
+ * (two dropdowns, and while one is open its amounts, scope, Done and Revert), the waveform (or its
  * harmonics), the frames, frame commands, key frames with morphing and processing, and the name with Save / Save as
  * New Name / Apply. One of these per place the panel is shown; they all show the one {@link EditorSession}.
  */
@@ -56,9 +60,11 @@ final class EditorView {
     private final dXL drawOptions;
     private final dXL harmonicsOptions;
 
-    // Frame modifiers.
-    private final CNg[] categoryOn = new CNg[Modifier.Category.values().length];
-    private final dXL modifierButtons;
+    // Frame shapes and modifiers: a dropdown of each, their groups as headings (null entries).
+    private final List<Transform> shapeMenu = menu(true);
+    private final List<Transform> modifierMenu = menu(false);
+    private final Dropdown shapeChoice;
+    private final Dropdown modifierChoice;
     private final dXL modifierRow;
     private final dwy modifierTitle;
     private final dXL startAmounts;
@@ -67,7 +73,11 @@ final class EditorView {
     private final CNg scopeAll = new CNg(false);
     private final CNg scopeSweep = new CNg(false);
     private final CNg fromThisFrame = new CNg(false);
-    private Modifier open;
+    private Amount frameCount;
+    private final CNg stretchFrames = new CNg(false);
+    /** The Frames control is being dragged: refresh leaves it alone until it is let go. */
+    private boolean countPending;
+    private Transform open;
     private Amount[] starts = new Amount[0];
     private Amount[] ends = new Amount[0];
     private EditorModel.Scope scope = EditorModel.Scope.FRAME;
@@ -140,11 +150,6 @@ final class EditorView {
         drawOptions.unz(0.5f);
         drawOptions.IvP(toggle("Freehand", freehand));
         drawOptions.IvP(toggle("Line", line));
-        drawOptions.IvP(dwy.GwM("   Frame:"));
-        drawOptions.IvP(button("Sine", () -> model.setShape(FrameOps.Shape.SINE)));
-        drawOptions.IvP(button("Saw", () -> model.setShape(FrameOps.Shape.SAW)));
-        drawOptions.IvP(button("Square", () -> model.setShape(FrameOps.Shape.SQUARE)));
-        drawOptions.IvP(button("Triangle", () -> model.setShape(FrameOps.Shape.TRIANGLE)));
         drawOptions.ocs();
         harmonicsOptions = dXL.BBg(4);
         harmonicsOptions.unz(0.5f);
@@ -157,23 +162,17 @@ final class EditorView {
         options.IvP(harmonicsOptions);
         root.IvP(doV.beI(options, 8, 8, 0, 0));
 
-        // Frame modifiers: a category, then its modifiers; one opens a row with its amounts.
+        // Frame shapes and modifiers: one dropdown each; choosing one opens a row with its amounts.
         dXL modify = dXL.BBg(4);
         modify.unz(0.5f);
-        modify.IvP(dwy.GwM("Modify:"));
-        for (Modifier.Category c : Modifier.Category.values()) {
-            CNg on = new CNg(c == Modifier.Category.DISTORT);
-            categoryOn[c.ordinal()] = on;
-            modify.IvP(toggle(c.label, on));
-            on.addListener(e -> chooseCategory(c));
-        }
-        modify.IvP(dwy.GwM("   "));
-        modifierButtons = dXL.BBg(4);
-        modifierButtons.unz(0.5f);
-        modify.IvP(modifierButtons);
+        modify.IvP(dwy.GwM("Shape:"));
+        shapeChoice = dropdown(shapeMenu, "Choose a shape");
+        modify.IvP(shapeChoice.widget());
+        modify.IvP(dwy.GwM("   Modify:"));
+        modifierChoice = dropdown(modifierMenu, "Choose a modifier");
+        modify.IvP(modifierChoice.widget());
         modify.ocs();
         root.IvP(doV.beI(modify, 8, 8, 0, 0));
-        showModifiers(Modifier.Category.DISTORT);
 
         modifierRow = dXL.BBg(6);
         modifierRow.unz(0.5f);
@@ -192,8 +191,8 @@ final class EditorView {
         endAmounts.t_(false);
         modifierRow.IvP(dAW.beI("From This Frame", fromThisFrame));
         modifierRow.ocs();
-        modifierRow.IvP(button("Apply", this::applyModifier));
-        modifierRow.IvP(button("Cancel", this::cancelModifier));
+        modifierRow.IvP(button("Done", this::applyModifier));
+        modifierRow.IvP(button("Revert", this::cancelModifier));
         dXL modifierBand = bar(modifierRow, MODIFY_FILL);
         modifierBand.t_(false);
         root.IvP(doV.beI(modifierBand, 8, 8, 0, 0));
@@ -219,6 +218,11 @@ final class EditorView {
         frames.IvP(button("Delete Frame", () -> {
             if (!model.deleteFrame()) setStatusText("A table needs at least one frame.");
         }));
+        frameCount = Amount.range("Frames", 1, EditorModel.MAX_FRAMES, 16).whole().width(110L)
+                .onChange(v -> countPending = true)
+                .onRelease(this::setFrameCount);
+        frames.IvP(frameCount);
+        frames.IvP(dAW.beI("Stretch", stretchFrames));
         frames.ocs();
         frames.IvP(dwy.GwM("Size:"));
         for (int size : EditorModel.FRAME_SIZES) frames.IvP(button(String.valueOf(size), () -> model.setFrameSize(size)));
@@ -229,10 +233,11 @@ final class EditorView {
         // Key frames and morphing; processing the frame or the table.
         dXL morph = dXL.BBg(4);
         morph.unz(0.5f);
-        morph.IvP(button("Key Frame", model::toggleKeyframe));
-        morph.IvP(button("Morph", this::morph));
+        morph.IvP(button("Key Frame", this::toggleKeyframe));
+        morph.IvP(dwy.GwM("   Morph mode:"));
         morph.IvP(toggle("Spectral", spectral));
         morph.IvP(toggle("Crossfade", crossfade));
+        morph.IvP(button("Morph Between Keys", this::morph));
         morph.ocs();
         morph.IvP(button("Reverse", () -> model.process(EditorModel.Process.REVERSE, allFrames.getBoolValue())));
         morph.IvP(button("Invert", () -> model.process(EditorModel.Process.INVERT, allFrames.getBoolValue())));
@@ -325,6 +330,7 @@ final class EditorView {
                     ? LINK_GONE : LINK_NONE);
         }
         nextTarget.t_(session.hasSeveralTargets());
+        if (!countPending) frameCount.set(model.table().frameCount());
         frameLabel.dvk("Frame " + (model.selected() + 1) + " of " + model.table().frameCount()
                 + (model.isKeyframe(model.selected()) ? " (key)" : "") + "  ");
         showMorphMode(model.morphMode()); // a table opened with its sidecar brings its own
@@ -353,33 +359,57 @@ final class EditorView {
 
     private dXL modifierBand;
 
-    private void chooseCategory(Modifier.Category c) {
-        if (settingTools) return;
-        settingTools = true;
-        try {
-            for (Modifier.Category o : Modifier.Category.values()) categoryOn[o.ordinal()].setBoolValue(o == c);
-        } finally {
-            settingTools = false;
+    /** Shapes (or modifiers) in their groups' order, each group after a heading (a null entry). */
+    private static List<Transform> menu(boolean shapes) {
+        List<Transform> list = new ArrayList<>();
+        if (shapes) {
+            for (Waveform.Category c : Waveform.Category.values()) {
+                list.add(null);
+                for (Waveform w : Waveform.values()) if (w.category == c) list.add(w);
+            }
+        } else {
+            for (Modifier.Category c : Modifier.Category.values()) {
+                list.add(null);
+                for (Modifier m : Modifier.values()) if (m.category == c) list.add(m);
+            }
         }
-        EditorSession.run("choosing modifiers", () -> showModifiers(c));
+        return list;
     }
 
-    private void showModifiers(Modifier.Category c) {
-        modifierButtons.PBq();
-        for (Modifier m : Modifier.values()) {
-            if (m.category == c) modifierButtons.IvP(button(m.label, () -> openModifier(m)));
+    /** A dropdown of {@code items}; it shows the open one when it is in the list, else {@code placeholder}. */
+    private Dropdown dropdown(List<Transform> items, String placeholder) {
+        String[] labels = new String[items.size()];
+        boolean[] heading = new boolean[items.size()];
+        Iterator<Waveform.Category> shapeGroups = List.of(Waveform.Category.values()).iterator();
+        Iterator<Modifier.Category> modifierGroups = List.of(Modifier.Category.values()).iterator();
+        for (int i = 0; i < labels.length; i++) {
+            Transform t = items.get(i);
+            heading[i] = t == null;
+            if (t != null) {
+                labels[i] = "    " + t.label();
+            } else {
+                boolean shapes = i + 1 < items.size() && items.get(i + 1) instanceof Waveform;
+                labels[i] = "— " + (shapes ? shapeGroups.next().label : modifierGroups.next().label) + " —";
+            }
         }
+        return new Dropdown(labels, heading, placeholder, 170L, () -> items.indexOf(open),
+                i -> openModifier(items.get(i)));
     }
 
-    /** Opens {@code m}'s row at its default amounts; a modifier still previewing is applied first. */
-    private void openModifier(Modifier m) {
+    /**
+     * Opens {@code m}'s row at its default amounts; one still previewing is applied first. A shape (or a modifier with
+     * no amount) shows at once.
+     */
+    private void openModifier(Transform m) {
         previewShown = false;
-        if (model.applyPreview() && open != null) session.setStatus("Applied " + open.label + ".");
+        model.applyPreview(); // the last one is kept
         open = m;
-        modifierTitle.dvk(m.label + ":");
+        modifierTitle.dvk(m.label() + ":");
+        shapeChoice.changed();
+        modifierChoice.changed();
         startAmounts.PBq();
         endAmounts.PBq();
-        Modifier.Param[] ps = m.params();
+        Transform.Param[] ps = m.params();
         starts = new Amount[ps.length];
         ends = new Amount[ps.length];
         if (ps.length > 0) endAmounts.IvP(dwy.GwM("to"));
@@ -389,15 +419,16 @@ final class EditorView {
             startAmounts.IvP(starts[i]);
             endAmounts.IvP(ends[i]);
         }
-        if (ps.length == 0) startAmounts.IvP(dwy.GwM("(no amount: Apply keeps what shows)"));
+        if (ps.length == 0) startAmounts.IvP(dwy.GwM("(no amount)"));
         modifierBand.t_(true);
-        if (ps.length == 0) previewModifier(); // nothing to set: show it at once
-        session.setStatus(m.label + ": set the amount and watch the frame; Apply keeps it, Cancel drops it. "
-                + "Sweep moves the amount from the first frame to the last.");
+        if (m.showsAtOnce()) previewModifier();
+        session.setStatus(m.label() + (m instanceof Waveform ? " is on the frame; Mix blends from the frame to the shape."
+                : ": set the amount and watch the frame.") + " Changes are kept as you go (Revert puts the table back"
+                + " as it was); Sweep moves the amounts from the first frame to the last.");
     }
 
-    private Amount amountFor(Modifier.Param p, String name) {
-        Amount a = Amount.range(name, p.min(), p.max(), p.reset()).width(150L);
+    private Amount amountFor(Transform.Param p, String name) {
+        Amount a = Amount.range(name, p.min(), p.max(), p.reset()).width(140L);
         if (p.whole()) a.whole();
         a.format(p.format());
         a.onChange(v -> previewModifier());
@@ -430,32 +461,37 @@ final class EditorView {
         }
         scope = s;
         EditorSession.run("choosing the scope", () -> {
-            if (model.previewing() || open == Modifier.ALIGN) previewModifier();
+            if (model.previewing() || open != null && open.showsAtOnce()) previewModifier();
         });
     }
 
     private void applyModifier() {
         if (open == null) return;
-        Modifier m = open;
+        Transform m = open;
         int count = model.table().frameCount();
         previewShown = false;
         boolean applied = model.applyPreview();
         closeModifier();
-        session.setStatus(!applied ? m.label + ": nothing to apply (the amounts were at their defaults)."
-                : "Applied " + m.label + (scope == EditorModel.Scope.FRAME ? " to frame " + (model.selected() + 1)
+        session.setStatus(!applied ? m.label() + ": nothing changed (the amounts were at their defaults)."
+                : "Kept " + m.label() + (scope == EditorModel.Scope.FRAME ? " to frame " + (model.selected() + 1)
                 : scope == EditorModel.Scope.ALL ? " to every frame" : " as a sweep across " + count + " frames") + ".");
     }
 
     private void cancelModifier() {
+        if (open == null) return;
+        Transform m = open;
         previewShown = false;
+        boolean reverted = model.previewing();
         model.cancelPreview();
         closeModifier();
-        session.setStatus("");
+        session.setStatus(reverted ? "Reverted: the table is as it was before " + m.label() + "." : "");
     }
 
     private void closeModifier() {
         open = null;
         modifierBand.t_(false);
+        shapeChoice.changed();
+        modifierChoice.changed();
     }
 
     private void showPrompt(EditorSession.Prompt p) {
@@ -508,7 +544,13 @@ final class EditorView {
     private void chooseMorph(Morph.Mode mode) {
         if (settingTools) return;
         showMorphMode(mode);
-        EditorSession.run("choosing the morph", () -> model.setMorphMode(mode));
+        EditorSession.run("choosing the morph", () -> {
+            model.setMorphMode(mode);
+            session.setStatus("Morph mode: " + (mode == Morph.Mode.SPECTRAL
+                    ? "Spectral (each harmonic's level moves from one key frame to the next)"
+                    : "Crossfade (the samples blend directly from one key frame to the next)")
+                    + ". Nothing changes until you click Morph Between Keys.");
+        });
     }
 
     private void showMorphMode(Morph.Mode mode) {
@@ -522,14 +564,69 @@ final class EditorView {
         }
     }
 
-    private void morph() {
-        int keys = model.keyframes().size();
-        if (!model.morph()) {
-            session.setStatus("Mark a key frame or two first (Key Frame), then Morph fills the frames between them.");
+    /** Sets the frame count from the Frames control, when it is let go. */
+    private void setFrameCount() {
+        countPending = false;
+        int before = model.table().frameCount();
+        int count = (int) frameCount.value();
+        boolean stretch = stretchFrames.getBoolValue();
+        if (!model.setFrameCount(count, stretch)) {
+            frameCount.set(before);
             return;
         }
-        session.setStatus("Filled the frames between " + keys + " key frame" + (keys == 1 ? "" : "s") + " ("
-                + (model.morphMode() == Morph.Mode.SPECTRAL ? "spectral" : "crossfade") + ").");
+        String keys = model.keyframes().isEmpty() ? "" : " Key frames: " + keyList() + ".";
+        session.setStatus(stretch
+                ? "Stretched " + before + " frames to " + count + ": the table's evolution is spread over them." + keys
+                : count > before ? "Added " + (count - before) + " frame" + (count - before == 1 ? "" : "s")
+                        + " at the end, copies of the last one (tick Stretch to spread the table instead)." + keys
+                : "Cut the table to its first " + count + " frame" + (count == 1 ? "" : "s") + "." + keys);
+    }
+
+    private void toggleKeyframe() {
+        model.toggleKeyframe();
+        int f = model.selected() + 1;
+        int n = model.keyframes().size();
+        session.setStatus((model.isKeyframe(model.selected()) ? "Frame " + f + " is a key frame. " : "Frame " + f
+                + " is no longer a key frame. ") + (n == 0 ? "No key frames left."
+                : "Key frames: " + keyList() + ". " + (n == 1
+                        ? "Morph copies it to every frame; mark another to morph between them."
+                        : "Morph blends each pair of neighbouring key frames into the frames between them, and leaves "
+                                + "the key frames as they are.")));
+    }
+
+    /** The key frames, counted from 1: "1, 8, 16". */
+    private String keyList() {
+        StringBuilder b = new StringBuilder();
+        for (int k : model.keyframes()) b.append(b.length() == 0 ? "" : ", ").append(k + 1);
+        return b.toString();
+    }
+
+    private void morph() {
+        List<Integer> keys = new ArrayList<>(model.keyframes());
+        int count = model.table().frameCount();
+        if (!model.morph()) {
+            session.setStatus("Mark key frames first (select a frame, Key Frame), then Morph Between Keys blends each pair of "
+                    + "neighbouring key frames into the frames between them.");
+            return;
+        }
+        StringBuilder b = new StringBuilder("Morphed (" + (model.morphMode() == Morph.Mode.SPECTRAL ? "spectral"
+                : "crossfade") + "):");
+        List<String> parts = new ArrayList<>();
+        int first = keys.get(0) + 1;
+        int last = keys.get(keys.size() - 1) + 1;
+        if (first > 1) parts.add(" frames " + range(1, first - 1) + " copy key " + first);
+        for (int i = 0; i + 1 < keys.size(); i++) {
+            int a = keys.get(i) + 1;
+            int c = keys.get(i + 1) + 1;
+            if (c - a > 1) parts.add(" frames " + range(a + 1, c - 1) + " blend key " + a + " into key " + c);
+        }
+        if (last < count) parts.add(" frames " + range(last + 1, count) + " copy key " + last);
+        b.append(parts.isEmpty() ? " nothing between the key frames to fill." : String.join(";", parts) + ".");
+        session.setStatus(b.toString());
+    }
+
+    private static String range(int a, int b) {
+        return a == b ? String.valueOf(a) : a + "-" + b;
     }
 
     private static final egG LINK_OK = egG.beI("wavetable_editor_link_ok", new SZB(0.12f, 0.27f, 0.20f));

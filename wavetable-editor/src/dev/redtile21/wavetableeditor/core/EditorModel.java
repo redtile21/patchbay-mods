@@ -206,6 +206,45 @@ public final class EditorModel {
         return true;
     }
 
+    /**
+     * Sets the number of frames, as one Undo step. Plain: frames are cut from the end, or copies of the last frame
+     * added (key frames past the end are dropped). {@code stretch}: the table's evolution is spread over the new count
+     * (frame i reads position i·(old − 1)/(count − 1), blended from its neighbours in the morph mode), and each key frame
+     * moves to its place in the new count, keeping its exact content. False when nothing changes.
+     */
+    public boolean setFrameCount(int count, boolean stretch) {
+        int old = table.frameCount();
+        count = Math.max(1, Math.min(MAX_FRAMES, count));
+        if (count == old) return false;
+        beginEdit();
+        List<float[]> frames = new ArrayList<>(count);
+        SortedSet<Integer> keys = new TreeSet<>();
+        if (!stretch || old == 1 || count == 1) {
+            for (int i = 0; i < count; i++) frames.add(table.frame(Math.min(i, old - 1)).clone());
+            for (int k : keyframes) if (k < count) keys.add(k);
+        } else {
+            double scale = (old - 1.0) / (count - 1);
+            for (int i = 0; i < count; i++) {
+                double p = i * scale;
+                int a = (int) Math.floor(p);
+                double t = p - a;
+                frames.add(t < 1e-9 || a >= old - 1 ? table.frame(Math.min(a, old - 1)).clone()
+                        : Morph.between(table.frame(a), table.frame(a + 1), t, morphMode));
+            }
+            for (int k : keyframes) {
+                int to = (int) Math.round(k / scale);
+                System.arraycopy(table.frame(k), 0, frames.get(to), 0, table.frameSize());
+                keys.add(to);
+            }
+        }
+        setFrames(table.frameSize(), frames);
+        keyframes = keys;
+        selected = stretch && old > 1 && count > 1 ? (int) Math.round(selected * (count - 1.0) / (old - 1))
+                : Math.min(selected, count - 1);
+        changed();
+        return true;
+    }
+
     public boolean deleteFrame() {
         if (table.frameCount() <= 1) return false;
         beginEdit();
@@ -330,14 +369,14 @@ public final class EditorModel {
     }
 
     /**
-     * Shows {@code m} applied, from the table as it was before the preview began (so changing an amount replaces the
+     * Shows {@code m} (a modifier or a shape) applied, from the table as it was before the preview began (so changing an amount replaces the
      * last preview instead of stacking). The first call starts the preview and its Undo step; {@link #applyPreview}
      * keeps it, {@link #cancelPreview} (or Undo) drops it, and any other edit applies it.
      *
      * @param fromSelected for All and Sweep: every frame starts as a copy of the selected frame (one frame becomes an
      *                     evolving table), instead of from its own content
      */
-    public void preview(Modifier m, double[] start, double[] end, Scope scope, boolean fromSelected) {
+    public void preview(Transform m, double[] start, double[] end, Scope scope, boolean fromSelected) {
         if (!previewing) {
             previewRedo = new ArrayDeque<>(redo);
             previewWasDirty = dirty;

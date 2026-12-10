@@ -13,7 +13,7 @@ import java.util.function.DoubleFunction;
  * φ(t) with cyclic Catmull-Rom interpolation; spectrum modifiers work on {@link Harmonics} (DC kept, harmonic n/2 is
  * Nyquist) and the ones marked "peak-matched" scale the result back to the input's peak.
  */
-public enum Modifier {
+public enum Modifier implements Transform {
 
     // ----- Distort -----
     /** tanh soft clip, gain g = 20a, scaled by 1/tanh(g) so full scale stays full scale. */
@@ -89,10 +89,6 @@ public enum Modifier {
         }
     }
 
-    /** One amount: its name, range, default (where the modifier does nothing) and how its value reads. */
-    public record Param(String name, double min, double max, double reset, boolean whole, DoubleFunction<String> format) {
-    }
-
     public final Category category;
     public final String label;
     private final Param[] params;
@@ -103,33 +99,26 @@ public enum Modifier {
         this.params = params;
     }
 
+    @Override
+    public String label() {
+        return label;
+    }
+
+    @Override
     public Param[] params() {
         return params.clone();
     }
 
-    /** The default amounts. */
-    public double[] defaults() {
-        double[] d = new double[params.length];
-        for (int i = 0; i < d.length; i++) d[i] = params[i].reset();
-        return d;
-    }
-
-    /** The amount at sweep position {@code t} (0..1) from {@code start} to {@code end}, whole where it must be. */
-    public double[] between(double[] start, double[] end, double t) {
-        double[] d = new double[params.length];
-        for (int i = 0; i < d.length; i++) {
-            double v = start[i] + (end[i] - start[i]) * t;
-            d[i] = params[i].whole() ? Math.rint(v) : v;
-        }
-        return d;
+    /** Only a modifier with no amount (Phase Align) shows before an amount moves; the rest start as "off". */
+    @Override
+    public boolean showsAtOnce() {
+        return params.length == 0;
     }
 
     /** {@code x} modified; {@code a} holds the amounts in {@link #params()} order (missing ones: defaults). */
+    @Override
     public float[] apply(float[] x, double... a) {
-        double[] p = defaults();
-        for (int i = 0; i < Math.min(p.length, a == null ? 0 : a.length); i++) {
-            if (Double.isFinite(a[i])) p[i] = Math.max(params[i].min(), Math.min(params[i].max(), a[i]));
-        }
+        double[] p = resolve(a);
         int n = x.length;
         double a0 = p.length > 0 ? p[0] : 0;
         double a1 = p.length > 1 ? p[1] : 0;
@@ -363,7 +352,7 @@ public enum Modifier {
         return (h & 0xFFFFFFFFL) / 2147483648.0 - 1;
     }
 
-    private static double frac(double v) {
+    static double frac(double v) {
         return v - Math.floor(v);
     }
 
@@ -372,27 +361,27 @@ public enum Modifier {
         return s * s;
     }
 
-    private static Param p(String name, double min, double max, double reset, DoubleFunction<String> format) {
+    static Param p(String name, double min, double max, double reset, DoubleFunction<String> format) {
         return new Param(name, min, max, reset, false, format);
     }
 
-    private static Param whole(String name, double min, double max, double reset) {
+    static Param whole(String name, double min, double max, double reset) {
         return new Param(name, min, max, reset, true, v -> String.valueOf((long) Math.rint(v)));
     }
 
-    private static String fmt(String f, double v) {
+    static String fmt(String f, double v) {
         return String.format(Locale.ROOT, f, v);
     }
 
-    private static String percent(double a) {
+    static String percent(double a) {
         return fmt("%.0f%%", a * 100);
     }
 
-    private static String signed(double a) {
+    static String signed(double a) {
         return fmt("%+.0f%%", a * 100);
     }
 
-    private static String times(double a) {
+    static String times(double a) {
         return fmt("×%.2f", a);
     }
 

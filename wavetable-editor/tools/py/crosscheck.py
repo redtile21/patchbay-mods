@@ -157,6 +157,85 @@ def modify(name, x, a):
     return y
 
 
+def shape_exact(name, t, a):
+    """The exact shape e(t), t in 0..1 (wrapped), vectorised; a = resolved amounts (Mix last)."""
+    t = np.mod(t, 1.0)
+    a0 = a[0] if len(a) > 1 else 0.0
+    tri = np.where(t < 0.25, 4 * t, np.where(t < 0.75, 2 - 4 * t, 4 * t - 4))
+    if name == "SINE":
+        return np.sin(2 * np.pi * t)
+    if name == "TRIANGLE":
+        return tri
+    if name == "SAW_UP":
+        return 2 * np.mod(t + 0.5, 1.0) - 1
+    if name == "SAW_DOWN":
+        return 1 - 2 * np.mod(t + 0.5, 1.0)
+    if name == "SQUARE":
+        return np.where(t < 0.5, 1.0, -1.0)
+    if name == "PULSE":
+        return np.where(t < a0, 1.0, -1.0)
+    if name == "TRAPEZOID":
+        return np.clip(tri / max(a0, 1e-3), -1, 1)
+    if name == "HALF_SINE":
+        return np.where(t < 0.5, np.sin(2 * np.pi * t), 0.0)
+    if name == "HUMP":
+        return 2 * np.sin(np.pi * t) - 1
+    if name == "RAMP":
+        k = 8 * a0
+        return 2 * (t if abs(k) < 1e-9 else np.expm1(k * t) / np.expm1(k)) - 1
+    if name == "PARABOLA":
+        return 1 - 2 * (2 * t - 1) ** 2
+    if name == "STAIRS":
+        steps = int(a0)
+        return 2.0 * np.minimum(steps - 1, np.floor(t * steps)) / (steps - 1) - 1
+    if name == "RANDOM_STEPS":
+        steps, seed = int(a[0]), int(a[1])
+        k = np.minimum(steps - 1, np.floor(t * steps)).astype(int)
+        return np.array([h32(seed, j) for j in range(steps)])[k]
+    raise ValueError(name)
+
+
+def shape_band(name, n, a):
+    """Band-limited: harmonics 1..n/2-1, no DC, peak 0.98 (Mix not applied)."""
+    x = 2 * np.pi * np.arange(n) / n
+    top = n // 2 - 1
+    series = {
+        "SINE": [(1, 1.0)],
+        "SAW_UP": [(h, (1 if h % 2 else -1) / h) for h in range(1, top + 1)],
+        "SAW_DOWN": [(h, -(1 if h % 2 else -1) / h) for h in range(1, top + 1)],
+        "SQUARE": [(h, 1 / h) for h in range(1, top + 1, 2)],
+        "TRIANGLE": [(h, (1 if (h - 1) // 2 % 2 == 0 else -1) / h ** 2) for h in range(1, top + 1, 2)],
+        "ODD": [(h, 1 / h) for h in range(1, 2 * int(a[0]), 2) if h <= top],
+        "SOFT": [(h, 1 / h ** 2) for h in range(1, int(a[0]) + 1) if h <= top],
+        "ORGAN": [(1, 1.0), (2, 0.75), (3, 0.5)],
+    }
+    if name in series:
+        f = sum(c * np.sin(h * x) for h, c in series[name])
+    elif name == "NOISE":
+        f = np.array([h32(int(a[0]), i) for i in range(n)])
+    else:
+        # Independent of the Java's exact series: sample e(t) very finely and keep harmonics 1..n/2-1. The folded
+        # harmonics of a jump add up to about (h/M)^2 of each one, so M = 2^22 leaves ~1e-8 at h 511.
+        big = 1 << 22
+        spec = np.fft.rfft(shape_exact(name, np.arange(big) / big, a))
+        out = np.zeros(n // 2 + 1, complex)
+        out[1:n // 2] = spec[1:n // 2] * (n / big)
+        f = np.fft.irfft(out, n)
+    f = f - f.mean()
+    return f * (0.98 / np.abs(f).max())
+
+
+def pulse_series(n, w):
+    """A pulse's own Fourier series (no sampling at all): the independent reference for the oversampling."""
+    t = np.arange(n) / n
+    f = np.zeros(n)
+    for h in range(1, n // 2):
+        a = 2 * np.sin(2 * np.pi * h * w) / (np.pi * h)
+        b = 2 * (1 - np.cos(2 * np.pi * h * w)) / (np.pi * h)
+        f += a * np.cos(2 * np.pi * h * t) + b * np.sin(2 * np.pi * h * t)
+    return f * (0.98 / np.abs(f).max())
+
+
 def main():
     folder = Path(sys.argv[1] if len(sys.argv) > 1 else "build/test-out")
     size, count, flags, t = read_wt(folder / "sine-to-saw-2048x64.wt")
@@ -259,6 +338,25 @@ def main():
         dev = np.abs(want - mods[k + 1]).max()
         worst.append((dev, name))
         check(dev < 2e-5, f"modifier {name} {amounts} matches the NumPy model (max dev {dev:.1e})")
+
+    # Frame shapes: frame 0 is the input, frame k+1 the Java result of case k (resolved amounts, Mix last).
+    _, _, _, shp = read_wt(folder / "waveforms-1024.wt")
+    cases = [l.split() for l in (folder / "waveforms-1024.txt").read_text().splitlines() if l.strip()]
+    x = shp[0].astype(np.float64)
+    n = shp.shape[1]
+    for k, c in enumerate(cases):
+        name, a = c[0], [float(v) for v in c[1:]]
+        want = shape_band(name, n, a)
+        want = x + (want - x) * a[-1]
+        dev = np.abs(want - shp[k + 1]).max()
+        # Fine sampling moves each value jump to the nearest of the 2^22 points: a first-order error of ~1e-4 (the
+        # pulses below are also checked against their textbook series, exactly). Shapes without value jumps: 2e-5.
+        tol = 5e-4 if name in ("PULSE", "RAMP", "STAIRS", "RANDOM_STEPS") else 2e-5
+        check(dev < tol, f"shape {name} {a} matches the NumPy model (max dev {dev:.1e}, allowed {tol:.0e})")
+    for w in (0.2, 0.73):
+        k = next(i for i, c in enumerate(cases) if c[0] == "PULSE" and float(c[1]) == w)
+        dev = np.abs(pulse_series(n, w) - shp[k + 1]).max()
+        check(dev < 1e-5, f"band-limited pulse {w} is its textbook Fourier series (max dev {dev:.1e})")
 
     print("CROSSCHECK_OK" if not fails else f"CROSSCHECK_FAILED {len(fails)}")
     sys.exit(1 if fails else 0)

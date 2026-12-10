@@ -41,7 +41,9 @@ public final class CoreTests {
         grid();
         smoothWidth();
         modifiers(out);
+        waveforms(out);
         preview(out);
+        frameCount();
         sidecar(out);
         wavImport(out);
         keyframeModel(out);
@@ -114,7 +116,7 @@ public final class CoreTests {
             if (m != Modifier.BAND && m != Modifier.ALIGN && maxDiff(m.apply(x, m.defaults()), x) > 1e-5) {
                 notIdentity.append(m).append(' ');
             }
-            Modifier.Param[] ps = m.params();
+            Transform.Param[] ps = m.params();
             for (int k = 0; k < ps.length; k++) {
                 for (double v : new double[] {ps[k].min(), ps[k].max()}) {
                     double[] a = m.defaults();
@@ -202,6 +204,159 @@ public final class CoreTests {
         w.format = Wavetable.SampleFormat.FLOAT32;
         Files.write(out.resolve("modifiers-1024.wt"), WtCodec.encode(w));
         Files.writeString(out.resolve("modifiers-1024.txt"), list.toString());
+    }
+
+    private static void waveforms(Path out) throws IOException {
+        int n = 1024;
+        float[] x = testFrame(n);
+        boolean finite = true;
+        boolean level = true;
+        boolean noDc = true;
+        boolean inRange = true;
+        StringBuilder bad = new StringBuilder();
+        for (Waveform w : Waveform.values()) {
+            Transform.Param[] ps = w.params();
+            check(ps[ps.length - 1].name().equals("Mix") && ps[ps.length - 1].reset() == 1, w + ": last amount is Mix, at full");
+            for (int k = 0; k < ps.length - 1; k++) {
+                for (double v : new double[] {ps[k].min(), ps[k].reset(), ps[k].max()}) {
+                    double[] a = w.defaults();
+                    a[k] = v;
+                    float[] f = w.apply(x, a);
+                    for (float s : f) finite &= Float.isFinite(s);
+                    if (Math.abs(FrameOps.peak(f) - 0.98) > 1e-5) {
+                        level = false;
+                        bad.append(w).append(' ').append(v).append(' ');
+                    }
+                    double mean = 0;
+                    for (float s : f) mean += s;
+                    noDc &= Math.abs(mean / n) < 1e-5;
+                    for (float s : w.render(n, true, a)) inRange &= s >= -1 && s <= 1;
+                }
+            }
+            if (ps.length == 1) {
+                float[] f = w.apply(x);
+                for (float s : f) finite &= Float.isFinite(s);
+                if (Math.abs(FrameOps.peak(f) - 0.98) > 1e-5) {
+                    level = false;
+                    bad.append(w).append(' ');
+                }
+                for (float s : w.render(n, true)) inRange &= s >= -1 && s <= 1;
+            }
+        }
+        check(finite, "shapes: finite at every amount's ends");
+        check(level, "band-limited shapes peak at 0.98 (" + bad + ")");
+        check(noDc, "band-limited shapes have no DC");
+        check(inRange, "exact shapes stay in -1..1");
+
+        check(maxDiff(Waveform.SAW_UP.apply(x), FrameOps.shape(FrameOps.Shape.SAW, n)) < 1e-6
+                && maxDiff(Waveform.SQUARE.apply(x), FrameOps.shape(FrameOps.Shape.SQUARE, n)) < 1e-6,
+                "saw and square are the basic shapes' series");
+        float[] ramp = Waveform.RAMP.apply(x, 0);
+        float[] saw = FrameOps.shape(FrameOps.Shape.SAW, n);
+        double rampDev = 0;
+        for (int i = 0; i < n; i++) rampDev = Math.max(rampDev, Math.abs(ramp[i] - saw[(i + n / 2) % n]));
+        check(rampDev < 1e-5, "a straight ramp is the saw series half a cycle on (max dev " + rampDev + ")");
+        float[] stairs2 = Waveform.STAIRS.apply(x, 2);
+        float[] square = FrameOps.shape(FrameOps.Shape.SQUARE, n);
+        double stairsDev = 0;
+        for (int i = 0; i < n; i++) stairsDev = Math.max(stairsDev, Math.abs(stairs2[i] + square[i]));
+        check(stairsDev < 1e-5, "two stairs are an upside-down square (max dev " + stairsDev + ")");
+        float[] trap = Waveform.TRAPEZOID.apply(x, 1);
+        check(maxDiff(trap, FrameOps.shape(FrameOps.Shape.TRIANGLE, n)) < 1e-5, "a trapezoid at full slope is the triangle");
+        Harmonics.Spectrum ps = Harmonics.analyze(Waveform.PULSE.apply(x, 0.5));
+        check(ps.amp()[2] < 1e-4 * ps.amp()[1] && Math.abs(ps.amp()[3] * 3 - ps.amp()[1]) < 2e-3 * ps.amp()[1],
+                "a 50% pulse is a square: no even harmonics, h3 at 1/3");
+
+        float[] pulse = Waveform.PULSE.render(8, true, 0.25);
+        check(pulse[0] == 1 && pulse[1] == 1 && pulse[2] == -1 && pulse[7] == -1, "exact pulse: high for its width");
+        float[] stairs = Waveform.STAIRS.render(8, true, 4);
+        check(stairs[0] == -1 && Math.abs(stairs[2] + 1 / 3f) < 1e-6 && Math.abs(stairs[5] - 1 / 3f) < 1e-6
+                && stairs[7] == 1, "exact stairs: equal steps from -1 to 1");
+        check(Waveform.STAIRS.render(8, true, 4.4)[7] == 1 && Waveform.STAIRS.resolve(4.6)[0] == 5,
+                "whole amounts round");
+        check(Arrays.equals(Waveform.RANDOM_STEPS.apply(x, 8, 3), Waveform.RANDOM_STEPS.apply(x, 8, 3))
+                && !Arrays.equals(Waveform.RANDOM_STEPS.apply(x, 8, 3), Waveform.RANDOM_STEPS.apply(x, 8, 4)),
+                "random steps: seeded");
+        check(Arrays.equals(Waveform.TRIANGLE.apply(x, 0), x), "mix 0 keeps the frame");
+        float[] half = Waveform.SINE.apply(x, 0.5);
+        float[] sine = Waveform.SINE.apply(x);
+        check(Math.abs(half[100] - (x[100] + sine[100]) / 2) < 1e-6, "mix 0.5 is halfway from the frame to the shape");
+        float[] r1 = Waveform.TRAPEZOID.render(n, false, 0.3);
+        r1[0] = 99;
+        check(Waveform.TRAPEZOID.render(n, false, 0.3)[0] != 99, "the shape cache hands out copies");
+        Harmonics.Spectrum odd = Harmonics.analyze(Waveform.ODD.apply(x, 3));
+        check(odd.amp()[7] < 1e-6 && odd.amp()[5] > 0.1 * odd.amp()[1] && odd.amp()[2] < 1e-6,
+                "odd harmonics: the first N odd ones only");
+
+        // In the model: a pulse-width sweep from this frame is a PWM table, one Undo step.
+        EditorModel m = new EditorModel();
+        m.newTable(FrameOps.Shape.SINE, 256, 5);
+        m.select(2);
+        m.preview(Waveform.PULSE, new double[] {0.1, 1}, new double[] {0.9, 1}, EditorModel.Scope.SWEEP, false);
+        check(Arrays.equals(m.table().frame(0), Waveform.PULSE.apply(new float[256], 0.1))
+                && Arrays.equals(m.table().frame(4), Waveform.PULSE.apply(new float[256], 0.9))
+                && Arrays.equals(m.table().frame(2), Waveform.PULSE.apply(new float[256], 0.5)),
+                "pulse sweep: width 10% on the first frame, 90% on the last");
+        m.applyPreview();
+        m.undo();
+        check(!m.canUndo() && Arrays.equals(m.table().frame(0), FrameOps.shape(FrameOps.Shape.SINE, 256)),
+                "a shape is one Undo step");
+
+        // Fixed cases for the NumPy model: frame 0 is the input, frame k+1 is case k (listed in the .txt).
+        Object[][] cases = {
+                {Waveform.SINE}, {Waveform.TRIANGLE}, {Waveform.SAW_UP}, {Waveform.SAW_DOWN}, {Waveform.SQUARE},
+                {Waveform.PULSE, 0.2}, {Waveform.PULSE, 0.73}, {Waveform.TRAPEZOID, 0.35}, {Waveform.HALF_SINE},
+                {Waveform.HUMP}, {Waveform.RAMP, 0.6}, {Waveform.RAMP, -0.4}, {Waveform.PARABOLA},
+                {Waveform.STAIRS, 5.0}, {Waveform.RANDOM_STEPS, 6.0, 9.0}, {Waveform.NOISE, 4.0},
+                {Waveform.ODD, 5.0}, {Waveform.SOFT, 12.0}, {Waveform.ORGAN}, {Waveform.PULSE, 0.3, 0.4},
+        };
+        List<float[]> frames = new ArrayList<>();
+        frames.add(x);
+        StringBuilder list = new StringBuilder();
+        for (Object[] c : cases) {
+            Waveform w = (Waveform) c[0];
+            double[] a = new double[c.length - 1];
+            for (int i = 1; i < c.length; i++) a[i - 1] = (Double) c[i];
+            frames.add(w.apply(x, a));
+            list.append(w.name());
+            for (double v : w.resolve(a)) list.append(' ').append(v);
+            list.append('\n');
+        }
+        Wavetable w = new Wavetable(n, frames);
+        w.format = Wavetable.SampleFormat.FLOAT32;
+        Files.write(out.resolve("waveforms-1024.wt"), WtCodec.encode(w));
+        Files.writeString(out.resolve("waveforms-1024.txt"), list.toString());
+    }
+
+    private static void frameCount() {
+        EditorModel m = new EditorModel();
+        m.newTable(FrameOps.Shape.SAW, 256, 4);
+        m.select(3);
+        m.process(EditorModel.Process.INVERT, false); // frame 4 differs from the rest
+        float[] last = m.table().frame(3).clone();
+        float[] first = m.table().frame(0).clone();
+        m.select(2);
+        m.toggleKeyframe();
+        check(m.setFrameCount(7, false) && m.table().frameCount() == 7 && Arrays.equals(m.table().frame(6), last)
+                && Arrays.equals(m.table().frame(4), last) && m.isKeyframe(2), "more frames: copies of the last one, keys stay");
+        m.undo();
+        check(m.table().frameCount() == 4 && !m.setFrameCount(4, false), "a new frame count is one Undo step; the same count does nothing");
+        check(m.setFrameCount(2, false) && m.table().frameCount() == 2 && m.keyframes().isEmpty() && m.selected() == 1,
+                "fewer frames: cut from the end, key frames past it dropped");
+        m.undo();
+
+        // Stretch 4 -> 7: frame i reads position i/2, so even frames are the old frames, odd ones halfway blends.
+        m.select(2);
+        m.toggleKeyframe(); // frame 3 (index 2) off again
+        m.select(3);
+        m.toggleKeyframe(); // key on the last frame
+        m.setMorphMode(Morph.Mode.CROSSFADE);
+        check(m.setFrameCount(7, true) && Arrays.equals(m.table().frame(6), last) && Arrays.equals(m.table().frame(0), first)
+                && Math.abs(m.table().frame(5)[10] - (first[10] + last[10]) / 2) < 1e-6
+                && m.isKeyframe(6) && m.keyframes().size() == 1, "stretch: the evolution spread out, the key frame moved with it");
+        m.undo();
+        check(m.setFrameCount(1, true) && m.table().frameCount() == 1 && Arrays.equals(m.table().frame(0), first),
+                "stretch to one frame keeps the first");
     }
 
     private static void preview(Path out) throws IOException {

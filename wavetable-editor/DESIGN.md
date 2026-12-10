@@ -151,6 +151,11 @@ sine, triangle, saw up, saw down, square, **pulse** (width), **half-sine**, **fu
 (seeded S&H, N steps), **noise** (seeded), and additive presets (**odd harmonics**, **all harmonics 1/n²**,
 **organ** 8′+4′+2⅔′). Band-limited in Audio mode, exact in LFO mode.
 
+As built: shapes open in the same row as modifiers (Shape: Waves · More, then Modify: …), preview at once, and take
+the same scopes, so a sweep of a shape's amount builds a table (pulse width → PWM). Every shape also has a **Mix**
+amount, from the frame (0) to the shape (1). Band-limited shapes are computed from their exact Fourier series, never
+from samples.
+
 ### M5.4: LFO mode
 
 The Audio / LFO switch (above), the 0..1 view with its own grid labels, exact shapes, time-domain resampling and

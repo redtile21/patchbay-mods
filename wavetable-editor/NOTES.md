@@ -148,7 +148,28 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
   end amounts on the last), with From This Frame (every frame starts as the selected one). Panel: Modify row
   (category toggles, modifier buttons) and a blue row while one is open.
 - **2026-12-10, live test 5.2:** preview, Apply/Cancel/Undo, All Frames and Sweep (with From This Frame) work as
-  expected; no slowdown previewing Spectrum modifiers across a whole table. M5.2 done.
+  expected; no slowdown previewing Spectrum modifiers across a whole table. M5.2 done (59096ef).
+- **2026-12-10, build 5.3 (shapes).** `core/Waveform`: 17 shapes in two groups (Waves: Sine, Triangle, Saw Up, Saw
+  Down, Square, Pulse, Trapezoid, Half Sine; More: Hump, Ramp, Parabola, Stairs, Random Steps, Noise, Odd Harmonics,
+  Soft, Organ), each with a Mix amount (last). `core/Transform` is what Modifier and Waveform share, so shapes use the
+  M5.2 preview row unchanged: Frame / All Frames / Sweep (a pulse-width sweep is a PWM table), From This Frame. The
+  Modify row now starts "Shape: Waves More  Modify: ..."; the four Frame buttons left the Draw options. Each shape has
+  an exact e(t) (for LFO mode, M5.4) and a band-limited render: its own Fourier series, worked out from its jumps or
+  integrals. A single-entry cache makes All Frames cost one render. Checks: NumPy fine-sampling model of all 20 cases,
+  textbook pulse series to 1e-7, ramp = shifted saw and 2 stairs = -square to 2e-7.
+- **2026-12-10, live test 5.3:** shapes work (screenshot: Parabola with Mix, From This Frame). Asked for dropdowns
+  instead of the button row, and worried that a forgotten Apply loses work (it doesn't: only Cancel/Undo drop a
+  preview; every other edit, save or Apply to Device keeps it). Build 5.3.1: Shape and Modify are Bitwig dropdowns
+  (`Dropdown`, group headings that can't be chosen); Apply/Cancel became Done/Revert, and the status says changes
+  are kept as you go.
+- **2026-12-10, live test 5.3.1:** dropdowns and Done work. Asked for an easy way to set the frame count, and for
+  clarity on how key frames work with several. Build 5.3.2: a Frames control (1-256, applied on release, one Undo
+  step; plain = copies of the last frame or cut from the end, Stretch = the evolution spread over the new count, key
+  frames moved with it). Key Frame and Morph now say what they do: the key list, and which frames blend which keys
+  (frames outside the first/last key copy it).
+- **2026-12-10, live test 5.3.2:** frame count and key frame messages work. Spectral/Crossfade beside Morph read as
+  actions. Build 5.3.3: "Key Frame   Morph mode: [Spectral] [Crossfade] [Morph Between Keys]"; choosing a mode says
+  nothing changes until Morph Between Keys.
 
 ## UI layer (Windows 6.1.7 names)
 
@@ -159,6 +180,10 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
   `x, y` there are widget-local; act only in `beI(dLf)` (press), because Bitwig also calls the method while hovering.
   Drag points = press point + (`dLk.wLf()/dvk()` − the press event's), so it works whether events are local or
   window coordinates. The first drag of a session logs both, to confirm on the live test.
+- **Dropdown** (from Framework: Inspector's `Rows.choice`, 6.1.4 `dBX.cfM(rMe, Object[])`): `dDu.beI(uB1, Object[])`.
+  The value is our own `uB1` (`getValue`/`setValue`/`isSettable`/`isObservable`, `addListener`/`removeListener(NVD)`
+  from `hyr`); tell listeners with `NVD.eventOccurred(new MNh(source, before, now))`. `dDu.BBg(String)` is the text
+  for a value outside the options. No framework offers a dropdown inside a panel (Rows needs an Inspector context).
 - Push buttons: `dBz.beI(label, Runnable)`. Toggles: `dBC.beI(CNg)`. Checkbox: `dAW.beI(label, lIU)`.
 - **Sizing** (live test 2.1): a widget's size rule is an `HLP`: `zfc.beI()` fills, `cjx(n)` is fixed (layout
   units). `a_(HLP)` sets the width and `Gef(HLP)` the height. Buttons in a row share out the whole width unless they
@@ -298,3 +323,7 @@ Best references, all Windows 6.1.7 unless noted:
 - **Retarget name collisions**: after translating to 6.1.4, an old build's class name can equal an unrelated 6.1.7
   class (6.1.4's window class is `dnf`; 6.1.7 has a different `dnf`). `retarget.py` checked for 6.1.7-only classes in
   the translated jar and failed on that; it now checks classes in the untranslated jar (members still after).
+- **Sampling a jump doesn't band-limit it**: sampling a pulse at 4n-8n points (even box-averaged) and keeping the low
+  harmonics tilts its spectrum by about (h/m)^2 (-0.6 % at h 511, m 8192), because the folded harmonics of a jump add
+  up coherently. Shapes with jumps get their harmonics exactly (from the jumps) instead. In a fine-sampled reference,
+  a jump also moves to the nearest sample: a first-order 1/M error (1.5e-4 at M = 2^22), so allow for it.
