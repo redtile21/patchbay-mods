@@ -3,7 +3,7 @@
   "mod": {
     "id": "default-tracks",
     "name": "Arranger: Default Tracks",
-    "version": "0.1.0-dev.16",
+    "version": "0.1.0-dev.17",
     "author": "redtile21",
     "description": "Adds New Default Instrument, Audio and Hybrid Track actions (shortcuts, Commander and the track right-click menu). Right-click a track > Save as Default Track to make it the default for its type (devices, plug-in states, mixer settings and color); new default tracks are copies of it. Without a saved track, the Chain preset 'Default Instrument Track', 'Default Audio Track' or 'Default Hybrid Track' is loaded instead. Bounce to Default Audio Track gives the bounced track the saved audio track's devices."
   },
