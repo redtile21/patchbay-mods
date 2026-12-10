@@ -138,44 +138,80 @@ final class Samples {
         return null;
     }
 
+    /** One thread for the copies, so two quick saves don't copy the same file at once. */
+    private static final java.util.concurrent.ExecutorService COPIER =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "arrangements-samples");
+                t.setDaemon(true);
+                return t;
+            });
+
     /**
-     * Called as Bitwig starts saving into {@code target}: copies each stored-only file that isn't in the target
-     * project yet. Never throws. Returns the paths that couldn't be found anywhere.
+     * Called as Bitwig saves into {@code target}: copies each stored-only file that isn't in the target project yet.
+     * What to copy is worked out here, on the UI thread (it reads the project); the copying runs on {@link #COPIER},
+     * so a Save As that brings large samples along doesn't freeze Bitwig. Each file is copied to a temporary name
+     * first, so an interrupted copy never leaves a half file under the real name. Never throws. Returns the paths
+     * that couldn't be found anywhere.
      */
     static List<String> beforeSave(nB3 project, File oldFile, File target) {
         List<String> missing = new ArrayList<>();
         long t0 = System.nanoTime();
-        int copied = 0;
-        long bytes = 0;
         try {
             File folder = target.getParentFile();
             File oldFolder = oldFile == null ? null : oldFile.getParentFile();
             Map<String, Ref> refs = parked(project);
+            Map<File, File> copies = new LinkedHashMap<>();
             for (Ref ref : refs.values()) {
                 File dest = new File(folder, ref.projectPath());
                 if (!isInside(folder, dest)) continue; // a path leaving the project: not ours to write
                 if (dest.isFile()) continue;
                 File from = source(ref, oldFolder);
                 if (from == null) { missing.add(ref.projectPath()); continue; }
-                try {
-                    Files.createDirectories(dest.getParentFile().toPath());
-                    Files.copy(from.toPath(), dest.toPath(), StandardCopyOption.COPY_ATTRIBUTES);
-                    copied++;
-                    bytes += dest.length();
-                } catch (Throwable t) {
-                    Fields.MOD.log("copying " + from + " to " + dest + " failed: " + t);
-                    missing.add(ref.projectPath());
-                }
+                copies.put(dest, from);
             }
-            Fields.MOD.log("samples: " + refs.size() + " file(s) only stored arrangements use; " + copied + " copied ("
-                    + bytes / 1024 + " KB), " + missing.size() + " not found" + (missing.isEmpty() ? "" : " " + missing)
-                    + " (" + (System.nanoTime() - t0) / 1_000_000 + " ms)");
-            if (copied > 0) Engine.toast(copied + " sample(s) used only by other arrangements copied into the project");
+            long planned = (System.nanoTime() - t0) / 1_000_000;
             if (!missing.isEmpty()) Engine.toast(missing.size() + " sample(s) used by other arrangements can't be found (see the log)");
+            List<String> notFound = List.copyOf(missing);
+            COPIER.execute(() -> copy(refs.size(), copies, notFound, planned));
         } catch (Throwable t) {
             Fields.MOD.log("checking stored arrangements' samples failed", t);
         }
         return missing;
+    }
+
+    /** Runs on {@link #COPIER}. */
+    private static void copy(int total, Map<File, File> copies, List<String> missing, long plannedMs) {
+        long t0 = System.nanoTime();
+        int copied = 0;
+        long bytes = 0;
+        List<String> failed = new ArrayList<>();
+        for (Map.Entry<File, File> c : copies.entrySet()) {
+            File dest = c.getKey(), from = c.getValue();
+            if (dest.isFile()) continue; // an earlier save's copy got there first
+            File temp = new File(dest.getParentFile(), dest.getName() + ".arrangements-copy");
+            try {
+                Files.createDirectories(dest.getParentFile().toPath());
+                Files.copy(from.toPath(), temp.toPath(), StandardCopyOption.COPY_ATTRIBUTES, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(temp.toPath(), dest.toPath());
+                copied++;
+                bytes += dest.length();
+            } catch (Throwable t) {
+                Fields.MOD.log("copying " + from + " to " + dest + " failed: " + t);
+                failed.add(dest.getName());
+                try { Files.deleteIfExists(temp.toPath()); } catch (Throwable ignored) { }
+            }
+        }
+        Fields.MOD.log("samples: " + total + " file(s) only stored arrangements use; " + copied + " copied ("
+                + bytes / 1024 + " KB), " + missing.size() + " not found" + (missing.isEmpty() ? "" : " " + missing)
+                + (failed.isEmpty() ? "" : ", " + failed.size() + " failed " + failed)
+                + " (" + plannedMs + " ms to plan, " + (System.nanoTime() - t0) / 1_000_000 + " ms to copy)");
+        int done = copied, bad = failed.size();
+        if (done > 0 || bad > 0) {
+            bitwig.obf.dqY.qXe().asyncExec(() -> {
+                if (done > 0) Engine.toast(done + " sample(s) used only by other arrangements copied into the project");
+                if (bad > 0) Engine.toast(bad + " sample(s) used by other arrangements couldn't be copied (see the log)");
+            });
+        }
     }
 
     /** For Check: the stored-only files missing from the project (none of their known places has them). */
