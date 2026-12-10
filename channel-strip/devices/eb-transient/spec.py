@@ -1,5 +1,6 @@
 # name, identifier, min, max, default, digits, tooltip, nitro port name
 SPEC = {
+    "shared_frame": True,  # eb-unit/frame.sksl is prepended to panel.sksl
     "keywords": "elodea blackstar EB transient shaper attack sustain punch drums dynamics",
     "decimals": [
         ("Attack", "ATTACK", -100.0, 100.0, 0.0, 0, "More (positive) or less (negative) attack, in percent", "attack"),

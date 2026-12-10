@@ -29,6 +29,8 @@ project = {
                   "requireSkiaCompiler": True,
                   "controlContract": {"schema": 1, "shaderRole": "non-interactive-display", "controls": controls}},
 }
+if SPEC.get("gate") == "source-document":
+    project["preflight"] = {"profile": "source-document"}
 (HERE / "bitwig-project.json").write_text(json.dumps(project, indent=2) + "\n")
 for version in ("6.1.7", "6.1.10"):
     overlay = {"extends": "bitwig-project.json", "target": {"bitwigVersion": version, "platform": "macos-arm64"},

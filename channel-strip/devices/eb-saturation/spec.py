@@ -1,5 +1,6 @@
 # name, identifier, min, max, default, digits, tooltip, nitro port name
 SPEC = {
+    "shared_frame": True,  # eb-unit/frame.sksl is prepended to panel.sksl
     "keywords": "elodea blackstar EB saturation distortion clip drive",
     "decimals": [
         ("Drive", "DRIVE", 0.0, 36.0, 0.0, 1, "Drive in dB", "drive"),

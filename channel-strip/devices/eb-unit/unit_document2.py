@@ -316,8 +316,8 @@ def document(spec, project, binary, shader):
         return entry
 
     g = geometry(spec)
-    if "// @frame" in shader:
-        shader = shader.replace("// @frame", (Path(__file__).resolve().parent / "frame.sksl").read_text(encoding="utf-8"), 1)
+    if spec.get("shared_frame"):
+        shader = (Path(__file__).resolve().parent / "frame.sksl").read_text(encoding="utf-8") + shader
     input_proxy = proxy()
     input_owner = connection()
     input_owner["Object"]["fields"]["source_component#248"] = v("Object", input_proxy)

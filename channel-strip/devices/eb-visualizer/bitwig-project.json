@@ -39,5 +39,8 @@
   "output": {
     "path": "build/macos-6.1.7/EB Visualizer.bwdevice",
     "libraryPath": "EB Visualizer.bwdevice"
+  },
+  "preflight": {
+    "profile": "source-document"
   }
 }

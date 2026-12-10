@@ -31,7 +31,6 @@ project = {
 }
 if SPEC.get("gate") == "source-document":
     project["preflight"] = {"profile": "source-document"}
-    pass
 (HERE / "bitwig-project.json").write_text(json.dumps(project, indent=2) + "\n")
 for version in ("6.1.7", "6.1.10"):
     overlay = {"extends": "bitwig-project.json", "target": {"bitwigVersion": version, "platform": "macos-arm64"},

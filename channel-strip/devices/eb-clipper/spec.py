@@ -1,5 +1,6 @@
 # name, identifier, min, max, default, digits, tooltip, nitro port name
 SPEC = {
+    "shared_frame": True,  # eb-unit/frame.sksl is prepended to panel.sksl
     "keywords": "elodea blackstar EB clipper clip soft clip peaks loudness",
     "decimals": [
         ("Input Gain", "INPUT_GAIN", 0.0, 24.0, 0.0, 1, "Input gain in dB", "input_gain"),

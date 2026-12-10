@@ -1,5 +1,6 @@
 # name, identifier, min, max, default, digits, tooltip, nitro port name
 SPEC = {
+    "shared_frame": True,  # eb-unit/frame.sksl is prepended to panel.sksl
     "keywords": "elodea blackstar EB compressor dynamics",
     "decimals": [
         ("Threshold", "THRESHOLD", -60.0, 0.0, -18.0, 1, "Threshold in dB", "threshold"),

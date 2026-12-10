@@ -32,6 +32,9 @@ SPEC = {
     "display_w": 78,
     "display_h": 51,
     "native_display": "eq",
+    # A native spectrum display (stacked layers in a display item) is outside the hybrid profiles; Polarity uses the
+    # source-document gate for such devices (multiband-fx-4). Its Nitro lints are advisory there: keep them clean.
+    "gate": "source-document",
     "choices": [
         ("Low Shape", "LOW_SHAPE", ("Shelf", "Bell"), 0, "Low band shape", "low_shape"),
         ("High Shape", "HIGH_SHAPE", ("Shelf", "Bell"), 0, "High band shape", "high_shape"),

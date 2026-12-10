@@ -1,5 +1,6 @@
 # name, identifier, min, max, default, digits, tooltip, nitro port name
 SPEC = {
+    "shared_frame": True,  # eb-unit/frame.sksl is prepended to panel.sksl
     "keywords": "elodea blackstar EB gate expander noise dynamics",
     "decimals": [
         ("Threshold", "THRESHOLD", -80.0, 0.0, -50.0, 1, "Threshold in dB", "threshold"),
