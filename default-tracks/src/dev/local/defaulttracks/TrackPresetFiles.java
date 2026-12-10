@@ -88,8 +88,12 @@ final class TrackPresetFiles {
         nB3 doc = nB3.uLg();      // a new, unopened project
         doc.VWV(source.xnp());
         AtomicBoolean written = new AtomicBoolean();
+        java.util.concurrent.atomic.AtomicReference<java.util.concurrent.ScheduledFuture<?>> fallback =
+                new java.util.concurrent.atomic.AtomicReference<>();
         Runnable write = () -> {
             if (!written.compareAndSet(false, true)) return;
+            java.util.concurrent.ScheduledFuture<?> pending = fallback.get();
+            if (pending != null) pending.cancel(false);
             try {
                 int n = doc.eZk().J3n();
                 if (n == 0) DefaultTracks.MOD.log("the copy of the track is empty; saving it anyway");
@@ -121,12 +125,22 @@ final class TrackPresetFiles {
                 FD.PDZ(write);
             }
         }, null);
-        // in case the copy never reports back
-        new java.util.Timer(true).schedule(new java.util.TimerTask() {
-            @Override
-            public void run() { FD.sxw(write); }
-        }, 8000);
+        // In case the copy never reports back. Long enough for big plug-in states (8 s could write a preset whose
+        // copy hadn't finished); cancelled as soon as Bitwig reports back. One shared thread, not a Timer per save.
+        if (!written.get()) {
+            fallback.set(FALLBACK.schedule(() -> {
+                if (!written.get()) DefaultTracks.MOD.log("copying the track didn't report back in 30 s; writing it anyway");
+                FD.sxw(write);
+            }, 30, java.util.concurrent.TimeUnit.SECONDS));
+        }
     }
+
+    private static final java.util.concurrent.ScheduledExecutorService FALLBACK =
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "default-tracks-save-fallback");
+                t.setDaemon(true);
+                return t;
+            });
 
     private static final Pattern STATE_FILE = Pattern.compile(
             "([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\\.[A-Za-z]");

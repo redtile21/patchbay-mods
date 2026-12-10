@@ -35,17 +35,32 @@ final class PresetFinder {
         return userLibrary();
     }
 
+    /** Where each preset was found last, by search root and name: the walk runs on the UI thread, so it's done once. */
+    private static final java.util.Map<String, File> FOUND = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** How deep the search goes below the root: deep enough for a library's folders, not a whole disk. */
+    private static final int MAX_DEPTH = 8;
+
     /** The preset file, or null when there is none. The shallowest match wins. */
     static File find(String presetName) {
         File root = searchRoot();
         if (!root.isDirectory()) return null;
+        String key = root.getAbsolutePath() + "|" + Settings.useCustomFolder() + "|" + presetName.toLowerCase(Locale.ROOT);
+        File known = FOUND.get(key);
+        if (known != null && known.isFile()) return known;
+        File found = walk(root, presetName);
+        if (found != null) FOUND.put(key, found); else FOUND.remove(key);
+        return found;
+    }
+
+    private static File walk(File root, String presetName) {
         if (!Settings.useCustomFolder() && new File(root, "Presets").isDirectory()) root = new File(root, "Presets");
         String wanted = (presetName + ".bwpreset").toLowerCase(Locale.ROOT);
         File[] best = new File[1];
         int[] bestDepth = {Integer.MAX_VALUE};
         Path start = root.toPath();
         try {
-            Files.walkFileTree(start, new SimpleFileVisitor<>() {
+            Files.walkFileTree(start, java.util.EnumSet.noneOf(java.nio.file.FileVisitOption.class), MAX_DEPTH, new SimpleFileVisitor<>() {
                 @Override
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
                     Path name = file.getFileName();
