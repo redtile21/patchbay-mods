@@ -3,7 +3,7 @@
   "mod": {
     "id": "eb-strip-console",
     "name": "Devices: EB Strip Console",
-    "version": "0.9.3-dev.3",
+    "version": "0.9.3-dev.4",
     "author": "redtile21",
     "description": "Companion for the EB BlackStrip channel strip: loads the unit each slot names, links the macro knobs, swaps slots, keeps A/B snapshots, opens the expanded view, runs strip-wide 2x oversampling and serves the F1 help of every EB device.",
     "area": "Device",
