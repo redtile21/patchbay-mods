@@ -3,7 +3,15 @@
 FL Studio-style arrangements for Bitwig Studio: one project, one set of tracks and devices, several arrangements of
 the timeline. Adding or deleting a track changes every arrangement.
 
-Version 0.5.2. It keeps backups and a trash, but it's young: try it on a copy of a project first.
+Version 0.5.3. It keeps backups and a trash, but it's young: try it on a copy of a project first.
+
+**New in 0.5.3:**
+- Switching, adding, deleting, restoring and exporting arrangements is refused while Bitwig is recording, so a
+  take can't be cut short or lost.
+- Saving no longer freezes Bitwig while it copies samples that only stored arrangements use: the copying runs in
+  the background.
+- On Windows, backup and trash writes retry when another program (a sync client or virus scanner) briefly holds
+  the file.
 
 **New in 0.5.2:** the Arrangements block moved from the Track Inspector to the top of **Project Panel > Sections**,
 so it's there without selecting a track (thanks to [Mike8040](https://github.com/Mike8040)).
@@ -13,8 +21,8 @@ Devices, mixer settings, sends and launcher clips are shared by all arrangements
 
 ## Requirements
 
-- Patchbay with Bitwig Studio 6.1 on macOS or Windows. 0.5.2 is developed and tested on macOS 6.1.10 (earlier
-  versions on 6.1.7) and ships with Bitwig's Windows 6.1.4 names (as the frameworks do), which Patchbay translates
+- Patchbay with Bitwig Studio 6.1 on macOS or Windows. 0.5.3 is developed and tested on macOS 6.1.10 (versions
+  before 0.5.2 on 6.1.7) and ships with Bitwig's Windows 6.1.4 names (as the frameworks do), which Patchbay translates
   for any Bitwig it has a map for. Windows is new since 0.5.1 and not yet tested much: please report what breaks.
 - Frameworks: Actions and Menus, Notifications, and Inspector (ticked automatically with the mod).
 - Works alongside Polarity's Lock States.
