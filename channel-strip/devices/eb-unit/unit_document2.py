@@ -210,6 +210,19 @@ def main_panel(spec, g, knob_refs, choice_refs, drawing_ref, in_vu, out_vu, disp
         "expressions#6277": v("ObjectList", owned(*expressions))})
 
 
+# The native spectrum reads the unit's main output. It used to read a fourth Nitro output, the output times 50, but a
+# Nitro component with four or more audio outputs faults on Windows (blueprint preflight NITRO014). The display's dB
+# axis moves down by that lift instead (20 * log10(50)), so the spectrum and the EQ points sit where they did.
+SPECTRUM_LIFT_DB = 33.9794
+# EB EQ: its curve (panel.sksl) and band points use a symmetric gain axis, 0 dB in the middle; the spectrum keeps the
+# true-dBFS range it always showed. The native display has one y axis (the spectrum's), so the points are moved by the
+# difference. Both spans must be equal.
+EQ_RANGE = (-30.0, 30.0)
+EQ_SPECTRUM_RANGE = (-42.0 - SPECTRUM_LIFT_DB, 18.0 - SPECTRUM_LIFT_DB)
+EQ_POINT_OFFSET = EQ_RANGE[0] - EQ_SPECTRUM_RANGE[0]
+assert abs((EQ_RANGE[1] - EQ_RANGE[0]) - (EQ_SPECTRUM_RANGE[1] - EQ_SPECTRUM_RANGE[0])) < 1e-9
+
+
 def eq_display(analyser_ref, ref):
     """Native display: log frequency axis, spectrum of the output, band lines and EQ points.
     Returns (display item, panel expressions). Frequencies are drawn in semitone units (A4 = 69 at 440 Hz)."""
@@ -239,11 +252,11 @@ def eq_display(analyser_ref, ref):
         line(tip + " frequency", col, note(fp))
         pt = obj(1806, "display_point_panel_item", {**common(), "offset_x#6500": v("Double", 60.0), "offset_y#6501": v("Double", 0.0),
                  "is_interactive#6499": v("Bool", False), "show_modulated_value#6730": v("Bool", False)})
-        items.append(pt); exprs.append((note(fp), pt, 6500)); exprs.append((gp, pt, 6501))
+        items.append(pt); exprs.append((note(fp), pt, 6500)); exprs.append((f"{gp} - {EQ_POINT_OFFSET:.4f}", pt, 6501))
     disp = obj(1804, "display_panel_item", {**common(), "items#6221": v("ObjectList", owned(*items)),
                "brightness#6245": v("Byte", 3), "x_min#6504": v("Double", 15.0), "x_max#6505": v("Double", 135.0),
-               "x_domain#6506": v("Byte", 2), "x_unit#6507": v("Byte", 4), "y_min#6508": v("Double", -42.0),
-               "y_max#6509": v("Double", 18.0), "y_domain#6510": v("Byte", 1), "y_unit#6511": v("Byte", 2),
+               "x_domain#6506": v("Byte", 2), "x_unit#6507": v("Byte", 4), "y_min#6508": v("Double", EQ_SPECTRUM_RANGE[0]),
+               "y_max#6509": v("Double", EQ_SPECTRUM_RANGE[1]), "y_domain#6510": v("Byte", 1), "y_unit#6511": v("Byte", 2),
                "left_margin_visible#10289": v("Bool", False), "right_margin_visible#10290": v("Bool", False),
                "top_margin_visible#10291": v("Bool", False), "bottom_margin_visible#10292": v("Bool", False)})
     return disp, exprs
@@ -276,8 +289,9 @@ half4 main(float2 fragCoord) {{
 """
 
 
-def spectrum_display(analyser_ref, x_range, y_range=(-42.0, 18.0)):
-    """Native display with only the spectrum and axes; the unit's shader draws its curves on top."""
+def spectrum_display(analyser_ref, x_range, y_range):
+    """Native display with only the spectrum and axes; the unit's shader draws its curves on top.
+    y_range is in true dBFS: the analyser reads the audio as it is."""
     def stack():
         return v("Object", obj(1803, "stack_panel_item_layout_settings", {"width#6217": v("Byte", 1), "height#6218": v("Byte", 1)}))
     common = lambda: {"layout_settings#6226": stack(), "is_visible#6309": v("Bool", True), "is_enabled#6310": v("Bool", True)}
@@ -310,8 +324,8 @@ def document(spec, project, binary, shader):
         return entry
 
     g = geometry(spec)
-    if "// @frame" in shader:
-        shader = shader.replace("// @frame", (Path(__file__).resolve().parent / "frame.sksl").read_text(encoding="utf-8"), 1)
+    if spec.get("shared_frame"):
+        shader = (Path(__file__).resolve().parent / "frame.sksl").read_text(encoding="utf-8") + shader
     input_proxy = proxy()
     input_owner = connection()
     input_owner["Object"]["fields"]["source_component#248"] = v("Object", input_proxy)
@@ -334,8 +348,6 @@ def document(spec, project, binary, shader):
     inputs += [value_port(t[4], 1 + n_dec + len(chs) + i, boolean=True) for i, t in enumerate(spec.get("toggles", []))]
     vectors = spec.get("vectors", 1)
     outputs = [nitro_port("out", 0, 2, output=True)] + [nitro_port("display" if i == 0 else f"display{i + 1}", 1 + i, 4, output=True) for i in range(vectors)]
-    if spec.get("native_display") in ("eq", "spectrum"):
-        outputs.append(nitro_port("tap", 1 + vectors, 2, output=True))   # the output lifted 34 dB, for the spectrum display
     dsp = obj(1721, "nitro_atom", {
         "settings#6194": settings([wire(compensation), *(wire(p) for p in decs), *(wire(c) for c in chs), *(wire(t) for t in tgs)]),
         "channel_count#607": v("Byte", 0), "oversampling#608": v("Byte", 0),
@@ -356,7 +368,7 @@ def document(spec, project, binary, shader):
     display_item, expressions = None, ()
     if native:
         analyser = obj(1851, "spectrum_analyser_component", {
-            "settings#6194": settings([wire(dsp, 1 + vectors)]), "channel_count#607": v("Byte", 0), "name#374": v("String", "Output"),
+            "settings#6194": settings([wire(dsp, 0)]), "channel_count#607": v("Byte", 0), "name#374": v("String", "Output"),
             "prevent_parent_from_sleeping#11002": v("Bool", False), "oversampling#13595": v("Byte", 0),
             "overlap#6571": v("Double", 0.5), "window_function#6573": v("Byte", 12)})
         if native_eq:
@@ -364,7 +376,9 @@ def document(spec, project, binary, shader):
             expressions = [obj(1728, "panel_expression", {"expression#6274": v("String", e), "panel_item#6275": ref(t),
                                "attribute_id#6316": v("Int16", a)}) for e, t, a in raw]
         else:
-            display_item = spectrum_display(ref(analyser), spec["native_x"])
+            # The old range (-42, 18) was for the output lifted by SPECTRUM_LIFT_DB; the same picture in true dBFS:
+            display_item = spectrum_display(ref(analyser), spec["native_x"],
+                                            spec.get("native_y", (-42.0 - SPECTRUM_LIFT_DB, 18.0 - SPECTRUM_LIFT_DB)))
     in_vu = vu_meter([wire(compensation)]) if spec["meters"].get("in") else None
     out_vu = vu_meter([wire(dsp, 0)]) if spec["meters"].get("out") else None
     output_proxy = proxy(output=True)

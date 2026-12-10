@@ -1,5 +1,13 @@
-// Shared EB unit frame (inserted at "// @frame" by unit_document2): capital letters, words and the dim captions
-// under the meters (bottom row) and beside header readouts. Needs sdseg() above it.
+// Shared EB unit frame, prepended to a device's own shader by unit_document2 (spec "shared_frame") and
+// visualizer_document, so each registered shader ships unchanged after it (the source-document gate checks that):
+// the segment distance, capital letters, words and the dim captions under the meters (bottom row) and beside
+// header readouts.
+float sdseg(float2 p, float2 a, float2 b) {
+    float2 pa = p - a;
+    float2 ba = b - a;
+    float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.);
+    return length(pa - ba * h);
+}
 // Monoline sans-serif capital in a 1 x 2 box; c is 1 for A to 26 for Z, 0 draws nothing.
 float letter(float2 q, float c) {
     if (c < .5) return 0.;

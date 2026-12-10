@@ -11,7 +11,7 @@ Launcher's [PUBLISHING.md](https://github.com/arius77R/patchbay-launcher/blob/ma
 | What | Repository | Where |
 | --- | --- | --- |
 | A mod (Java, `mod.json`) | [redtile21/patchbay-mods](https://github.com/redtile21/patchbay-mods) (this one, topic `patchbay-mod`) | `<mod-id>/` at the top level: `mod.json`, `build.sh`, `src/`, `package/`, `README.md`, `images/`, `releases/<mod-id>-<version>.zip`. The ZIP is also attached to a GitHub release, which is what the Launcher reads. |
-| A device (`.bwdevice`) | [redtile21/Patchbay-devices](https://github.com/redtile21/Patchbay-devices) (`~/Developer/Patchbay-devices`, topic `patchbay-devices`) | The built file in `Bitwig-6.1.7/`, a row in the root `README.md` table, `previews/<name>.png`, and a ZIP for manual install in `releases/`. No GitHub release. |
+| A device (`.bwdevice`) | [redtile21/Patchbay-devices](https://github.com/redtile21/Patchbay-devices) (`~/dev/Patchbay-devices`, topic `patchbay-devices`) | The built file in the `Bitwig-<version>/` folder of the Bitwig it was built for (`Bitwig-6.1.10/` now; see below), a row in the root `README.md` table, `previews/<name>.png`, and a ZIP for manual install in `releases/`. No GitHub release. |
 | A new device's sources | Patchbay-devices | Its own project folder, `<Device Name>/` (like `EB Enhance/`): `source/`, `build.sh`, `presets/`, `README.md`. Its `build/` is ignored. |
 | EB BlackStrip's units' sources | patchbay-mods | `channel-strip/devices/` (built by `channel-strip/build-devices.sh`); only the built devices go to Patchbay-devices. Don't add new devices here. |
 | A device with a companion mod | both | The mod in patchbay-mods, the devices in Patchbay-devices. Never attach a devices ZIP to a mods release: the Launcher reads it as a mod. |
@@ -76,15 +76,24 @@ Run these in the Patchbay-devices checkout (EB BlackStrip's units: build them in
    its spec whenever its parameters or panel changed, so Bitwig picks up the new file.
 3. **Presets:** regenerate them if the device changed (`presets/make_presets.py` reads a template preset the user saved
    from Bitwig; ask for a fresh one when controls or the panel changed).
-4. **Place it:** copy the build into `Bitwig-6.1.7/` under its exact name. Keep the file name and UUID across
-   versions.
+4. **Place it:** copy the build into the `Bitwig-<version>/` folder of the Bitwig it was built for, under its exact name.
+   Keep the file name and UUID across versions. The Launcher gives each user the newest folder that starts at or
+   before their Bitwig version (`Devices.pickBuild`), so `Bitwig-6.1.7/` serves 6.1.7 to 6.1.9 and `Bitwig-6.1.10/`
+   serves 6.1.10 on. Leave an older folder as it is unless you rebuild for that Bitwig (it needs that Bitwig's jars).
+   EB BlackStrip's units: build with `sh channel-strip/build-devices.sh` (blueprint checkout at
+   `~/dev/bitwig-devices-blueprint`), then run its preflight on each device in that checkout:
+   `scripts/device_preflight.py` for the hybrid-profile units, `scripts/modulator_preflight.py` for those whose
+   manifest selects `source-document` (De-esser, EQ, BlackStrip, Visualizer), each with
+   `--project-file <device>/bitwig-project.macos-6.1.10.json --compiler-inputs local/host-tools/macos-arm64-bitwig-6.1.10/compiler-inputs.json`.
+   All must PASS. The source-document gate's Nitro lints are only advisory: keep them clean too.
 5. **README:** the device's own `README.md` gets the version and how to install. For a new device, add a row to the
-   root `README.md` table: `| [EB Name](Bitwig-6.1.7/EB%20Name.bwdevice) | Audio FX | What it does. | [Preview](previews/eb-name.png) |`
+   root `README.md` table: `| [EB Name](Bitwig-6.1.10/EB%20Name.bwdevice) | Audio FX | What it does. | [Preview](previews/eb-name.png) |`
    (one line, at least four columns, link text = file name). Update the install section and the manual ZIP link.
 6. **Preview:** `previews/eb-<name>.png`, a screenshot of the panel (about 540 px wide; the Launcher scales it into
    282 × 280). Ask the user for the screenshot if you can't take it.
 7. **Manual ZIP:** `releases/EB-<Name>-<version>.zip` with one top folder `EB <Name>/` holding `Devices/`,
-   `Presets/EB <Name>/`, `README.md` and `LICENSE.txt`. Remove the previous version's ZIP.
+   `Presets/EB <Name>/`, `README.md` and `LICENSE.txt`. Remove the previous version's ZIP, unless it holds the only builds for an older Bitwig
+   folder (`EB-BlackStrip-0.9.2.zip`: the 6.1.7 devices).
 8. **Check:** `python3 check-launcher.py --devices-only --github` (run from patchbay-mods) passes.
 9. **Ask the user to test** the build in Bitwig (inserted fresh: saved projects keep the old copy).
 10. **Commit, push, PR, merge.** Merging publishes it: the Launcher reads `main`.

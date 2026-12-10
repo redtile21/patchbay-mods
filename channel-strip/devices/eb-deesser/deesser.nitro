@@ -10,7 +10,6 @@ component eb_deesser
     audio_outport out;
     audio_outport f32<4> display;
     audio_outport f32<4> display2;
-    audio_outport tap;
 
     i32 runtime_magic = 0;
     f32 in_env = 0.0;
@@ -98,6 +97,17 @@ component eb_deesser
             k_lp = 1.0 - exp(-6.283185307 * f / sr);
         }
         f32<> x = in;
+        // A NaN or infinite input sample (from an earlier device) would stick in this device's state and silence it
+        // until Bitwig resets it, so it becomes silence instead. A comparison with NaN is false.
+        f32 finite_in = 0.0;
+        if (fabs(x[0]) < 1000000.0 && fabs(x[1]) < 1000000.0)
+        {
+            finite_in = 1.0;
+        }
+        if (finite_in < 0.5)
+        {
+            x = 0.0;
+        }
         f32 m = 0.5 * (x[0] + x[1]);
         f32 h = b0 * m + z1;
         z1 = b1 * m - a1 * h + z2;
@@ -125,7 +135,6 @@ component eb_deesser
             y = lp + (x - lp) * g;
         }
         out = y;
-        tap = y * 50.0;
 
         sib_env = fmax(det, sib_env * 0.9995);
         f32 pin = fmax(fabs(x[0]), fabs(x[1]));

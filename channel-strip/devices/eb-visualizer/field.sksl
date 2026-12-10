@@ -6,13 +6,6 @@
 uniform float4 audioLow;
 uniform float4 audioMedium;
 
-float sdseg(float2 p, float2 a, float2 b) {
-    float2 pa = p - a;
-    float2 ba = b - a;
-    float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.);
-    return length(pa - ba * h);
-}
-// @frame
 
 // Monoline sans-serif digit in a 1 x 2 box; d < 0 draws nothing.
 float digit(float2 q, float d) {

@@ -20,7 +20,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -111,7 +110,7 @@ final class Trash {
         if (kept == 0) { Files.deleteIfExists(trash.toPath()); return; }
         File temp = new File(trash.getParentFile(), trash.getName() + ".tmp");
         Files.writeString(temp.toPath(), out.toString(), StandardCharsets.UTF_8);
-        Files.move(temp.toPath(), trash.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        Replace.file(temp, trash);
     }
 
     static void add(File project, Entry entry) throws IOException {
@@ -223,6 +222,7 @@ final class Trash {
 
     /** The most recently deleted arrangement comes back as a new arrangement after the active one. */
     static void restoreArrangement(nB3 project) {
+        if (Engine.recording(project, "restoring from the trash")) return;
         File file = Owners.file(Owners.openOf(project));
         if (file == null) { Engine.toast("the trash needs a saved project"); return; }
         try {
@@ -272,6 +272,7 @@ final class Trash {
      * Undo step.
      */
     static void restoreTrack(nB3 project, List<Object> selected) {
+        if (Engine.recording(project, "restoring from the trash")) return;
         aCy open = Owners.openOf(project);
         File file = Owners.file(open);
         if (file == null) { Engine.toast("the trash needs a saved project"); return; }

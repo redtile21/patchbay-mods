@@ -2,6 +2,10 @@
 
 Adds a **Project Clips** quick source icon to Bitwig Studio's Side Browser toolbar.
 
+## What's New in 0.1.3
+
+- **Safe with future Arrangements versions:** Clip Panel reads Arrangements' stored data only in the format it knows. If a newer Arrangements stores it differently, Clip Panel lists just the clips on screen (and says why in the log) instead of misreading them.
+
 ## What's New in 0.1.2
 
 - **No more background rescans:** Clip Panel now rescans only when the project changes. Before, it re-read the whole project every 1.5 seconds, which on big projects made the playhead stutter and typing lag.
@@ -37,4 +41,4 @@ With **Arranger: Arrangements** installed, Clip Panel lists the clips of **every
 ## Compatibility
 
 - **Built & retargeted against:** `windows 6.1.4 x64` (Patchbay reference build for cross-platform Windows & macOS support).
-- **Tested on:** Bitwig Studio 6.1.7 on macOS (0.1.1, 0.1.2) and Windows (0.1.0).
+- **Tested on:** Bitwig Studio 6.1.10 on macOS (0.1.3), 6.1.7 on macOS (0.1.1, 0.1.2) and Windows (0.1.0).

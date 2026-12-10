@@ -33,6 +33,7 @@ final class Export {
         nB3 project = Owners.projectOf(open);
         File file = Owners.file(open);
         if (project == null) { Engine.toast("no open project"); return; }
+        if (Engine.recording(project, "exporting")) return; // (recording started mid-export stops it: switchTo refuses)
         if (file == null || !file.getName().endsWith(EXTENSION)) { Engine.toast("save the project first, then export"); return; }
         Index index = Engine.index(project);
         running = true;

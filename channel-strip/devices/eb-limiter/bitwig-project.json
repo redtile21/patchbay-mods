@@ -39,7 +39,8 @@
   },
   "preflight": {
     "profile": "bitwig-6.1.3-hybrid",
-    "expectedNitroInputs": 6,
+    "expectedNitroInputs": 9,
+    "expectedSkSLShaders": 2,
     "expectedNitroOutputs": 3,
     "maxDrawingVectors": 2,
     "requiredAudioInputSourceClassId": 1371,
@@ -123,6 +124,23 @@
             "reset"
           ],
           "defaultNormalized": 1.0
+        },
+        {
+          "parameter": "MODE",
+          "widgetClass": 1714,
+          "drawOwners": [
+            "native"
+          ],
+          "inputOwner": "native",
+          "gestures": [
+            "select"
+          ],
+          "defaultNormalized": 0.0,
+          "statesNormalized": [
+            0.0,
+            0.5,
+            1.0
+          ]
         }
       ]
     }

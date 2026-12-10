@@ -66,11 +66,18 @@ final class BounceToDefault {
     private static void watch(LI root, Set<Object> before, File preset) {
         TimerTask[] self = new TimerTask[1];
         int[] polls = {0};
+        boolean[] loggedIgnored = {false};
         self[0] = dqY.qXe().sxw(() -> {
             try {
                 List<fwd> fresh = new ArrayList<>();
                 collect(root, null, fresh);
                 fresh.removeIf(before::contains);
+                List<fwd> all = new ArrayList<>(fresh);
+                fresh.removeIf(track -> !placedLikeBounce(root, track, before));
+                if (fresh.size() < all.size() && !loggedIgnored[0]) {
+                    loggedIgnored[0] = true;
+                    DefaultTracks.MOD.log("bounce: ignored " + (all.size() - fresh.size()) + " new track(s) not placed like a bounce");
+                }
                 if (!fresh.isEmpty()) {
                     self[0].cancel();
                     if (preset.getName().endsWith(TrackPresetFiles.EXT)) DefaultTracks.giveSavedDevices(root, fresh, preset);
@@ -84,6 +91,35 @@ final class BounceToDefault {
                 DefaultTracks.MOD.log("bounce watch failed", t);
             }
         }, POLL_MS, POLL_MS);
+    }
+
+    /**
+     * Bitwig puts a bounced track right after its source track, in the same group, with its color. Only such tracks
+     * count, so a track the user adds while waiting doesn't get the default devices. Unknown colors don't rule out.
+     */
+    private static boolean placedLikeBounce(LI container, fwd track, Set<Object> before) {
+        List<?> children = container.aLZ();
+        int at = children.indexOf(track);
+        if (at >= 0) {
+            if (at == 0) return false;
+            Object source = children.get(at - 1);
+            return before.contains(source) && sameColor(source, track);
+        }
+        for (Object child : children) {
+            if (child instanceof LI sub && placedLikeBounce(sub, track, before)) return true;
+        }
+        return false;
+    }
+
+    private static boolean sameColor(Object a, Object b) {
+        try {
+            if (!(a instanceof com.bitwig.flt.document.core.master.UPl x) || !(b instanceof com.bitwig.flt.document.core.master.UPl y)) return true;
+            Object cx = x.E1x() != null ? x.E1x() : x.Rik();
+            Object cy = y.E1x() != null ? y.E1x() : y.Rik();
+            return cx == null || cy == null || cx.equals(cy);
+        } catch (Throwable t) {
+            return true;
+        }
     }
 
     private static void collect(LI container, Set<Object> all, List<fwd> tracks) {

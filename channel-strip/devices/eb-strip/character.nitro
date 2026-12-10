@@ -111,6 +111,17 @@ component eb_character
             k_dc = exp(-6.283185307 * 8.0 / sr);
         }
         f32<> x = in;
+        // A NaN or infinite input sample (from an earlier device) would stick in this device's state and silence it
+        // until Bitwig resets it, so it becomes silence instead. A comparison with NaN is false.
+        f32 finite_in = 0.0;
+        if (fabs(x[0]) < 1000000.0 && fabs(x[1]) < 1000000.0)
+        {
+            finite_in = 1.0;
+        }
+        if (finite_in < 0.5)
+        {
+            x = 0.0;
+        }
 
         // Character (0 Clean, 1 Analog, 2 Tube, 3 Tape): gentle saturation with level kept at low levels.
         // Amount 50 % is the voicing below; 0 % is clean, 100 % doubles the drive, bias and colour.

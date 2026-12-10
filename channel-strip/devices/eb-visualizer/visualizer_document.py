@@ -14,7 +14,7 @@ import unit_document2 as u
 
 owned, settings, proxy, nitro_port, metadata = u.owned, u.settings, u.proxy, u.nitro_port, u.metadata
 PANEL_HEIGHT = 53
-REVISION = 5
+REVISION = 6
 
 
 def stack():
@@ -128,7 +128,7 @@ def document(project, binaries, shaders):
                    "numeric_domain_x#7102": v("Byte", 0), "numeric_domain_y#7103": v("Byte", 0), "numeric_domain_z#7104": v("Byte", 0),
                    "draw_x_line#7105": v("Bool", False), "draw_y_line#7106": v("Bool", False), "dot_size#7107": v("Double", 1.0)})
 
-    field_draw = drawing([wire(field, 1), wire(field, 2)], "FIELD_DRAWING", shaders["field"].replace("// @frame", shaders["frame"], 1))
+    field_draw = drawing([wire(field, 1), wire(field, 2)], "FIELD_DRAWING", shaders["frame"] + shaders["field"])
     grid_draw = drawing([], "GRID_DRAWING", shaders["grid"])
 
     # Layout (grid units): title row, then the four displays; frames drawn by the backdrop.

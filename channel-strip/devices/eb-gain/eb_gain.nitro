@@ -44,6 +44,17 @@ component eb_gain
         // Width: mid/side, 0..200 percent.
         f32 wd = fmin(200.0, fmax(0.0, stereo_width)) * 0.01;
         f32<> x = in;
+        // A NaN or infinite input sample (from an earlier device) would stick in this device's state and silence it
+        // until Bitwig resets it, so it becomes silence instead. A comparison with NaN is false.
+        f32 finite_in = 0.0;
+        if (fabs(x[0]) < 1000000.0 && fabs(x[1]) < 1000000.0)
+        {
+            finite_in = 1.0;
+        }
+        if (finite_in < 0.5)
+        {
+            x = 0.0;
+        }
         f32 mid = (x[0] + x[1]) * 0.5;
         f32 side = (x[0] - x[1]) * 0.5 * wd;
         f32 l = (mid + side) * lin * gl;

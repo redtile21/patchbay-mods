@@ -10,7 +10,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -103,7 +102,7 @@ final class Backup {
             String text = format(project, index);
             File temp = new File(target.getParentFile(), target.getName() + ".tmp");
             Files.writeString(temp.toPath(), text, StandardCharsets.UTF_8);
-            Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            Replace.file(temp, target);
             Fields.MOD.log("backup written: " + target + " (" + text.length() / 1024 + " KB, "
                     + (System.nanoTime() - t0) / 1_000_000 + " ms)");
         } catch (Throwable t) {
@@ -258,6 +257,7 @@ final class Backup {
         File file = Owners.file(open);
         nB3 project = Owners.projectOf(open);
         if (file == null || project == null) { Engine.toast("save the project first: the backup sits next to its file"); return; }
+        if (Engine.recording(project, "restoring the backup")) return;
         File backupFile = fileFor(file);
         if (!backupFile.isFile()) { Engine.toast("no backup next to this project (" + backupFile.getName() + ")"); return; }
         Contents backup;

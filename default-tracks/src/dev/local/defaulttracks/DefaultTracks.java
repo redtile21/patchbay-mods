@@ -373,11 +373,19 @@ public final class DefaultTracks {
         }
     }
 
+    /** Bitwig's Chain device, by the id saved in presets and projects (the same in every build), not by its shown name. */
+    private static final java.util.UUID CHAIN = java.util.UUID.fromString("c86d21fb-d544-4daf-a1bf-57de22aa320c");
+
     /** Puts a Chain device at the end of the track's devices, as Bitwig's own insert-device tool does. */
     private static OnC insertChain(kDX track) throws Exception {
         HCJ device = null;
         for (Object candidate : nkx.sxw()) {
-            if (((HCJ) candidate).PDZ().equalsIgnoreCase("Chain")) { device = (HCJ) candidate; break; }
+            if (CHAIN.equals(((HCJ) candidate).sxw())) { device = (HCJ) candidate; break; }
+        }
+        if (device == null) { // by name only if the id ever changes
+            for (Object candidate : nkx.sxw()) {
+                if (((HCJ) candidate).PDZ().equalsIgnoreCase("Chain")) { device = (HCJ) candidate; break; }
+            }
         }
         if (device == null) throw new IllegalStateException("no Chain device");
         OnC chain = OnC.KvU(device.sxw());

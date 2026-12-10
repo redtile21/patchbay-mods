@@ -27,9 +27,17 @@ Without a saved track, the actions load a Chain preset into an empty track inste
 
 If neither a saved track nor a preset is there, Bitwig shows a notification and no track is created.
 
+## New in 0.1.0
+
+- **Folder picker on macOS** opens without asking Bitwig for permission to control System Events, and says so when it can't open.
+- **Save as Default Track** no longer gives up early on tracks with large plug-ins, and no longer leaves a timer running after each save.
+- **Bounce to Default Audio Track** only changes the track Bitwig made for the bounce, not another track added meanwhile.
+- **Faster preset lookup:** a Chain preset's location is remembered, and the search goes at most eight folders deep.
+- The Chain device is found by its id, so it works whatever Bitwig's language.
+
 ## Requirements
 
-Patchbay, Bitwig Studio 6.1.7 on macOS or Windows (developed and tested on macOS; it ships with Windows 6.1.4 names, which Patchbay translates for any Bitwig it has a map for), and the Actions and Menus, Settings and Notifications frameworks (Patchbay ticks them with this mod).
+Patchbay, Bitwig Studio 6.1 on macOS or Windows (developed on macOS 6.1.7, 0.1.0 tested on macOS 6.1.10; it ships with Windows 6.1.4 names, which Patchbay translates for any Bitwig it has a map for), and the Actions and Menus, Settings and Notifications frameworks (Patchbay ticks them with this mod).
 
 ## Not yet built
 

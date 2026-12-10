@@ -168,7 +168,8 @@ float sq(float q, float md) {
 
 half4 main(float2 fragCoord) {
     float2 uv = fragCoord / iResolution.xy;
-    // Display x axis: semitones 15..135 (A4 = 69 at 440 Hz); y axis: +18 dB at the top, -42 dB at the bottom.
+    // Display x axis: semitones 15..135 (A4 = 69 at 440 Hz); y axis: +30 dB at the top, -30 dB at the bottom (0 dB in the middle;
+    // eb-unit/unit_document2.py EQ_RANGE).
     float note = 15. + uv.x * 120.;
     float f = 440. * pow(2., (note - 69.) / 12.);
     float w = tan(3.1415927 * f / 48000.);
@@ -221,8 +222,8 @@ half4 main(float2 fragCoord) {
     total = clamp(total, -40., 16.);
 
     float py = uv.y * iResolution.y;
-    float cy = (18. - total) / 60. * iResolution.y;
-    float zy = (18. / 60.) * iResolution.y;
+    float cy = (30. - total) / 60. * iResolution.y;
+    float zy = .5 * iResolution.y;
     float a = 0.;
     float3 col = float3(1., .86, .45);
     float dist = abs(py - cy);

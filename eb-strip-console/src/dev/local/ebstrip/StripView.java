@@ -37,6 +37,7 @@ final class StripView extends dvk implements aEd {
     private final Supplier<List<Entry>> loaded;
     private final dXW column;
     private final dws filler;
+    private final dUp scroll;
     private final List<Entry> shown = new ArrayList<>();
     private final List<dws> rows = new ArrayList<>();
     private boolean disposed;
@@ -51,7 +52,7 @@ final class StripView extends dvk implements aEd {
         column.H_();
         column.VWV(0); // no gap
         filler = column.dmb(); // stretchable space after the last row
-        dUp scroll = dUp.PDZ(column);
+        scroll = dUp.PDZ(column);
         FUU(scroll); // the content (IwV)
         TYk(false); // vpw
         beK(true); // disposed when closed (Grk)
@@ -133,8 +134,30 @@ final class StripView extends dvk implements aEd {
 
     private static long cachedW, cachedH;
 
+    /**
+     * Layout units per window point: 2 on a Retina Mac, 1 on Windows at 100 %, 1.5 at 150 %. Measured, not assumed
+     * (0.9.2 always used 2, so the window opened half as wide as needed on Windows and non-Retina screens): every open
+     * asks for a width in points ({@link #askedW}), and {@link #measure} compares the content's width in layout units.
+     */
+    private static double scale;
+    private static long askedW;
+
+    private static double scaleOrGuess() {
+        if (scale > 0) return scale;
+        return System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).startsWith("mac") ? 2.0 : 1.0;
+    }
+
     /** Measures the rows (only possible once they are on screen) and remembers the widest. */
     void measure() {
+        try {
+            long viewW = scroll.iH_().PDZ; // the content fills the window's width
+            if (viewW > 0 && askedW > 0) {
+                double r = Math.round(viewW * 4.0 / askedW) / 4.0; // to the nearest quarter (1.25, 1.5 …)
+                if (r >= 0.75 && r <= 4.5) scale = r;
+            }
+        } catch (Throwable t) {
+            Strip.MOD.log("could not measure the display scale: " + t);
+        }
         try {
             long w = 0, h = 0;
             for (dws row : rows) {
@@ -156,16 +179,21 @@ final class StripView extends dvk implements aEd {
     public dxr ly_() {
         try {
             var st = Strip.MOD.settings();
-            if (st.get("window.width", null) != null) return new dqI(st.getInt("window.width", 800), st.getInt("window.height", 600));
+            if (st.get("window.width", null) != null) {
+                askedW = st.getInt("window.width", 800);
+                return new dqI((int) askedW, st.getInt("window.height", 600));
+            }
         } catch (Throwable t) {
             Strip.MOD.log("could not read the window size", t);
         }
+        // layout units are device pixels; window sizes are points
+        double s = scaleOrGuess();
         if (cachedW > 0) {
-            // layout units are device pixels (2 per screen point on a retina display); window sizes are points
-            long scale = 2;
-            return new dqI(cachedW / scale + 60, Math.min(cachedH / scale + 60, 900));
+            askedW = (long) (cachedW / s) + 60;
+            return new dqI((int) askedW, (int) Math.min(cachedH / s + 60, 900));
         }
-        return super.ly_();
+        askedW = 800; // a known first size, so the first measure can work out the scale
+        return new dqI(800, 600);
     }
 
     /** Where the window opens: where it was last left. */
@@ -213,6 +241,64 @@ final class StripView extends dvk implements aEd {
     /** The project document this view shows. */
     esF document() {
         return track;
+    }
+
+    /**
+     * Opens the view docked in the main window's device panel, as The Grid's expanded view (and shaboogen's All Lanes
+     * and Selected Tracks views) open, or in its own window if the user last undocked it or there is no device panel.
+     * 0.9.2 always opened its own window, and a dialog's own window stays above the main window.
+     */
+    /** Returns whether it opened in its own window (where {@link #measure} applies). */
+    boolean open() {
+        dws anchor = undocked() ? null : insideDevicePanel();
+        open(anchor);
+        return anchor == null;
+    }
+
+    /** Whether the user last undocked the view (Bitwig's undock button); kept in the mod's settings. */
+    static boolean undocked() {
+        try {
+            return Strip.MOD.settings().getBoolean(UNDOCKED, false);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static final String UNDOCKED = "undocked";
+
+    /** A widget inside the main window's device panel (its first child): where Bitwig looks for the dock. */
+    private static dws insideDevicePanel() {
+        try {
+            bitwig.obf.aDi main = ((OMF) ZCd.z31()).RvK(); // the main window
+            bitwig.obf.aCO view = main == null ? null : main.NlN(); // its project view
+            bitwig.obf.aZn panel = view == null ? null : view.zGS(); // the device panel
+            if (panel == null) return null;
+            Object child = panel.QuX().findFirst().orElse(null); // its first child
+            return child instanceof dws widget ? widget : null;
+        } catch (Throwable t) {
+            Strip.MOD.log("could not find the device panel; opening in its own window", t);
+            return null;
+        }
+    }
+
+    /** Docked back into the main window (Bitwig's dock button): the next view opens docked. */
+    @Override
+    public void lB_() {
+        remember(false);
+    }
+
+    /** Undocked into its own window (Bitwig's undock button): the next view opens in its own window. */
+    @Override
+    public void upb() {
+        remember(true);
+    }
+
+    private static void remember(boolean undocked) {
+        try {
+            Strip.MOD.settings().putBoolean(UNDOCKED, undocked);
+        } catch (Throwable t) {
+            Strip.MOD.log("could not store the docked choice", t);
+        }
     }
 
     /** Opens the view in its own window (anchor null) or docked from the anchor widget. */
