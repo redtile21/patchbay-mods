@@ -96,23 +96,28 @@ def check_devices(path, github):
     if not os.path.isdir(path):
         bad(f"no checkout at {path}"); return
     readme = open(os.path.join(path, "README.md")).read()
-    rows = {}
+    # The Launcher (Devices.parseReadme) matches a row to a device by its link text, the device's name, so one row
+    # serves the device in every Bitwig-<version> folder. The row links the newest build.
+    rows, links = {}, {}
     for line in readme.splitlines():
         m = re.match(r"^\| \[([^\]]+)\]\(([^)]+\.bwdevice)\) \|([^|]+)\|([^|]+)\|", line)
-        if m: rows[urllib.parse.unquote(m.group(2))] = (m.group(1), m.group(3).strip())
+        if m:
+            link = urllib.parse.unquote(m.group(2))
+            rows[m.group(1)] = (link, m.group(3).strip())
+            links[link] = m.group(1)
     for folder in sorted(f for f in os.listdir(path) if f.startswith("Bitwig-")):
         for f in sorted(os.listdir(os.path.join(path, folder))):
             if not f.endswith(".bwdevice"): continue
             rel, stem = f"{folder}/{f}", f[:-len(".bwdevice")]
             print(f"  {rel}")
-            if rel not in rows: bad(f"{rel}: no row in README.md's device table")
-            elif rows[rel][0] != stem: bad(f"{rel}: README link text {rows[rel][0]!r} is not the file name {stem!r}")
+            if stem not in rows: bad(f"{rel}: no row in README.md's device table (link text = file name)")
             prev = os.path.join(path, "previews", stem.lower().replace(" ", "-") + ".png")
             if not os.path.isfile(prev): bad(f"{rel}: no {os.path.relpath(prev, path)}")
             data = open(os.path.join(path, rel), "rb").read()
             if DEVICE_CREATOR.encode() not in data: bad(f"{rel}: creator is not {DEVICE_CREATOR!r}")
-    for rel in rows:
+    for rel, name in links.items():
         if not os.path.isfile(os.path.join(path, rel)): bad(f"README row links {rel}, which doesn't exist")
+        elif os.path.basename(rel)[:-len(".bwdevice")] != name: bad(f"README link text {name!r} is not the file name of {rel}")
     for z in re.findall(r"\(releases/([^)]+\.zip)\)", readme):
         if not os.path.isfile(os.path.join(path, "releases", z)): bad(f"README links releases/{z}, which doesn't exist")
     if github:
@@ -123,7 +128,7 @@ def check_devices(path, github):
 def main():
     args = sys.argv[1:]
     github = "--github" in args
-    devices = os.path.expanduser(args[args.index("--devices") + 1]) if "--devices" in args else os.path.expanduser("~/Developer/Patchbay-devices")
+    devices = os.path.expanduser(args[args.index("--devices") + 1]) if "--devices" in args else os.path.expanduser("~/dev/Patchbay-devices")
     only = {a for i, a in enumerate(args) if not a.startswith("--") and (i == 0 or args[i - 1] != "--devices")}
     if "--devices-only" not in args:
         check_mods(github, only)
