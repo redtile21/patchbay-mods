@@ -20,7 +20,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -111,7 +110,7 @@ final class Trash {
         if (kept == 0) { Files.deleteIfExists(trash.toPath()); return; }
         File temp = new File(trash.getParentFile(), trash.getName() + ".tmp");
         Files.writeString(temp.toPath(), out.toString(), StandardCharsets.UTF_8);
-        Files.move(temp.toPath(), trash.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        Replace.file(temp, trash);
     }
 
     static void add(File project, Entry entry) throws IOException {
