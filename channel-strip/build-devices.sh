@@ -1,5 +1,6 @@
 #!/bin/sh
-# Builds the EB devices from the sources in devices/ into built/Bitwig-6.1.7/ (macOS, Bitwig 6.1.7).
+# Builds the EB devices from the sources in devices/ into built/Bitwig-$BITWIG/ (macOS; BITWIG defaults to 6.1.10, the
+# installed Bitwig; BITWIG=6.1.7 builds the older target).
 #
 # The sources live here, in the project. The build tools are in a checkout of polarity/bitwig-devices-blueprint
 # ($BLUEPRINT), and each device's build.py finds them relative to its own folder, so the builds run there: this script
@@ -14,8 +15,8 @@
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC="$HERE/devices"
-BP=${BLUEPRINT:-$HOME/Developer/bitwig-blueprint-work/bitwig-devices-blueprint}
-BITWIG=6.1.7
+BP=${BLUEPRINT:-$HOME/dev/bitwig-devices-blueprint}
+BITWIG=${BITWIG:-6.1.10}
 OUT="$HERE/built/Bitwig-$BITWIG"
 INPUTS="$BP/local/host-tools/macos-arm64-bitwig-$BITWIG/compiler-inputs.json"
 PY="$BP/.venv/bin/python"
