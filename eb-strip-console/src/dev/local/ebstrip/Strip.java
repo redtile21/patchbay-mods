@@ -694,7 +694,7 @@ final class Strip {
     private static Map<String, Object> capture(Watch w, int n) {
         Map<String, Object> values = new LinkedHashMap<>();
         List<?> devices = new ArrayList<>(w.chains[n].bDu());
-        Set<String> ids = UNIT_PARAMS.get(("eb " + w.types[n].EEN()).toLowerCase());
+        Set<String> ids = UNIT_PARAMS.get(("eb " + w.types[n].EEN()).toLowerCase(java.util.Locale.ROOT));
         if (devices.isEmpty() || ids == null) return values;
         for (Map.Entry<String, Object> e : params((OnC) devices.get(0), ids).entrySet()) {
             if (e.getValue() instanceof bitwig.obf.Az x) values.put(e.getKey(), x.nRx());
@@ -734,8 +734,8 @@ final class Strip {
             }
             // different units: the swap that follows the dropdowns restores these settings in their new slots
             Map<String, Map<String, Object>> mem = MEMORY.computeIfAbsent(w.strip, k -> new java.util.concurrent.ConcurrentHashMap<>());
-            if (!"Bypass".equals(ta)) mem.put(b + "|eb " + ta.toLowerCase(), va);
-            if (!"Bypass".equals(tb)) mem.put(a + "|eb " + tb.toLowerCase(), vb);
+            if (!"Bypass".equals(ta)) mem.put(b + "|eb " + ta.toLowerCase(java.util.Locale.ROOT), va);
+            if (!"Bypass".equals(tb)) mem.put(a + "|eb " + tb.toLowerCase(java.util.Locale.ROOT), vb);
             BUSY.set(true);
             nB3 changes = w.c.root.cc_();
             changes.sxw("Swap slots " + a + " and " + b, false);
@@ -756,7 +756,7 @@ final class Strip {
     }
 
     private static void swapNow(Watch w, int n, Map<String, Map<String, Object>> mem, String type, Map<String, Object> values) {
-        if (!"Bypass".equals(type)) mem.put(n + "|eb " + type.toLowerCase(), values);
+        if (!"Bypass".equals(type)) mem.put(n + "|eb " + type.toLowerCase(java.util.Locale.ROOT), values);
         onChangesEnded();
     }
 
@@ -819,7 +819,7 @@ final class Strip {
                     if (!devices.isEmpty()) apply((OnC) devices.get(0), snap.units.get(n));
                 } else {
                     // a different unit: the swap that follows the dropdown restores these settings
-                    if (!"Bypass".equals(want)) mem.put(n + "|eb " + want.toLowerCase(), snap.units.get(n));
+                    if (!"Bypass".equals(want)) mem.put(n + "|eb " + want.toLowerCase(java.util.Locale.ROOT), snap.units.get(n));
                     setChoice(w.types[n], want);
                 }
             }
@@ -1108,7 +1108,7 @@ final class Strip {
 
     private static void remember(Watch w, int n, String unitName, OnC device) {
         try {
-            Set<String> ids = UNIT_PARAMS.get(unitName.toLowerCase());
+            Set<String> ids = UNIT_PARAMS.get(unitName.toLowerCase(java.util.Locale.ROOT));
             if (ids == null) return;
             Map<String, Object> values = new LinkedHashMap<>();
             for (Map.Entry<String, Object> e : params(device, ids).entrySet()) {
@@ -1116,7 +1116,7 @@ final class Strip {
                 else if (e.getValue() instanceof rdG c) values.put(e.getKey(), c.EEN());
                 else if (e.getValue() instanceof bitwig.obf.sxs b) values.put(e.getKey(), b.t3());   // on/off switch
             }
-            MEMORY.computeIfAbsent(w.strip, k -> new java.util.concurrent.ConcurrentHashMap<>()).put(n + "|" + unitName.toLowerCase(), values);
+            MEMORY.computeIfAbsent(w.strip, k -> new java.util.concurrent.ConcurrentHashMap<>()).put(n + "|" + unitName.toLowerCase(java.util.Locale.ROOT), values);
             MOD.log("slot " + n + ": remembered " + values.size() + " settings of " + unitName);
         } catch (Throwable t) {
             MOD.log("could not remember slot " + n + " settings", t);
@@ -1126,7 +1126,7 @@ final class Strip {
     private static void recall(Watch w, int n, String unitName, OnC device) {
         try {
             Map<String, Map<String, Object>> byStrip = MEMORY.get(w.strip);
-            Map<String, Object> values = byStrip == null ? null : byStrip.get(n + "|" + unitName.toLowerCase());
+            Map<String, Object> values = byStrip == null ? null : byStrip.get(n + "|" + unitName.toLowerCase(java.util.Locale.ROOT));
             if (values == null) return;
             int set = 0;
             for (Map.Entry<String, Object> e : params(device, values.keySet()).entrySet()) {
