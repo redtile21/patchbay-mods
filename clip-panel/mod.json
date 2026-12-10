@@ -4,7 +4,7 @@
     "id": "clip-panel",
     "name": "Browser: Clip Panel",
     "area": "Browser",
-    "version": "0.1.2",
+    "version": "0.1.3-dev.1",
     "author": "redtile21",
     "description": "Adds a Project Clips quick source to Bitwig's Side Browser listing Note, Audio, and Bitwig 6 Automation clips with automatic full-property deduplication, replicate count badges, search, a preview of the selected clip, and native drag-to-timeline. With Arranger: Arrangements it lists the clips of every arrangement.",
     "documentation": "readme",

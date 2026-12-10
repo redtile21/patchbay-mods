@@ -98,6 +98,13 @@ final class ArrangementsBridge {
 
     private static int problemsLogged;
 
+    /**
+     * The newest Arrangements index format ("arrangements N", first line) this bridge understands. Arrangements
+     * refuses formats newer than its own; this keeps Clip Panel from misreading one it doesn't know either.
+     */
+    static final int FORMAT = 1;
+    private static volatile boolean newerFormatLogged;
+
     // ---------- Index ----------
 
     static Index readIndex(hjh global) {
@@ -107,6 +114,16 @@ final class ArrangementsBridge {
         try {
             String[] lines = text.split("\n");
             if (!lines[0].startsWith("arrangements ")) return NONE;
+            int format = Integer.parseInt(lines[0].substring("arrangements ".length()).trim());
+            if (format > FORMAT) {
+                // A newer Arrangements stores things this bridge may misread: list only the clips on screen.
+                if (!newerFormatLogged) {
+                    newerFormatLogged = true;
+                    ClipPanelHooks.log("Arrangements: this project uses arrangements format " + format + "; this Clip Panel"
+                            + " reads up to " + FORMAT + ", so stored arrangements' clips aren't listed. Update Clip Panel.");
+                }
+                return NONE;
+            }
             String active = "";
             List<Arrangement> list = new ArrayList<>();
             for (int i = 1; i < lines.length; i++) {

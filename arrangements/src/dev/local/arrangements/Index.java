@@ -17,6 +17,8 @@ import java.util.UUID;
  * "Arrangement 1", in slot 0.
  */
 final class Index {
+    // The format number. Raising it (any change to what the index or slots hold) needs Clip Panel's
+    // ArrangementsBridge.FORMAT raised too, with its reading updated: it lists stored clips only up to its FORMAT.
     static final String HEADER = "arrangements 1";
 
     record Arrangement(String id, int slot, String name) {
