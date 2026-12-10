@@ -26,6 +26,137 @@ def read_wt(path):
     return size, count, flags, d.reshape(count, size)
 
 
+# ----- an independent model of each frame modifier (core/Modifier.java documents the definitions) -----
+
+def h32(seed, i):
+    m = 0xFFFFFFFF
+    h = (seed * 0x9E3779B1 + i * 0x85EBCA77) & m
+    h ^= h >> 15
+    h = (h * 0x2C1B3C6D) & m
+    h ^= h >> 12
+    h = (h * 0x297A2D39) & m
+    h ^= h >> 15
+    return h / 2147483648.0 - 1
+
+
+def read(x, pos):
+    """Cyclic Catmull-Rom at fractional sample positions."""
+    n = x.size
+    fl = np.floor(pos)
+    t = pos - fl
+    i = fl.astype(np.int64) % n
+    p0, p1, p2, p3 = x[(i - 1) % n], x[i], x[(i + 1) % n], x[(i + 2) % n]
+    return p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)))
+
+
+def modify(name, x, a):
+    n = x.size
+    i = np.arange(n)
+    t = i / n
+    a0 = a[0] if a else 0.0
+    a1 = a[1] if len(a) > 1 else 0.0
+    if name == "DRIVE":
+        g = 20 * a0
+        return np.tanh(g * x) / np.tanh(g)
+    if name == "CLIP":
+        th = 1 - 0.99 * a0
+        return np.clip(x, -th, th) / th
+    if name == "FOLD":
+        u = np.mod((1 + 7 * a0) * x + 1, 4)
+        return np.where(u < 2, u - 1, 3 - u)
+    if name == "CRUSH":
+        q = 2 ** (16 - 15 * a0) / 2
+        return np.rint(x * q) / q
+    if name == "DECIMATE":
+        pts = max(2, int(np.floor(n * (2 / n) ** a0 + 0.5)))
+        return x[(i * pts // n) * n // pts]
+    if name == "RECTIFY":
+        return np.where(x < 0, x * (1 - 2 * a0), x)
+    if name == "SYNC":
+        return read(x, np.mod(a0 * i / n, 1) * n)
+    if name == "BEND":
+        return read(x, t ** (4 ** a0) * n)
+    if name == "SQUEEZE":
+        u = 2 * t - 1
+        return read(x, (0.5 + 0.5 * np.sign(u) * np.abs(u) ** (4 ** a0)) * n)
+    if name == "PUSH":
+        w = 1 - 0.95 * a0
+        return np.where(t < w, read(x, t / w * n), x[0])
+    if name == "ASYM":
+        m = 0.5 + 0.45 * a0
+        return read(x, np.where(t < m, 0.5 * t / m, 0.5 + 0.5 * (t - m) / (1 - m)) * n)
+    if name == "MIRROR":
+        mir = np.where(i < n // 2, x, x[(n - i) % n])
+        return x + (mir - x) * a0
+    if name == "SHIFT":
+        return read(x, np.mod(t + a0, 1) * n)
+    if name == "GAIN":
+        return x * 10 ** (a0 / 20)
+    if name == "BIAS":
+        return x + a0
+    if name == "WINDOW":
+        f = 0.5 * a0
+        w = np.ones(n)
+        w = np.where(t < f, np.sin(np.pi * t / (2 * f)) ** 2, w)
+        w = np.where(t > 1 - f, np.sin(np.pi * (1 - t) / (2 * f)) ** 2, w)
+        return x * w
+    if name == "RING":
+        return x * ((1 - a0) + a0 * np.sin(2 * np.pi * a1 * t))
+    if name == "SLEW":
+        d = 2 * (2 / n) ** a0
+        y = np.empty(n)
+        prev = float(x[-1])
+        for _ in range(2):
+            for k in range(n):
+                prev += min(d, max(-d, x[k] - prev))
+                y[k] = prev
+        return y
+    if name == "NOISE":
+        return x + a0 * np.array([h32(int(a1), k) for k in range(n)])
+    # Spectrum: complex harmonics c[h] = amp * e^(i phase), DC kept.
+    half = n // 2
+    X = np.fft.rfft(x.astype(np.float64))
+    h = np.arange(half + 1)
+    hs = np.maximum(h, 1)
+    gain = np.ones(half + 1)
+    match = False
+    if name == "LOWPASS":
+        gain = 1 / np.sqrt(1 + (hs / half ** a0) ** 8)
+    elif name == "HIGHPASS":
+        gain = 1 / np.sqrt(1 + ((half ** a0 - 1) / hs) ** 8)
+    elif name == "BAND":
+        gain = np.exp(-0.5 * (np.log2(hs / half ** a0) / a1) ** 2)
+    elif name == "TILT":
+        gain, match = hs ** a0, True
+    elif name == "ODD_EVEN":
+        gain = np.where(hs % 2 == 1, min(1, 1 - a0), min(1, 1 + a0))
+    elif name == "ALIGN":
+        amp = np.abs(X[1:])
+        h0 = 1 + int(np.argmax(amp > amp.max() * 1e-3))
+        shift = (-np.pi / 2 - np.angle(X[h0])) / h0
+        gain = np.exp(1j * h * shift)
+    elif name == "SCRAMBLE":
+        gain, match = np.exp(1j * a0 * np.pi * np.array([h32(int(a1), k) for k in h])), True
+    elif name == "STRETCH":
+        c = X * np.where((h == 0) | (h == half), 1.0 / n, 2.0 / n)
+        out = np.zeros(half + 1, complex)
+        out[0] = c[0]
+        for k in range(1, half + 1):
+            to = int(np.floor(k ** (2 ** a0) + 0.5))
+            if 1 <= to <= half:
+                out[to] += c[k]
+        X = out / np.where((h == 0) | (h == half), 1.0 / n, 2.0 / n)
+        match = True
+    else:
+        raise ValueError(name)
+    gain = np.asarray(gain, complex)
+    gain[0] = 1
+    y = np.fft.irfft(X * gain, n)
+    if match:
+        y = y * np.abs(x).max() / np.abs(y).max()
+    return y
+
+
 def main():
     folder = Path(sys.argv[1] if len(sys.argv) > 1 else "build/test-out")
     size, count, flags, t = read_wt(folder / "sine-to-saw-2048x64.wt")
@@ -116,6 +247,18 @@ def main():
     check((size, count) == (2048, 4) and width == 2, f"imported table {size} x {count} from 16-bit {ch}-channel WAV")
     dev = np.abs(imp.reshape(-1) - pcm).max()
     check(dev <= 1.5 / 32768, f"imported frames equal the WAV's samples, split every 2048 (max dev {dev:.1e})")
+
+    # Frame modifiers: frame 0 is the input, frame k+1 the Java result of case k in modifiers-1024.txt.
+    _, _, _, mods = read_wt(folder / "modifiers-1024.wt")
+    cases = [l.split() for l in (folder / "modifiers-1024.txt").read_text().splitlines() if l.strip()]
+    x = mods[0]
+    worst = []
+    for k, c in enumerate(cases):
+        name, amounts = c[0], [float(v) for v in c[1:]]
+        want = modify(name, x, amounts)
+        dev = np.abs(want - mods[k + 1]).max()
+        worst.append((dev, name))
+        check(dev < 2e-5, f"modifier {name} {amounts} matches the NumPy model (max dev {dev:.1e})")
 
     print("CROSSCHECK_OK" if not fails else f"CROSSCHECK_FAILED {len(fails)}")
     sys.exit(1 if fails else 0)

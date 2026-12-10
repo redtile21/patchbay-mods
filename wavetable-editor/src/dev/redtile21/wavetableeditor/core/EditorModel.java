@@ -42,6 +42,12 @@ public final class EditorModel {
 
     private final Deque<State> undo = new ArrayDeque<>();
     private final Deque<State> redo = new ArrayDeque<>();
+
+    /** A modifier being previewed: the table before it is the top of {@link #undo}. */
+    private boolean previewing;
+    private int previewFrame;
+    private Deque<State> previewRedo;
+    private boolean previewWasDirty;
     private final List<Runnable> listeners = new ArrayList<>();
 
     public void addListener(Runnable r) {
@@ -145,6 +151,7 @@ public final class EditorModel {
         name = newName;
         dirty = false;
         keyframes = new TreeSet<>();
+        previewing = false;
         undo.clear();
         redo.clear();
     }
@@ -153,6 +160,7 @@ public final class EditorModel {
 
     /** Call before a stroke or command: snapshots the table for Undo. */
     public void beginEdit() {
+        previewing = false; // another edit applies the preview that was showing
         undo.push(new State(table.copy(), new TreeSet<>(keyframes)));
         while (undo.size() > UNDO_DEPTH) undo.removeLast();
         redo.clear();
@@ -180,6 +188,7 @@ public final class EditorModel {
     public void select(int frame) {
         int f = Math.max(0, Math.min(table.frameCount() - 1, frame));
         if (f == selected) return;
+        previewing = false; // picking another frame applies the preview
         selected = f;
         changed();
     }
@@ -311,6 +320,70 @@ public final class EditorModel {
         changed();
     }
 
+    // ----- modifiers, previewed -----
+
+    /** Where a modifier goes: the selected frame, every frame, or every frame with its amounts swept start to end. */
+    public enum Scope { FRAME, ALL, SWEEP }
+
+    public boolean previewing() {
+        return previewing;
+    }
+
+    /**
+     * Shows {@code m} applied, from the table as it was before the preview began (so changing an amount replaces the
+     * last preview instead of stacking). The first call starts the preview and its Undo step; {@link #applyPreview}
+     * keeps it, {@link #cancelPreview} (or Undo) drops it, and any other edit applies it.
+     *
+     * @param fromSelected for All and Sweep: every frame starts as a copy of the selected frame (one frame becomes an
+     *                     evolving table), instead of from its own content
+     */
+    public void preview(Modifier m, double[] start, double[] end, Scope scope, boolean fromSelected) {
+        if (!previewing) {
+            previewRedo = new ArrayDeque<>(redo);
+            previewWasDirty = dirty;
+            beginEdit();
+            previewing = true;
+            previewFrame = selected;
+        }
+        Wavetable base = undo.peek().table();
+        int count = table.frameCount();
+        int size = table.frameSize();
+        if (base.frameCount() != count || base.frameSize() != size) return;
+        float[] source = base.frame(previewFrame);
+        for (int i = 0; i < count; i++) {
+            float[] from = fromSelected && scope != Scope.FRAME ? source : base.frame(i);
+            float[] out = switch (scope) {
+                case FRAME -> i == previewFrame ? m.apply(from, start) : from;
+                case ALL -> m.apply(from, start);
+                case SWEEP -> m.apply(from, m.between(start, end, count == 1 ? 1 : i / (count - 1.0)));
+            };
+            System.arraycopy(out, 0, table.frame(i), 0, size);
+        }
+        dirty = true;
+        changed();
+    }
+
+    /** Keeps the preview (it is already one Undo step). False when there was none. */
+    public boolean applyPreview() {
+        if (!previewing) return false;
+        previewing = false;
+        changed();
+        return true;
+    }
+
+    /** Drops the preview: the table, Redo and the unsaved mark as they were before it. */
+    public void cancelPreview() {
+        if (!previewing) return;
+        previewing = false;
+        State s = undo.pop();
+        table = s.table();
+        keyframes = new TreeSet<>(s.keyframes());
+        redo.clear();
+        redo.addAll(previewRedo);
+        dirty = previewWasDirty;
+        changed();
+    }
+
     // ----- import -----
 
     /** Starts a new, unsaved table from a WAV file (frame size from its clm chunk, else {@code fallbackSize}). */
@@ -330,6 +403,10 @@ public final class EditorModel {
     }
 
     public void undo() {
+        if (previewing) {
+            cancelPreview();
+            return;
+        }
         if (undo.isEmpty()) return;
         redo.push(new State(table, keyframes));
         State s = undo.pop();
@@ -341,6 +418,7 @@ public final class EditorModel {
     }
 
     public void redo() {
+        previewing = false;
         if (redo.isEmpty()) return;
         undo.push(new State(table, keyframes));
         State s = redo.pop();
@@ -410,6 +488,7 @@ public final class EditorModel {
     }
 
     public void saveTo(File file, SaveFormat pref) throws IOException {
+        previewing = false; // what is saved is what shows
         table.format = formatFor(table, pref);
         Path p = file.toPath();
         WtCodec.write(table, p);

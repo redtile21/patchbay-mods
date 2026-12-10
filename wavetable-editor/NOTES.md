@@ -137,6 +137,18 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
   Snap and Width work. Double-click did nothing and Shift-drag on the grid controls seemed dead. Build 5.1.1: the
   control times double-clicks itself (400 ms); lists step one value per 40 units with Shift.
   Confirmed live: double-click resets, Shift steps the lists. M5.1 done.
+- **2026-12-10, build 5.2 (frame modifiers).** `core/Modifier`: 27 modifiers in four categories (Distort: Drive,
+  Hard Clip, Fold, Crush, Decimate, Rectify; Phase: Sync, Bend, Squeeze, Push, Asym, Mirror, Shift; Level: Gain,
+  Bias, Window, Ring, Slew, Noise; Spectrum: Low-pass, High-pass, Band, Tilt, Odd/Even, Stretch, Phase Align,
+  Scramble); definitions in the class's comments. Each has an independent NumPy model in `crosscheck.py` (27 fixed
+  cases, max dev 1.3e-7). Defaults are identity (except Band and Align); no NaN at any range end; seeded noise via
+  a 32-bit hash so NumPy reproduces it. Model preview: the snapshot is the Undo top; each amount change re-applies
+  from it (no stacking); Apply keeps one Undo step, Cancel/Undo restores table, Redo and the unsaved mark; any other
+  edit (draw, select a frame, save) applies it. Scope Frame / All Frames / Sweep (start amounts on the first frame,
+  end amounts on the last), with From This Frame (every frame starts as the selected one). Panel: Modify row
+  (category toggles, modifier buttons) and a blue row while one is open.
+- **2026-12-10, live test 5.2:** preview, Apply/Cancel/Undo, All Frames and Sweep (with From This Frame) work as
+  expected; no slowdown previewing Spectrum modifiers across a whole table. M5.2 done.
 
 ## UI layer (Windows 6.1.7 names)
 
@@ -277,6 +289,9 @@ Best references, all Windows 6.1.7 unless noted:
   stay detached. Find the restored object again by its place, not by identity.
 - **Static order in a singleton**: `static final INSTANCE = new X()` runs the constructor before later static
   fields exist; anything the constructor needs from them (an executor) must start lazily.
+- **A failed Python rewrite empties the file**: `open(p, 'w')` truncates before `write` runs, so an encoding error
+  (cp1252 can't write `−`) leaves an empty file. Write with `encoding='utf-8'` (and keep Java test sources ASCII);
+  restore from git if it happens.
 - **Test folders persist between runs**: tests that count files (the `<name> N` naming) must clear their folder first.
 - **Research sites blocked**: the fetch proxy refuses vital.audio, forum.vital.audio, davidmvogel.com (Vital docs
   mirror) and carvetoy.online. doc.carvetoy.online and databroth.com load.

@@ -40,6 +40,8 @@ public final class CoreTests {
         processing(out);
         grid();
         smoothWidth();
+        modifiers(out);
+        preview(out);
         sidecar(out);
         wavImport(out);
         keyframeModel(out);
@@ -82,6 +84,167 @@ public final class CoreTests {
         double expectWide = orig * Math.exp(-0.5 * Math.pow(15 / 32.0, 2));
         check(narrow < wide * 0.01 && Math.abs(wide - expectWide) < 1e-4,
                 "smooth width: narrow cuts harmonic 15, wide keeps exp(-0.5(15/32)^2) of it (" + wide + ")");
+    }
+
+    /** A test frame with several harmonics, a phase offset and no symmetry. */
+    private static float[] testFrame(int n) {
+        float[] x = new float[n];
+        for (int i = 0; i < n; i++) {
+            double t = i / (double) n;
+            x[i] = (float) (0.6 * Math.sin(2 * Math.PI * t) + 0.3 * Math.sin(2 * Math.PI * 3 * t + 0.5)
+                    + 0.2 * Math.cos(2 * Math.PI * 7 * t));
+        }
+        return x;
+    }
+
+    private static double maxDiff(float[] a, float[] b) {
+        double d = 0;
+        for (int i = 0; i < a.length; i++) d = Math.max(d, Math.abs(a[i] - b[i]));
+        return d;
+    }
+
+    private static void modifiers(Path out) throws IOException {
+        int n = 1024;
+        float[] x = testFrame(n);
+        // At their defaults, modifiers leave the frame alone (Band and Align have no "off").
+        StringBuilder notIdentity = new StringBuilder();
+        boolean finite = true;
+        boolean fresh = true;
+        for (Modifier m : Modifier.values()) {
+            if (m != Modifier.BAND && m != Modifier.ALIGN && maxDiff(m.apply(x, m.defaults()), x) > 1e-5) {
+                notIdentity.append(m).append(' ');
+            }
+            Modifier.Param[] ps = m.params();
+            for (int k = 0; k < ps.length; k++) {
+                for (double v : new double[] {ps[k].min(), ps[k].max()}) {
+                    double[] a = m.defaults();
+                    a[k] = v;
+                    for (float s : m.apply(x, a)) finite &= Float.isFinite(s);
+                }
+            }
+            fresh &= m.apply(x, m.defaults()) != x;
+        }
+        check(notIdentity.length() == 0, "default amounts change nothing (" + notIdentity + ")");
+        check(finite, "no NaN or infinity at any amount's ends");
+        check(fresh, "modifiers return a new frame, never the input");
+
+        float[] full = new float[n];
+        Arrays.fill(full, 1f);
+        check(Math.abs(Modifier.DRIVE.apply(full, 0.7)[0] - 1) < 1e-6, "drive keeps full scale at full scale");
+        check(Math.abs(Modifier.CLIP.apply(new float[] {0.5f, -0.9f}, 0.5)[1] + 1) < 1e-6,
+                "hard clip: past the threshold is full scale");
+        check(Math.abs(Modifier.fold(1.5) - 0.5) < 1e-12 && Math.abs(Modifier.fold(-3.2) - 0.8) < 1e-12
+                && Math.abs(Modifier.fold(0.3) - 0.3) < 1e-12, "fold reflects at +/-1");
+        boolean three = true;
+        for (float v : Modifier.CRUSH.apply(x, 1)) three &= v == -1 || v == 0 || v == 1;
+        check(three, "crush at full: three levels (-1, 0, 1)");
+        float[] dec = Modifier.DECIMATE.apply(x, 1);
+        check(dec[0] == x[0] && dec[n / 2 - 1] == x[0] && dec[n / 2] == x[n / 2] && dec[n - 1] == x[n / 2],
+                "decimate at full: two held points");
+        float[] rect = Modifier.RECTIFY.apply(x, 1);
+        boolean abs = true;
+        for (int i = 0; i < n; i++) abs &= rect[i] == Math.abs(x[i]);
+        check(abs, "rectify at full is |x|");
+        float[] sync = Modifier.SYNC.apply(x, 2);
+        boolean twice = true;
+        for (int i = 0; i < n; i++) twice &= Math.abs(sync[i] - x[(2 * i) % n]) < 1e-6;
+        check(twice, "sync x2 plays the cycle twice");
+        float[] shifted = Modifier.SHIFT.apply(x, 0.25);
+        boolean rotated = true;
+        for (int i = 0; i < n; i++) rotated &= Math.abs(shifted[i] - x[(i + n / 4) % n]) < 1e-6;
+        check(rotated, "shift by a quarter rotates exactly");
+        boolean ends = true;
+        for (Modifier m : new Modifier[] {Modifier.BEND, Modifier.SQUEEZE, Modifier.ASYM, Modifier.PUSH}) {
+            for (double a : new double[] {m.params()[0].min(), m.params()[0].max()}) ends &= m.apply(x, a)[0] == x[0];
+        }
+        check(ends, "phase warps keep the cycle's start");
+        float[] sawFrame = FrameOps.shape(FrameOps.Shape.SAW, n);
+        Harmonics.Spectrum saw = Harmonics.analyze(sawFrame);
+        Harmonics.Spectrum oddOnly = Harmonics.analyze(Modifier.ODD_EVEN.apply(sawFrame, -1));
+        check(oddOnly.amp()[2] < 1e-6 && Math.abs(oddOnly.amp()[3] - saw.amp()[3]) < 1e-6,
+                "odd/even at -1: odd harmonics only");
+        Harmonics.Spectrum low = Harmonics.analyze(Modifier.LOWPASS.apply(sawFrame, 0.5));
+        check(low.amp()[100] < saw.amp()[100] * 3e-3 && low.amp()[10] > saw.amp()[10] * 0.99,
+                "low-pass at h 22 (24 dB/oct): keeps h 10, h 100 down 50 dB");
+        Harmonics.Spectrum aligned = Harmonics.analyze(Modifier.ALIGN.apply(x));
+        Harmonics.Spectrum orig = Harmonics.analyze(x);
+        check(Math.abs(aligned.phase()[1] + Math.PI / 2) < 1e-4 && Math.abs(aligned.amp()[3] - orig.amp()[3]) < 1e-5,
+                "phase align: harmonic 1 starts as a sine, levels kept");
+        float[] scr = Modifier.SCRAMBLE.apply(x, 1, 7);
+        check(Arrays.equals(scr, Modifier.SCRAMBLE.apply(x, 1, 7)) && !Arrays.equals(scr, Modifier.SCRAMBLE.apply(x, 1, 8))
+                && Math.abs(FrameOps.peak(scr) - FrameOps.peak(x)) < 1e-5, "scramble: seeded, peak-matched");
+        double[] mid = Modifier.RING.between(new double[] {0, 1}, new double[] {1, 4}, 0.5);
+        check(mid[0] == 0.5 && mid[1] == 2, "sweep: amounts in between, whole ones rounded");
+
+        // Fixed cases for the NumPy model: frame 0 is the input, frame k+1 is case k (listed in the .txt).
+        Object[][] cases = {
+                {Modifier.DRIVE, 0.6}, {Modifier.CLIP, 0.4}, {Modifier.FOLD, 0.5}, {Modifier.CRUSH, 0.8},
+                {Modifier.DECIMATE, 0.6}, {Modifier.RECTIFY, 0.75}, {Modifier.SYNC, 2.7}, {Modifier.BEND, 0.6},
+                {Modifier.SQUEEZE, -0.5}, {Modifier.PUSH, 0.5}, {Modifier.ASYM, 0.7}, {Modifier.MIRROR, 0.8},
+                {Modifier.SHIFT, 0.3}, {Modifier.GAIN, -6.0}, {Modifier.BIAS, 0.2}, {Modifier.WINDOW, 0.5},
+                {Modifier.RING, 0.7, 5.0}, {Modifier.SLEW, 0.7}, {Modifier.NOISE, 0.3, 4.0}, {Modifier.LOWPASS, 0.4},
+                {Modifier.HIGHPASS, 0.3}, {Modifier.BAND, 0.3, 1.0}, {Modifier.TILT, -0.5}, {Modifier.ODD_EVEN, 0.4},
+                {Modifier.STRETCH, 0.5}, {Modifier.ALIGN}, {Modifier.SCRAMBLE, 0.8, 3.0},
+        };
+        List<float[]> frames = new ArrayList<>();
+        frames.add(x);
+        StringBuilder list = new StringBuilder();
+        for (Object[] c : cases) {
+            Modifier m = (Modifier) c[0];
+            double[] a = new double[c.length - 1];
+            for (int i = 1; i < c.length; i++) a[i - 1] = (Double) c[i];
+            frames.add(m.apply(x, a));
+            list.append(m.name());
+            for (double v : a) list.append(' ').append(v);
+            list.append('\n');
+        }
+        Wavetable w = new Wavetable(n, frames);
+        w.format = Wavetable.SampleFormat.FLOAT32;
+        Files.write(out.resolve("modifiers-1024.wt"), WtCodec.encode(w));
+        Files.writeString(out.resolve("modifiers-1024.txt"), list.toString());
+    }
+
+    private static void preview(Path out) throws IOException {
+        EditorModel m = new EditorModel();
+        m.newTable(FrameOps.Shape.SAW, 256, 5);
+        m.saveTo(out.resolve("preview-test.wt").toFile());
+        m.select(2);
+        List<float[]> before = new ArrayList<>();
+        for (float[] f : m.table().frames()) before.add(f.clone());
+        double half = Math.pow(10, -6 / 20.0);
+
+        m.preview(Modifier.GAIN, new double[] {-6}, new double[] {0}, EditorModel.Scope.FRAME, false);
+        check(m.previewing() && m.dirty() && Math.abs(m.table().frame(2)[10] - before.get(2)[10] * half) < 1e-6
+                && Arrays.equals(m.table().frame(1), before.get(1)), "preview: only the selected frame changes");
+        m.preview(Modifier.GAIN, new double[] {-12}, new double[] {0}, EditorModel.Scope.FRAME, false);
+        check(Math.abs(m.table().frame(2)[10] - before.get(2)[10] * Math.pow(10, -12 / 20.0)) < 1e-6,
+                "a new amount replaces the preview (no stacking)");
+        m.cancelPreview();
+        boolean same = true;
+        for (int i = 0; i < 5; i++) same &= Arrays.equals(m.table().frame(i), before.get(i));
+        check(same && !m.dirty() && !m.previewing() && !m.canUndo(), "cancel: table, unsaved mark and Undo as before");
+
+        m.preview(Modifier.GAIN, new double[] {0}, new double[] {-6}, EditorModel.Scope.SWEEP, false);
+        check(Arrays.equals(m.table().frame(0), before.get(0))
+                && Math.abs(m.table().frame(4)[10] - before.get(4)[10] * half) < 1e-6, "sweep: start amount on the first frame, end on the last");
+        check(m.applyPreview() && !m.previewing() && m.canUndo(), "apply keeps it");
+        m.undo();
+        same = true;
+        for (int i = 0; i < 5; i++) same &= Arrays.equals(m.table().frame(i), before.get(i));
+        check(same && !m.canUndo(), "an applied modifier is one Undo step");
+
+        m.select(1);
+        m.preview(Modifier.BIAS, new double[] {0}, new double[] {0}, EditorModel.Scope.ALL, true);
+        boolean copies = true;
+        for (int i = 0; i < 5; i++) copies &= Arrays.equals(m.table().frame(i), before.get(1));
+        check(copies, "from this frame: every frame starts as the selected one");
+        m.undo();
+        check(!m.previewing() && Arrays.equals(m.table().frame(3), before.get(3)), "Undo while previewing cancels it");
+
+        m.preview(Modifier.GAIN, new double[] {-6}, new double[] {0}, EditorModel.Scope.FRAME, false);
+        m.select(3);
+        check(!m.previewing() && Math.abs(m.table().frame(1)[10] - before.get(1)[10] * half) < 1e-6,
+                "picking another frame applies the preview");
     }
 
     private static void check(boolean ok, String what) {

@@ -18,11 +18,13 @@ import bml.panels.ViewContext;
 import dev.redtile21.wavetableeditor.core.EditorModel;
 import dev.redtile21.wavetableeditor.core.FrameOps;
 import dev.redtile21.wavetableeditor.core.Grid;
+import dev.redtile21.wavetableeditor.core.Modifier;
 import dev.redtile21.wavetableeditor.core.Morph;
 
 /**
  * The Wavetable Editor panel: what it edits and applies to, a question row when one is pending, the tool tabs (Draw,
- * Harmonics) with the grid and Snap beside them and the current tab's options under them, the waveform (or its
+ * Harmonics) with the grid and Snap beside them and the current tab's options under them, the frame modifiers (a
+ * row of categories and modifiers, and while one is open its amounts, scope, Apply and Cancel), the waveform (or its
  * harmonics), the frames, frame commands, key frames with morphing and processing, and the name with Save / Save as
  * New Name / Apply. One of these per place the panel is shown; they all show the one {@link EditorSession}.
  */
@@ -53,6 +55,24 @@ final class EditorView {
     private final CNg harmonicsTab = new CNg(false);
     private final dXL drawOptions;
     private final dXL harmonicsOptions;
+
+    // Frame modifiers.
+    private final CNg[] categoryOn = new CNg[Modifier.Category.values().length];
+    private final dXL modifierButtons;
+    private final dXL modifierRow;
+    private final dwy modifierTitle;
+    private final dXL startAmounts;
+    private final dXL endAmounts;
+    private final CNg scopeFrame = new CNg(true);
+    private final CNg scopeAll = new CNg(false);
+    private final CNg scopeSweep = new CNg(false);
+    private final CNg fromThisFrame = new CNg(false);
+    private Modifier open;
+    private Amount[] starts = new Amount[0];
+    private Amount[] ends = new Amount[0];
+    private EditorModel.Scope scope = EditorModel.Scope.FRAME;
+    /** A preview of {@link #open} is showing (so its ending elsewhere closes the row). */
+    private boolean previewShown;
     private final CNg spectral = new CNg(true);
     private final CNg crossfade = new CNg(false);
     private final CNg allFrames = new CNg(false);
@@ -136,6 +156,52 @@ final class EditorView {
         options.IvP(drawOptions);
         options.IvP(harmonicsOptions);
         root.IvP(doV.beI(options, 8, 8, 0, 0));
+
+        // Frame modifiers: a category, then its modifiers; one opens a row with its amounts.
+        dXL modify = dXL.BBg(4);
+        modify.unz(0.5f);
+        modify.IvP(dwy.GwM("Modify:"));
+        for (Modifier.Category c : Modifier.Category.values()) {
+            CNg on = new CNg(c == Modifier.Category.DISTORT);
+            categoryOn[c.ordinal()] = on;
+            modify.IvP(toggle(c.label, on));
+            on.addListener(e -> chooseCategory(c));
+        }
+        modify.IvP(dwy.GwM("   "));
+        modifierButtons = dXL.BBg(4);
+        modifierButtons.unz(0.5f);
+        modify.IvP(modifierButtons);
+        modify.ocs();
+        root.IvP(doV.beI(modify, 8, 8, 0, 0));
+        showModifiers(Modifier.Category.DISTORT);
+
+        modifierRow = dXL.BBg(6);
+        modifierRow.unz(0.5f);
+        modifierTitle = dwy.LYs("");
+        modifierRow.IvP(modifierTitle);
+        startAmounts = dXL.BBg(4);
+        startAmounts.unz(0.5f);
+        modifierRow.IvP(startAmounts);
+        modifierRow.IvP(dwy.GwM("  "));
+        modifierRow.IvP(toggle("Frame", scopeFrame));
+        modifierRow.IvP(toggle("All Frames", scopeAll));
+        modifierRow.IvP(toggle("Sweep", scopeSweep));
+        endAmounts = dXL.BBg(4);
+        endAmounts.unz(0.5f);
+        modifierRow.IvP(endAmounts);
+        endAmounts.t_(false);
+        modifierRow.IvP(dAW.beI("From This Frame", fromThisFrame));
+        modifierRow.ocs();
+        modifierRow.IvP(button("Apply", this::applyModifier));
+        modifierRow.IvP(button("Cancel", this::cancelModifier));
+        dXL modifierBand = bar(modifierRow, MODIFY_FILL);
+        modifierBand.t_(false);
+        root.IvP(doV.beI(modifierBand, 8, 8, 0, 0));
+        this.modifierBand = modifierBand;
+        scopeFrame.addListener(e -> chooseScope(EditorModel.Scope.FRAME));
+        scopeAll.addListener(e -> chooseScope(EditorModel.Scope.ALL));
+        scopeSweep.addListener(e -> chooseScope(EditorModel.Scope.SWEEP));
+        fromThisFrame.addListener(e -> EditorSession.run("from this frame", this::previewModifier));
 
         wave = WaveCanvas.create(model);
         root.beI(doV.beI(wave, 8, 8, 0, 0), 1.0f);
@@ -273,10 +339,123 @@ final class EditorView {
                 settingName = false;
             }
         }
+        if (previewShown && !model.previewing()) { // another edit applied it, or Undo dropped it
+            previewShown = false;
+            closeModifier();
+        }
         showPrompt(session.prompt());
         statusLabel.dvk(session.status());
         wave.repaint();
         strip.repaint();
+    }
+
+    // ----- frame modifiers -----
+
+    private dXL modifierBand;
+
+    private void chooseCategory(Modifier.Category c) {
+        if (settingTools) return;
+        settingTools = true;
+        try {
+            for (Modifier.Category o : Modifier.Category.values()) categoryOn[o.ordinal()].setBoolValue(o == c);
+        } finally {
+            settingTools = false;
+        }
+        EditorSession.run("choosing modifiers", () -> showModifiers(c));
+    }
+
+    private void showModifiers(Modifier.Category c) {
+        modifierButtons.PBq();
+        for (Modifier m : Modifier.values()) {
+            if (m.category == c) modifierButtons.IvP(button(m.label, () -> openModifier(m)));
+        }
+    }
+
+    /** Opens {@code m}'s row at its default amounts; a modifier still previewing is applied first. */
+    private void openModifier(Modifier m) {
+        previewShown = false;
+        if (model.applyPreview() && open != null) session.setStatus("Applied " + open.label + ".");
+        open = m;
+        modifierTitle.dvk(m.label + ":");
+        startAmounts.PBq();
+        endAmounts.PBq();
+        Modifier.Param[] ps = m.params();
+        starts = new Amount[ps.length];
+        ends = new Amount[ps.length];
+        if (ps.length > 0) endAmounts.IvP(dwy.GwM("to"));
+        for (int i = 0; i < ps.length; i++) {
+            starts[i] = amountFor(ps[i], ps[i].name());
+            ends[i] = amountFor(ps[i], ps[i].name());
+            startAmounts.IvP(starts[i]);
+            endAmounts.IvP(ends[i]);
+        }
+        if (ps.length == 0) startAmounts.IvP(dwy.GwM("(no amount: Apply keeps what shows)"));
+        modifierBand.t_(true);
+        if (ps.length == 0) previewModifier(); // nothing to set: show it at once
+        session.setStatus(m.label + ": set the amount and watch the frame; Apply keeps it, Cancel drops it. "
+                + "Sweep moves the amount from the first frame to the last.");
+    }
+
+    private Amount amountFor(Modifier.Param p, String name) {
+        Amount a = Amount.range(name, p.min(), p.max(), p.reset()).width(150L);
+        if (p.whole()) a.whole();
+        a.format(p.format());
+        a.onChange(v -> previewModifier());
+        return a;
+    }
+
+    private static double[] values(Amount[] amounts) {
+        double[] v = new double[amounts.length];
+        for (int i = 0; i < v.length; i++) v[i] = amounts[i].value();
+        return v;
+    }
+
+    /** Shows the open modifier at its amounts, over the table as it was when the row opened. */
+    private void previewModifier() {
+        if (open == null) return;
+        model.preview(open, values(starts), values(ends), scope, fromThisFrame.getBoolValue());
+        previewShown = true;
+    }
+
+    private void chooseScope(EditorModel.Scope s) {
+        if (settingTools) return;
+        settingTools = true;
+        try {
+            scopeFrame.setBoolValue(s == EditorModel.Scope.FRAME);
+            scopeAll.setBoolValue(s == EditorModel.Scope.ALL);
+            scopeSweep.setBoolValue(s == EditorModel.Scope.SWEEP);
+            endAmounts.t_(s == EditorModel.Scope.SWEEP);
+        } finally {
+            settingTools = false;
+        }
+        scope = s;
+        EditorSession.run("choosing the scope", () -> {
+            if (model.previewing() || open == Modifier.ALIGN) previewModifier();
+        });
+    }
+
+    private void applyModifier() {
+        if (open == null) return;
+        Modifier m = open;
+        int count = model.table().frameCount();
+        previewShown = false;
+        boolean applied = model.applyPreview();
+        closeModifier();
+        session.setStatus(!applied ? m.label + ": nothing to apply (the amounts were at their defaults)."
+                : "Applied " + m.label + (scope == EditorModel.Scope.FRAME ? " to frame " + (model.selected() + 1)
+                : scope == EditorModel.Scope.ALL ? " to every frame" : " as a sweep across " + count + " frames") + ".");
+    }
+
+    private void cancelModifier() {
+        previewShown = false;
+        model.cancelPreview();
+        closeModifier();
+        session.setStatus("");
+    }
+
+    private void closeModifier() {
+        open = null;
+        modifierBand.t_(false);
     }
 
     private void showPrompt(EditorSession.Prompt p) {
@@ -357,6 +536,7 @@ final class EditorView {
     private static final egG LINK_GONE = egG.beI("wavetable_editor_link_gone", new SZB(0.42f, 0.12f, 0.10f));
     private static final egG LINK_NONE = egG.beI("wavetable_editor_link_none", new SZB(0.32f, 0.25f, 0.08f));
     private static final egG PROMPT_FILL = egG.beI("wavetable_editor_prompt", new SZB(0.62f, 0.40f, 0.06f));
+    private static final egG MODIFY_FILL = egG.beI("wavetable_editor_modify", new SZB(0.16f, 0.22f, 0.30f));
     private static final egG STATUS_FILL = egG.beI("wavetable_editor_status", new SZB(0.17f, 0.18f, 0.22f));
     private dXL targetFrame;
 
