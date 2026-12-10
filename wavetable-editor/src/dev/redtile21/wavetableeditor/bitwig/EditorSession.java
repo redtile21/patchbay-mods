@@ -488,9 +488,10 @@ public final class EditorSession {
         try {
             File loaded = file;
             File folder = WavetableEditorMod.tableFolder();
-            // The Wavetable LFO keeps a table by file name: a changed file under the same name changes its display
-            // but not its modulation. So it gets a copy under a name it hasn't seen.
-            if (DeviceWavetables.isLfo(atom) && folder != null && !EditorModel.isBitwigContent(file)) {
+            // Bitwig's engine keeps a table by file name (oscillators and the Wavetable LFO alike): a changed file
+            // under the same name changes the display but not the sound. So every Apply loads a copy under a name it
+            // hasn't seen. Bitwig's own tables never change, so they load as they are.
+            if (folder != null && !EditorModel.isBitwigContent(file)) {
                 File original = AppliedCopies.original(file);
                 loaded = AppliedCopies.copy(original != null && original.isFile() ? original : file,
                         new File(folder, AppliedCopies.SUBFOLDER));
@@ -499,7 +500,7 @@ public final class EditorSession {
             WavetableEditorMod.log("applied " + loaded + " to " + DeviceWavetables.describe(atom));
             rememberFile(targetIndex);
             setStatus("Applied " + file.getName() + " to " + DeviceWavetables.place(atom)
-                    + (loaded == file ? "" : " as " + loaded.getName() + " (the LFO only picks up a changed "
+                    + (loaded == file ? "" : " as " + loaded.getName() + " (Bitwig only picks up a changed "
                     + "table under a new name)") + ". Ctrl+Z in Bitwig undoes it.");
             refreshSoon(); // the device takes its new table a moment later: show it in the target line
         } catch (Throwable t) {

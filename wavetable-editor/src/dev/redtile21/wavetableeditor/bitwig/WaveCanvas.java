@@ -17,6 +17,7 @@ import com.bitwig.graphics.uDD; // how stroked path segments join
 import dev.redtile21.wavetableeditor.core.EditorModel;
 import dev.redtile21.wavetableeditor.core.Grid;
 import dev.redtile21.wavetableeditor.core.Harmonics;
+import dev.redtile21.wavetableeditor.core.Steps;
 
 /**
  * The selected frame, large, drawn into with the mouse. Freehand: each drag step draws a straight segment from the
@@ -27,6 +28,11 @@ import dev.redtile21.wavetableeditor.core.Harmonics;
  * <p>In the Harmonics display the frame shows as bars, one per harmonic (1 to {@link #BARS}); dragging across them
  * sets their levels and keeps their phases. Bar height is the square root of the level, so quiet upper harmonics stay
  * visible and drawable.
+ *
+ * <p>In the Steps display the frame is N equal steps: a press or drag sets the levels of the steps under the pointer
+ * (with Snap, on the grid's rows), Alt-click turns a step's glide off or on. A frame that isn't steps yet becomes
+ * steps on the first press, quantized from what is drawn ({@link #stepCount} and the glide settings come from the
+ * panel).
  *
  * <p>Sizes are in layout units turned into device pixels with {@code wGt}, so the panel follows Panel Scale and HiDPI.
  */
@@ -50,7 +56,12 @@ final class WaveCanvas extends dXM {
 
     enum Tool { FREEHAND, LINE }
 
-    enum Display { WAVE, HARMONICS }
+    enum Display { WAVE, STEPS, HARMONICS }
+
+    static final SZB STEP_LINE = new SZB(0.30f, 0.42f, 0.55f);
+    static final SZB STEP_HANDLE = new SZB(0.55f, 0.85f, 1.00f);
+    static final SZB STEP_NO_GLIDE = new SZB(0.85f, 0.45f, 0.75f);
+    private static final int ALT = 8;
 
     private EditorModel model;
     Tool tool = Tool.FREEHAND;
@@ -60,6 +71,13 @@ final class WaveCanvas extends dXM {
     boolean lfo;
     int gridX = Grid.DEFAULT_X;
     int gridY = Grid.DEFAULT_Y;
+    /** For a frame that becomes steps on the first press: how many, and the glide settings (from the panel). */
+    int stepCount = 8;
+    double stepGlide;
+    double stepCurve;
+    int stepEdge;
+    /** Told when a press turns a plain frame into steps, or toggles a step's glide. */
+    java.util.function.Consumer<String> stepNews = s -> { };
     private static boolean dragLogged;
 
     static WaveCanvas create(EditorModel model) {
@@ -143,7 +161,29 @@ final class WaveCanvas extends dXM {
             rect(g, pad, Math.floor(pad + ih / 2 * (1 + 1 / range)), iw, 1, LIMIT);
         }
         paintLabels(g, pad, iw, ih, range);
+        if (display == Display.STEPS) paintSteps(g, pad, iw, ih, range);
         drawWave(g, model.selectedFrame(), pad, pad, iw, ih, WAVE, Math.max(1.0, wGt(2L)), range);
+    }
+
+    /**
+     * The steps: a line at each step boundary and a handle at each level (pink where a step doesn't glide). A frame
+     * that isn't steps yet shows only the boundaries it would get.
+     */
+    private void paintSteps(ijY g, double pad, double iw, double ih, double range) {
+        Steps st = model.selectedSteps();
+        int count = st != null ? st.count() : stepCount;
+        for (int s = 1; s < count; s++) rect(g, Math.floor(pad + iw * s / count), pad, 1, ih, STEP_LINE);
+        if (st == null) return;
+        double half = ih / 2 / range;
+        double thick = Math.max(2, wGt(3L));
+        for (int s = 0; s < count; s++) {
+            double x0 = Math.floor(pad + iw * s / count) + 2;
+            double x1 = Math.floor(pad + iw * (s + 1) / count) - 2;
+            double y = pad + half * range - clamp(st.level(s), range) * half;
+            boolean glides = st.glides(s) && st.glide() > 0;
+            rect(g, x0, Math.floor(y - thick / 2), Math.max(1, x1 - x0), thick,
+                    glides || st.glide() == 0 ? STEP_HANDLE : STEP_NO_GLIDE);
+        }
     }
 
     /**
@@ -313,6 +353,34 @@ final class WaveCanvas extends dXM {
 
     // ----- drawing with the mouse -----
 
+    /** The selected frame's steps; a plain frame is quantized into {@link #stepCount} steps first. */
+    private Steps steps() {
+        Steps st = model.selectedSteps();
+        if (st != null) return st;
+        stepNews.accept("Frame " + (model.selected() + 1) + " is now " + stepCount + " steps, quantized from what was "
+                + "drawn (Undo puts the samples back).");
+        return Steps.fromFrame(model.selectedFrame(), stepCount, stepGlide, stepCurve, stepEdge);
+    }
+
+    /** The step under {@code px}, of {@code count}. */
+    private int stepAt(double px, int count) {
+        double pad = pad();
+        double x = Math.max(0, Math.min(1, (px - pad) / Math.max(1, rtK() - 2 * pad)));
+        return Math.min(count - 1, (int) Math.floor(x * count));
+    }
+
+    private void toggleGlide(double px) {
+        boolean plain = model.selectedSteps() == null;
+        Steps st = steps();
+        int s = stepAt(px, st.count());
+        Steps next = st.withGlideFlag(s, !st.glides(s));
+        model.changeSteps(null, next);
+        if (!plain) {
+            stepNews.accept("Step " + (s + 1) + (next.glides(s) ? " glides in from the step before"
+                    : " jumps straight to its level") + (next.glide() == 0 ? " (once Glide is above 0)." : "."));
+        }
+    }
+
     /** 0..1 across the frame. */
     private double toX(double px) {
         double pad = pad();
@@ -371,6 +439,7 @@ final class WaveCanvas extends dXM {
         private boolean active;
         private int lastBar;
         private double lastLevel;
+        private int lastStep;
 
         Stroke(double x, double y) {
             pressX = x;
@@ -393,8 +462,18 @@ final class WaveCanvas extends dXM {
                 lastX = toX(pressX);
                 lastY = toY(pressY);
                 takeFocus();
+                eqv mods = press.ymo();
+                if (display == Display.STEPS && mods != null && (mods.ymo() & ALT) != 0) {
+                    active = false; // Alt-click: a step's glide, no drag
+                    toggleGlide(pressX);
+                    return;
+                }
                 model.beginEdit();
-                if (display == Display.HARMONICS) {
+                if (display == Display.STEPS) {
+                    lastStep = stepAt(pressX, steps().count());
+                    lastLevel = toY(pressY);
+                    model.setSteps(steps().withLevel(lastStep, lastLevel));
+                } else if (display == Display.HARMONICS) {
                     lastBar = barAt(pressX);
                     lastLevel = levelAt(pressY);
                     model.setHarmonic(lastBar + 1, lastLevel);
@@ -421,6 +500,10 @@ final class WaveCanvas extends dXM {
                     dragBars(barAt(px), levelAt(py));
                     return;
                 }
+                if (display == Display.STEPS) {
+                    dragSteps(px, toY(py));
+                    return;
+                }
                 double x = toX(px);
                 double y = toY(py);
                 if (tool == Tool.LINE) {
@@ -431,6 +514,22 @@ final class WaveCanvas extends dXM {
                     lastY = y;
                 }
             });
+        }
+
+        /** Sets every step from the last one to this one, the levels in a straight line between. */
+        private void dragSteps(double px, double level) {
+            Steps st = steps();
+            int step = stepAt(px, st.count());
+            int dir = step >= lastStep ? 1 : -1;
+            int span = Math.abs(step - lastStep);
+            for (int i = span == 0 ? 0 : 1; i <= span; i++) {
+                double v = span == 0 ? level : lastLevel + (level - lastLevel) * i / span;
+                if (snap) v = Grid.snapY(v / range(), gridY, 1) * range();
+                st = st.withLevel(lastStep + i * dir, v);
+            }
+            model.setSteps(st);
+            lastStep = step;
+            lastLevel = level;
         }
 
         /** Sets every bar from the last one to this one, the levels in a straight line between, so none are skipped. */

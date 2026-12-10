@@ -19,6 +19,7 @@ import dev.redtile21.wavetableeditor.core.EditorModel;
 import dev.redtile21.wavetableeditor.core.Grid;
 import dev.redtile21.wavetableeditor.core.Modifier;
 import dev.redtile21.wavetableeditor.core.Morph;
+import dev.redtile21.wavetableeditor.core.Steps;
 import dev.redtile21.wavetableeditor.core.Transform;
 import dev.redtile21.wavetableeditor.core.Waveform;
 import java.util.ArrayList;
@@ -27,7 +28,7 @@ import java.util.List;
 
 /**
  * The Wavetable Editor panel: what it edits and applies to, a question row when one is pending, the tool tabs (Draw,
- * Harmonics) with the grid and Snap beside them and the current tab's options under them, frame shapes and modifiers
+ * Steps, Harmonics) with the grid and Snap beside them and the current tab's options under them, frame shapes and modifiers
  * (two dropdowns, and while one is open its amounts, scope, Done and Revert), the waveform (or its
  * harmonics), the frames, frame commands, key frames with morphing and processing, and the name with Save / Save as
  * New Name / Apply. One of these per place the panel is shown; they all show the one {@link EditorSession}.
@@ -56,12 +57,22 @@ final class EditorView {
     private final CNg line = new CNg(false);
     private final CNg snap = new CNg(EditorSettings.snap());
     private final CNg drawTab = new CNg(true);
+    private final CNg stepsTab = new CNg(false);
     private final CNg harmonicsTab = new CNg(false);
     private final CNg audioTable = new CNg(true);
     private final CNg lfoTable = new CNg(false);
     private final dwy harmonicsHint;
     private final dXL drawOptions;
     private final dXL harmonicsOptions;
+    private final dXL stepsOptions;
+    private final Amount stepCount;
+    private final Amount stepGlide;
+    private final Amount stepCurve;
+    private final Amount stepEdge;
+    /** While the Steps amount is dragged: the steps it started from (so fewer, then more, steps lose nothing). */
+    private Steps countBase;
+    private Steps countShown;
+    private long randomSeed = 1;
 
     // Frame shapes and modifiers: a dropdown of each, their groups as headings (null entries).
     private final List<Transform> shapeMenu = menu(true);
@@ -136,6 +147,7 @@ final class EditorView {
         dXL tabs = dXL.BBg(4);
         tabs.unz(0.5f);
         tabs.IvP(toggle("Draw", drawTab));
+        tabs.IvP(toggle("Steps", stepsTab));
         tabs.IvP(toggle("Harmonics", harmonicsTab));
         tabs.IvP(dwy.GwM("      Table for:"));
         tabs.IvP(toggle("Audio", audioTable));
@@ -163,8 +175,39 @@ final class EditorView {
         harmonicsOptions.IvP(harmonicsHint);
         harmonicsOptions.ocs();
         harmonicsOptions.t_(false);
-        dXL options = dXL.unz(0); // column: one of the two shows
+        stepsOptions = dXL.BBg(4);
+        stepsOptions.unz(0.5f);
+        stepCount = Amount.range("Steps", Steps.MIN, Steps.MAX, 8).whole().width(96L)
+                .onChange(v -> stepsAmount("count", st -> {
+                    if (countBase == null || st != countShown) countBase = st;
+                    return countBase.withCount((int) v);
+                }))
+                .onRelease(() -> countBase = null);
+        stepGlide = Amount.range("Glide", 0, 1, 0).width(104L)
+                .format(v -> Math.round(v * 100) + " %")
+                .onChange(v -> stepsAmount("glide", st -> st.withGlide(v)));
+        stepCurve = Amount.range("Curve", -1, 1, 0).width(104L)
+                .format(v -> String.format(java.util.Locale.ROOT, "%+.2f", v))
+                .onChange(v -> stepsAmount("curve", st -> st.withCurve(v)));
+        stepEdge = Amount.range("Edge", 0, Steps.MAX_EDGE, 0).whole().width(96L)
+                .format(v -> (int) Math.round(v) + " smp")
+                .onChange(v -> stepsAmount("edge", st -> st.withEdge((int) Math.round(v))));
+        stepsOptions.IvP(stepCount);
+        stepsOptions.IvP(stepGlide);
+        stepsOptions.IvP(stepCurve);
+        stepsOptions.IvP(stepEdge);
+        stepsOptions.IvP(dwy.GwM("  "));
+        stepsOptions.IvP(button("From Frame", this::stepsFromFrame));
+        stepsOptions.IvP(button("Shift Left", () -> stepsCommand("Shifted the steps left", st -> st.shifted(-1))));
+        stepsOptions.IvP(button("Shift Right", () -> stepsCommand("Shifted the steps right", st -> st.shifted(1))));
+        stepsOptions.IvP(button("Reverse", () -> stepsCommand("Reversed the steps", Steps::reversed)));
+        stepsOptions.IvP(button("Invert", () -> stepsCommand("Turned the steps upside down", Steps::inverted)));
+        stepsOptions.IvP(button("Randomize", this::randomizeSteps));
+        stepsOptions.ocs();
+        stepsOptions.t_(false);
+        dXL options = dXL.unz(0); // column: one of the three shows
         options.IvP(drawOptions);
+        options.IvP(stepsOptions);
         options.IvP(harmonicsOptions);
         root.IvP(doV.beI(options, 8, 8, 0, 0));
 
@@ -285,6 +328,9 @@ final class EditorView {
         wave.gridY = EditorSettings.gridY();
         gridX.set(wave.gridX);
         gridY.set(wave.gridY);
+        stepCount.set(Math.max(Steps.MIN, Math.min(Steps.MAX, wave.gridX))); // new steps follow the grid
+        wave.stepCount = (int) stepCount.value();
+        wave.stepNews = session::setStatus;
         snap.addListener(e -> {
             wave.snap = snap.getBoolValue();
             EditorSettings.setSnap(wave.snap);
@@ -292,6 +338,10 @@ final class EditorView {
         gridX.onChange(v -> {
             wave.gridX = (int) v;
             EditorSettings.setGridX(wave.gridX);
+            if (model.selectedSteps() == null) { // the next steps take the grid's columns
+                stepCount.set(Math.max(Steps.MIN, Math.min(Steps.MAX, wave.gridX)));
+                wave.stepCount = (int) stepCount.value();
+            }
             wave.repaint();
         });
         gridY.onChange(v -> {
@@ -300,6 +350,7 @@ final class EditorView {
             wave.repaint();
         });
         drawTab.addListener(e -> chooseDisplay(WaveCanvas.Display.WAVE));
+        stepsTab.addListener(e -> chooseDisplay(WaveCanvas.Display.STEPS));
         harmonicsTab.addListener(e -> chooseDisplay(WaveCanvas.Display.HARMONICS));
         audioTable.addListener(e -> chooseTableMode(EditorModel.TableMode.AUDIO));
         lfoTable.addListener(e -> chooseTableMode(EditorModel.TableMode.LFO));
@@ -329,7 +380,7 @@ final class EditorView {
         wave.lfo = model.lfo();
         harmonicsHint.dvk(model.lfo()
                 ? "LFO table: the bars are the shape's harmonics. Steps and sharp corners need hundreds of them, so "
-                        + "draw those in Draw; use this for smooth shapes."
+                        + "draw those in Steps or Draw; use this for smooth shapes."
                 : "Drag across the bars to set each harmonic's level; their phases are kept. With Snap, levels land "
                         + "on the grid's rows.");
         String from = model.sourceReadOnly() ? "   (Bitwig's own table: saving makes a copy)" : "";
@@ -349,6 +400,7 @@ final class EditorView {
         frameLabel.dvk("Frame " + (model.selected() + 1) + " of " + model.table().frameCount()
                 + (model.isKeyframe(model.selected()) ? " (key)" : "") + "  ");
         showMorphMode(model.morphMode()); // a table opened with its sidecar brings its own
+        showSteps();
         // Only when the name changes in the model (a table opened, saved under a new name), never while typing:
         // a field cleared to retype a name must stay empty.
         if (!model.name().equals(shownName)) {
@@ -546,14 +598,86 @@ final class EditorView {
         settingTools = true;
         try {
             drawTab.setBoolValue(d == WaveCanvas.Display.WAVE);
+            stepsTab.setBoolValue(d == WaveCanvas.Display.STEPS);
             harmonicsTab.setBoolValue(d == WaveCanvas.Display.HARMONICS);
             drawOptions.t_(d == WaveCanvas.Display.WAVE);
+            stepsOptions.t_(d == WaveCanvas.Display.STEPS);
             harmonicsOptions.t_(d == WaveCanvas.Display.HARMONICS);
             wave.display = d;
             wave.repaint();
         } finally {
             settingTools = false;
         }
+        if (d == WaveCanvas.Display.STEPS) {
+            Steps st = model.selectedSteps();
+            session.setStatus(st != null ? "Frame " + (model.selected() + 1) + " is " + st.count() + " steps: drag "
+                    + "across them to set levels (Snap puts them on the grid's rows; Grid Y 12 or 24 for semitones), "
+                    + "Alt-click a step to turn its glide off or on."
+                    : "Press on the frame to make it " + (int) stepCount.value() + " steps (quantized from what is "
+                    + "drawn), or click From Frame; then drag to set levels. Drawing on it in Draw makes it plain "
+                    + "samples again.");
+        }
+    }
+
+    // ----- steps -----
+
+    /** Shows the selected frame's step settings, or keeps the panel's for the next frame made into steps. */
+    private void showSteps() {
+        Steps st = model.selectedSteps();
+        if (st != null) {
+            if (countBase == null) stepCount.set(st.count());
+            stepGlide.set(st.glide());
+            stepCurve.set(st.curve());
+            stepEdge.set(st.edge());
+        }
+        wave.stepCount = (int) stepCount.value();
+        wave.stepGlide = stepGlide.value();
+        wave.stepCurve = stepCurve.value();
+        wave.stepEdge = (int) Math.round(stepEdge.value());
+    }
+
+    /** A step amount moved: the frame's steps change with it (one Undo step per drag), or the next steps will. */
+    private void stepsAmount(String kind, java.util.function.UnaryOperator<Steps> change) {
+        EditorSession.run("changing the steps", () -> {
+            Steps st = model.selectedSteps();
+            if (st == null) {
+                showSteps();
+                session.setStatus("Frame " + (model.selected() + 1) + " isn't steps yet; the next frame you make into "
+                        + "steps takes these settings.");
+                return;
+            }
+            model.changeSteps(kind, change.apply(st));
+            if (kind.equals("count")) countShown = model.selectedSteps();
+        });
+    }
+
+    private void stepsCommand(String done, java.util.function.UnaryOperator<Steps> change) {
+        Steps st = model.selectedSteps();
+        if (st == null) {
+            session.setStatus("Frame " + (model.selected() + 1) + " isn't steps yet: press on it in Steps, or click "
+                    + "From Frame.");
+            return;
+        }
+        model.changeSteps(null, change.apply(st));
+        session.setStatus(done + ".");
+    }
+
+    /** Random levels from the next seed; with Snap, on the grid's rows. */
+    private void randomizeSteps() {
+        long seed = randomSeed;
+        int rows = wave.snap ? wave.gridY : 0;
+        stepsCommand("Random levels (seed " + seed + ")" + (rows > 0 ? ", on the grid's rows" : ""),
+                st -> st.randomized(seed, rows));
+        if (model.selectedSteps() != null) randomSeed++;
+    }
+
+    /** Quantizes what is drawn on the frame into steps (the Steps amount's count). */
+    private void stepsFromFrame() {
+        int count = (int) stepCount.value();
+        model.changeSteps(null, Steps.fromFrame(model.selectedFrame(), count, stepGlide.value(), stepCurve.value(),
+                (int) Math.round(stepEdge.value())));
+        session.setStatus("Frame " + (model.selected() + 1) + " is now " + count + " steps, each at the average of what "
+                + "was drawn there.");
     }
 
     private void chooseTableMode(EditorModel.TableMode mode) {

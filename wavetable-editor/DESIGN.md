@@ -179,6 +179,12 @@ A **Steps** tool: the frame is N equal steps (2..64, from the grid's X divisions
 - Steps stay editable: the step levels are kept in the sidecar for that frame and re-rendered on change. Drawing on
   the frame with another tool turns it back into plain samples (the step data is dropped, after a warning).
 
+As built: Glide is one length and curve for the frame's steps, with every step gliding by default; Alt-click turns
+one step's glide off (shown pink). Glide ramps in at the start of a step (portamento). A frame stays steps while it
+still is their render, so drawing over it simply ends that (Undo brings it back) rather than asking first. A plain
+frame becomes steps on the first press in the Steps tab, quantized from what is drawn; new steps take the grid's X
+divisions as their count.
+
 ### M5.6: Curve drawing (breakpoints, like Bitwig's curve editors)
 
 A **Curve** tool, after Bitwig's own breakpoint editors (the Curves modulator, envelope and LFO curve views):

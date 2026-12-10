@@ -192,6 +192,20 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
   (with sidecar); the newest 8 copies per table are kept (`core/AppliedCopies`). Opening a copy (Edit Wavetable on
   that LFO) edits and saves the original `<name>.wt`. Oscillators still load the file itself.
 - **2026-12-10, live test 5.4.2:** confirmed. Repeated Apply to a Wavetable LFO changes the modulation at once.
+- **2026-12-10, build 5.5 (step drawing).** `core/Steps` (immutable: levels as samples, per-step glide flags, glide
+  length 0..1 of a step, curve −1..1 as expm1(6c·t)/expm1(6c), edge = cyclic moving average in samples); sample i is
+  in step floor(i·N/n), as Stairs. `EditorModel` keeps steps per frame in the Undo state and the sidecar (`"steps"`
+  entries), but an entry counts only while its frame still matches its render within 2e-4 (`Steps.matches`), so any
+  other edit, frame move or 16-bit rounding needs no bookkeeping. `changeSteps(kind, s)` folds a run of one kind
+  (an amount drag) into one Undo step. New frame size re-renders steps exactly. Steps tab: Steps / Glide / Curve /
+  Edge amounts, From Frame, Shift, Reverse, Invert, Randomize; press to set levels, Alt-click toggles a step's glide
+  (`press.ymo()`, bit 8). Offline: core tests and a NumPy model of the render on three saved step frames.
+- **2026-12-10, live test 5.5 and build 5.5.1.** Steps tab works. Audio tables now show the LFO's problem too: Apply
+  to an oscillator updates the display but not the sound when the file name is unchanged (M1 saw a same-name reload
+  work; it no longer does, so don't rely on it). Build 5.5.1: every Apply loads a fresh copy, now in
+  `Wavetables/Wavetable Editor/Applied/<name> #n.wt`; copies in the old `LFO Applies` folder still lead back to their
+  table. Bitwig's own tables load as they are.
+- **2026-12-10, live test 5.5.1:** confirmed. Repeated Apply to an oscillator changes the sound at once.
 
 ## UI layer (Windows 6.1.7 names)
 
@@ -312,9 +326,12 @@ Best references, all Windows 6.1.7 unless noted:
 
 ## Gotchas
 
-- **The Wavetable LFO keeps a table by file name.** Loading a changed `.wt` at the same path updates the LFO's
-  display but not its modulation, for the whole session; oscillators reload it. Give the LFO a new file name per
-  change (build 5.4.2's `AppliedCopies`).
+- **javac's definite assignment covers `this.x` in a constructor lambda.** A lambda in the constructor that reads a
+  final field assigned later fails to compile even as `this.wave`; call a method instead.
+
+- **Bitwig's engine keeps a wavetable by file name.** Loading a changed `.wt` at the same path updates the device's
+  display but not its sound or modulation, for the whole session: the Wavetable LFO always, oscillators too (live
+  test 5.5). Give every Apply a new file name (`AppliedCopies`).
 
 - **Windows PowerShell 5.1 splatting into a native exe**: `& $Java -cp $dir Class $out @Roots` passed a lone `:` as
   the first program argument. Build the argument array explicitly (`$args = @(...) + @($Roots); & $Java $args`).

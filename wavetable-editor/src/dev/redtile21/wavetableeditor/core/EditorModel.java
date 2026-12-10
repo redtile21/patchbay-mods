@@ -9,7 +9,11 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Collections;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.SortedMap;
 import java.util.SortedSet;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
@@ -36,6 +40,13 @@ public final class EditorModel {
     private SortedSet<Integer> keyframes = new TreeSet<>();
     private Morph.Mode morphMode = Morph.Mode.SPECTRAL;
     private TableMode tableMode = TableMode.AUDIO;
+    /**
+     * Frames drawn as steps, by frame: kept so they stay editable. An entry counts only while its frame still is its
+     * render ({@link #steps(int)}), so drawing on the frame, processing it or moving frames around simply ends it.
+     */
+    private SortedMap<Integer, Steps> steps = new TreeMap<>();
+    /** The kind of the last {@link #changeSteps} (null after any other edit): a run of one kind is one Undo step. */
+    private Object stepsRun;
 
     /**
      * What a table is for. The samples are the same either way; LFO changes how they are shown (0..1: sample
@@ -44,8 +55,19 @@ public final class EditorModel {
      */
     public enum TableMode { AUDIO, LFO }
 
-    /** One Undo step: the table and its keyframes. */
-    private record State(Wavetable table, SortedSet<Integer> keyframes) {
+    /** One Undo step: the table, its keyframes and its steps. */
+    private record State(Wavetable table, SortedSet<Integer> keyframes, SortedMap<Integer, Steps> steps) {
+    }
+
+    private State state() {
+        return new State(table, keyframes, steps);
+    }
+
+    private void restore(State s) {
+        table = s.table();
+        keyframes = new TreeSet<>(s.keyframes());
+        steps = new TreeMap<>(s.steps());
+        stepsRun = null;
     }
 
     private final Deque<State> undo = new ArrayDeque<>();
@@ -146,6 +168,9 @@ public final class EditorModel {
         Sidecar.Data d = Sidecar.read(file);
         if (d != null) {
             for (int k : d.keyframes()) if (k < w.frameCount()) keyframes.add(k);
+            for (Map.Entry<Integer, Steps> e : d.steps().entrySet()) {
+                if (e.getKey() < w.frameCount()) steps.put(e.getKey(), e.getValue());
+            }
             morphMode = d.mode();
             tableMode = d.lfo() ? TableMode.LFO : TableMode.AUDIO;
         }
@@ -160,6 +185,8 @@ public final class EditorModel {
         name = newName;
         dirty = false;
         keyframes = new TreeSet<>();
+        steps = new TreeMap<>();
+        stepsRun = null;
         tableMode = TableMode.AUDIO;
         previewing = false;
         undo.clear();
@@ -171,7 +198,8 @@ public final class EditorModel {
     /** Call before a stroke or command: snapshots the table for Undo. */
     public void beginEdit() {
         previewing = false; // another edit applies the preview that was showing
-        undo.push(new State(table.copy(), new TreeSet<>(keyframes)));
+        stepsRun = null;
+        undo.push(new State(table.copy(), new TreeSet<>(keyframes), new TreeMap<>(steps)));
         while (undo.size() > UNDO_DEPTH) undo.removeLast();
         redo.clear();
     }
@@ -199,6 +227,7 @@ public final class EditorModel {
         int f = Math.max(0, Math.min(table.frameCount() - 1, frame));
         if (f == selected) return;
         previewing = false; // picking another frame applies the preview
+        stepsRun = null;
         selected = f;
         changed();
     }
@@ -211,6 +240,9 @@ public final class EditorModel {
         frames.add(selected + 1, selectedFrame().clone());
         setFrames(table.frameSize(), frames);
         shiftKeyframes(selected + 1, +1);
+        Steps here = steps.get(selected);
+        steps = shifted(steps, selected + 1, +1);
+        if (here != null) steps.put(selected + 1, here);
         selected++;
         changed();
         return true;
@@ -229,9 +261,14 @@ public final class EditorModel {
         beginEdit();
         List<float[]> frames = new ArrayList<>(count);
         SortedSet<Integer> keys = new TreeSet<>();
+        SortedMap<Integer, Steps> keptSteps = new TreeMap<>();
         if (!stretch || old == 1 || count == 1) {
             for (int i = 0; i < count; i++) frames.add(table.frame(Math.min(i, old - 1)).clone());
             for (int k : keyframes) if (k < count) keys.add(k);
+            for (int i = 0; i < count; i++) {
+                Steps st = steps(Math.min(i, old - 1)); // the copies of the last frame keep its steps too
+                if (st != null) keptSteps.put(i, st);
+            }
         } else {
             double scale = (old - 1.0) / (count - 1);
             for (int i = 0; i < count; i++) {
@@ -245,10 +282,13 @@ public final class EditorModel {
                 int to = (int) Math.round(k / scale);
                 System.arraycopy(table.frame(k), 0, frames.get(to), 0, table.frameSize());
                 keys.add(to);
+                Steps st = steps(k);
+                if (st != null) keptSteps.put(to, st);
             }
         }
         setFrames(table.frameSize(), frames);
         keyframes = keys;
+        steps = keptSteps;
         selected = stretch && old > 1 && count > 1 ? (int) Math.round(selected * (count - 1.0) / (old - 1))
                 : Math.min(selected, count - 1);
         changed();
@@ -263,6 +303,8 @@ public final class EditorModel {
         setFrames(table.frameSize(), frames);
         keyframes.remove(selected);
         shiftKeyframes(selected + 1, -1);
+        steps.remove(selected);
+        steps = shifted(steps, selected + 1, -1);
         selected = Math.min(selected, frames.size() - 1);
         changed();
         return true;
@@ -273,10 +315,15 @@ public final class EditorModel {
         if (size == table.frameSize() || !Wavetable.isValidFrameSize(size)) return;
         beginEdit();
         List<float[]> frames = new ArrayList<>();
-        for (float[] f : table.frames()) {
-            frames.add(lfo() ? FrameOps.resampleTime(f, size) : FrameOps.resample(f, size));
+        for (int i = 0; i < table.frameCount(); i++) {
+            float[] f = table.frame(i);
+            Steps st = steps(i);
+            frames.add(st != null ? st.render(size) // steps are drawn again at the new size, exactly
+                    : lfo() ? FrameOps.resampleTime(f, size) : FrameOps.resample(f, size));
         }
+        SortedMap<Integer, Steps> kept = validSteps();
         setFrames(size, frames);
+        steps = kept;
         changed();
     }
 
@@ -301,6 +348,55 @@ public final class EditorModel {
         for (float[] f : table.frames()) FrameOps.removeDc(f);
         dirty = true;
         changed();
+    }
+
+    private static SortedMap<Integer, Steps> shifted(SortedMap<Integer, Steps> m, int from, int by) {
+        SortedMap<Integer, Steps> out = new TreeMap<>();
+        for (Map.Entry<Integer, Steps> e : m.entrySet()) out.put(e.getKey() >= from ? e.getKey() + by : e.getKey(), e.getValue());
+        return out;
+    }
+
+    // ----- steps -----
+
+    /** Frame {@code frame}'s steps, or null when it isn't (or is no longer) drawn as steps. */
+    public Steps steps(int frame) {
+        Steps s = steps.get(frame);
+        return s != null && frame >= 0 && frame < table.frameCount() && s.matches(table.frame(frame)) ? s : null;
+    }
+
+    public Steps selectedSteps() {
+        return steps(selected);
+    }
+
+    /** Every frame still drawn as steps. */
+    public SortedMap<Integer, Steps> validSteps() {
+        SortedMap<Integer, Steps> out = new TreeMap<>();
+        for (int f : steps.keySet()) {
+            Steps s = steps(f);
+            if (s != null) out.put(f, s);
+        }
+        return out;
+    }
+
+    /** Draws the selected frame as {@code s} (part of a stroke started with {@link #beginEdit}). */
+    public void setSteps(Steps s) {
+        float[] r = s.render(table.frameSize());
+        System.arraycopy(r, 0, selectedFrame(), 0, r.length);
+        steps.put(selected, s);
+        dirty = true;
+        changed();
+    }
+
+    /**
+     * Draws the selected frame as {@code s}, as an Undo step; changes of the same {@code kind} in a row (dragging the
+     * Glide amount, say) make one Undo step, until another edit or another frame.
+     */
+    public void changeSteps(Object kind, Steps s) {
+        if (kind == null || !Objects.equals(kind, stepsRun) || previewing) {
+            beginEdit();
+            stepsRun = kind;
+        }
+        setSteps(s);
     }
 
     /** Moves every keyframe at or after {@code from} by {@code by} frames. */
@@ -450,9 +546,7 @@ public final class EditorModel {
     public void cancelPreview() {
         if (!previewing) return;
         previewing = false;
-        State s = undo.pop();
-        table = s.table();
-        keyframes = new TreeSet<>(s.keyframes());
+        restore(undo.pop());
         redo.clear();
         redo.addAll(previewRedo);
         dirty = previewWasDirty;
@@ -483,10 +577,8 @@ public final class EditorModel {
             return;
         }
         if (undo.isEmpty()) return;
-        redo.push(new State(table, keyframes));
-        State s = undo.pop();
-        table = s.table();
-        keyframes = new TreeSet<>(s.keyframes());
+        redo.push(state());
+        restore(undo.pop());
         selected = Math.min(selected, table.frameCount() - 1);
         dirty = true;
         changed();
@@ -495,10 +587,8 @@ public final class EditorModel {
     public void redo() {
         previewing = false;
         if (redo.isEmpty()) return;
-        undo.push(new State(table, keyframes));
-        State s = redo.pop();
-        table = s.table();
-        keyframes = new TreeSet<>(s.keyframes());
+        undo.push(state());
+        restore(redo.pop());
         selected = Math.min(selected, table.frameCount() - 1);
         dirty = true;
         changed();
@@ -567,7 +657,7 @@ public final class EditorModel {
         table.format = formatFor(table, pref);
         Path p = file.toPath();
         WtCodec.write(table, p);
-        Sidecar.write(file, new Sidecar.Data(keyframes, morphMode, lfo()));
+        Sidecar.write(file, new Sidecar.Data(keyframes, morphMode, lfo(), validSteps()));
         source = file;
         sourceReadOnly = false;
         name = baseName(file);

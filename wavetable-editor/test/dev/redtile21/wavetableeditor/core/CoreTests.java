@@ -47,6 +47,7 @@ public final class CoreTests {
         lfoTables(out);
         sidecar(out);
         appliedCopies(out);
+        steps(out);
         wavImport(out);
         keyframeModel(out);
         saveFormats(out);
@@ -744,6 +745,107 @@ public final class CoreTests {
         WtCodec.write(sm, out.resolve("smooth-square-1024.wt"));
     }
 
+    private static void steps(Path out) throws IOException {
+        // Rendering: flat levels are exact blocks, as the Stairs shape (sample i is in step floor(i*N/n)).
+        double[] four = {-1, -1 / 3.0, 1 / 3.0, 1};
+        Steps st = new Steps(four, new boolean[] {true, true, true, true}, 0, 0, 0);
+        float[] r = st.render(2048);
+        boolean blocks = true;
+        for (int i = 0; i < 2048; i++) blocks &= r[i] == (float) four[i / 512];
+        check(blocks, "steps render as exact blocks");
+        float[] odd = Steps.flat(3, 0, 0, 0, 0).withLevel(1, 1).render(256);
+        boolean edges = true;
+        for (int i = 0; i < 256; i++) edges &= odd[i] == (i * 3 / 256 == 1 ? 1f : 0f);
+        check(edges, "3 steps in 256 samples: step boundaries at floor(i*3/256)");
+        double[] back4 = Steps.fromFrame(r, 4, 0, 0, 0).levels();
+        boolean same = true;
+        for (int s = 0; s < 4; s++) same &= Math.abs(back4[s] - four[s]) < 1e-7; // the frame holds floats
+        check(same, "a frame of steps quantizes back to its levels");
+
+        // Glide: the first half of step 1 ramps from step 0's level; step 0 glides in from the last step.
+        Steps g = new Steps(new double[] {0, 1}, new boolean[] {true, true}, 0.5, 0, 0);
+        float[] gr = g.render(1000);
+        check(gr[0] == 1f && Math.abs(gr[125] - 0.5) < 1e-6 && gr[250] == 0f && gr[500] == 0f
+                && Math.abs(gr[625] - 0.5) < 1e-6 && gr[750] == 1f && gr[999] == 1f, "glide ramps into each step");
+        float[] noGlide = g.withGlideFlag(0, false).render(1000);
+        check(noGlide[0] == 0f && Math.abs(noGlide[625] - 0.5) < 1e-6, "a step without glide jumps");
+        float[] bent = g.withCurve(0.5).render(1000);
+        check(bent[625] < 0.4f && bent[625] > 0f && bent[750] == 1f, "a curved glide starts slowly and still arrives");
+        float[] soft = g.withGlide(0).withEdge(8).render(1000);
+        double mean = 0;
+        for (float v : soft) mean += v;
+        check(soft[250] == 0f && soft[750] == 1f && soft[500] > 0f && soft[500] < 1f && Math.abs(mean / 1000 - 0.5) < 1e-6,
+                "edge smoothing turns each jump into a short ramp and leaves the flats");
+
+        // Commands.
+        Steps five = new Steps(new double[] {-1, -0.5, 0, 0.5, 1}, new boolean[] {true, false, true, true, false}, 0.3, 0, 0);
+        check(five.shifted(1).level(0) == 1 && five.shifted(1).shifted(-1).equals(five), "shift rotates the steps");
+        check(five.reversed().level(0) == 1 && five.reversed().reversed().equals(five), "reverse, twice, is identity");
+        check(five.withGlide(0).reversed().render(2000)[0] == five.withGlide(0).render(2000)[1999],
+                "reversed steps are the frame backwards");
+        check(five.inverted().level(1) == 0.5, "invert flips each level");
+        Steps rnd = five.randomized(7, 12);
+        boolean onGrid = true;
+        for (double v : rnd.levels()) onGrid &= Math.abs(v * 6 - Math.round(v * 6)) < 1e-9;
+        check(onGrid && rnd.equals(five.randomized(7, 12)) && !rnd.equals(five.randomized(8, 12)),
+                "randomize is seeded and lands on the Y grid");
+        check(five.withCount(10).level(1) == -1 && five.withCount(10).level(9) == 1 && five.withCount(10).count() == 10,
+                "more steps keep the levels where they were");
+
+        // The model: steps stay editable while the frame is theirs, with Undo.
+        EditorModel m = new EditorModel();
+        m.newTable(FrameOps.Shape.SINE, 2048, 3);
+        m.setTableMode(EditorModel.TableMode.LFO);
+        m.select(1);
+        m.beginEdit();
+        m.setSteps(five);
+        check(five.equals(m.selectedSteps()) && m.steps(0) == null, "the frame is now steps");
+        m.changeSteps("glide", five.withGlide(0.1));
+        m.changeSteps("glide", five.withGlide(0.2));
+        m.undo();
+        check(five.equals(m.selectedSteps()), "a run of one kind of change is one Undo step");
+        m.beginEdit();
+        m.drawSegment(0.1, 0.5, 0.2, 0.5);
+        check(m.selectedSteps() == null, "drawing on the frame makes it plain samples");
+        m.undo();
+        check(five.equals(m.selectedSteps()), "Undo brings the steps back");
+        m.duplicateFrame();
+        check(five.equals(m.steps(1)) && five.equals(m.steps(2)) && m.selected() == 2, "a duplicated frame keeps its steps");
+        m.deleteFrame();
+        check(five.equals(m.steps(1)) && m.table().frameCount() == 3, "deleting a frame moves the steps with the frames");
+        m.setFrameSize(256);
+        check(five.equals(m.steps(1)) && Arrays.equals(m.table().frame(1), five.render(256)),
+                "a new frame size draws the steps again, exactly");
+        m.setFrameSize(2048);
+        m.select(2);
+        Steps seven = Steps.flat(7, -1, 0.25, -0.4, 6).withLevel(3, 1).withLevel(5, 0.2).withGlideFlag(5, false);
+        m.beginEdit();
+        m.setSteps(seven);
+        m.select(0);
+        m.beginEdit();
+        m.setSteps(new Steps(new double[] {-1, 1, -0.5, 0.5}, new boolean[] {true, true, false, true}, 0.4, 0.7, 0));
+        Path f = out.resolve("steps.wt");
+        m.saveTo(f.toFile());
+        EditorModel back = new EditorModel();
+        back.open(f.toFile(), false);
+        check(back.validSteps().keySet().equals(java.util.Set.of(0, 1, 2)) && seven.equals(back.steps(2)),
+                "steps reopen from the sidecar, still editable");
+
+        EditorModel audio = new EditorModel();
+        audio.newTable(FrameOps.Shape.SINE, 1024, 1);
+        audio.beginEdit();
+        audio.setSteps(seven);
+        Path a = out.resolve("steps-audio.wt");
+        audio.saveTo(a.toFile(), EditorModel.SaveFormat.INT16);
+        EditorModel aback = new EditorModel();
+        aback.open(a.toFile(), false);
+        check(seven.equals(aback.steps(0)), "steps in a 16-bit table still count as steps after reopening");
+
+        Sidecar.Data d = Sidecar.fromJson(Sidecar.toJson(new Sidecar.Data(new java.util.TreeSet<>(List.of(4)),
+                Morph.Mode.SPECTRAL, false, new java.util.TreeMap<>(java.util.Map.of(9, five)))));
+        check(d.keyframes().equals(java.util.Set.of(4)) && five.equals(d.steps().get(9)), "sidecar JSON keeps steps exactly");
+    }
+
     private static void appliedCopies(Path out) throws IOException {
         File lib = out.resolve("applied-test").toFile();
         File folder = new File(lib, AppliedCopies.SUBFOLDER);
@@ -754,9 +856,11 @@ public final class CoreTests {
         Sidecar.write(wt, new Sidecar.Data(new java.util.TreeSet<>(List.of(0, 3)), Morph.Mode.CROSSFADE, true));
         File c1 = AppliedCopies.copy(wt, folder);
         File c2 = AppliedCopies.copy(wt, folder);
-        check(c1.getName().equals("Steps #1.wt") && c2.getName().equals("Steps #2.wt"), "LFO copies get new names");
+        check(c1.getName().equals("Steps #1.wt") && c2.getName().equals("Steps #2.wt"), "applied copies get new names");
+        check(wt.equals(AppliedCopies.original(new File(new File(lib, "LFO Applies"), "Steps #3.wt"))),
+                "copies in build 5.4.2's LFO Applies folder still lead back to their table");
         check(Sidecar.read(c2) != null && Sidecar.read(c2).lfo() && Sidecar.read(c2).keyframes().contains(3),
-                "an LFO copy carries the sidecar");
+                "an applied copy carries the sidecar");
         check(wt.equals(AppliedCopies.original(c2)) && AppliedCopies.original(wt) == null,
                 "a copy leads back to its table; the table itself is no copy");
         for (int i = 0; i < 12; i++) AppliedCopies.copy(wt, folder);

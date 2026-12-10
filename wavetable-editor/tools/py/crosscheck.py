@@ -7,6 +7,7 @@ Nyquist of the frame, no DC, peak 0.98, and every frame in between is a straight
 
 Usage: crosscheck.py <folder with sine-to-saw-2048x64.wt>
 """
+import json
 import struct
 import sys
 from pathlib import Path
@@ -236,6 +237,30 @@ def pulse_series(n, w):
     return f * (0.98 / np.abs(f).max())
 
 
+def steps_render(n, levels, glides, glide, curve, edge):
+    """An independent model of core/Steps.render: sample i is in step floor(i*N/n); a gliding step ramps in from the
+    step before over the first `glide` of the step, shaped by expm1(k t)/expm1(k), k = 6 curve; then a cyclic
+    moving average `edge` samples wide (starting edge//2 samples back)."""
+    N = len(levels)
+    lv = np.asarray(levels, float)
+    p = np.arange(n) * N / n
+    s = np.minimum(N - 1, np.floor(p).astype(int))
+    u = p - s
+    v = lv[s].copy()
+    if glide > 0:
+        k = 6 * curve
+        g = np.asarray(glides, bool)[s] & (u < glide)
+        t = u[g] / glide
+        shape = t if abs(k) < 1e-9 else np.expm1(k * t) / np.expm1(k)
+        prev = lv[(s[g] - 1) % N]
+        v[g] = prev + (lv[s[g]] - prev) * shape
+    if edge >= 2:
+        w = min(edge, n)
+        idx = (np.arange(n)[:, None] + np.arange(w)[None, :] - w // 2) % n
+        v = v[idx].mean(axis=1)
+    return v
+
+
 def main():
     folder = Path(sys.argv[1] if len(sys.argv) > 1 else "build/test-out")
     size, count, flags, t = read_wt(folder / "sine-to-saw-2048x64.wt")
@@ -369,6 +394,16 @@ def main():
     check(np.abs(lfo[2] - (-1 + 2 * pulse)).max() == 0, "LFO pulse is exactly 1 for a quarter, then 0")
     dev = np.abs(lfo[1] - (lfo[0] + lfo[2]) / 2).max()
     check(dev < 1e-7, f"the frame between the key frames is their crossfade (max dev {dev:.1e})")
+
+    # Step frames: the table as saved, against the NumPy model of the steps its sidecar keeps.
+    size, count, flags, st = read_wt(folder / "steps.wt")
+    side = json.loads((folder / "steps.wt.json").read_text())
+    check(len(side["steps"]) == 3, "the steps table's sidecar keeps three step frames")
+    for e in side["steps"]:
+        model = steps_render(size, e["levels"], e["glides"], e["glide"], e["curve"], e["edge"])
+        dev = np.abs(st[e["frame"]] - model).max()
+        check(dev < 1e-6, f"step frame {e['frame']} ({len(e['levels'])} steps, glide {e['glide']}, curve "
+                          f"{e['curve']}, edge {e['edge']}) matches the NumPy model (max dev {dev:.1e})")
 
     print("CROSSCHECK_OK" if not fails else f"CROSSCHECK_FAILED {len(fails)}")
     sys.exit(1 if fails else 0)

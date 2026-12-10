@@ -12,13 +12,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Copies of a table made for Apply to a Wavetable LFO. Bitwig's LFO engine keeps a table by its file name: loading a
- * changed file under the same name changes the display but not the modulation. So each LFO Apply loads a copy with a
- * name it hasn't seen: {@code <folder>/<name> #<n>.wt} (with its sidecar). The newest {@link #KEEP} copies of each
+ * Copies of a table made for Apply. Bitwig's engine keeps a table by its file name (the Wavetable LFO always, the
+ * oscillators too): loading a changed file under the same name changes the display but not the sound. So each Apply
+ * loads a copy with a name it hasn't seen: {@code <folder>/<name> #<n>.wt} (with its sidecar). The newest {@link #KEEP} copies of each
  * table are kept, so projects saved with a recent copy still find it.
  */
 public final class AppliedCopies {
-    public static final String SUBFOLDER = "LFO Applies";
+    public static final String SUBFOLDER = "Applied";
+    /** Where build 5.4.2 put LFO copies; projects saved then still point there. */
+    private static final String OLD_SUBFOLDER = "LFO Applies";
     public static final int KEEP = 8;
     private static final Pattern COPY = Pattern.compile("(.*) #(\\d+)\\.wt", Pattern.CASE_INSENSITIVE);
 
@@ -44,7 +46,7 @@ public final class AppliedCopies {
     /** The table a copy was made from ({@code <name>.wt} in the folder above), or null when {@code f} isn't a copy. */
     public static File original(File f) {
         File dir = f.getParentFile();
-        if (dir == null || !dir.getName().equalsIgnoreCase(SUBFOLDER) || dir.getParentFile() == null) return null;
+        if (dir == null || !(dir.getName().equalsIgnoreCase(SUBFOLDER) || dir.getName().equalsIgnoreCase(OLD_SUBFOLDER)) || dir.getParentFile() == null) return null;
         Matcher m = COPY.matcher(f.getName());
         return m.matches() ? new File(dir.getParentFile(), m.group(1) + ".wt") : null;
     }
