@@ -210,6 +210,12 @@ def main_panel(spec, g, knob_refs, choice_refs, drawing_ref, in_vu, out_vu, disp
         "expressions#6277": v("ObjectList", owned(*expressions))})
 
 
+# The native spectrum reads the unit's main output. It used to read a fourth Nitro output, the output times 50, but a
+# Nitro component with four or more audio outputs faults on Windows (blueprint preflight NITRO014). The display's dB
+# axis moves down by that lift instead (20 * log10(50)), so the spectrum and the EQ points sit where they did.
+SPECTRUM_LIFT_DB = 33.9794
+
+
 def eq_display(analyser_ref, ref):
     """Native display: log frequency axis, spectrum of the output, band lines and EQ points.
     Returns (display item, panel expressions). Frequencies are drawn in semitone units (A4 = 69 at 440 Hz)."""
@@ -239,11 +245,11 @@ def eq_display(analyser_ref, ref):
         line(tip + " frequency", col, note(fp))
         pt = obj(1806, "display_point_panel_item", {**common(), "offset_x#6500": v("Double", 60.0), "offset_y#6501": v("Double", 0.0),
                  "is_interactive#6499": v("Bool", False), "show_modulated_value#6730": v("Bool", False)})
-        items.append(pt); exprs.append((note(fp), pt, 6500)); exprs.append((gp, pt, 6501))
+        items.append(pt); exprs.append((note(fp), pt, 6500)); exprs.append((f"{gp} - {SPECTRUM_LIFT_DB}", pt, 6501))
     disp = obj(1804, "display_panel_item", {**common(), "items#6221": v("ObjectList", owned(*items)),
                "brightness#6245": v("Byte", 3), "x_min#6504": v("Double", 15.0), "x_max#6505": v("Double", 135.0),
-               "x_domain#6506": v("Byte", 2), "x_unit#6507": v("Byte", 4), "y_min#6508": v("Double", -42.0),
-               "y_max#6509": v("Double", 18.0), "y_domain#6510": v("Byte", 1), "y_unit#6511": v("Byte", 2),
+               "x_domain#6506": v("Byte", 2), "x_unit#6507": v("Byte", 4), "y_min#6508": v("Double", -42.0 - SPECTRUM_LIFT_DB),
+               "y_max#6509": v("Double", 18.0 - SPECTRUM_LIFT_DB), "y_domain#6510": v("Byte", 1), "y_unit#6511": v("Byte", 2),
                "left_margin_visible#10289": v("Bool", False), "right_margin_visible#10290": v("Bool", False),
                "top_margin_visible#10291": v("Bool", False), "bottom_margin_visible#10292": v("Bool", False)})
     return disp, exprs
@@ -289,8 +295,8 @@ def spectrum_display(analyser_ref, x_range, y_range=(-42.0, 18.0)):
                "show_info_on_hover#6714": v("Bool", True)})
     return obj(1804, "display_panel_item", {**common(), "items#6221": v("ObjectList", owned(spectrum, axes)),
                "brightness#6245": v("Byte", 3), "x_min#6504": v("Double", x_range[0]), "x_max#6505": v("Double", x_range[1]),
-               "x_domain#6506": v("Byte", 2), "x_unit#6507": v("Byte", 4), "y_min#6508": v("Double", y_range[0]),
-               "y_max#6509": v("Double", y_range[1]), "y_domain#6510": v("Byte", 1), "y_unit#6511": v("Byte", 2),
+               "x_domain#6506": v("Byte", 2), "x_unit#6507": v("Byte", 4), "y_min#6508": v("Double", y_range[0] - SPECTRUM_LIFT_DB),
+               "y_max#6509": v("Double", y_range[1] - SPECTRUM_LIFT_DB), "y_domain#6510": v("Byte", 1), "y_unit#6511": v("Byte", 2),
                "left_margin_visible#10289": v("Bool", False), "right_margin_visible#10290": v("Bool", False),
                "top_margin_visible#10291": v("Bool", False), "bottom_margin_visible#10292": v("Bool", False)})
 
@@ -334,8 +340,6 @@ def document(spec, project, binary, shader):
     inputs += [value_port(t[4], 1 + n_dec + len(chs) + i, boolean=True) for i, t in enumerate(spec.get("toggles", []))]
     vectors = spec.get("vectors", 1)
     outputs = [nitro_port("out", 0, 2, output=True)] + [nitro_port("display" if i == 0 else f"display{i + 1}", 1 + i, 4, output=True) for i in range(vectors)]
-    if spec.get("native_display") in ("eq", "spectrum"):
-        outputs.append(nitro_port("tap", 1 + vectors, 2, output=True))   # the output lifted 34 dB, for the spectrum display
     dsp = obj(1721, "nitro_atom", {
         "settings#6194": settings([wire(compensation), *(wire(p) for p in decs), *(wire(c) for c in chs), *(wire(t) for t in tgs)]),
         "channel_count#607": v("Byte", 0), "oversampling#608": v("Byte", 0),
@@ -356,7 +360,7 @@ def document(spec, project, binary, shader):
     display_item, expressions = None, ()
     if native:
         analyser = obj(1851, "spectrum_analyser_component", {
-            "settings#6194": settings([wire(dsp, 1 + vectors)]), "channel_count#607": v("Byte", 0), "name#374": v("String", "Output"),
+            "settings#6194": settings([wire(dsp, 0)]), "channel_count#607": v("Byte", 0), "name#374": v("String", "Output"),
             "prevent_parent_from_sleeping#11002": v("Bool", False), "oversampling#13595": v("Byte", 0),
             "overlap#6571": v("Double", 0.5), "window_function#6573": v("Byte", 12)})
         if native_eq:

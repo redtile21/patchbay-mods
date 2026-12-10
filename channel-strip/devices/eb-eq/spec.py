@@ -32,7 +32,6 @@ SPEC = {
     "display_w": 78,
     "display_h": 51,
     "native_display": "eq",
-    "gate": "source-document",
     "choices": [
         ("Low Shape", "LOW_SHAPE", ("Shelf", "Bell"), 0, "Low band shape", "low_shape"),
         ("High Shape", "HIGH_SHAPE", ("Shelf", "Bell"), 0, "High band shape", "high_shape"),

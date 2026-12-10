@@ -39,7 +39,8 @@
   },
   "preflight": {
     "profile": "bitwig-6.1.3-hybrid",
-    "expectedNitroInputs": 5,
+    "expectedNitroInputs": 8,
+    "expectedSkSLShaders": 2,
     "expectedNitroOutputs": 3,
     "maxDrawingVectors": 2,
     "requiredAudioInputSourceClassId": 1371,
