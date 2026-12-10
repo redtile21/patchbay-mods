@@ -20,6 +20,14 @@ public interface Transform {
     /** {@code x} transformed into a new array (the input is not changed); {@code a} in {@link #params()} order. */
     float[] apply(float[] x, double... a);
 
+    /**
+     * As {@link #apply(float[], double...)}; {@code exact} asks for the exact shape rather than a band-limited one (LFO
+     * tables). Only shapes differ.
+     */
+    default float[] apply(float[] x, boolean exact, double... a) {
+        return apply(x, a);
+    }
+
     /** True when the result is worth showing before any amount moves (a shape, or a modifier with no amount). */
     boolean showsAtOnce();
 

@@ -170,6 +170,28 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
 - **2026-12-10, live test 5.3.2:** frame count and key frame messages work. Spectral/Crossfade beside Morph read as
   actions. Build 5.3.3: "Key Frame   Morph mode: [Spectral] [Crossfade] [Morph Between Keys]"; choosing a mode says
   nothing changes until Morph Between Keys.
+  Confirmed live; M5.3 committed (c761e0d).
+- **2026-12-10, build 5.4 (LFO mode).** `EditorModel.TableMode` AUDIO / LFO, per table, in the sidecar
+  (`"table": "lfo"`; an LFO table always writes one). Same samples; LFO shows 0..1 (labels `Grid.lfoLabel`), shapes
+  render exact (`Transform.apply(x, exact, a)`), Size resamples in time (`FrameOps.resampleTime`: hold up, block
+  average down), Normalize fits the table to 0..1 (`fitRange`), and switching to LFO sets crossfade morph and
+  float32. Smooth is unchanged: its harmonic Gaussian is already a positive cyclic blur in time, so it doesn't ring
+  on steps. Setting "New tables are for: Audio / LFO". Checked against the LFO generator's mapping in NumPy
+  (-1 + 2v, 512-sample steps, crossfaded frame between keys). Steps whose count doesn't divide the frame put each
+  boundary at ceil(s·n/steps); the generator uses floor (one sample apart; identical for powers of two).
+- **2026-12-10, live test 5.4:** (1) Apply to a Wavetable LFO inside Polymer updates the LFO's display but not its
+  modulation; saving under a new name and loading it works. Oscillators reload a changed file at the same path
+  (M1), the LFO doesn't. The engine is handed the reference and loads the file itself, so whether it caches by path
+  or only reloads when the path changes can't be seen in Java: an experiment in Bitwig decides. (2) Pitch steps
+  sounded off key, possibly the stale table. (3) The target line said "Polymer" for the LFO: build 5.4.1 adds
+  "› Wavetable LFO" (`atom instanceof Zic`; Zic's schema is `wavetable_lfo_atom`, found with jarsearch strings).
+- **2026-12-10, live test 5.4 follow-up and build 5.4.2.** Pitch confirmed in key: a 4-step LFO table reads
+  0, 0.333, 0.667, 1 in the Grid, so the 0..1 mapping is right. The LFO never picks up a changed table under a
+  name it has already loaded, even when re-picked in its own browser; a new name works. Build 5.4.2: Apply to a
+  Wavetable LFO saves the table as usual, then loads a copy `Wavetables/Wavetable Editor/LFO Applies/<name> #n.wt`
+  (with sidecar); the newest 8 copies per table are kept (`core/AppliedCopies`). Opening a copy (Edit Wavetable on
+  that LFO) edits and saves the original `<name>.wt`. Oscillators still load the file itself.
+- **2026-12-10, live test 5.4.2:** confirmed. Repeated Apply to a Wavetable LFO changes the modulation at once.
 
 ## UI layer (Windows 6.1.7 names)
 
@@ -290,6 +312,10 @@ Best references, all Windows 6.1.7 unless noted:
 
 ## Gotchas
 
+- **The Wavetable LFO keeps a table by file name.** Loading a changed `.wt` at the same path updates the LFO's
+  display but not its modulation, for the whole session; oscillators reload it. Give the LFO a new file name per
+  change (build 5.4.2's `AppliedCopies`).
+
 - **Windows PowerShell 5.1 splatting into a native exe**: `& $Java -cp $dir Class $out @Roots` passed a lone `:` as
   the first program argument. Build the argument array explicitly (`$args = @(...) + @($Roots); & $Java $args`).
 - **The compile jar is stubs**: `javap -c` shows signatures but no bytecode, so which coordinates an event getter
@@ -327,3 +353,6 @@ Best references, all Windows 6.1.7 unless noted:
   harmonics tilts its spectrum by about (h/m)^2 (-0.6 % at h 511, m 8192), because the folded harmonics of a jump add
   up coherently. Shapes with jumps get their harmonics exactly (from the jumps) instead. In a fine-sampled reference,
   a jump also moves to the nearest sample: a first-order 1/M error (1.5e-4 at M = 2^22), so allow for it.
+- **Reading Bitwig's jar**: the SDK's `docs/sdk/jarsearch.py` searches `bitwig.jar` in place (strings, callers,
+  subclasses); its `read_class` also gives one class's constants and member references, in memory. The compile jar
+  has signatures only (no method bodies). Native engine behaviour isn't in the jar at all.

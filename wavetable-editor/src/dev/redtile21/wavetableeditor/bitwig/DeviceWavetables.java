@@ -3,6 +3,7 @@ package dev.redtile21.wavetableeditor.bitwig;
 // Bitwig names are Windows 6.1.7 (compile jar); retarget.py translates them to Windows 6.1.4 for release.
 import bitwig.obf.Uzf; // a wavetable reference held by a wavetable atom (file + frame size + frame count)
 import bitwig.obf.VPK; // the wavetable atom: Polymer's Wavetable oscillator, Grid Wavetable module, Wavetable LFO
+import bitwig.obf.Zic; // the Wavetable LFO's atom (schema "wavetable_lfo_atom")
 import bitwig.obf.dmA; // a parsed wavetable file
 import bitwig.obf.dWk; // a selection (right-click menus of modules, modulators, device sections)
 import bitwig.obf.dmF; // a wavetable file reader (one per format: .wt, WAV clm chunk, ...)
@@ -194,7 +195,15 @@ public final class DeviceWavetables {
         } catch (Throwable t) {
             WavetableEditorMod.log("naming a wavetable's place failed", t);
         }
+        // A Wavetable LFO (modulator or Grid module) sits inside its device without a module name of its own: say so,
+        // or it reads as the device's oscillator.
+        if (isLfo(atom) && !"Wavetable LFO".equals(parts.peekLast())) parts.addLast("Wavetable LFO");
         return parts.isEmpty() ? "a wavetable device" : String.join(" › ", parts);
+    }
+
+    /** A Wavetable LFO's atom (the modulator or the Grid module), not an oscillator's. */
+    public static boolean isLfo(VPK atom) {
+        return atom instanceof Zic;
     }
 
     /** The file the atom's current table came from, or null when it has none. */

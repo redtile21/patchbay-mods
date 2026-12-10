@@ -2,6 +2,7 @@ package dev.redtile21.wavetableeditor.bitwig;
 
 import bitwig.obf.VPK; // the wavetable atom (see DeviceWavetables)
 import bml.notifications.Notifications;
+import dev.redtile21.wavetableeditor.core.AppliedCopies;
 import dev.redtile21.wavetableeditor.core.EditorModel;
 import dev.redtile21.wavetableeditor.core.FrameOps;
 import dev.redtile21.wavetableeditor.core.WavImport;
@@ -278,7 +279,7 @@ public final class EditorSession {
                 } else {
                     boolean readOnly = EditorModel.isBitwigContent(f);
                     model.open(f, readOnly);
-                    setStatus("Opened " + f.getName() + (readOnly ? " (Bitwig's own table: saving makes a copy)" : "."));
+                    setStatus(opened(f, readOnly));
                 }
             } catch (Throwable t) {
                 WavetableEditorMod.log("opening " + f + " failed", t);
@@ -287,13 +288,14 @@ public final class EditorSession {
         });
     }
 
-    /** A new table as Settings say: frame size, frame count and what it starts as. */
+    /** A new table as Settings say: frame size, frame count, what it starts as and whether it is an LFO table. */
     private void startNew() {
         int size = EditorSettings.newFrameSize();
         int frames = EditorSettings.newFrames();
         FrameOps.Shape shape = EditorSettings.newStart();
         if (shape == null) model.newTable(FrameOps.sineToSaw(size, frames), "Untitled");
         else model.newTable(shape, size, frames);
+        if (EditorSettings.newLfo()) model.setTableMode(EditorModel.TableMode.LFO);
     }
 
     private void whenDiscardAllowed(List<VPK> atoms, Runnable then) {
@@ -370,7 +372,7 @@ public final class EditorSession {
         try {
             boolean readOnly = EditorModel.isBitwigContent(f);
             model.open(f, readOnly);
-            setStatus("Opened " + f.getName() + (readOnly ? " (Bitwig's own table: saving makes a copy)" : "."));
+            setStatus(opened(f, readOnly));
         } catch (Throwable t) {
             WavetableEditorMod.log("opening " + f + " failed", t);
             startNew();
@@ -469,14 +471,36 @@ public final class EditorSession {
         }
     }
 
+    /** After opening: an LFO Apply copy edits (and saves to) the table it was copied from. */
+    private String opened(File f, boolean readOnly) {
+        File original = AppliedCopies.original(f);
+        if (original != null) {
+            model.treatAsCopyOf(original);
+            confirmed = original;
+            return "Opened " + f.getName() + ", the LFO's copy of " + original.getName() + "; Save writes "
+                    + original.getName() + ".";
+        }
+        return "Opened " + f.getName() + (readOnly ? " (Bitwig's own table: saving makes a copy)" : ".");
+    }
+
     private void load(File file) {
         VPK atom = targets.get(targetIndex);
         try {
-            DeviceWavetables.load(atom, file);
-            WavetableEditorMod.log("applied " + file + " to " + DeviceWavetables.describe(atom));
+            File loaded = file;
+            File folder = WavetableEditorMod.tableFolder();
+            // The Wavetable LFO keeps a table by file name: a changed file under the same name changes its display
+            // but not its modulation. So it gets a copy under a name it hasn't seen.
+            if (DeviceWavetables.isLfo(atom) && folder != null && !EditorModel.isBitwigContent(file)) {
+                File original = AppliedCopies.original(file);
+                loaded = AppliedCopies.copy(original != null && original.isFile() ? original : file,
+                        new File(folder, AppliedCopies.SUBFOLDER));
+            }
+            DeviceWavetables.load(atom, loaded);
+            WavetableEditorMod.log("applied " + loaded + " to " + DeviceWavetables.describe(atom));
             rememberFile(targetIndex);
             setStatus("Applied " + file.getName() + " to " + DeviceWavetables.place(atom)
-                    + " (Ctrl+Z in Bitwig undoes it).");
+                    + (loaded == file ? "" : " as " + loaded.getName() + " (the LFO only picks up a changed "
+                    + "table under a new name)") + ". Ctrl+Z in Bitwig undoes it.");
             refreshSoon(); // the device takes its new table a moment later: show it in the target line
         } catch (Throwable t) {
             WavetableEditorMod.log("applying " + file + " failed", t);

@@ -162,6 +162,10 @@ The Audio / LFO switch (above), the 0..1 view with its own grid labels, exact sh
 Smooth (a blur in time rather than in the spectrum), and the setting for new tables. Live test: the measurement of
 the Wavetable LFO's mapping, then a stepped table on a Wavetable LFO modulating pitch.
 
+As built: a "Table for: Audio / LFO" switch beside the tabs; LFO also switches the morph to crossfade and the sample
+format to 32-bit float. Smooth needed no time-domain version (its Gaussian on harmonics is a non-ringing cyclic blur
+in time). New LFO tables keep the frame size setting (2048, as the generator writes) rather than a small default.
+
 ### M5.5: Step drawing
 
 A **Steps** tool: the frame is N equal steps (2..64, from the grid's X divisions).

@@ -97,6 +97,45 @@ public final class FrameOps {
     }
 
     /**
+     * Resamples one cycle to {@code newSize} in time, for LFO tables: growing holds each sample (a step stays a step,
+     * exactly), shrinking averages each block of samples (steps on the new grid come through exactly). Frame sizes are
+     * powers of two, so the blocks are whole.
+     */
+    public static float[] resampleTime(float[] frame, int newSize) {
+        int n = frame.length;
+        if (n == newSize) return frame.clone();
+        float[] out = new float[newSize];
+        if (newSize > n) {
+            for (int i = 0; i < newSize; i++) out[i] = frame[(int) ((long) i * n / newSize)];
+        } else {
+            for (int i = 0; i < newSize; i++) {
+                int a = (int) ((long) i * n / newSize);
+                int b = (int) ((long) (i + 1) * n / newSize);
+                double s = 0;
+                for (int j = a; j < b; j++) s += frame[j];
+                out[i] = (float) (s / (b - a));
+            }
+        }
+        return out;
+    }
+
+    /** Stretches the whole table, by one gain and offset, so its lowest sample is −1 and its highest 1 (LFO 0..1). */
+    public static void fitRange(Wavetable w) {
+        double lo = Double.MAX_VALUE;
+        double hi = -Double.MAX_VALUE;
+        for (float[] f : w.frames()) {
+            for (float v : f) {
+                lo = Math.min(lo, v);
+                hi = Math.max(hi, v);
+            }
+        }
+        if (!(hi - lo > 1e-9)) return;
+        for (float[] f : w.frames()) {
+            for (int i = 0; i < f.length; i++) f[i] = (float) (-1 + 2 * (f[i] - lo) / (hi - lo));
+        }
+    }
+
+    /**
      * Draws a straight segment into a frame between two points in frame coordinates: x 0..1 across the cycle,
      * y -1..1. Every sample between the two x positions is set, so a fast mouse stroke leaves no gaps.
      */

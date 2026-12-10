@@ -44,7 +44,9 @@ public final class CoreTests {
         waveforms(out);
         preview(out);
         frameCount();
+        lfoTables(out);
         sidecar(out);
+        appliedCopies(out);
         wavImport(out);
         keyframeModel(out);
         saveFormats(out);
@@ -357,6 +359,70 @@ public final class CoreTests {
         m.undo();
         check(m.setFrameCount(1, true) && m.table().frameCount() == 1 && Arrays.equals(m.table().frame(0), first),
                 "stretch to one frame keeps the first");
+    }
+
+    private static void lfoTables(Path out) throws IOException {
+        check(Grid.lfoLabel(-1).equals("0") && Grid.lfoLabel(0).equals("0.5") && Grid.lfoLabel(1).equals("1")
+                && Grid.lfoLabel(-0.5).equals("0.25"), "LFO labels: 0..1");
+        Sidecar.Data d = Sidecar.fromJson(Sidecar.toJson(new Sidecar.Data(new java.util.TreeSet<>(), Morph.Mode.CROSSFADE, true)));
+        check(d.lfo() && d.mode() == Morph.Mode.CROSSFADE && !Sidecar.fromJson("{}").lfo(), "sidecar keeps the table mode");
+
+        EditorModel m = new EditorModel();
+        m.newTable(FrameOps.Shape.SINE, 2048, 3);
+        m.setTableMode(EditorModel.TableMode.LFO);
+        check(m.lfo() && m.dirty() && m.morphMode() == Morph.Mode.CROSSFADE
+                && m.table().format == Wavetable.SampleFormat.FLOAT32, "LFO table: crossfade morph, 32-bit float");
+
+        m.select(0);
+        m.preview(Waveform.STAIRS, new double[] {4, 1}, new double[] {4, 1}, EditorModel.Scope.FRAME, false);
+        m.applyPreview();
+        float[] stairs = m.table().frame(0).clone();
+        boolean exact = true;
+        for (int i = 0; i < 2048; i++) exact &= stairs[i] == (float) (-1 + 2.0 * (i / 512) / 3);
+        check(exact, "LFO shapes are exact: four flat steps at 0, 1/3, 2/3, 1");
+        m.select(2);
+        m.preview(Waveform.PULSE, new double[] {0.25, 1}, new double[] {0.25, 1}, EditorModel.Scope.FRAME, false);
+        m.applyPreview();
+        float[] pulse = m.table().frame(2);
+        check(pulse[0] == 1 && pulse[511] == 1 && pulse[512] == -1 && pulse[2047] == -1, "LFO pulse: exactly 1 then 0");
+
+        m.select(0);
+        m.toggleKeyframe();
+        m.select(2);
+        m.toggleKeyframe();
+        m.morph();
+        boolean blend = true;
+        for (int i = 0; i < 2048; i++) blend &= Math.abs(m.table().frame(1)[i] - (stairs[i] + pulse[i]) / 2) < 1e-6;
+        check(blend, "LFO morph: the frame between two key frames is their crossfade");
+        Path f = out.resolve("lfo-steps.wt");
+        m.saveTo(f.toFile());
+        EditorModel back = new EditorModel();
+        back.open(f.toFile(), false);
+        check(back.lfo() && back.keyframes().size() == 2 && Arrays.equals(back.table().frame(0), stairs),
+                "an LFO table reopens as one, exactly (sidecar + float)");
+
+        back.setFrameSize(256);
+        boolean held = true;
+        for (int i = 0; i < 256; i++) held &= back.table().frame(0)[i] == stairs[i * 8];
+        back.setFrameSize(2048);
+        check(held && Arrays.equals(back.table().frame(0), stairs), "LFO resize works in time: steps survive 2048 -> 256 -> 2048");
+        back.process(EditorModel.Process.INVERT, true);
+        for (float[] fr : back.table().frames()) for (int i = 0; i < fr.length; i++) fr[i] = fr[i] * 0.3f + 0.1f;
+        back.normalizeTable();
+        float lo = 1;
+        float hi = -1;
+        for (float[] fr : back.table().frames()) for (float v : fr) {
+            lo = Math.min(lo, v);
+            hi = Math.max(hi, v);
+        }
+        check(Math.abs(lo + 1) < 1e-6 && Math.abs(hi - 1) < 1e-6, "LFO normalize fills 0..1");
+
+        EditorModel audio = new EditorModel();
+        audio.newTable(FrameOps.Shape.SAW, 256, 2);
+        Path a = out.resolve("audio-plain.wt");
+        Files.deleteIfExists(Sidecar.fileFor(a.toFile()).toPath());
+        audio.saveTo(a.toFile());
+        check(!Sidecar.fileFor(a.toFile()).exists(), "an audio table without key frames needs no sidecar");
     }
 
     private static void preview(Path out) throws IOException {
@@ -676,6 +742,28 @@ public final class CoreTests {
         Wavetable sm = new Wavetable(1024, List.of(orig, sq));
         sm.format = Wavetable.SampleFormat.FLOAT32; // the NumPy check compares to 1e-5: int16 would round by 1.5e-5
         WtCodec.write(sm, out.resolve("smooth-square-1024.wt"));
+    }
+
+    private static void appliedCopies(Path out) throws IOException {
+        File lib = out.resolve("applied-test").toFile();
+        File folder = new File(lib, AppliedCopies.SUBFOLDER);
+        if (folder.isDirectory()) for (File f : folder.listFiles()) f.delete();
+        lib.mkdirs();
+        File wt = new File(lib, "Steps.wt");
+        java.nio.file.Files.write(wt.toPath(), new byte[] {1, 2, 3});
+        Sidecar.write(wt, new Sidecar.Data(new java.util.TreeSet<>(List.of(0, 3)), Morph.Mode.CROSSFADE, true));
+        File c1 = AppliedCopies.copy(wt, folder);
+        File c2 = AppliedCopies.copy(wt, folder);
+        check(c1.getName().equals("Steps #1.wt") && c2.getName().equals("Steps #2.wt"), "LFO copies get new names");
+        check(Sidecar.read(c2) != null && Sidecar.read(c2).lfo() && Sidecar.read(c2).keyframes().contains(3),
+                "an LFO copy carries the sidecar");
+        check(wt.equals(AppliedCopies.original(c2)) && AppliedCopies.original(wt) == null,
+                "a copy leads back to its table; the table itself is no copy");
+        for (int i = 0; i < 12; i++) AppliedCopies.copy(wt, folder);
+        String[] left = folder.list((d, n) -> n.endsWith(".wt"));
+        check(left.length == AppliedCopies.KEEP && new File(folder, "Steps #14.wt").isFile()
+                && !new File(folder, "Steps #6.wt").exists(), "only the newest copies are kept");
+        check(!Sidecar.fileFor(new File(folder, "Steps #6.wt")).exists(), "pruning removes old sidecars too");
     }
 
     private static void sidecar(Path out) throws IOException {

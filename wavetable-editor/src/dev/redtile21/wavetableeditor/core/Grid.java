@@ -67,6 +67,15 @@ public final class Grid {
         return v > 0 ? "+" + s : s;
     }
 
+    /** A sample's label in an LFO table: its 0..1 value, (v + 1)/2, unsigned and short ("0", "0.25", "1"). */
+    public static String lfoLabel(double v) {
+        double u = (v + 1) / 2;
+        if (Math.abs(u) < 5e-4) return "0";
+        String s = String.format(Locale.ROOT, "%.2f", u);
+        if (s.contains(".")) s = s.replaceAll("0+$", "").replaceAll("\\.$", "");
+        return s;
+    }
+
     private static double clamp01(double v) {
         return Double.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0;
     }

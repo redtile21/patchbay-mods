@@ -56,6 +56,8 @@ final class WaveCanvas extends dXM {
     Tool tool = Tool.FREEHAND;
     Display display = Display.WAVE;
     boolean snap;
+    /** An LFO table: rows are labelled 0..1 (the samples are the same). */
+    boolean lfo;
     int gridX = Grid.DEFAULT_X;
     int gridY = Grid.DEFAULT_Y;
     private static boolean dragLogged;
@@ -158,7 +160,8 @@ final class WaveCanvas extends dXM {
         for (int i = 0; i <= gridY; i += everyY) {
             double y = pad + rowH * i;
             double base = i == 0 ? y + ascent + 1 : i == gridY ? y - 2 : y + ascent / 2 - 1;
-            Ink.text(g, font, pad + gap, base, Grid.yLabel(Grid.yValue(i, gridY, range)), LABEL);
+            Ink.text(g, font, pad + gap, base, (lfo ? Grid.lfoLabel(Grid.yValue(i, gridY, range))
+                    : Grid.yLabel(Grid.yValue(i, gridY, range))), LABEL);
         }
         double colW = iw / gridX;
         double widest = Ink.width(font, String.valueOf(gridX)) + 2 * gap;

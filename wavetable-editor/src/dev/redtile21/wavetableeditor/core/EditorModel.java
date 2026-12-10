@@ -35,6 +35,14 @@ public final class EditorModel {
     /** Frames the morph keeps; the others are filled in between them. Saved in the sidecar. */
     private SortedSet<Integer> keyframes = new TreeSet<>();
     private Morph.Mode morphMode = Morph.Mode.SPECTRAL;
+    private TableMode tableMode = TableMode.AUDIO;
+
+    /**
+     * What a table is for. The samples are the same either way; LFO changes how they are shown (0..1: sample
+     * = 2·value − 1, as the Wavetable LFO reads them) and edited: exact shapes, resizing in time, Normalize fitting the
+     * table to 0..1. Saved in the sidecar.
+     */
+    public enum TableMode { AUDIO, LFO }
 
     /** One Undo step: the table and its keyframes. */
     private record State(Wavetable table, SortedSet<Integer> keyframes) {
@@ -139,6 +147,7 @@ public final class EditorModel {
         if (d != null) {
             for (int k : d.keyframes()) if (k < w.frameCount()) keyframes.add(k);
             morphMode = d.mode();
+            tableMode = d.lfo() ? TableMode.LFO : TableMode.AUDIO;
         }
         changed();
     }
@@ -151,6 +160,7 @@ public final class EditorModel {
         name = newName;
         dirty = false;
         keyframes = new TreeSet<>();
+        tableMode = TableMode.AUDIO;
         previewing = false;
         undo.clear();
         redo.clear();
@@ -258,12 +268,14 @@ public final class EditorModel {
         return true;
     }
 
-    /** Resamples every frame to {@code size} (band-limited; see {@link FrameOps#resample}). */
+    /** Resamples every frame to {@code size}: band-limited ({@link FrameOps#resample}), in time for an LFO table. */
     public void setFrameSize(int size) {
         if (size == table.frameSize() || !Wavetable.isValidFrameSize(size)) return;
         beginEdit();
         List<float[]> frames = new ArrayList<>();
-        for (float[] f : table.frames()) frames.add(FrameOps.resample(f, size));
+        for (float[] f : table.frames()) {
+            frames.add(lfo() ? FrameOps.resampleTime(f, size) : FrameOps.resample(f, size));
+        }
         setFrames(size, frames);
         changed();
     }
@@ -278,7 +290,8 @@ public final class EditorModel {
 
     public void normalizeTable() {
         beginEdit();
-        FrameOps.normalizeTable(table, 0.98f);
+        if (lfo()) FrameOps.fitRange(table);
+        else FrameOps.normalizeTable(table, 0.98f);
         dirty = true;
         changed();
     }
@@ -303,6 +316,29 @@ public final class EditorModel {
     public void toggleKeyframe() {
         beginEdit();
         if (!keyframes.remove(selected)) keyframes.add(selected);
+        dirty = true;
+        changed();
+    }
+
+    public TableMode tableMode() {
+        return tableMode;
+    }
+
+    public boolean lfo() {
+        return tableMode == TableMode.LFO;
+    }
+
+    /**
+     * Makes this an audio or an LFO table (the samples stay as they are; unsaved until saved). An LFO table also
+     * morphs by crossfade (a spectral blend of steps rings) and is stored as 32-bit float, so step levels are exact.
+     */
+    public void setTableMode(TableMode mode) {
+        if (mode == null || mode == tableMode) return;
+        tableMode = mode;
+        if (mode == TableMode.LFO) {
+            morphMode = Morph.Mode.CROSSFADE;
+            table.format = Wavetable.SampleFormat.FLOAT32;
+        }
         dirty = true;
         changed();
     }
@@ -392,9 +428,9 @@ public final class EditorModel {
         for (int i = 0; i < count; i++) {
             float[] from = fromSelected && scope != Scope.FRAME ? source : base.frame(i);
             float[] out = switch (scope) {
-                case FRAME -> i == previewFrame ? m.apply(from, start) : from;
-                case ALL -> m.apply(from, start);
-                case SWEEP -> m.apply(from, m.between(start, end, count == 1 ? 1 : i / (count - 1.0)));
+                case FRAME -> i == previewFrame ? m.apply(from, lfo(), start) : from;
+                case ALL -> m.apply(from, lfo(), start);
+                case SWEEP -> m.apply(from, lfo(), m.between(start, end, count == 1 ? 1 : i / (count - 1.0)));
             };
             System.arraycopy(out, 0, table.frame(i), 0, size);
         }
@@ -531,11 +567,19 @@ public final class EditorModel {
         table.format = formatFor(table, pref);
         Path p = file.toPath();
         WtCodec.write(table, p);
-        Sidecar.write(file, new Sidecar.Data(keyframes, morphMode));
+        Sidecar.write(file, new Sidecar.Data(keyframes, morphMode, lfo()));
         source = file;
         sourceReadOnly = false;
         name = baseName(file);
         dirty = false;
+        changed();
+    }
+
+    /** The open file is an LFO Apply copy ({@link AppliedCopies}): saves go to the table it was copied from. */
+    public void treatAsCopyOf(File original) {
+        source = original;
+        sourceReadOnly = false;
+        name = baseName(original);
         changed();
     }
 

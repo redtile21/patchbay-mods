@@ -57,6 +57,9 @@ final class EditorView {
     private final CNg snap = new CNg(EditorSettings.snap());
     private final CNg drawTab = new CNg(true);
     private final CNg harmonicsTab = new CNg(false);
+    private final CNg audioTable = new CNg(true);
+    private final CNg lfoTable = new CNg(false);
+    private final dwy harmonicsHint;
     private final dXL drawOptions;
     private final dXL harmonicsOptions;
 
@@ -134,6 +137,9 @@ final class EditorView {
         tabs.unz(0.5f);
         tabs.IvP(toggle("Draw", drawTab));
         tabs.IvP(toggle("Harmonics", harmonicsTab));
+        tabs.IvP(dwy.GwM("      Table for:"));
+        tabs.IvP(toggle("Audio", audioTable));
+        tabs.IvP(toggle("LFO", lfoTable));
         tabs.IvP(dwy.GwM("      "));
         tabs.IvP(dAW.beI("Snap", snap)); // a checkbox on our own value
         Amount gridX = Amount.choice("Grid X", Grid.X_DIVISIONS, Grid.DEFAULT_X).width(96L);
@@ -153,8 +159,8 @@ final class EditorView {
         drawOptions.ocs();
         harmonicsOptions = dXL.BBg(4);
         harmonicsOptions.unz(0.5f);
-        harmonicsOptions.IvP(dwy.GwM("Drag across the bars to set each harmonic's level; their phases are kept. "
-                + "With Snap, levels land on the grid's rows."));
+        harmonicsHint = dwy.GwM("");
+        harmonicsOptions.IvP(harmonicsHint);
         harmonicsOptions.ocs();
         harmonicsOptions.t_(false);
         dXL options = dXL.unz(0); // column: one of the two shows
@@ -295,6 +301,8 @@ final class EditorView {
         });
         drawTab.addListener(e -> chooseDisplay(WaveCanvas.Display.WAVE));
         harmonicsTab.addListener(e -> chooseDisplay(WaveCanvas.Display.HARMONICS));
+        audioTable.addListener(e -> chooseTableMode(EditorModel.TableMode.AUDIO));
+        lfoTable.addListener(e -> chooseTableMode(EditorModel.TableMode.LFO));
         spectral.addListener(e -> chooseMorph(Morph.Mode.SPECTRAL));
         crossfade.addListener(e -> chooseMorph(Morph.Mode.CROSSFADE));
         nameValue.addListener(e -> {
@@ -317,11 +325,18 @@ final class EditorView {
 
     /** Puts the session's state on screen. */
     void refresh() {
+        showTableMode(model.tableMode());
+        wave.lfo = model.lfo();
+        harmonicsHint.dvk(model.lfo()
+                ? "LFO table: the bars are the shape's harmonics. Steps and sharp corners need hundreds of them, so "
+                        + "draw those in Draw; use this for smooth shapes."
+                : "Drag across the bars to set each harmonic's level; their phases are kept. With Snap, levels land "
+                        + "on the grid's rows.");
         String from = model.sourceReadOnly() ? "   (Bitwig's own table: saving makes a copy)" : "";
         double peak = model.peak();
         String loud = peak > 1.0005 ? String.format(java.util.Locale.ROOT, "   ·   peak %.2f, over full scale", peak) : "";
         title.dvk(model.name() + (model.dirty() ? " *" : "") + "   ·   " + model.table().frameCount() + " frames × "
-                + model.table().frameSize() + " samples" + from + loud);
+                + model.table().frameSize() + " samples" + (model.lfo() ? "   ·   LFO table (0..1)" : "") + from + loud);
         targetLabel.dvk(session.targetText());
         EditorSession.Link link = session.link();
         if (link != shownLink) {
@@ -536,6 +551,34 @@ final class EditorView {
             harmonicsOptions.t_(d == WaveCanvas.Display.HARMONICS);
             wave.display = d;
             wave.repaint();
+        } finally {
+            settingTools = false;
+        }
+    }
+
+    private void chooseTableMode(EditorModel.TableMode mode) {
+        if (settingTools) return;
+        showTableMode(mode);
+        EditorSession.run("choosing the table mode", () -> {
+            boolean was = model.lfo();
+            model.setTableMode(mode);
+            if (was == model.lfo()) return;
+            session.setStatus(model.lfo()
+                    ? "LFO table: the view runs 0..1 (bottom to top of the LFO's range), shapes are exact (sharp steps "
+                            + "and corners), Size resamples in time, Normalize fills 0..1, Morph crossfades, and it saves "
+                            + "as 32-bit float. The samples themselves are unchanged."
+                    : "Audio table: the view runs -1..+1, shapes are band-limited (no aliasing), Size resamples by "
+                            + "harmonics, Normalize peaks at 0.98. The samples themselves are unchanged.");
+        });
+    }
+
+    private void showTableMode(EditorModel.TableMode mode) {
+        if (settingTools) return;
+        settingTools = true;
+        try {
+            boolean lfo = mode == EditorModel.TableMode.LFO;
+            if (lfoTable.getBoolValue() != lfo) lfoTable.setBoolValue(lfo);
+            if (audioTable.getBoolValue() == lfo) audioTable.setBoolValue(!lfo);
         } finally {
             settingTools = false;
         }

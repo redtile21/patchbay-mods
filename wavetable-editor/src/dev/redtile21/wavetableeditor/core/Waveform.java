@@ -93,9 +93,15 @@ public enum Waveform implements Transform {
     /** The band-limited shape at {@code a}'s amounts, blended from {@code x} by Mix (the last amount). */
     @Override
     public float[] apply(float[] x, double... a) {
+        return apply(x, false, a);
+    }
+
+    /** As {@link #apply(float[], double...)}, the exact shape when {@code exact} (LFO tables). */
+    @Override
+    public float[] apply(float[] x, boolean exact, double... a) {
         double[] p = resolve(a);
         double mix = p[p.length - 1];
-        float[] s = render(x.length, false, p);
+        float[] s = render(x.length, exact, p);
         if (mix >= 1) return s;
         float[] y = new float[x.length];
         for (int i = 0; i < y.length; i++) y[i] = (float) (x[i] + (s[i] - x[i]) * mix);

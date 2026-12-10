@@ -358,6 +358,18 @@ def main():
         dev = np.abs(pulse_series(n, w) - shp[k + 1]).max()
         check(dev < 1e-5, f"band-limited pulse {w} is its textbook Fourier series (max dev {dev:.1e})")
 
+    # LFO table as the LFO generator writes one: float32, a 0..1 value v stored as -1 + 2v, steps as exact sample
+    # blocks (2048 / 4 = 512 each), and the frame between two key frames their crossfade.
+    size, count, flags, lfo = read_wt(folder / "lfo-steps.wt")
+    check((size, count, flags & 0x04) == (2048, 3, 0), f"LFO table {size} x {count}, 32-bit float like the generator's")
+    v = np.repeat([0, 1 / 3, 2 / 3, 1], 512)
+    dev = np.abs(lfo[0] - (-1 + 2 * v)).max()
+    check(dev < 1e-7, f"LFO stairs are the generator's -1 + 2v in 512-sample steps (max dev {dev:.1e})")
+    pulse = np.where(np.arange(2048) < 512, 1.0, 0.0)
+    check(np.abs(lfo[2] - (-1 + 2 * pulse)).max() == 0, "LFO pulse is exactly 1 for a quarter, then 0")
+    dev = np.abs(lfo[1] - (lfo[0] + lfo[2]) / 2).max()
+    check(dev < 1e-7, f"the frame between the key frames is their crossfade (max dev {dev:.1e})")
+
     print("CROSSCHECK_OK" if not fails else f"CROSSCHECK_FAILED {len(fails)}")
     sys.exit(1 if fails else 0)
 
