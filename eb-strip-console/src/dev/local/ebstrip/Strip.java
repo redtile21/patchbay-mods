@@ -192,12 +192,21 @@ final class Strip {
             found = (IXS) findUp(w.strip, o -> o instanceof IXS k && k.bDu().contains(w.strip), 4, 3000);
         } catch (Throwable t) { MOD.log("watchdog: could not find the strip's chain", t); }
         final IXS parent = found;
+        // Deleting the track (or a group holding it) leaves the strip's own chain whole, so the chain check alone
+        // misses it. A deleted object has no document any more (znd.PDZ gives null), and the view drawing a device
+        // without one is what crashed Bitwig: check the strip, its slot chains and their units for that. Only if
+        // they pass now: a check that fails on a live strip would close every view as it opens (0.9.3-dev.1).
+        boolean docOk;
+        try { docOk = attached(w); } catch (Throwable t) { docOk = false; MOD.log("watchdog: document check failed", t); }
+        final boolean checkDoc = docOk;
+        MOD.log(checkDoc ? "watchdog: watching the strip's chain and document"
+                : "watchdog: the strip has no document now; checking its chain only");
         watchdog = dqY.qXe().sxw(() -> {
             try {
                 if (!StripViews.hasOpen()) { watchdog.cancel(); return; }
                 boolean alive;
                 try {
-                    alive = parent == null || parent.bDu().contains(w.strip);
+                    alive = (parent == null || parent.bDu().contains(w.strip)) && (!checkDoc || attached(w));
                 } catch (Throwable t) { alive = true; if (watchChecks++ < 3) MOD.log("watchdog check failed", t); }
                 if (!alive) {
                     MOD.log("strip is gone; closing the expanded view");
@@ -209,6 +218,20 @@ final class Strip {
                 MOD.log("watchdog failed", t);
             }
         }, 100L, 100L);
+    }
+
+    /** True while the strip, its slot chains and the units in them still belong to a document (not deleted). */
+    private static boolean attached(Watch w) {
+        if (com.bitwig.ramona.core.znd.PDZ((com.bitwig.ramona.core.BCN) w.strip) == null) return false;
+        for (int n = 1; n <= 6; n++) {
+            IXS chain = w.chains[n];
+            if (chain == null) continue;
+            if (com.bitwig.ramona.core.znd.PDZ((com.bitwig.ramona.core.BCN) chain) == null) return false;
+            for (Object unit : new ArrayList<>(chain.bDu())) {
+                if (unit instanceof com.bitwig.ramona.core.BCN u && com.bitwig.ramona.core.znd.PDZ(u) == null) return false;
+            }
+        }
+        return true;
     }
 
     /** Opens the strip's expanded view (its own window): Bitwig's chain widget for each slot with a unit loaded. */

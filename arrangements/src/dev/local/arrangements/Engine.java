@@ -38,6 +38,7 @@ final class Engine {
     // ---------- Operations ----------
 
     static void next(nB3 project, int step) {
+        if (recording(project, "switching arrangements")) return;
         Index index = index(project);
         int at = index.position(index.active) + step;
         if (at < 0 || at >= index.arrangements.size()) {
@@ -51,6 +52,7 @@ final class Engine {
 
     /** Shows the arrangement at {@code position} in the list (from 0). */
     static void switchTo(nB3 project, int position) {
+        if (recording(project, "switching arrangements")) return;
         Index index = index(project);
         if (position < 0 || position >= index.arrangements.size()) return;
         Index.Arrangement target = index.arrangements.get(position);
@@ -98,6 +100,7 @@ final class Engine {
 
     /** A new, empty arrangement after the active one; the current one is parked. */
     static void create(nB3 project) {
+        if (recording(project, "making a new arrangement")) return;
         Index index = index(project);
         int slot = index.freeSlot();
         if (slot < 0) { toast("all " + Fields.SLOTS + " arrangements are in use"); return; }
@@ -110,6 +113,7 @@ final class Engine {
 
     /** Deletes the active arrangement (its content is discarded; Undo brings it back) and shows its neighbour. */
     static void delete(nB3 project) {
+        if (recording(project, "deleting an arrangement")) return;
         Index index = index(project);
         if (index.arrangements.size() < 2) { toast("the only arrangement can't be deleted"); return; }
         int at = index.position(index.active);
@@ -127,6 +131,7 @@ final class Engine {
      * the copy's, and a serialized copy of it goes to a new slot, which becomes the original's.
      */
     static void duplicate(nB3 project) {
+        if (recording(project, "duplicating an arrangement")) return;
         Index index = index(project);
         int slot = index.freeSlot();
         if (slot < 0) { toast("all " + Fields.SLOTS + " arrangements are in use"); return; }
@@ -497,4 +502,22 @@ final class Engine {
     }
 
     static void toast(String text) { Notifications.toast("Arrangements: " + text); }
+
+    /**
+     * True, with a toast, while Bitwig is recording into the arranger. Switching then would park the clip still being
+     * recorded and take it off the timeline while Bitwig keeps writing to it, so every operation that moves content
+     * on or off the timelines refuses (DESIGN.md, "How it works"). The flag is the project's own
+     * "is_recording_in_progress"; if it can't be read, the operation goes ahead as before.
+     */
+    static boolean recording(nB3 project, String what) {
+        try {
+            if (project != null && project.KsU().idn().KvU(project)) {
+                toast("stop recording before " + what);
+                return true;
+            }
+        } catch (Throwable t) {
+            Fields.MOD.log("could not read the recording state: " + t);
+        }
+        return false;
+    }
 }

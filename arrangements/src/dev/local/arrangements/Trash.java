@@ -223,6 +223,7 @@ final class Trash {
 
     /** The most recently deleted arrangement comes back as a new arrangement after the active one. */
     static void restoreArrangement(nB3 project) {
+        if (Engine.recording(project, "restoring from the trash")) return;
         File file = Owners.file(Owners.openOf(project));
         if (file == null) { Engine.toast("the trash needs a saved project"); return; }
         try {
@@ -272,6 +273,7 @@ final class Trash {
      * Undo step.
      */
     static void restoreTrack(nB3 project, List<Object> selected) {
+        if (Engine.recording(project, "restoring from the trash")) return;
         aCy open = Owners.openOf(project);
         File file = Owners.file(open);
         if (file == null) { Engine.toast("the trash needs a saved project"); return; }

@@ -258,6 +258,7 @@ final class Backup {
         File file = Owners.file(open);
         nB3 project = Owners.projectOf(open);
         if (file == null || project == null) { Engine.toast("save the project first: the backup sits next to its file"); return; }
+        if (Engine.recording(project, "restoring the backup")) return;
         File backupFile = fileFor(file);
         if (!backupFile.isFile()) { Engine.toast("no backup next to this project (" + backupFile.getName() + ")"); return; }
         Contents backup;
