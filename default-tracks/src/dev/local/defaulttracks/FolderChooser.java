@@ -28,6 +28,10 @@ final class FolderChooser {
             File start = PresetFinder.searchRoot();
             if (!start.isDirectory()) start = PresetFinder.userLibrary();
             String out = WINDOWS ? chooseOnWindows(start) : chooseOnMac(start);
+            if (out == FAILED) {
+                Notifications.toast("Default Tracks: the folder dialog couldn't open (see the log)");
+                return;
+            }
             if (out == null) {
                 if (fromSettings && Settings.customFolder().isBlank()) {
                     Notifications.toast("Default Tracks: no folder chosen, so your user library is still used");
@@ -48,15 +52,20 @@ final class FolderChooser {
     private static final boolean WINDOWS =
             System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).startsWith("windows");
 
-    /** The chosen folder, or null when the dialog was cancelled or couldn't open. */
+    /** Returned (by identity) when the dialog couldn't open at all, as opposed to being cancelled (null). */
+    private static final String FAILED = new String("failed");
+
+    /**
+     * The chosen folder, null when cancelled, or {@link #FAILED}. The dialog is osascript's own: until 0.1.0-dev.15
+     * it was System Events', which needs the Automation permission; once that was denied the dialog never opened.
+     * "activate" brings osascript itself to the front, so the dialog isn't hidden behind Bitwig.
+     */
     private static String chooseOnMac(File start) throws Exception {
-        String script = "tell application \"System Events\"\n"
-                + "activate\n"
+        String script = "activate\n"
                 + "set f to choose folder with prompt \"Choose the folder with your Default track presets\""
-                + (start.isDirectory() ? " default location (POSIX file \"" + start.getPath().replace("\"", "\\\"") + "\")" : "")
-                + "\nend tell\n"
-                + "POSIX path of f";
-        return run(List.of("osascript", "-e", script));
+                + (start.isDirectory() ? " default location (POSIX file \"" + start.getPath().replace("\\", "\\\\").replace("\"", "\\\"") + "\")" : "")
+                + "\nPOSIX path of f";
+        return run(List.of("/usr/bin/osascript", "-e", script));
     }
 
     /** Marks the chosen folder in the output, which can also hold PowerShell's own messages. */
@@ -80,7 +89,7 @@ final class FolderChooser {
                 + "if ($result -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write('" + MARK + "' + $d.SelectedPath) } "
                 + "else { exit 1 }";
         String out = run(List.of(powershell(), "-NoProfile", "-NonInteractive", "-STA", "-Command", script));
-        if (out == null) return null;
+        if (out == null || out == FAILED) return out;
         int at = out.lastIndexOf(MARK);
         if (at < 0) {
             DefaultTracks.MOD.log("folder dialog gave no folder: " + out);
@@ -105,9 +114,12 @@ final class FolderChooser {
         process.getOutputStream().close();   // nothing to send; an open input can keep PowerShell waiting
         String out = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8)
                 .replace("\uFEFF", "").trim();
-        if (process.waitFor() != 0 || out.isEmpty()) {
-            DefaultTracks.MOD.log("folder dialog ended: " + out);   // cancelled, or no dialog possible
-            return null;
+        int code = process.waitFor();
+        if (code != 0 || out.isEmpty()) {
+            DefaultTracks.MOD.log("folder dialog ended (" + code + "): " + out);
+            // osascript reports a cancel as error -128; the Windows script exits with 1 on cancel and prints nothing
+            boolean cancelled = out.contains("-128") || (code == 1 && out.isEmpty());
+            return cancelled ? null : FAILED;
         }
         return out;
     }
