@@ -213,6 +213,10 @@ final class Strip {
                     StripViews.closeAll();
                     synchronized (WATCHES) { WATCHES.remove(w); }
                     watchdog.cancel();
+                } else {
+                    // A unit added or removed other than by the slot dropdowns (dragged in, the browser, undo)
+                    // showed only after the next swap. refresh() rebuilds only when the loaded slots changed.
+                    StripViews.refreshAll();
                 }
             } catch (Throwable t) {
                 MOD.log("watchdog failed", t);
@@ -267,8 +271,8 @@ final class Strip {
             watchStrip(w);
             dqY.qXe().runAtEndOfCurrentEvent(() -> {
                 try {
-                    view.open(null);
-                    dqY.qXe().runAtEndOfCurrentEvent(view::measure);
+                    // the scale is measured from the window's own width: not when docked
+                    if (view.open()) dqY.qXe().runAtEndOfCurrentEvent(view::measure);
                 } catch (Throwable t) {
                     MOD.log("open view failed", t);
                 }

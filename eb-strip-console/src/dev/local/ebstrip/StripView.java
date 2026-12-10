@@ -243,6 +243,64 @@ final class StripView extends dvk implements aEd {
         return track;
     }
 
+    /**
+     * Opens the view docked in the main window's device panel, as The Grid's expanded view (and shaboogen's All Lanes
+     * and Selected Tracks views) open, or in its own window if the user last undocked it or there is no device panel.
+     * 0.9.2 always opened its own window, and a dialog's own window stays above the main window.
+     */
+    /** Returns whether it opened in its own window (where {@link #measure} applies). */
+    boolean open() {
+        dws anchor = undocked() ? null : insideDevicePanel();
+        open(anchor);
+        return anchor == null;
+    }
+
+    /** Whether the user last undocked the view (Bitwig's undock button); kept in the mod's settings. */
+    static boolean undocked() {
+        try {
+            return Strip.MOD.settings().getBoolean(UNDOCKED, false);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static final String UNDOCKED = "undocked";
+
+    /** A widget inside the main window's device panel (its first child): where Bitwig looks for the dock. */
+    private static dws insideDevicePanel() {
+        try {
+            bitwig.obf.aDi main = ((OMF) ZCd.z31()).RvK(); // the main window
+            bitwig.obf.aCO view = main == null ? null : main.NlN(); // its project view
+            bitwig.obf.aZn panel = view == null ? null : view.zGS(); // the device panel
+            if (panel == null) return null;
+            Object child = panel.QuX().findFirst().orElse(null); // its first child
+            return child instanceof dws widget ? widget : null;
+        } catch (Throwable t) {
+            Strip.MOD.log("could not find the device panel; opening in its own window", t);
+            return null;
+        }
+    }
+
+    /** Docked back into the main window (Bitwig's dock button): the next view opens docked. */
+    @Override
+    public void lB_() {
+        remember(false);
+    }
+
+    /** Undocked into its own window (Bitwig's undock button): the next view opens in its own window. */
+    @Override
+    public void upb() {
+        remember(true);
+    }
+
+    private static void remember(boolean undocked) {
+        try {
+            Strip.MOD.settings().putBoolean(UNDOCKED, undocked);
+        } catch (Throwable t) {
+            Strip.MOD.log("could not store the docked choice", t);
+        }
+    }
+
     /** Opens the view in its own window (anchor null) or docked from the anchor widget. */
     void open(dws anchor) {
         OMF app = (OMF) ZCd.z31();
