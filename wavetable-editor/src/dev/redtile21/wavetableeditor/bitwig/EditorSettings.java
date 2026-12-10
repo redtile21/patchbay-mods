@@ -7,6 +7,7 @@ import bml.preferences.Preferences;
 import bml.preferences.Section;
 import dev.redtile21.wavetableeditor.core.EditorModel;
 import dev.redtile21.wavetableeditor.core.FrameOps;
+import dev.redtile21.wavetableeditor.core.Grid;
 
 /**
  * The editor's settings, in a <b>Wavetable Editor</b> section on Bitwig's Behaviour page (Framework: Settings). Values
@@ -61,6 +62,44 @@ public final class EditorSettings implements PreferenceProvider {
     static int importFrameSize() {
         return EditorModel.FRAME_SIZES[index("import_frame_size", 3, SIZES.length)];
     }
+
+    // ----- remembered from the panel (not on the settings page) -----
+
+    static int gridX() {
+        return Grid.valid(get("grid_x", Grid.DEFAULT_X), Grid.X_DIVISIONS, Grid.DEFAULT_X);
+    }
+
+    static void setGridX(int v) {
+        put("grid_x", v);
+    }
+
+    static int gridY() {
+        return Grid.valid(get("grid_y", Grid.DEFAULT_Y), Grid.Y_DIVISIONS, Grid.DEFAULT_Y);
+    }
+
+    static void setGridY(int v) {
+        put("grid_y", v);
+    }
+
+    static boolean snap() {
+        return get("snap", 0) != 0;
+    }
+
+    static void setSnap(boolean on) {
+        put("snap", on ? 1 : 0);
+    }
+
+    static double smoothWidth() {
+        int w = get("smooth_width", (int) EditorModel.SMOOTH_WIDTH);
+        return w >= SMOOTH_MIN && w <= SMOOTH_MAX ? w : EditorModel.SMOOTH_WIDTH;
+    }
+
+    static void setSmoothWidth(double v) {
+        put("smooth_width", (int) Math.rint(v));
+    }
+
+    static final int SMOOTH_MIN = 1;
+    static final int SMOOTH_MAX = 64;
 
     // ----- storage -----
 

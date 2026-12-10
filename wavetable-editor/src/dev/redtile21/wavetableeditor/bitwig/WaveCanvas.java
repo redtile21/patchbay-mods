@@ -11,15 +11,18 @@ import bitwig.obf.eqr; // a key-down event
 import bitwig.obf.eqv; // modifier keys
 import bitwig.obf.eqw; // a mouse button (eqw.beI: the left button)
 import com.bitwig.base.geom.uXa; // a widget size
+import com.bitwig.graphics.iiG; // a font
 import com.bitwig.graphics.ijY; // Bitwig's 2D graphics
 import com.bitwig.graphics.uDD; // how stroked path segments join
 import dev.redtile21.wavetableeditor.core.EditorModel;
+import dev.redtile21.wavetableeditor.core.Grid;
 import dev.redtile21.wavetableeditor.core.Harmonics;
 
 /**
  * The selected frame, large, drawn into with the mouse. Freehand: each drag step draws a straight segment from the
  * last point. Line: one straight segment from the press to the pointer, redrawn as it moves. With Snap, points land
- * on the grid (16 steps across, 8 down). One stroke is one Undo step.
+ * on the grid ({@link #gridX} across, {@link #gridY} down, set from the panel), and harmonic levels on its rows. The
+ * grid's lines are labelled: values down the left, step numbers along the bottom. One stroke is one Undo step.
  *
  * <p>In the Harmonics display the frame shows as bars, one per harmonic (1 to {@link #BARS}); dragging across them
  * sets their levels and keeps their phases. Bar height is the square root of the level, so quiet upper harmonics stay
@@ -35,8 +38,8 @@ final class WaveCanvas extends dXM {
     static final SZB BORDER = new SZB(0.30f, 0.30f, 0.34f);
     static final SZB WAVE = new SZB(0.98f, 0.62f, 0.20f);
     static final SZB LIMIT = new SZB(0.80f, 0.22f, 0.18f);
-    static final int GRID_X = 16;
-    static final int GRID_Y = 8;
+    static final SZB MAJOR = new SZB(0.23f, 0.23f, 0.26f);
+    static final SZB LABEL = new SZB(0.45f, 0.45f, 0.50f);
     /** Points per stroke call: long paths are stroked in pieces. */
     private static final int CHUNK = 512;
 
@@ -53,6 +56,8 @@ final class WaveCanvas extends dXM {
     Tool tool = Tool.FREEHAND;
     Display display = Display.WAVE;
     boolean snap;
+    int gridX = Grid.DEFAULT_X;
+    int gridY = Grid.DEFAULT_Y;
     private static boolean dragLogged;
 
     static WaveCanvas create(EditorModel model) {
@@ -124,15 +129,46 @@ final class WaveCanvas extends dXM {
     }
 
     private void paintWave(ijY g, double pad, double iw, double ih) {
-        for (int i = 1; i < GRID_X; i++) rect(g, Math.floor(pad + iw * i / GRID_X), pad, 1, ih, GRID);
-            for (int i = 1; i < GRID_Y; i++) rect(g, pad, Math.floor(pad + ih * i / GRID_Y), iw, 1, GRID);
-            rect(g, pad, Math.floor(pad + ih / 2), iw, 1, AXIS);
-            double range = range();
-            if (range > 1) { // the full-scale lines, inside a view zoomed out to show a louder table
-                rect(g, pad, Math.floor(pad + ih / 2 * (1 - 1 / range)), iw, 1, LIMIT);
-                rect(g, pad, Math.floor(pad + ih / 2 * (1 + 1 / range)), iw, 1, LIMIT);
-            }
-            drawWave(g, model.selectedFrame(), pad, pad, iw, ih, WAVE, Math.max(1.0, wGt(2L)), range);
+        int major = Grid.majorEvery(gridX);
+        for (int i = 1; i < gridX; i++) {
+            rect(g, Math.floor(pad + iw * i / gridX), pad, 1, ih, major > 0 && i % major == 0 ? MAJOR : GRID);
+        }
+        for (int i = 1; i < gridY; i++) rect(g, pad, Math.floor(pad + ih * i / gridY), iw, 1, GRID);
+        rect(g, pad, Math.floor(pad + ih / 2), iw, 1, AXIS);
+        double range = range();
+        if (range > 1) { // the full-scale lines, inside a view zoomed out to show a louder table
+            rect(g, pad, Math.floor(pad + ih / 2 * (1 - 1 / range)), iw, 1, LIMIT);
+            rect(g, pad, Math.floor(pad + ih / 2 * (1 + 1 / range)), iw, 1, LIMIT);
+        }
+        paintLabels(g, pad, iw, ih, range);
+        drawWave(g, model.selectedFrame(), pad, pad, iw, ih, WAVE, Math.max(1.0, wGt(2L)), range);
+    }
+
+    /**
+     * The grid's labels, dim, inside the edges: each row's value on the left (as many as fit without touching),
+     * and step numbers along the bottom, centred in their columns (every second, fourth... when narrow).
+     */
+    private void paintLabels(ijY g, double pad, double iw, double ih, double range) {
+        iiG font = Ink.font(this);
+        if (font == null) return;
+        double ascent = Ink.ascent(font);
+        double gap = wGt(3L);
+        double rowH = ih / gridY;
+        int everyY = Math.max(1, (int) Math.ceil((ascent + gap) / Math.max(1, rowH)));
+        for (int i = 0; i <= gridY; i += everyY) {
+            double y = pad + rowH * i;
+            double base = i == 0 ? y + ascent + 1 : i == gridY ? y - 2 : y + ascent / 2 - 1;
+            Ink.text(g, font, pad + gap, base, Grid.yLabel(Grid.yValue(i, gridY, range)), LABEL);
+        }
+        double colW = iw / gridX;
+        double widest = Ink.width(font, String.valueOf(gridX)) + 2 * gap;
+        int everyX = 1;
+        while (everyX < gridX && colW * everyX < widest) everyX *= 2;
+        for (int i = 0; i < gridX; i += everyX) {
+            String n = String.valueOf(i + 1);
+            double x = pad + colW * i + (colW - Ink.width(font, n)) / 2;
+            Ink.text(g, font, x, pad + ih - 2, n, LABEL);
+        }
     }
 
     private int bars() {
@@ -154,7 +190,7 @@ final class WaveCanvas extends dXM {
             double bh = Math.floor(Math.sqrt(Math.max(0, Math.min(1, a))) * ih);
             rect(g, x0, pad + ih - bh, bwi, bh, BAR);
         }
-        for (int i = 1; i < 4; i++) rect(g, pad, Math.floor(pad + ih * i / 4), iw, 1, GRID); // levels 9/16, 1/4, 1/16
+        for (int i = 1; i < gridY; i++) rect(g, pad, Math.floor(pad + ih * i / gridY), iw, 1, GRID); // the rows Snap uses
     }
 
     /** The bar (0 = harmonic 1) under {@code px}. */
@@ -164,10 +200,11 @@ final class WaveCanvas extends dXM {
         return (int) Math.max(0, Math.min(n - 1, Math.floor((px - pad) / Math.max(1, rtK() - 2 * pad) * n)));
     }
 
-    /** The level for a pointer at {@code py}: the square of its height. */
+    /** The level for a pointer at {@code py}: the square of its height (with Snap, the height on the grid's rows). */
     private double levelAt(double py) {
         double pad = pad();
         double v = Math.max(0, Math.min(1, 1 - (py - pad) / Math.max(1, cBV() - 2 * pad)));
+        if (snap) v = Grid.snapLevel(v, gridY);
         return v * v;
     }
 
@@ -277,14 +314,14 @@ final class WaveCanvas extends dXM {
     private double toX(double px) {
         double pad = pad();
         double x = Math.max(0, Math.min(1, (px - pad) / Math.max(1, rtK() - 2 * pad)));
-        return snap ? Math.round(x * GRID_X) / (double) GRID_X : x;
+        return snap ? Grid.snapX(x, gridX) : x;
     }
 
     /** -1..1, up is positive. */
     private double toY(double py) {
         double pad = pad();
         double y = Math.max(-1, Math.min(1, 1 - 2 * (py - pad) / Math.max(1, cBV() - 2 * pad)));
-        y = snap ? Math.round((y + 1) / 2 * GRID_Y) / (double) GRID_Y * 2 - 1 : y;
+        y = snap ? Grid.snapY(y, gridY, 1) : y;
         return y * range(); // the view may reach past full scale
     }
 

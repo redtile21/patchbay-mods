@@ -92,5 +92,101 @@ set closed in `finally` (one Undo step).
 | M1 ✅ | Spike: device menu action logs the selected device's wavetable path; "Apply test table" writes the sine-to-saw table and points the device at it | `PREPARE_OK`, then live test 1 (caching after overwrite, Undo) |
 | M2 ✅ | Editor MVP in a Panels view: open, frame strip, draw (freehand, line, snap), shapes, size and count, own Undo per stroke, Save / Save as New Name with the overwrite prompt, Apply | Core + model tests, NumPy shape/resample checks, `PREPARE_OK`, live tests 2–2.3 |
 | M3 ✅ | Keyframes and morphing (spectral or crossfade, kept in a `.wt.json` sidecar), harmonic editor, WAV import (browser right-click), Reverse/Invert/Smooth; the typed name field came in M2 | Core tests, NumPy DSP checks, `PREPARE_OK`, live test 3 |
-| M4 | Settings (save format, new-table defaults, WAV fallback size), a Commander action on the selected device, unlinking when the target device goes away, multi-mod prepare. The display click is dropped (see Entry). | Live test 4: settings, Commander, delete/undo device |
-| M5 | Release 0.1.0 | KB 08 §5 checklist, Launcher **Check** |
+| M4 ✅ | Settings (save format, new-table defaults, WAV fallback size), a Commander action on the selected device, unlinking when the target device goes away (relinking after Undo), multi-mod prepare. The display click is dropped (see Entry). | Live tests 4–4.2 |
+| M5 | Editing expansion: frame modifiers, more shapes, LFO mode, step and curve drawing, grid and editor options (see "M5 plan" below), in steps M5.1–M5.7 | Core tests + NumPy model per operation, `PREPARE_OK`, a live test per step |
+| M6 | Release 0.1.0 | KB 08 §5 checklist, Launcher **Check** |
+
+## M5 plan: editing expansion (2026-12-09)
+
+Goal: more ways to make and mangle frames, and tables that work as LFO shapes and step sequences, not only as
+oscillator waves. Each step is a working build with its own live test; core DSP gets a NumPy model as before.
+
+### Ground rules
+
+- **Table mode: Audio or LFO**, per table (kept in the sidecar; the default for new tables is a setting).
+  - *Audio*: the view is −1..+1; shapes and spectral operations are band-limited (no aliasing).
+  - *LFO*: the view is **0..1** (sample = 2·value − 1, so 0 is the bottom of the modulation range and 1 the top).
+    Shapes are drawn exactly, with no band-limiting, so steps stay flat and corners stay sharp (band-limited
+    shapes ring). Resampling is done in time (hold or linear), not in the spectrum. The Harmonics view is still
+    there but marked as not meaningful for steps. A table that starts in LFO mode defaults to a small frame size.
+  - **Mapping:** the user's LFO table generator (redtile21/wavetable-lfo-generator), whose tables work in Bitwig,
+    writes −1 as the floor and `−1 + 2·v` for a 0..1 value, in float32 frames of 2048; steps are exact sample
+    blocks. So LFO mode is a view of the same samples; a live check in M5.4 confirms it on the Wavetable LFO.
+- **Every modifier previews before it is applied.** Pick a modifier and the frame shows the result live as its
+  amount changes; Apply makes it one Undo step, Cancel drops it.
+- **Frame, all frames, or a sweep.** A modifier applies to the selected frame, to every frame, or across a range
+  of frames with its amount moving from a start value to an end value (CarveToy's per-frame curves in their simplest
+  form). A sweep from 0 to full turns one frame into an evolving table in one step.
+- **Our own amount control.** Bitwig's knobs are tied to device parameters; a small drag control (`dXM`, drag
+  up/down, Shift for fine, double-click resets, value shown) is built once and used everywhere.
+
+### M5.1: Layout, grid and the amount control (groundwork)
+
+- **Layout**: the panel is full. Tools move into tabs (Draw · Steps · Curve · Harmonics, Steps and Curve arriving
+  later), and an options row under the tabs shows what the current tool needs; the Modify controls get a row that
+  appears while a modifier is open.
+- **Grid**: X divisions (2–64, with triplet sets) and Y divisions (2–24), set from the panel and remembered; Snap
+  applies to every tool (draw, line, later steps and curve points). Grid labels on the view's edges.
+- **The amount control** (drag, fine with Shift, reset on double-click, value shown), tested on Smooth's width.
+
+### M5.2: Frame modifiers ("Modify")
+
+A Modify row: a category, then the modifiers in it, each with one or two amounts.
+
+| Category | Modifiers |
+|---|---|
+| Distort | **Drive** (tanh soft clip, gain-compensated), **Hard Clip**, **Fold** (wavefolder: reflects past ±1, repeatedly), **Crush** (bit depth: N levels), **Decimate** (sample-and-hold to fewer points per cycle), **Rectify** (half or full) |
+| Phase (warps where in the cycle things happen) | **Sync** (reads the frame k times per cycle, hard sync; optional window to soften the reset), **Bend** (pushes the cycle's content towards the start or the end), **Squeeze** (pulls it towards the middle or out to the edges), **Push** / **PWM** (squeezes the whole cycle into the first part and holds the rest, pulse-width style), **Asym** (different bend in each half), **Mirror** (second half reflects the first), **Shift** (rotate) |
+| Level | **Gain**, **Bias** (DC offset), **Window** (fade in and out at the cycle's ends), **Ring** (multiply by harmonic n of a sine), **Slew** (limits how fast the wave can move: rounds steps into ramps), **Noise** (seeded, so a sweep is repeatable) |
+| Spectrum | **Low-pass**, **High-pass**, **Band**, **Tilt** (brighter or darker), **Odd/Even** (balance between odd and even harmonics), **Stretch** (spreads the harmonics), **Phase-align** (fundamental to phase 0), **Scramble phases** (same harmonics, new shape) |
+
+Exact definitions go into the code and NOTES as each lands; each has a NumPy model and checks for its edge cases
+(amount 0 is identity, no NaN, phase warps keep the cycle's start and end where they belong).
+
+### M5.3: More shapes
+
+New table / Frame shapes, each with an optional shape amount where it makes sense:
+sine, triangle, saw up, saw down, square, **pulse** (width), **half-sine**, **full-rectified sine**, **trapezoid**
+(slope), **exponential / logarithmic ramps** (curvature), **parabola**, **staircase** (N steps), **random steps**
+(seeded S&H, N steps), **noise** (seeded), and additive presets (**odd harmonics**, **all harmonics 1/n²**,
+**organ** 8′+4′+2⅔′). Band-limited in Audio mode, exact in LFO mode.
+
+### M5.4: LFO mode
+
+The Audio / LFO switch (above), the 0..1 view with its own grid labels, exact shapes, time-domain resampling and
+Smooth (a blur in time rather than in the spectrum), and the setting for new tables. Live test: the measurement of
+the Wavetable LFO's mapping, then a stepped table on a Wavetable LFO modulating pitch.
+
+### M5.5: Step drawing
+
+A **Steps** tool: the frame is N equal steps (2..64, from the grid's X divisions).
+
+- Click or drag across steps to set their levels; with Snap, levels land on the Y grid (for pitch steps, 12 or 24
+  divisions).
+- **Glide** per step or for all steps: a ramp into the next step (portamento), with a curve amount.
+- **Edge smoothing** (a few samples of slew) for audio use, so steps don't click.
+- Step commands: shift left/right, reverse, invert, randomize (seeded), and set every step from the current frame
+  (quantize what's drawn into steps).
+- Steps stay editable: the step levels are kept in the sidecar for that frame and re-rendered on change. Drawing on
+  the frame with another tool turns it back into plain samples (the step data is dropped, after a warning).
+
+### M5.6: Curve drawing (breakpoints, like Bitwig's curve editors)
+
+A **Curve** tool, after Bitwig's own breakpoint editors (the Curves modulator, envelope and LFO curve views):
+
+- Points with a straight, curved or held segment after each one; drag a segment up or down to bend it (its
+  tension), as in Bitwig.
+- Double-click adds a point, double-click on a point (or Delete) removes it; drag moves; Shift-drag is fine; Snap
+  puts points on the grid. Box-select several points and move them together.
+- The first and last points stay level with each other by default so the cycle loops without a jump (a toggle).
+- Curve presets: ramp up/down, exponential, S-curve, triangle, and the shapes above.
+- Like steps, points are kept in the sidecar per frame and re-rendered; morphing between two curve keyframes with
+  the same number of points can morph the points themselves (later candidate).
+
+### M5.7: More editor options
+
+- **Draw modes**: replace (now), add, multiply, and lift-only/lower-only; brush width for freehand.
+- **Frames**: move left/right (planned in v1, not done yet), insert a blank or interpolated frame, copy and paste
+  frames (Ctrl+C / Ctrl+V), select a range of frames (Shift-click) for sweeps and processing.
+- **Keys**: Delete removes the selected curve points or frame, Ctrl+D duplicates, number keys pick tools.
+

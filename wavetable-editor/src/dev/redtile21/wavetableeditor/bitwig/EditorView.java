@@ -17,12 +17,14 @@ import bitwig.obf.xEo; // a text value of our own
 import bml.panels.ViewContext;
 import dev.redtile21.wavetableeditor.core.EditorModel;
 import dev.redtile21.wavetableeditor.core.FrameOps;
+import dev.redtile21.wavetableeditor.core.Grid;
 import dev.redtile21.wavetableeditor.core.Morph;
 
 /**
- * The Wavetable Editor panel: what it edits and applies to, tools, the waveform (or its harmonics), the frames, frame
- * commands, key frames with morphing and processing, a question row when one is pending, and the name with Save / Save as New Name / Apply. One of these per place the panel
- * is shown; they all show the one {@link EditorSession}.
+ * The Wavetable Editor panel: what it edits and applies to, a question row when one is pending, the tool tabs (Draw,
+ * Harmonics) with the grid and Snap beside them and the current tab's options under them, the waveform (or its
+ * harmonics), the frames, frame commands, key frames with morphing and processing, and the name with Save / Save as
+ * New Name / Apply. One of these per place the panel is shown; they all show the one {@link EditorSession}.
  */
 final class EditorView {
 
@@ -46,9 +48,11 @@ final class EditorView {
     private final xEo nameValue = new xEo("");
     private final CNg freehand = new CNg(true);
     private final CNg line = new CNg(false);
-    private final CNg snap = new CNg(false);
-    private final CNg waveView = new CNg(true);
-    private final CNg harmonicsView = new CNg(false);
+    private final CNg snap = new CNg(EditorSettings.snap());
+    private final CNg drawTab = new CNg(true);
+    private final CNg harmonicsTab = new CNg(false);
+    private final dXL drawOptions;
+    private final dXL harmonicsOptions;
     private final CNg spectral = new CNg(true);
     private final CNg crossfade = new CNg(false);
     private final CNg allFrames = new CNg(false);
@@ -95,24 +99,43 @@ final class EditorView {
         targetBar.IvP(nextTarget);
         root.IvP(doV.beI(bar(targetBar, LINK_NONE), 8, 8, 0, 0));
 
-        // Tools and whole-frame shapes.
-        dXL tools = dXL.BBg(4);
-        tools.unz(0.5f);
-        tools.IvP(toggle("Draw", freehand));
-        tools.IvP(toggle("Line", line));
-        tools.IvP(dAW.beI("Snap", snap)); // a checkbox on our own value
-        tools.IvP(dwy.GwM("   Show:"));
-        tools.IvP(toggle("Wave", waveView));
-        tools.IvP(toggle("Harmonics", harmonicsView));
-        tools.IvP(dwy.GwM("   Frame:"));
-        tools.IvP(button("Sine", () -> model.setShape(FrameOps.Shape.SINE)));
-        tools.IvP(button("Saw", () -> model.setShape(FrameOps.Shape.SAW)));
-        tools.IvP(button("Square", () -> model.setShape(FrameOps.Shape.SQUARE)));
-        tools.IvP(button("Triangle", () -> model.setShape(FrameOps.Shape.TRIANGLE)));
-        tools.ocs();
-        tools.IvP(button("Undo", model::undo));
-        tools.IvP(button("Redo", model::redo));
-        root.IvP(doV.beI(tools, 8, 8, 0, 0));
+        // Tool tabs, with the grid and Snap (shared by every tool) beside them.
+        dXL tabs = dXL.BBg(4);
+        tabs.unz(0.5f);
+        tabs.IvP(toggle("Draw", drawTab));
+        tabs.IvP(toggle("Harmonics", harmonicsTab));
+        tabs.IvP(dwy.GwM("      "));
+        tabs.IvP(dAW.beI("Snap", snap)); // a checkbox on our own value
+        Amount gridX = Amount.choice("Grid X", Grid.X_DIVISIONS, Grid.DEFAULT_X).width(96L);
+        Amount gridY = Amount.choice("Grid Y", Grid.Y_DIVISIONS, Grid.DEFAULT_Y).width(96L);
+        tabs.IvP(gridX);
+        tabs.IvP(gridY);
+        tabs.ocs();
+        tabs.IvP(button("Undo", model::undo));
+        tabs.IvP(button("Redo", model::redo));
+        root.IvP(doV.beI(tabs, 8, 8, 0, 0));
+
+        // The current tab's options.
+        drawOptions = dXL.BBg(4);
+        drawOptions.unz(0.5f);
+        drawOptions.IvP(toggle("Freehand", freehand));
+        drawOptions.IvP(toggle("Line", line));
+        drawOptions.IvP(dwy.GwM("   Frame:"));
+        drawOptions.IvP(button("Sine", () -> model.setShape(FrameOps.Shape.SINE)));
+        drawOptions.IvP(button("Saw", () -> model.setShape(FrameOps.Shape.SAW)));
+        drawOptions.IvP(button("Square", () -> model.setShape(FrameOps.Shape.SQUARE)));
+        drawOptions.IvP(button("Triangle", () -> model.setShape(FrameOps.Shape.TRIANGLE)));
+        drawOptions.ocs();
+        harmonicsOptions = dXL.BBg(4);
+        harmonicsOptions.unz(0.5f);
+        harmonicsOptions.IvP(dwy.GwM("Drag across the bars to set each harmonic's level; their phases are kept. "
+                + "With Snap, levels land on the grid's rows."));
+        harmonicsOptions.ocs();
+        harmonicsOptions.t_(false);
+        dXL options = dXL.unz(0); // column: one of the two shows
+        options.IvP(drawOptions);
+        options.IvP(harmonicsOptions);
+        root.IvP(doV.beI(options, 8, 8, 0, 0));
 
         wave = WaveCanvas.create(model);
         root.beI(doV.beI(wave, 8, 8, 0, 0), 1.0f);
@@ -147,7 +170,13 @@ final class EditorView {
         morph.ocs();
         morph.IvP(button("Reverse", () -> model.process(EditorModel.Process.REVERSE, allFrames.getBoolValue())));
         morph.IvP(button("Invert", () -> model.process(EditorModel.Process.INVERT, allFrames.getBoolValue())));
-        morph.IvP(button("Smooth", () -> model.process(EditorModel.Process.SMOOTH, allFrames.getBoolValue())));
+        Amount smoothWidth = Amount.range("Width", EditorSettings.SMOOTH_MIN, EditorSettings.SMOOTH_MAX,
+                EditorModel.SMOOTH_WIDTH).whole().width(92L)
+                .onChange(EditorSettings::setSmoothWidth);
+        smoothWidth.set(EditorSettings.smoothWidth());
+        morph.IvP(button("Smooth", () -> model.process(EditorModel.Process.SMOOTH, allFrames.getBoolValue(),
+                smoothWidth.value())));
+        morph.IvP(smoothWidth);
         morph.IvP(dAW.beI("All Frames", allFrames));
         root.IvP(doV.beI(morph, 8, 8, 0, 0));
 
@@ -174,9 +203,27 @@ final class EditorView {
 
         freehand.addListener(e -> chooseTool(WaveCanvas.Tool.FREEHAND));
         line.addListener(e -> chooseTool(WaveCanvas.Tool.LINE));
-        snap.addListener(e -> wave.snap = snap.getBoolValue());
-        waveView.addListener(e -> chooseDisplay(WaveCanvas.Display.WAVE));
-        harmonicsView.addListener(e -> chooseDisplay(WaveCanvas.Display.HARMONICS));
+        wave.snap = snap.getBoolValue();
+        wave.gridX = EditorSettings.gridX();
+        wave.gridY = EditorSettings.gridY();
+        gridX.set(wave.gridX);
+        gridY.set(wave.gridY);
+        snap.addListener(e -> {
+            wave.snap = snap.getBoolValue();
+            EditorSettings.setSnap(wave.snap);
+        });
+        gridX.onChange(v -> {
+            wave.gridX = (int) v;
+            EditorSettings.setGridX(wave.gridX);
+            wave.repaint();
+        });
+        gridY.onChange(v -> {
+            wave.gridY = (int) v;
+            EditorSettings.setGridY(wave.gridY);
+            wave.repaint();
+        });
+        drawTab.addListener(e -> chooseDisplay(WaveCanvas.Display.WAVE));
+        harmonicsTab.addListener(e -> chooseDisplay(WaveCanvas.Display.HARMONICS));
         spectral.addListener(e -> chooseMorph(Morph.Mode.SPECTRAL));
         crossfade.addListener(e -> chooseMorph(Morph.Mode.CROSSFADE));
         nameValue.addListener(e -> {
@@ -268,8 +315,10 @@ final class EditorView {
         if (settingTools) return;
         settingTools = true;
         try {
-            waveView.setBoolValue(d == WaveCanvas.Display.WAVE);
-            harmonicsView.setBoolValue(d == WaveCanvas.Display.HARMONICS);
+            drawTab.setBoolValue(d == WaveCanvas.Display.WAVE);
+            harmonicsTab.setBoolValue(d == WaveCanvas.Display.HARMONICS);
+            drawOptions.t_(d == WaveCanvas.Display.WAVE);
+            harmonicsOptions.t_(d == WaveCanvas.Display.HARMONICS);
             wave.display = d;
             wave.repaint();
         } finally {

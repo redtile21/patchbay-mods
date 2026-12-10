@@ -38,6 +38,8 @@ public final class CoreTests {
         harmonics();
         morph(out);
         processing(out);
+        grid();
+        smoothWidth();
         sidecar(out);
         wavImport(out);
         keyframeModel(out);
@@ -45,6 +47,41 @@ public final class CoreTests {
 
         System.out.println(failures == 0 ? "CORE_TESTS_OK" : "CORE_TESTS_FAILED " + failures);
         System.exit(failures == 0 ? 0 : 1);
+    }
+
+    private static void grid() {
+        check(Grid.snapX(0.49, 16) == 0.5 && Grid.snapX(-0.2, 16) == 0 && Grid.snapX(1.3, 16) == 1,
+                "snap X: nearest line, clamped to the cycle");
+        check(Math.abs(Grid.snapX(0.34, 3) - 1.0 / 3) < 1e-12, "snap X: triplet lines");
+        check(Grid.snapY(0.3, 8, 1) == 0.25 && Grid.snapY(-1.4, 8, 1) == -1 && Grid.snapY(0.99, 8, 1) == 1,
+                "snap Y: nearest row, clamped to the view");
+        check(Math.abs(Grid.snapY(0.6, 8, 2) - 0.5) < 1e-12, "snap Y: rows split a zoomed-out view (range 2)");
+        check(Math.abs(Grid.snapY(0.1, 3, 1) - 1.0 / 3) < 1e-12, "snap Y: odd rows have no centre line");
+        check(Grid.snapLevel(0.62, 4) == 0.5 && Grid.snapLevel(2, 4) == 1, "snap level: rows from 0 to 1");
+        check(Grid.majorEvery(16) == 4 && Grid.majorEvery(12) == 3 && Grid.majorEvery(6) == 2
+                && Grid.majorEvery(3) == 0 && Grid.majorEvery(4) == 0 && Grid.majorEvery(2) == 0,
+                "major lines on quarters, thirds or halves");
+        check(Grid.yLabel(1).equals("+1") && Grid.yLabel(-0.25).equals("-0.25") && Grid.yLabel(1e-9).equals("0")
+                && Grid.yLabel(0.5).equals("+0.5") && Grid.yLabel(Grid.yValue(1, 3, 1)).equals("+0.33"),
+                "Y labels: signed, short");
+        check(Grid.valid(24, Grid.X_DIVISIONS, 16) == 24 && Grid.valid(5, Grid.X_DIVISIONS, 16) == 16,
+                "stored grid values are checked against the offered ones");
+    }
+
+    private static void smoothWidth() {
+        EditorModel m = new EditorModel();
+        m.newTable(FrameOps.Shape.SQUARE, 1024, 2);
+        float[] before = m.selectedFrame().clone();
+        m.process(EditorModel.Process.SMOOTH, false, 4);
+        double narrow = Harmonics.analyze(m.selectedFrame()).amp()[15];
+        m.undo();
+        check(Arrays.equals(before, m.selectedFrame()), "smooth with a width undoes");
+        m.process(EditorModel.Process.SMOOTH, false, 32);
+        double wide = Harmonics.analyze(m.selectedFrame()).amp()[15];
+        double orig = Harmonics.analyze(before).amp()[15];
+        double expectWide = orig * Math.exp(-0.5 * Math.pow(15 / 32.0, 2));
+        check(narrow < wide * 0.01 && Math.abs(wide - expectWide) < 1e-4,
+                "smooth width: narrow cuts harmonic 15, wide keeps exp(-0.5(15/32)^2) of it (" + wide + ")");
     }
 
     private static void check(boolean ok, String what) {

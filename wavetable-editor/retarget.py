@@ -118,29 +118,39 @@ def check_names(javap, jar, names, classes, members, edges):
         kind, ref = m.groups()
         ref = ref.strip('"')
         if kind == "Class":
-            c = ref.lstrip("[")
-            if c.startswith("L"):
-                c = c[1:-1]
-            if c in new_only:
-                unknown.add(c)
-            continue
+            continue  # classes: checked on the untranslated jar (new_only_classes), where a name means one thing
         owner, rest = ref.rsplit(".", 1) if "." in ref.split(":")[0] else (None, ref)
         if owner is None:
             continue
         owner = owner.strip('"')
         name, d = rest.split(":", 1)
         name = name.strip('"')
-        if owner in new_only:
-            unknown.add(owner)
-            continue
         if owner not in old_classes:
             continue
         if not has("F" if kind == "Fieldref" else "M", owner, name, d):
             unknown.add(owner + "." + name + d)
+    return unknown
+
+
+def new_only_classes(javap, jar, names, classes):
+    """Bitwig classes the untranslated helper uses that have no counterpart in the old build.
+
+    Checked before translating: after it, an old build's name can equal an unrelated class of this build
+    (6.1.4's window class is dnf, and 6.1.7 has a different dnf), which is not a problem."""
+    new_only = BITWIG - set(classes)
+    text = subprocess.run([javap, "-v", "-p", "-cp", jar] + names, check=True, capture_output=True, encoding="utf-8", errors="replace").stdout
+    found = set()
+    for m in re.finditer(r"= (?:Class|Fieldref|Methodref|InterfaceMethodref)\s+\S+\s+// (\S+)", text):
+        ref = m.group(1).strip('"')
+        c = ref.split(".", 1)[0].split(":")[0].strip('"').lstrip("[")
+        if c.startswith("L") and c.endswith(";"):
+            c = c[1:-1]
+        if c in new_only:
+            found.add(c)
     for d in re.findall(r"L([^;<>]+);", text):
         if d in new_only:
-            unknown.add(d)
-    return unknown
+            found.add(d)
+    return found
 
 
 def main():
@@ -243,7 +253,7 @@ def main():
         with zipfile.ZipFile(out) as z:
             if any("bridge" in n for n in z.namelist()):
                 fail("the remapper added its reflection bridge")
-        unknown = check_names(javap, out, names, classes, members, edges)
+        unknown = new_only_classes(javap, helper, names, classes) | check_names(javap, out, names, classes, members, edges)
         if unknown:
             fail("only in " + HERE_BUILD + ", not in " + key + ": " + ", ".join(sorted(unknown)[:20]))
 

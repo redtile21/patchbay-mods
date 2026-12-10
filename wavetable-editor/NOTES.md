@@ -123,6 +123,20 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
     The canvases take focus with `jv_()` on press and again on release. The first key is logged, to confirm the
     widget sees Ctrl+Z before Bitwig's own shortcut.
   - The name field sits in a framed box (`egG.beI(name, SZB)` backgrounds on nested rows).
+- **2026-12-10, M5 started (build 5.1).** Reviewed the user's LFO table generator (redtile21/wavetable-lfo-generator,
+  plain JS) for LFO mode: its Bitwig-compatible LFO tables are float32 `.wt` (`vawt`, flags 0), 2048 × 256, every
+  frame starting at −1 as the floor with each 0..1 value written as `−1 + 2·v`; steps are exact sample blocks (sizes
+  `floor((i+1)·N/steps) − floor(i·N/steps)` so they sum to the frame), in-between frames plain crossfades. So LFO
+  mode is a 0..1 view of the same samples (the live check in M5.4 becomes a confirmation, not a blocker).
+  M5.1: tool tabs (Draw, Harmonics) with options under them; Snap and the grid (X 2–64 with triplet sets, Y 2–24)
+  beside the tabs, remembered in the mod's settings; stronger lines on quarters/thirds/halves; labels on the view
+  (values down the left, step numbers along the bottom); Snap also puts harmonic levels on the rows. The amount
+  control (`Amount`: drag, Shift fine mid-drag, double-click resets) is on Smooth's width (1–64 harmonics,
+  remembered). Offline: 0 FAIL, `CROSSCHECK_OK`; `PREPARE_OK`, all targets `MAPPED`, 0 warnings. Installed.
+- **2026-12-10, live test 5.1:** text renders (control labels, grid labels); grid values remembered across a restart;
+  Snap and Width work. Double-click did nothing and Shift-drag on the grid controls seemed dead. Build 5.1.1: the
+  control times double-clicks itself (400 ms); lists step one value per 40 units with Shift.
+  Confirmed live: double-click resets, Shift steps the lists. M5.1 done.
 
 ## UI layer (Windows 6.1.7 names)
 
@@ -141,6 +155,15 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
 - After `DeviceWavetables.load`, the atom reports its new file a moment later; refresh again after the event.
 - The Panels framework calls `content` once per place the view is shown; all views show one `EditorSession`, which
   holds them weakly.
+
+- **Text in a painted widget** (from bo3k's Master Bo, translated 6.1.4 → 6.1.7): the font is
+  `widget.kJ_().beI(widget.fxI(), widget)` (`dou` window, `ehb` font spec → `iiG`); `ijY.beI(iiG)` sets it,
+  `ijY.beI(x, baseline, String, SZB)` draws; `iiG.beI().beI()` is the ascent (`FontExtents`), `iiG.beI(s).BBg()` the
+  advance (`TextExtents`). Wrapped in `Ink`.
+- **Modifiers mid-drag**: every mouse event has `dLc.ymo()` → `eqv`, and `eqv.ymo()` the bits (1 Shift, 2 Ctrl,
+  4 Cmd, 8 Alt), so Shift can switch to fine during a drag (confirmed live). Double-click: the `clickCount` passed to the gesture
+  factory is stale: Bitwig builds the gesture while hovering, before the click (live test 5.1: double-click never
+  fired). Time two presses yourself.
 
 ## Lessons from other mods (reviewed 2026-12-08)
 
@@ -257,3 +280,6 @@ Best references, all Windows 6.1.7 unless noted:
 - **Test folders persist between runs**: tests that count files (the `<name> N` naming) must clear their folder first.
 - **Research sites blocked**: the fetch proxy refuses vital.audio, forum.vital.audio, davidmvogel.com (Vital docs
   mirror) and carvetoy.online. doc.carvetoy.online and databroth.com load.
+- **Retarget name collisions**: after translating to 6.1.4, an old build's class name can equal an unrelated 6.1.7
+  class (6.1.4's window class is `dnf`; 6.1.7 has a different `dnf`). `retarget.py` checked for 6.1.7-only classes in
+  the translated jar and failed on that; it now checks classes in the untranslated jar (members still after).

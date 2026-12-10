@@ -289,16 +289,22 @@ public final class EditorModel {
     public enum Process { REVERSE, INVERT, SMOOTH }
 
     /** Smooth's width in harmonics: harmonic 16 keeps 61 %, 32 keeps 14 %, 48 about 1 %. */
-    static final double SMOOTH_WIDTH = 16;
+    public static final double SMOOTH_WIDTH = 16;
 
     public void process(Process p, boolean allFrames) {
+        process(p, allFrames, SMOOTH_WIDTH);
+    }
+
+    /** As {@link #process(Process, boolean)}; {@code width} is Smooth's width in harmonics (ignored otherwise). */
+    public void process(Process p, boolean allFrames, double width) {
+        double smoothWidth = Double.isFinite(width) && width > 0 ? width : SMOOTH_WIDTH;
         beginEdit();
         List<float[]> frames = allFrames ? table.frames() : List.of(selectedFrame());
         for (float[] f : frames) {
             switch (p) {
                 case REVERSE -> FrameOps.reverse(f);
                 case INVERT -> FrameOps.invert(f);
-                case SMOOTH -> FrameOps.smooth(f, SMOOTH_WIDTH);
+                case SMOOTH -> FrameOps.smooth(f, smoothWidth);
             }
         }
         dirty = true;
