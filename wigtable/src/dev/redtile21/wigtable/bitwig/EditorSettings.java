@@ -88,6 +88,15 @@ public final class EditorSettings implements PreferenceProvider {
         put("grid_y", v);
     }
 
+    /** The 3D view of the table beside the frame (on unless turned off). */
+    static boolean show3d() {
+        return get("show_3d", 1) != 0;
+    }
+
+    static void setShow3d(boolean on) {
+        put("show_3d", on ? 1 : 0);
+    }
+
     static boolean snap() {
         return get("snap", 0) != 0;
     }

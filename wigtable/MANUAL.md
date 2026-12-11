@@ -90,11 +90,12 @@ From top to bottom:
    Bitwig brings the link back). Amber: no device, so Save works but Apply has nowhere to go. **Next Wavetable**
    appears when the device has several wavetables.
 4. **Tabs row.** The four tabs (**Draw**, **Steps**, **Curve**, **Harmonics**), the table type (**Audio** / **LFO**),
-   **Snap**, **Grid X**, **Grid Y**, **Undo** and **Redo**.
+   **Snap**, **Grid X**, **Grid Y**, **3D**, **Undo** and **Redo**.
 5. **Tab options.** The controls for the current tab.
 6. **Shape / Modify.** Two dropdowns that put a shape on the frame or change it ([section 10](#10-shapes-and-modifiers)).
    While one is open, a blue band below shows its amounts.
-7. **The frame view.** The selected frame, drawn large, with the grid behind it. All drawing happens here.
+7. **The frame view.** The selected frame, drawn large, with the grid behind it. All drawing happens here. To its
+   right, the [3D view](#the-3d-view) shows the whole table.
 8. **The frame strip.** Every frame as a thumbnail. Key frames have a mark along their top edge; a frame range is
    shaded.
 9. **Frames row.** Frame label, frame commands, **Frames**, **Stretch**, **Size**, **Normalize**, **Remove DC**.
@@ -369,6 +370,19 @@ The frame label shows *Frame n of N*, or *Frames a–b of N* for a range (and *(
 the **All Frames** and **Sweep** scopes of shapes and modifiers, and processing act on the range when
 there is one.
 
+### The 3D view
+
+To the right of the frame view, the whole table is drawn in 3D: the first frame at the front (bottom left), the last
+at the back (top right). The selected frame is orange, a range is lighter, key frames are blue. It updates as you
+draw, so you can see how a change sits in the table.
+
+- Click a frame line to select it; drag to move through the frames.
+- Shift-click or Shift-drag selects a range.
+- Untick **3D** in the tabs row to hide it and give the frame view the whole width (remembered).
+
+Tables with many frames show every few frames (always including the selected frame, the range's ends and the key
+frames).
+
 ### Frame commands
 
 | Button | Key | What it does |
@@ -482,7 +496,7 @@ In Bitwig's **Settings → Behaviour**, under **WigTable**:
 | WAV frame size when the file has none | 256, 512, 1024, 2048 | 2048 |
 | New tables are for | Audio, LFO | Audio |
 
-The panel also remembers Grid X, Grid Y, Snap and the Smooth width.
+The panel also remembers Grid X, Grid Y, Snap, 3D and the Smooth width.
 
 ## 17. Keyboard and mouse reference
 
@@ -512,7 +526,7 @@ Keys pressed with Option (Alt) held are left to Bitwig.
 | Drag on empty space | same | Curve | Box-select points (Cmd/Ctrl: add) |
 | Option-click a diamond | Alt-click a diamond | Curve | Hold / unhold a segment |
 | Shift-drag | Shift-drag | Curve | Fine movement |
-| Shift-click / drag | Shift-click / drag | Frame strip | Select a range |
+| Shift-click / drag | Shift-click / drag | Frame strip, 3D view | Select a range |
 
 ## 18. Limits
 

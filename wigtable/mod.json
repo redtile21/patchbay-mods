@@ -4,7 +4,7 @@
     "id": "wigtable",
     "name": "Devices: WigTable",
     "area": "Devices",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "author": "redtile21",
     "description": "A wavetable editor inside Bitwig. Right-click a Wavetable oscillator, Grid Wavetable module or Wavetable LFO and choose Edit Wavetable or New Wavetable: draw, step and curve frames, paint shapes, edit harmonics, apply shapes and modifiers, morph between key frames, import WAV tables, then Apply to save a native .wt file and load it into the device.",
     "documentation": "manual",
