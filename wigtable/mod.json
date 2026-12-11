@@ -1,0 +1,78 @@
+{
+  "manifest_version": 2,
+  "mod": {
+    "id": "wigtable",
+    "name": "Devices: WigTable",
+    "area": "Devices",
+    "version": "0.1.0",
+    "author": "redtile21",
+    "description": "A wavetable editor inside Bitwig. Right-click a Wavetable oscillator, Grid Wavetable module or Wavetable LFO and choose Edit Wavetable or New Wavetable: draw, step and curve frames, paint shapes, edit harmonics, apply shapes and modifiers, morph between key frames, import WAV tables, then Apply to save a native .wt file and load it into the device.",
+    "documentation": "manual",
+    "tags": [
+      "devices",
+      "wavetable",
+      "editor",
+      "sound-design"
+    ]
+  },
+  "built_against": {
+    "bitwig_version": "6.1.4",
+    "platform": "windows",
+    "architecture": "x64"
+  },
+  "registrations": [
+    {
+      "id": "actions",
+      "consumer": "action-menu-composition-framework",
+      "descriptor": "actions.properties",
+      "jar": "helper.jar"
+    },
+    {
+      "id": "panels",
+      "consumer": "panel-management-framework",
+      "descriptor": "panels.properties",
+      "jar": "helper.jar"
+    },
+    {
+      "id": "preferences",
+      "consumer": "preferences-composition-framework",
+      "descriptor": "preferences.properties",
+      "jar": "helper.jar"
+    }
+  ],
+  "requires": [
+    {
+      "id": "action-menu-composition-framework",
+      "min_version": "0.8.0-dev.1"
+    },
+    {
+      "id": "panel-management-framework",
+      "min_version": "0.3.0-dev.8"
+    },
+    {
+      "id": "notifications-framework",
+      "min_version": "0.3.0-dev.1"
+    },
+    {
+      "id": "preferences-composition-framework",
+      "min_version": "1.0.0"
+    }
+  ],
+  "resources": {
+    "readme": {
+      "kind": "file",
+      "path": "README.md",
+      "media_type": "text/markdown"
+    },
+    "manual": {
+      "kind": "file",
+      "path": "MANUAL.md",
+      "media_type": "text/markdown"
+    },
+    "wigtable_icon": {
+      "kind": "file",
+      "path": "icons/wigtable.svg",
+      "media_type": "image/svg+xml"
+    }
+  }
+}

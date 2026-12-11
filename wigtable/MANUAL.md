@@ -1,0 +1,554 @@
+# WigTable manual
+
+WigTable is a wavetable editor that runs inside Bitwig Studio as a Patchbay mod. It edits the wavetables used by:
+
+- the **Wavetable** oscillator in Polymer (and anywhere else Bitwig offers it),
+- the Grid's **Wavetable** module (Poly Grid, FX Grid, Note Grid),
+- the **Wavetable LFO** modulator.
+
+You draw, step, curve and shape single-cycle frames, build a table from them, and **Apply** it straight to the
+device. Tables are saved as Bitwig's own `.wt` format, so any Bitwig wavetable device can load them later, with or
+without WigTable installed.
+
+Contents
+
+1. [Install](#1-install)
+2. [Opening the editor](#2-opening-the-editor)
+3. [The panel at a glance](#3-the-panel-at-a-glance)
+4. [Audio and LFO tables](#4-audio-and-lfo-tables)
+5. [Grid and Snap](#5-grid-and-snap)
+6. [Draw tab](#6-draw-tab)
+7. [Steps tab](#7-steps-tab)
+8. [Curve tab](#8-curve-tab)
+9. [Harmonics tab](#9-harmonics-tab)
+10. [Shapes and modifiers](#10-shapes-and-modifiers)
+11. [Frames](#11-frames)
+12. [Key frames and morphing](#12-key-frames-and-morphing)
+13. [Processing](#13-processing)
+14. [Saving and applying](#14-saving-and-applying)
+15. [Files and folders](#15-files-and-folders)
+16. [Settings](#16-settings)
+17. [Keyboard and mouse reference](#17-keyboard-and-mouse-reference)
+18. [Limits](#18-limits)
+19. [Troubleshooting](#19-troubleshooting)
+
+Throughout, **Cmd** means Cmd on macOS and Ctrl on Windows and Linux; **Option** means Option on macOS and Alt
+elsewhere. The editor's own hints use the right names for your system.
+
+---
+
+## 1. Install
+
+WigTable needs Bitwig Studio 6.1 with the Patchbay mod loader, and these Patchbay frameworks (the Patchbay
+Launcher installs them with the mod):
+
+- Actions and Menus
+- Panels
+- Settings
+- Notifications
+
+Install **Devices: WigTable** from the Patchbay Launcher, make sure it is enabled, and start Bitwig.
+
+If you used the development versions called *Wavetable Editor*: WigTable replaces it. Remove the old mod. Your
+saved tables stay where they were (`Wavetables/Wavetable Editor/` in your user library) and open as usual; new
+saves go to `Wavetables/WigTable/`. The editor's settings start again from their defaults.
+
+## 2. Opening the editor
+
+There are four ways in:
+
+| From | Do this |
+|---|---|
+| A device | Right-click a Wavetable oscillator, a Grid Wavetable module or a Wavetable LFO (its header, a knob, or the module or modulator itself) and choose **Edit Wavetable…** or **New Wavetable…**. |
+| The browser | Right-click a `.wt` or `.wav` file and choose **Open in WigTable**. |
+| The Commander or a shortcut | Run **WigTable: Edit Selected Device's Wavetable**. It opens the wavetable of the selected device on the current track. Bind it to a key in Bitwig's Shortcuts settings if you use it often. |
+| The panel button | Click the WigTable button in the bottom bar to show the panel with whatever you were last editing. |
+
+- **Edit Wavetable…** opens the table the device is using now. If that is one of Bitwig's own tables, it opens
+  read-only: you can change it freely, and saving makes a copy under your own name. Bitwig's files are never changed.
+- **New Wavetable…** starts a fresh table as set in [Settings](#16-settings) (by default 16 frames of 2048 samples,
+  morphing from sine to saw).
+- **Open in WigTable** from the browser opens a file without linking it to a device. A `.wav` file is imported
+  (see [WAV import](#wav-import)).
+
+A device whose wavetable you open becomes the editor's **target**: Apply loads the table there. A device with more
+than one wavetable slot (for example a Poly Grid with two Wavetable modules) offers **Next Wavetable** to choose
+which one Apply goes to.
+
+If the current table has unsaved changes when you open another, a bright question bar asks first: **Discard Them**
+opens the new table, **Keep Editing** keeps yours. With Keep Editing, Apply now goes to the device you just
+right-clicked, so you can send one table to several devices.
+
+## 3. The panel at a glance
+
+From top to bottom:
+
+1. **Title line.** The table's name (`*` when there are unsaved changes), its size (frames × samples), *LFO table*
+   when it is one, a note when it is one of Bitwig's own tables, and a warning when the table peaks above full scale.
+2. **Question bar** (only while a question is waiting): unsaved changes, overwrite, or a table too loud for 16-bit.
+3. **Target bar.** Where Apply goes. Green: linked to a device. Red: that device was removed (undoing the removal in
+   Bitwig brings the link back). Amber: no device, so Save works but Apply has nowhere to go. **Next Wavetable**
+   appears when the device has several wavetables.
+4. **Tabs row.** The four tabs (**Draw**, **Steps**, **Curve**, **Harmonics**), the table type (**Audio** / **LFO**),
+   **Snap**, **Grid X**, **Grid Y**, **Undo** and **Redo**.
+5. **Tab options.** The controls for the current tab.
+6. **Shape / Modify.** Two dropdowns that put a shape on the frame or change it ([section 10](#10-shapes-and-modifiers)).
+   While one is open, a blue band below shows its amounts.
+7. **The frame view.** The selected frame, drawn large, with the grid behind it. All drawing happens here.
+8. **The frame strip.** Every frame as a thumbnail. Key frames have a mark along their top edge; a frame range is
+   shaded.
+9. **Frames row.** Frame label, frame commands, **Frames**, **Stretch**, **Size**, **Normalize**, **Remove DC**.
+10. **Key frames and processing row.** **Key Frame**, morph mode, **Morph Between Keys**, **Reverse**, **Invert**,
+    **Smooth**, **Width**, **All Frames**.
+11. **Name and save row.** The **Name** field, **Save**, **Save as New Name**, **Apply to Device**.
+12. **Status line.** What just happened, and hints for the tool you picked. Read it when something doesn't do what
+    you expect.
+
+**Undo** and **Redo** cover every change made in the editor (64 steps). They do not undo an Apply: use Bitwig's
+own Undo for that (see [Saving and applying](#14-saving-and-applying)).
+
+## 4. Audio and LFO tables
+
+The **Audio** / **LFO** toggle says what the table is for. It changes how the editor treats the samples, not the
+samples themselves.
+
+| | Audio | LFO |
+|---|---|---|
+| View | −1 … +1 | 0 … 1 (bottom to top of the LFO's range) |
+| Shapes | Band-limited: no aliasing at any pitch | Exact: sharp corners and steps stay sharp |
+| Size | Resamples by harmonics | Resamples in time |
+| Normalize | Peak at 0.98 | Fills 0 … 1 |
+| Morph | Spectral or Crossfade | Crossfade |
+| Saved as | 16-bit or 32-bit float (see [Settings](#16-settings)) | Always 32-bit float |
+
+Pick **LFO** for any table meant for the Wavetable LFO. Tables made with WigTable remember their type in their
+sidecar file. New tables start as the type set in Settings (**New tables are for**).
+
+## 5. Grid and Snap
+
+The grid is shared by every tab.
+
+- **Grid X**: columns across the cycle: 2, 3, 4, 6, 8, 12, 16, 24, 32, 48 or 64. It also sets the cells the
+  Shape tool and Curve painting fill, and the number of steps a new Steps frame gets.
+- **Grid Y**: rows: 2, 3, 4, 6, 8, 10, 12, 16, 20 or 24. Use 12 or 24 on an LFO table for semitone steps.
+- **Snap**: when ticked, drawing, step levels, curve points and harmonic levels land on the grid.
+
+All three are remembered between sessions.
+
+## 6. Draw tab
+
+Draw on the frame directly, sample by sample.
+
+**Tools**
+
+- **Freehand**: drag to draw. Fast movements are joined with straight lines, so nothing is skipped.
+- **Line**: press, drag and let go: a straight line from the press to the pointer. Until you let go, the line
+  follows the pointer and leaves the rest of the frame alone.
+- **Shape**: paints the shape chosen in the dropdown next to it (any of the [frame shapes](#frame-shapes)). Drag
+  across grid cells to paint one cycle of the shape into each cell. Drag up or down from where you pressed to set
+  its height (the press is its bottom, the pointer its top), or sideways to paint it at full height. Choosing a
+  shape in the dropdown also switches to the Shape tool.
+
+**Mode** (for Freehand and Line)
+
+| Mode | What the stroke does |
+|---|---|
+| Replace | Sets the samples to the stroke. |
+| Add | Adds the stroke's height: above the middle raises the frame, below lowers it. |
+| Multiply | Scales the frame by the stroke's height: the top keeps it, the middle silences it, the bottom flips it. |
+| Lift | Raises the frame only where the stroke is above it. |
+| Lower | Lowers the frame only where the stroke is below it. |
+
+**Brush** softens the edges of a stroke, from 1 sample (hard) up to 12.5 % of the cycle on each side.
+
+Drawing on a frame that was Steps or a Curve turns it back into plain samples.
+
+## 7. Steps tab
+
+A frame can be a row of steps: a staircase with optional glides and shaped edges. This is ideal for LFO sequences
+and chiptune waves.
+
+**Making steps**
+
+- Press on the frame: it becomes steps (as many as the **Steps** amount), each at the average of what was drawn
+  there.
+- **From Frame** does the same without drawing.
+
+**Editing**
+
+- Drag across the steps to set their levels. With Snap, levels land on Grid Y's rows.
+- **Option-click** a step to turn its glide off or on.
+
+**Amounts** (each drag is one Undo step)
+
+- **Steps** (2–64): the number of steps. Reducing and then increasing the count during one drag loses nothing.
+- **Glide** (0–100 %): how much of each step is spent sliding to the next level.
+- **Curve** (−1 … +1): the shape of glides and edges, from fast-then-slow to slow-then-fast.
+- **Edge** (0–64 samples): softens each jump over this many samples.
+
+If the frame isn't steps yet, the amounts are used for the next frame you turn into steps.
+
+**Commands**
+
+- **Shift Left** and **Shift Right**: rotate the levels by one step.
+- **Reverse**: reverses the order of the levels.
+- **Invert**: turns the levels upside down.
+- **Randomize**: random levels, on Grid Y's rows when Snap is on. Each click uses the next seed.
+
+The steps are saved in the table's sidecar, so they reopen as steps rather than as plain samples.
+
+## 8. Curve tab
+
+A frame can be a curve: points joined by segments that can each be bent or held. It is the best way to make
+smooth envelopes, ramps and custom LFO shapes.
+
+**Making a curve**
+
+- Press on the frame: it becomes a curve that follows what is drawn.
+- **From Frame** does the same. A frame that is Steps converts exactly (every step and glide is kept); any other
+  frame is fitted with as few points as follow it closely, keeping sharp jumps as holds.
+- Choose a **preset** and **Fill Frame**, or paint presets into cells (below).
+
+Switching a frame from Steps to Curve and back again restores the steps as they were.
+
+**Edit Points mode**
+
+| Action | Result |
+|---|---|
+| Double-click empty space | Adds a point. |
+| Double-click a point | Removes it (the two end points stay). |
+| Drag a point | Moves it, and every other selected point with it. With Snap, the grabbed point lands on the grid. Hold **Shift** for fine movement (Shift also ignores Snap). |
+| Cmd-click a point | Adds it to, or removes it from, the selection. |
+| Drag on empty space | Draws a box; the points inside are selected. Hold Cmd to add to the selection. |
+| Drag a diamond (the handle in the middle of a segment) up or down | Bends that segment. Shift for fine control. |
+| Option-click a diamond | Holds the segment: it stays at its first point's level, then jumps. Option-click again to make it a curve again. |
+| Delete, or **Delete Points** | Removes the selected points. |
+
+**Paint mode**
+
+Click **Paint**, or choose a preset from the dropdown. Drag across grid cells to paint one copy of the preset into
+each cell, on top of the existing curve. Height works as with the Shape tool: drag up or down from the press to set
+it, or sideways for full height.
+
+Presets: Ramp Up, Ramp Down, Exponential, S-Curve, Triangle, Sine, Square, Pulse.
+
+**Other options**
+
+- **Fill Frame**: replaces the frame with the chosen preset.
+- **Loop (ends level)**: on, the last point stays level with the first, so the cycle has no jump where it wraps;
+  off, the two ends move independently.
+- **Straighten**: removes every bend and hold.
+
+Curves are saved in the sidecar and reopen as curves.
+
+## 9. Harmonics tab
+
+Shows the selected frame's harmonics as bars, each bar's height the square root of the harmonic's level.
+
+- Drag across the bars to set levels. Bars between drag points are set too, in a straight line, so none are skipped.
+- Phases are kept: only the levels change.
+- With Snap, levels land on Grid Y's rows.
+
+On an LFO table, use this tab for smooth shapes only. Steps and sharp corners need hundreds of harmonics, so draw
+them in Draw or Steps.
+
+## 10. Shapes and modifiers
+
+The **Shape** dropdown puts a shape on the frame. The **Modify** dropdown changes the frame. Choosing either opens a
+blue band with:
+
+- its **amounts** (drag them and watch the frame change live),
+- a **scope**:
+  - **Frame**: the selected frame only,
+  - **All Frames**: every frame, or every frame in the selected [range](#selecting-frames), all with the same amounts,
+  - **Sweep**: amounts move from a start value on the first frame to an end value (the second set of amounts,
+    after "to") on the last frame (of the range, when there is one), so the table evolves,
+- **From This Frame** (for All Frames and Sweep): every frame first becomes a copy of the selected frame. This
+  turns one frame into a whole evolving table,
+- **Done**: keeps the result,
+- **Revert**: puts the table back as it was before the band opened.
+
+Changes show as you go. Opening another shape or modifier, or making any other edit, keeps the current one.
+Undo drops it.
+
+Every shape has a **Mix** amount: at 100 % the frame is the shape, lower values blend from the frame to the shape.
+On an audio table shapes are band-limited; on an LFO table they are exact.
+
+### Frame shapes
+
+*Waves*
+
+| Shape | Amounts | Notes |
+|---|---|---|
+| Sine | | |
+| Triangle | | |
+| Saw Up | | |
+| Saw Down | | |
+| Square | | |
+| Pulse | Width 1–99 % | Width is the high part of the cycle. |
+| Trapezoid | Slope | 100 % is a triangle; towards 0 a square. |
+| Half Sine | | The sine's first half, then silence. |
+
+*More*
+
+| Shape | Amounts | Notes |
+|---|---|---|
+| Hump | | One arch per cycle (a rectified sine). |
+| Ramp | Curve −1 … +1 | A ramp from bottom to top; positive starts slowly, negative fast. |
+| Parabola | | Low at the ends, high in the middle. |
+| Stairs | Steps 2–32 | Equal steps from bottom to top. |
+| Random Steps | Steps 2–64, Seed | Sample-and-hold at random levels. The same seed gives the same steps. |
+| Noise | Seed | A random value per sample. |
+| Odd Harmonics | Harmonics 1–64 | A square built from that many odd harmonics. |
+| Soft | Harmonics 1–64 | Harmonics at 1/h²: rounder than a saw. |
+| Organ | | Drawbars 8′, 4′ and 2⅔′. |
+
+### Modifiers
+
+At their default amounts, modifiers leave the frame unchanged. Two exceptions: **Band** (a band-pass is never
+fully open) and **Phase Align** (it has no amount; it is the operation).
+
+*Distort*
+
+| Modifier | Amounts | What it does |
+|---|---|---|
+| Drive | Drive | Soft clipping (tanh); full scale stays full scale. |
+| Hard Clip | Amount | Clips, then scales back up to full scale. |
+| Fold | Gain (×1 to ×8) | Amplifies, then folds the wave back at the edges. |
+| Crush | Bits (16 down to 1) | Reduces the number of levels. |
+| Decimate | Amount | Sample-and-hold to fewer points per cycle. |
+| Rectify | Amount | Half-wave (50 %) to full-wave (100 %). |
+
+*Phase*
+
+| Modifier | Amounts | What it does |
+|---|---|---|
+| Sync | Ratio ×1 to ×8 | Hard sync: the cycle restarts that many times. |
+| Bend | Bend −1 … +1 | Pushes the content towards the end or the start. |
+| Squeeze | Squeeze −1 … +1 | Pushes the content towards, or away from, the middle. |
+| Push | Push | Plays the whole cycle in less time, then holds (pulse-width style). |
+| Asym | Asym −1 … +1 | Phase distortion: first half faster, second slower, or the reverse. |
+| Mirror | Amount | Blends towards a wave whose second half mirrors its first. |
+| Shift | Shift 0–360° | Rotates the cycle. |
+
+*Level*
+
+| Modifier | Amounts | What it does |
+|---|---|---|
+| Gain | −24 … +24 dB | |
+| Bias | −1 … +1 | Adds a DC offset (useful on LFO tables). |
+| Window | Amount | Fades in and out at the ends of the cycle (100 % is a full Hann window). |
+| Ring | Mix, Harmonic 1–32 | Ring modulation with a sine at that harmonic. |
+| Slew | Amount | Limits how fast the wave can change. |
+| Noise | Amount, Seed | Adds noise. |
+
+*Spectrum*
+
+| Modifier | Amounts | What it does |
+|---|---|---|
+| Low-pass | Cutoff | Removes harmonics above the cutoff (fully right is open). |
+| High-pass | Cutoff | Removes harmonics below the cutoff (fully left is open). |
+| Band | Centre, Width (octaves) | Keeps a band of harmonics. |
+| Tilt | ±6 dB/octave | Brighter or darker, level kept. |
+| Odd/Even | Balance | Towards odd harmonics only, or even only. |
+| Stretch | Stretch −1 … +1 | Moves harmonics apart or together (inharmonic, metallic). |
+| Phase Align | | Rotates the cycle so it starts like a rising sine. Helps frames morph smoothly. |
+| Scramble | Amount, Seed | Randomizes harmonic phases, levels kept. |
+
+## 11. Frames
+
+### Selecting frames
+
+In the frame strip:
+
+- Click a frame to select it.
+- Drag along the strip to scrub through the frames.
+- **Shift-click** to select a range from the current frame; **Shift-drag** to sweep one out.
+
+The frame label shows *Frame n of N*, or *Frames a–b of N* for a range (and *(key)* on a key frame). Frame commands,
+the **All Frames** and **Sweep** scopes of shapes and modifiers, and processing act on the range when
+there is one.
+
+### Frame commands
+
+| Button | Key | What it does |
+|---|---|---|
+| Duplicate Frame | Cmd+D | Duplicates the frame or range after itself. |
+| Delete Frame | Delete | Deletes the frame or range. A table keeps at least one frame. |
+| Move Left / Move Right | Cmd+← / Cmd+→ | Moves the frame or range one place. |
+| Insert Blank | | Inserts a silent frame after the selection. |
+| Insert Between | | Inserts a blend of the selected frame and the next one. |
+| Copy | Cmd+C | Copies the frame or range (Steps and Curve frames stay editable). |
+| Paste | Cmd+V | Inserts the copied frames after the selected frame. Works across tables. |
+
+### Frame count, size and level
+
+- **Frames** (1–256): set the number of frames, applied when you let go. Without **Stretch**, frames are added at the
+  end as copies of the last frame, or cut from the end. With **Stretch**, the table's evolution is spread over the new
+  count. Key frames move with it.
+- **Size**: 256, 512, 1024 or 2048 samples per frame. Audio tables resample by harmonics, LFO tables in time.
+- **Normalize**: scales the whole table so its peak sits at 0.98 (audio) or so it fills 0 … 1 (LFO).
+- **Remove DC**: removes each frame's average offset, so it centres on zero.
+
+## 12. Key frames and morphing
+
+Build a table from a few hand-made frames:
+
+1. Select a frame and click **Key Frame** to mark it (click again to unmark).
+2. Mark two or more key frames.
+3. Choose a **Morph mode**:
+   - **Spectral**: each harmonic's level moves from one key frame to the next. Smooth, timbral morphs; best for audio.
+   - **Crossfade**: samples blend directly. Use it for LFO tables and for shapes that should keep sharp edges.
+4. Click **Morph Between Keys**.
+
+Frames between neighbouring key frames are filled with the blend. Frames before the first key copy it; frames after
+the last copy it. With only one key frame, Morph copies it to every frame. Key frames themselves never change.
+Key frames and the morph mode are saved in the sidecar.
+
+## 13. Processing
+
+On the selected frame (or range), or on every frame with **All Frames** ticked:
+
+- **Reverse**: plays the cycle backwards.
+- **Invert**: flips it upside down.
+- **Smooth**: a gentle low-pass; **Width** (1–64 harmonics, default 16) sets how much detail stays. Width is
+  remembered.
+
+## 14. Saving and applying
+
+**Name.** Type a name in the **Name** field. Characters that aren't safe in file names on every system are
+replaced, names are limited to 100 characters, and names reserved by Windows (such as `CON` or `NUL`) get a `_`
+added.
+
+- **Save** writes `<name>.wt` to `Wavetables/WigTable/` in your user library. If the file exists and wasn't the one you
+  opened, you're asked: **Overwrite**, **Save as New Name** or **Cancel**.
+- **Save as New Name** saves under a free name (`<name> 2.wt`, `<name> 3.wt`, …).
+- **Apply to Device** saves (if needed) and loads the table into the target device. If nothing changed since the
+  last save, Apply loads the file as it is. Bitwig's own tables load as they are.
+
+**Why Apply makes copies.** Bitwig keeps a wavetable in memory by its file name, so loading a changed file under the
+same name would change the display but not the sound. So every Apply loads a numbered copy,
+`Wavetables/WigTable/Applied/<name> #n.wt`. The newest 8 copies of each table are kept, so a project saved with a
+recent copy still finds it. When you later open one of these copies (from the device or the browser), WigTable edits
+the original instead, and Save writes the original.
+
+**Undoing an Apply.** Apply is a normal device change in Bitwig: **Cmd+Z** in Bitwig (not in the editor) puts the
+previous table back.
+
+**Too loud for 16-bit.** If a table peaks above 2.0 and would be saved as 16-bit, you're asked first:
+**Normalize and Save**, **Save as 32-bit Float** or **Cancel**.
+
+**Sample format.** **Save samples as** in Settings: **As opened** (the format the table came in; new tables save as
+16-bit), **16-bit** or **32-bit float**. LFO tables are always saved as 32-bit float.
+
+## 15. Files and folders
+
+| What | Where |
+|---|---|
+| Your tables | `<user library>/Wavetables/WigTable/<name>.wt` |
+| Sidecars | Next to each table: `<name>.wt.json` |
+| Applied copies | `<user library>/Wavetables/WigTable/Applied/` |
+| Bitwig's factory tables | Read in place; never changed. Saving one makes a copy in your folder. |
+
+Bitwig's browser lists `Wavetables/WigTable/` with your other user wavetables, so saved tables show up for every
+wavetable device.
+
+**The sidecar** (`.wt.json`) holds what the `.wt` format can't: the table type (audio or LFO), key frames, morph
+mode, and the Steps and Curve frames, so they reopen editable. Keep it next to its table when you move or share
+files. Without it, a table opens fine, as plain samples. Bitwig ignores sidecars.
+
+### WAV import
+
+Right-click a `.wav` file in Bitwig's browser and choose **Open in WigTable**.
+
+- Formats: PCM 8, 16, 24 or 32-bit and float 32 or 64-bit, any channel count (mixed to mono).
+- Frame size: read from the file when it says (tables made by Serum, Vital and others do). Otherwise the setting
+  **WAV frame size when the file has none** is used.
+- A file shorter than one frame is taken as a single cycle.
+- Frames past 256 are dropped, and the status line says so.
+
+The import is a new table; Save or Apply writes it as a `.wt`.
+
+## 16. Settings
+
+In Bitwig's **Settings → Behaviour**, under **WigTable**:
+
+| Setting | Options | Default |
+|---|---|---|
+| Save samples as | As opened, 16-bit, 32-bit float | As opened |
+| New table frame size | 256, 512, 1024, 2048 | 2048 |
+| New table frames | 1–256 | 16 |
+| New tables start as | Sine to saw, Sine, Saw, Square, Triangle | Sine to saw |
+| WAV frame size when the file has none | 256, 512, 1024, 2048 | 2048 |
+| New tables are for | Audio, LFO | Audio |
+
+The panel also remembers Grid X, Grid Y, Snap and the Smooth width.
+
+## 17. Keyboard and mouse reference
+
+Keys work when the editor has focus: click the frame view first.
+
+| Keys (macOS) | Keys (Windows, Linux) | Action |
+|---|---|---|
+| Cmd+Z | Ctrl+Z | Undo |
+| Shift+Cmd+Z, Cmd+Y | Shift+Ctrl+Z, Ctrl+Y | Redo |
+| ← / → | ← / → | Previous / next frame |
+| Shift+← / → | Shift+← / → | Extend the frame range |
+| Cmd+← / → | Ctrl+← / → | Move the frame or range |
+| Cmd+C | Ctrl+C | Copy frames |
+| Cmd+V | Ctrl+V | Paste frames |
+| Cmd+D | Ctrl+D | Duplicate frames |
+| Delete or Backspace | Delete or Backspace | Delete the frame or range (in the Curve tab: the selected points) |
+| 1, 2, 3, 4 | 1, 2, 3, 4 | Draw, Steps, Curve, Harmonics tab |
+
+On macOS, Ctrl-click is a right-click, so WigTable uses Cmd for its shortcuts and Cmd-click for selecting.
+Keys pressed with Option (Alt) held are left to Bitwig.
+
+| Mouse (macOS) | Mouse (Windows, Linux) | Where | Action |
+|---|---|---|---|
+| Option-click | Alt-click | Steps | Toggle a step's glide |
+| Double-click | Double-click | Curve | Add / remove a point |
+| Cmd-click | Ctrl-click | Curve | Add a point to the selection |
+| Drag on empty space | same | Curve | Box-select points (Cmd/Ctrl: add) |
+| Option-click a diamond | Alt-click a diamond | Curve | Hold / unhold a segment |
+| Shift-drag | Shift-drag | Curve | Fine movement |
+| Shift-click / drag | Shift-click / drag | Frame strip | Select a range |
+
+## 18. Limits
+
+| | |
+|---|---|
+| Frames per table | 1–256 |
+| Samples per frame | 256, 512, 1024, 2048 |
+| Steps per frame | 2–64 |
+| Curve points per frame | 256 |
+| Undo history | 64 steps |
+| Applied copies kept per table | 8 |
+| Name length | 100 characters |
+
+## 19. Troubleshooting
+
+**"Edit Wavetable…" isn't in the menu.** Right-click the device that holds the wavetable: Polymer's oscillator
+section or header, the Grid's Wavetable module, or the Wavetable LFO. Check the mod and its frameworks are enabled
+in the Patchbay Launcher.
+
+**The panel doesn't appear.** Click the WigTable button in the bottom bar. If the window has no room, a notification
+says where it is.
+
+**Apply changed the picture but not the sound.** This shouldn't happen, because every Apply loads a fresh copy. If
+it does, check the status line for an error, and the Patchbay log.
+
+**The status line says the device was removed.** Undo the removal in Bitwig to restore the link, or right-click
+another wavetable device and choose Edit Wavetable (choose Keep Editing to keep your table).
+
+**A project can't find its wavetable.** Projects point at the applied copy they were saved with. Only the newest 8
+copies of each table are kept; re-apply the table from WigTable and save the project.
+
+**Keyboard shortcuts do nothing.** Click the frame view so the editor has focus. Shortcuts with Option (Alt) held
+are left to Bitwig.
+
+**A table sounds harsh in the LFO, or soft-edged.** Check the table type: LFO tables keep exact corners; audio
+tables are band-limited.
+
+**Something went wrong.** The status line says so, and the details are in the Patchbay log (the Patchbay
+Launcher shows where it is).
