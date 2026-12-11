@@ -233,6 +233,16 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
   the steps beside it), the jumps as holds, then a golden-section bend per segment kept only if it lowers the squared
   error and stays within the tolerance (0.004); loosened until it fits 128 points.
 - **2026-12-10, live test 5.6.2:** confirmed (preset painting in Curve, faithful frame-to-curve).
+- **2026-12-10, build 5.7 (editor options).** Draw modes (Replace, Add, Multiply, Lift only, Lower only) and a soft
+  brush (0..12.5 % of the cycle each side): a stroke keeps its own value and weight per sample
+  (`FrameOps.strokeSegment`) and the frame is recomputed from the stroke-start snapshot (`FrameOps.combine`), so
+  modes don't stack within a stroke. Frame range: `anchor` + `selected` (Shift-click or Shift+drag in the strip,
+  Shift+Left/Right); All Frames processing, All and Sweep work on the range (a sweep runs first to last of the
+  range). Frame commands (`EditorKeys.Command`, shared by buttons and keys): move left/right (Ctrl+Left/Right),
+  insert blank / between (the morph-mode blend), copy/paste across tables (resampled; drawn frames re-rendered),
+  duplicate (Ctrl+D), delete the range (Delete; in the Curve tab Delete only removes points). Keys 1-4 pick tabs
+  (`EditorSession.pickTab`).
+- **2026-12-11, live test 5.7:** confirmed (draw modes, brush, ranges, frame commands, keys).
 
 ## UI layer (Windows 6.1.7 names)
 

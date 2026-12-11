@@ -81,6 +81,32 @@ public final class EditorModel {
     private boolean previewWasDirty;
     private final List<Runnable> listeners = new ArrayList<>();
 
+    /** The other end of a range of frames (Shift-click), or −1: the range runs from here to {@link #selected}. */
+    private int anchor = -1;
+    private int previewA;
+    private int previewB;
+
+    /** How a stroke combines with the frame as it was when the stroke began. */
+    public enum DrawMode {
+        REPLACE("Replace"), ADD("Add"), MULTIPLY("Multiply"), LIFT("Lift only"), LOWER("Lower only");
+
+        public final String label;
+
+        DrawMode(String label) {
+            this.label = label;
+        }
+    }
+
+    private DrawMode drawMode = DrawMode.REPLACE;
+    /** The brush's soft edge, as a fraction of the cycle on each side (0: one sample). */
+    private double brush;
+    /** This stroke: what was drawn at each sample, and how strongly (0 where it hasn't been). */
+    private float[] strokeValue;
+    private float[] strokeWeight;
+    /** Frames copied with Copy (and how each was drawn, if it was). */
+    private static List<float[]> clipboard = List.of();
+    private static List<Drawn> clipboardDrawn = List.of();
+
     public void addListener(Runnable r) {
         listeners.add(r);
     }
@@ -181,6 +207,7 @@ public final class EditorModel {
     private void replace(Wavetable w, File src, boolean readOnly, String newName) {
         table = w;
         selected = 0;
+        anchor = -1;
         source = src;
         sourceReadOnly = readOnly;
         name = newName;
@@ -200,14 +227,46 @@ public final class EditorModel {
     public void beginEdit() {
         previewing = false; // another edit applies the preview that was showing
         drawnRun = null;
+        strokeValue = null;
+        strokeWeight = null;
         undo.push(new State(table.copy(), new TreeSet<>(keyframes), new TreeMap<>(drawn)));
         while (undo.size() > UNDO_DEPTH) undo.removeLast();
         redo.clear();
     }
 
-    /** Draws into the selected frame (part of a stroke started with {@link #beginEdit}). */
+    public DrawMode drawMode() {
+        return drawMode;
+    }
+
+    public void setDrawMode(DrawMode m) {
+        if (m != null) drawMode = m;
+    }
+
+    public double brush() {
+        return brush;
+    }
+
+    /** The brush's soft edge, 0..0.125 of the cycle on each side. */
+    public void setBrush(double b) {
+        brush = Double.isFinite(b) ? Math.max(0, Math.min(0.125, b)) : 0;
+    }
+
+    /**
+     * Draws into the selected frame (part of a stroke started with {@link #beginEdit}): the segment, with the brush's
+     * soft edge, combined in the draw mode with the frame as it was when the stroke began.
+     */
     public void drawSegment(double x0, double y0, double x1, double y1) {
-        FrameOps.drawSegment(selectedFrame(), x0, y0, x1, y1);
+        float[] f = selectedFrame();
+        int n = f.length;
+        Wavetable start = undo.isEmpty() ? null : undo.peek().table();
+        boolean fromStart = start != null && start.frameSize() == n && start.frameCount() == table.frameCount();
+        if (strokeValue == null || strokeValue.length != n) {
+            strokeValue = new float[n];
+            strokeWeight = new float[n];
+        }
+        float[] base = fromStart ? start.frame(selected) : f.clone();
+        FrameOps.strokeSegment(strokeValue, strokeWeight, x0, y0, x1, y1, (int) Math.round(brush * n));
+        FrameOps.combine(f, base, strokeValue, strokeWeight, drawMode);
         dirty = true;
         changed();
     }
@@ -221,6 +280,8 @@ public final class EditorModel {
         if (start != null && start.frameSize() == table.frameSize() && start.frameCount() == table.frameCount()) {
             System.arraycopy(start.frame(selected), 0, selectedFrame(), 0, table.frameSize());
         }
+        strokeValue = null; // the line starts over
+        strokeWeight = null;
         drawSegment(x0, y0, x1, y1);
     }
 
@@ -240,11 +301,155 @@ public final class EditorModel {
 
     public void select(int frame) {
         int f = Math.max(0, Math.min(table.frameCount() - 1, frame));
-        if (f == selected) return;
+        if (f == selected && anchor < 0) return;
         previewing = false; // picking another frame applies the preview
         drawnRun = null;
         selected = f;
+        anchor = -1;
         changed();
+    }
+
+    /** Extends a range of frames from the selected one (or the range's first end) to {@code frame} (Shift-click). */
+    public void selectRange(int frame) {
+        int f = Math.max(0, Math.min(table.frameCount() - 1, frame));
+        if (anchor < 0) anchor = selected;
+        if (f == selected) return;
+        previewing = false;
+        drawnRun = null;
+        selected = f;
+        changed();
+    }
+
+    /** Whether several frames are selected (a range). */
+    public boolean hasRange() {
+        return anchor >= 0 && anchor < table.frameCount() && anchor != selected;
+    }
+
+    /** The range's first frame (the selected frame when there is no range). */
+    public int rangeStart() {
+        return hasRange() ? Math.min(anchor, selected) : selected;
+    }
+
+    public int rangeEnd() {
+        return hasRange() ? Math.max(anchor, selected) : selected;
+    }
+
+    // ----- frame commands -----
+
+    /** Moves the selected frame (or range) one place left (−1) or right (+1). False at the edge. */
+    public boolean moveFrames(int by) {
+        int a = rangeStart();
+        int b = rangeEnd();
+        int n = table.frameCount();
+        if (by < 0 && a == 0 || by > 0 && b == n - 1 || by == 0) return false;
+        boolean range = hasRange();
+        int otherEnd = range ? anchor : -1;
+        beginEdit();
+        int[] order = new int[n]; // order[new] = old
+        for (int i = 0; i < n; i++) order[i] = i;
+        if (by < 0) {
+            for (int i = a - 1; i < b; i++) order[i] = i + 1;
+            order[b] = a - 1;
+        } else {
+            order[a] = b + 1;
+            for (int i = a + 1; i <= b + 1; i++) order[i] = i - 1;
+        }
+        reorder(order);
+        int d = by < 0 ? -1 : 1;
+        selected += d;
+        anchor = range ? otherEnd + d : -1;
+        changed();
+        return true;
+    }
+
+    /** Frames in a new order: order[new] = old; key frames and drawn frames go with them. */
+    private void reorder(int[] order) {
+        List<float[]> frames = new ArrayList<>(order.length);
+        SortedSet<Integer> keys = new TreeSet<>();
+        SortedMap<Integer, Drawn> moved = new TreeMap<>();
+        for (int i = 0; i < order.length; i++) {
+            frames.add(table.frame(order[i]));
+            if (keyframes.contains(order[i])) keys.add(i);
+            Drawn d = drawn.get(order[i]);
+            if (d != null) moved.put(i, d);
+        }
+        setFrames(table.frameSize(), frames);
+        keyframes = keys;
+        drawn = moved;
+    }
+
+    /**
+     * Inserts a frame after the selected one and selects it: silence ({@code between} false) or, between the selected
+     * frame and the next, their blend in the morph mode (a copy after the last frame). False when the table is full.
+     */
+    public boolean insertFrame(boolean between) {
+        if (table.frameCount() >= MAX_FRAMES) return false;
+        int n = table.frameCount();
+        float[] f = !between ? new float[table.frameSize()]
+                : selected + 1 < n ? Morph.between(selectedFrame(), table.frame(selected + 1), 0.5, morphMode)
+                : selectedFrame().clone();
+        beginEdit();
+        insertFrames(selected + 1, List.of(f), java.util.Collections.singletonList(null));
+        return true;
+    }
+
+    /** Copies the selected frame (or range). How many were copied. */
+    public int copyFrames() {
+        List<float[]> frames = new ArrayList<>();
+        List<Drawn> how = new ArrayList<>();
+        for (int i = rangeStart(); i <= rangeEnd(); i++) {
+            frames.add(table.frame(i).clone());
+            how.add(drawn(i));
+        }
+        clipboard = frames;
+        clipboardDrawn = how;
+        return frames.size();
+    }
+
+    public int clipboardSize() {
+        return clipboard.size();
+    }
+
+    /**
+     * Inserts the copied frames after the selected frame (or range) and selects them, resampled to this table's frame
+     * size if they came from another (drawn frames are drawn again, exactly). How many were pasted (0: nothing copied,
+     * or the table would pass {@link #MAX_FRAMES}).
+     */
+    public int pasteFrames() {
+        int k = clipboard.size();
+        if (k == 0 || table.frameCount() + k > MAX_FRAMES) return 0;
+        int size = table.frameSize();
+        List<float[]> frames = new ArrayList<>(k);
+        for (int i = 0; i < k; i++) {
+            float[] f = clipboard.get(i);
+            Drawn d = clipboardDrawn.get(i);
+            frames.add(d != null ? d.render(size) : f.length == size ? f.clone()
+                    : lfo() ? FrameOps.resampleTime(f, size) : FrameOps.resample(f, size));
+        }
+        beginEdit();
+        insertFrames(rangeEnd() + 1, frames, clipboardDrawn);
+        return k;
+    }
+
+    /** Inserts frames at {@code at} (with how each was drawn, or null) and selects them, as one edit already begun. */
+    private void insertFrames(int at, List<float[]> add, List<Drawn> how) {
+        int k = add.size();
+        List<float[]> frames = new ArrayList<>(table.frames());
+        frames.addAll(at, add);
+        setFrames(table.frameSize(), frames);
+        shiftKeyframes(at, k);
+        drawn = shifted(drawn, at, k);
+        for (int i = 0; i < k; i++) if (how.get(i) != null) drawn.put(at + i, how.get(i));
+        selected = at + k - 1;
+        anchor = k > 1 ? at : -1;
+        changed();
+    }
+
+    /** The frames a command for "all frames" works on: the range when there is one, else every frame. */
+    private int[] scopeFrames(boolean all) {
+        int a = hasRange() ? rangeStart() : all ? 0 : selected;
+        int b = hasRange() ? rangeEnd() : all ? table.frameCount() - 1 : selected;
+        return new int[] {a, b};
     }
 
     /** Inserts a copy of the selected frame after it and selects the copy. */
@@ -259,6 +464,7 @@ public final class EditorModel {
         drawn = shifted(drawn, selected + 1, +1);
         if (here != null) drawn.put(selected + 1, here);
         selected++;
+        anchor = -1;
         changed();
         return true;
     }
@@ -304,23 +510,31 @@ public final class EditorModel {
         setFrames(table.frameSize(), frames);
         keyframes = keys;
         drawn = keptDrawn;
+        anchor = -1;
         selected = stretch && old > 1 && count > 1 ? (int) Math.round(selected * (count - 1.0) / (old - 1))
                 : Math.min(selected, count - 1);
         changed();
         return true;
     }
 
+    /** Deletes the selected frame, or the range. False when that would leave no frame. */
     public boolean deleteFrame() {
-        if (table.frameCount() <= 1) return false;
+        int a = rangeStart();
+        int b = rangeEnd();
+        int k = b - a + 1;
+        if (table.frameCount() - k < 1) return false;
         beginEdit();
         List<float[]> frames = new ArrayList<>(table.frames());
-        frames.remove(selected);
+        frames.subList(a, b + 1).clear();
         setFrames(table.frameSize(), frames);
-        keyframes.remove(selected);
-        shiftKeyframes(selected + 1, -1);
-        drawn.remove(selected);
-        drawn = shifted(drawn, selected + 1, -1);
-        selected = Math.min(selected, frames.size() - 1);
+        for (int i = a; i <= b; i++) {
+            keyframes.remove(i);
+            drawn.remove(i);
+        }
+        shiftKeyframes(b + 1, -k);
+        drawn = shifted(drawn, b + 1, -k);
+        selected = Math.min(a, frames.size() - 1);
+        anchor = -1;
         changed();
         return true;
     }
@@ -508,7 +722,8 @@ public final class EditorModel {
     public void process(Process p, boolean allFrames, double width) {
         double smoothWidth = Double.isFinite(width) && width > 0 ? width : SMOOTH_WIDTH;
         beginEdit();
-        List<float[]> frames = allFrames ? table.frames() : List.of(selectedFrame());
+        int[] r = scopeFrames(allFrames);
+        List<float[]> frames = table.frames().subList(r[0], r[1] + 1);
         for (float[] f : frames) {
             switch (p) {
                 case REVERSE -> FrameOps.reverse(f);
@@ -544,18 +759,25 @@ public final class EditorModel {
             beginEdit();
             previewing = true;
             previewFrame = selected;
+            int[] r = scopeFrames(true);
+            previewA = r[0];
+            previewB = r[1];
         }
         Wavetable base = undo.peek().table();
         int count = table.frameCount();
         int size = table.frameSize();
         if (base.frameCount() != count || base.frameSize() != size) return;
         float[] source = base.frame(previewFrame);
+        int a = Math.min(previewA, count - 1);
+        int b = Math.min(previewB, count - 1);
         for (int i = 0; i < count; i++) {
-            float[] from = fromSelected && scope != Scope.FRAME ? source : base.frame(i);
+            boolean inRange = i >= a && i <= b;
+            float[] from = fromSelected && scope != Scope.FRAME && inRange ? source : base.frame(i);
             float[] out = switch (scope) {
                 case FRAME -> i == previewFrame ? m.apply(from, lfo(), start) : from;
-                case ALL -> m.apply(from, lfo(), start);
-                case SWEEP -> m.apply(from, lfo(), m.between(start, end, count == 1 ? 1 : i / (count - 1.0)));
+                case ALL -> inRange ? m.apply(from, lfo(), start) : from;
+                case SWEEP -> inRange ? m.apply(from, lfo(), m.between(start, end, b == a ? 1 : (i - a) / (double) (b - a)))
+                        : from;
             };
             System.arraycopy(out, 0, table.frame(i), 0, size);
         }
@@ -609,6 +831,7 @@ public final class EditorModel {
         redo.push(state());
         restore(undo.pop());
         selected = Math.min(selected, table.frameCount() - 1);
+        anchor = -1;
         dirty = true;
         changed();
     }
@@ -619,6 +842,7 @@ public final class EditorModel {
         undo.push(state());
         restore(redo.pop());
         selected = Math.min(selected, table.frameCount() - 1);
+        anchor = -1;
         dirty = true;
         changed();
     }

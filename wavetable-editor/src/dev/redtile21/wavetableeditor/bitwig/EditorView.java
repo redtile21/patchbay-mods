@@ -186,7 +186,14 @@ final class EditorView {
         Dropdown paintChoice = new Dropdown(paintLabels, new boolean[paintLabels.length], "Shape to paint", 150L,
                 this::paintShapeIndex, this::choosePaintShape);
         drawOptions.IvP(paintChoice.widget());
-        drawOptions.IvP(dwy.GwM("  one cycle per grid cell you drag across; drag up or down to set its height"));
+        drawOptions.IvP(dwy.GwM("   Mode:"));
+        String[] modeLabels = new String[EditorModel.DrawMode.values().length];
+        for (int i = 0; i < modeLabels.length; i++) modeLabels[i] = EditorModel.DrawMode.values()[i].label;
+        drawOptions.IvP(new Dropdown(modeLabels, new boolean[modeLabels.length], "Replace", 120L,
+                () -> model.drawMode().ordinal(), this::chooseDrawMode).widget());
+        drawOptions.IvP(Amount.range("Brush", 0, 0.125, 0).width(110L)
+                .format(v -> v <= 0 ? "1 smp" : Math.round(v * 1000) / 10.0 + " %")
+                .onChange(model::setBrush));
         drawOptions.ocs();
         harmonicsOptions = dXL.BBg(4);
         harmonicsOptions.unz(0.5f);
@@ -302,17 +309,20 @@ final class EditorView {
         frames.unz(0.5f);
         frameLabel = dwy.GwM("");
         frames.IvP(frameLabel);
-        frames.IvP(button("Duplicate Frame", () -> {
-            if (!model.duplicateFrame()) setStatusText("A table holds at most " + EditorModel.MAX_FRAMES + " frames.");
-        }));
-        frames.IvP(button("Delete Frame", () -> {
-            if (!model.deleteFrame()) setStatusText("A table needs at least one frame.");
-        }));
+        frames.IvP(button("Duplicate Frame", () -> frameCommand(EditorKeys.Command.DUPLICATE)));
+        frames.IvP(button("Delete Frame", () -> frameCommand(EditorKeys.Command.DELETE)));
         frameCount = Amount.range("Frames", 1, EditorModel.MAX_FRAMES, 16).whole().width(110L)
                 .onChange(v -> countPending = true)
                 .onRelease(this::setFrameCount);
         frames.IvP(frameCount);
         frames.IvP(dAW.beI("Stretch", stretchFrames));
+        frames.IvP(dwy.GwM("   "));
+        frames.IvP(button("Move Left", () -> frameCommand(EditorKeys.Command.MOVE_LEFT)));
+        frames.IvP(button("Move Right", () -> frameCommand(EditorKeys.Command.MOVE_RIGHT)));
+        frames.IvP(button("Insert Blank", () -> frameCommand(EditorKeys.Command.INSERT_BLANK)));
+        frames.IvP(button("Insert Between", () -> frameCommand(EditorKeys.Command.INSERT_BETWEEN)));
+        frames.IvP(button("Copy", () -> frameCommand(EditorKeys.Command.COPY)));
+        frames.IvP(button("Paste", () -> frameCommand(EditorKeys.Command.PASTE)));
         frames.ocs();
         frames.IvP(dwy.GwM("Size:"));
         for (int size : EditorModel.FRAME_SIZES) frames.IvP(button(String.valueOf(size), () -> model.setFrameSize(size)));
@@ -441,8 +451,9 @@ final class EditorView {
         }
         nextTarget.t_(session.hasSeveralTargets());
         if (!countPending) frameCount.set(model.table().frameCount());
-        frameLabel.dvk("Frame " + (model.selected() + 1) + " of " + model.table().frameCount()
-                + (model.isKeyframe(model.selected()) ? " (key)" : "") + "  ");
+        frameLabel.dvk((model.hasRange() ? "Frames " + (model.rangeStart() + 1) + "-" + (model.rangeEnd() + 1)
+                : "Frame " + (model.selected() + 1)) + " of " + model.table().frameCount()
+                + (!model.hasRange() && model.isKeyframe(model.selected()) ? " (key)" : "") + "  ");
         showMorphMode(model.morphMode()); // a table opened with its sidecar brings its own
         showSteps();
         showCurve();
@@ -621,6 +632,10 @@ final class EditorView {
         promptBand.t_(p != null);
     }
 
+    private void frameCommand(EditorKeys.Command c) {
+        EditorKeys.frameCommand(c, model);
+    }
+
     private void setStatusText(String s) {
         statusLabel.dvk(s);
     }
@@ -637,6 +652,26 @@ final class EditorView {
         } finally {
             settingTools = false;
         }
+    }
+
+    private void chooseDrawMode(int i) {
+        EditorModel.DrawMode m = EditorModel.DrawMode.values()[i];
+        model.setDrawMode(m);
+        session.setStatus("Draw mode: " + m.label + switch (m) {
+            case REPLACE -> " (the stroke sets the samples).";
+            case ADD -> " (the stroke's height is added to the frame: above the middle raises it, below lowers it).";
+            case MULTIPLY -> " (the frame is scaled by the stroke's height: the top keeps it, the middle silences it, "
+                    + "the bottom flips it).";
+            case LIFT -> " (the stroke only raises the frame where it is above it).";
+            case LOWER -> " (the stroke only lowers the frame where it is below it).";
+        } + " Freehand and Line use it; Brush softens the stroke's edges.");
+    }
+
+    /** Number keys 1-4: the tool tabs in order. */
+    void pickTab(int i) {
+        WaveCanvas.Display[] tabs = {WaveCanvas.Display.WAVE, WaveCanvas.Display.STEPS, WaveCanvas.Display.CURVE,
+                WaveCanvas.Display.HARMONICS};
+        if (i >= 0 && i < tabs.length) chooseDisplay(tabs[i]);
     }
 
     private int paintShapeIndex() {

@@ -131,6 +131,11 @@ public final class EditorSession {
         views.add(v);
     }
 
+    /** Number keys: the tool tab (0 Draw, 1 Steps, 2 Curve, 3 Harmonics) in every view. */
+    void pickTab(int i) {
+        for (EditorView v : new ArrayList<>(views)) v.pickTab(i);
+    }
+
     void refreshViews() {
         for (EditorView v : new ArrayList<>(views)) {
             try {

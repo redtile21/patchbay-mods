@@ -208,6 +208,67 @@ public final class FrameOps {
         }
     }
 
+    /**
+     * Adds a segment to a stroke: {@code value} and {@code weight} (one per sample) get the line from (x0, y0) to
+     * (x1, y1) at full weight and, {@code soft} samples beyond each end, the end's level fading out (a soft brush).
+     * A sample keeps the strongest weight any part of the stroke gave it.
+     */
+    public static void strokeSegment(float[] value, float[] weight, double x0, double y0, double x1, double y1,
+            int soft) {
+        int n = value.length;
+        int i0 = index(x0, n);
+        int i1 = index(x1, n);
+        if (i0 > i1) {
+            int ti = i0;
+            i0 = i1;
+            i1 = ti;
+            double t = y0;
+            y0 = y1;
+            y1 = t;
+        }
+        for (int i = i0; i <= i1; i++) {
+            double t = i1 == i0 ? 0 : (double) (i - i0) / (i1 - i0);
+            mark(value, weight, i, y0 + (y1 - y0) * t, 1);
+        }
+        for (int d = 1; d <= soft; d++) {
+            double w = 1 - d / (soft + 1.0);
+            mark(value, weight, i0 - d, y0, w);
+            mark(value, weight, i1 + d, y1, w);
+        }
+    }
+
+    private static void mark(float[] value, float[] weight, int i, double v, double w) {
+        int j = Math.floorMod(i, value.length);
+        if (w >= weight[j]) {
+            weight[j] = (float) w;
+            value[j] = (float) v;
+        }
+    }
+
+    /**
+     * The frame from {@code base} and a stroke: where the stroke has weight, the drawn value combined with the base in
+     * {@code mode} (Replace: the value; Add: base + value; Multiply: base × value; Lift only: the higher; Lower only:
+     * the lower), blended in by the weight; full scale at most.
+     */
+    public static void combine(float[] out, float[] base, float[] value, float[] weight, EditorModel.DrawMode mode) {
+        for (int i = 0; i < out.length; i++) {
+            if (weight[i] <= 0) {
+                out[i] = base[i];
+                continue;
+            }
+            double b = base[i];
+            double v = value[i];
+            double c = switch (mode) {
+                case REPLACE -> v;
+                case ADD -> b + v;
+                case MULTIPLY -> b * v;
+                case LIFT -> Math.max(b, v);
+                case LOWER -> Math.min(b, v);
+            };
+            out[i] = (float) clamp(b + (c - b) * weight[i], -1, 1);
+        }
+    }
+
     private static int index(double x, int n) {
         return (int) Math.max(0, Math.min(n - 1, Math.round(x * n)));
     }

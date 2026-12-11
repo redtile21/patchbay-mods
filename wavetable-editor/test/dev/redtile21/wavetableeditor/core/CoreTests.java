@@ -49,6 +49,7 @@ public final class CoreTests {
         appliedCopies(out);
         steps(out);
         curves(out);
+        editorOptions();
         wavImport(out);
         keyframeModel(out);
         saveFormats(out);
@@ -972,6 +973,99 @@ public final class CoreTests {
         Sidecar.Data d = Sidecar.fromJson(Sidecar.toJson(new Sidecar.Data(new java.util.TreeSet<>(), Morph.Mode.SPECTRAL,
                 true, new java.util.TreeMap<>(java.util.Map.of(0, Steps.flat(3, 0.5, 0.2, 0, 0), 1, tri)))));
         check(d.drawn().get(0) instanceof Steps && tri.equals(d.drawn().get(1)), "steps and curves share a sidecar");
+    }
+
+    /** A table of {@code count} flat frames, frame i at level i / 10. */
+    private static EditorModel flatTable(int size, int count) {
+        List<float[]> frames = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            float[] f = new float[size];
+            Arrays.fill(f, i / 10f);
+            frames.add(f);
+        }
+        EditorModel m = new EditorModel();
+        m.newTable(new Wavetable(size, frames), "flat");
+        return m;
+    }
+
+    private static void editorOptions() {
+        // Draw modes: each stroke combines with the frame as it was when the stroke began.
+        EditorModel m = flatTable(256, 4);
+        m.select(3); // level 0.3
+        double[][] cases = {{0, 0.5, 0.5}, {1, 0.5, 0.8}, {2, 0.5, 0.15}, {3, 0.1, 0.3}, {3, 0.6, 0.6}, {4, 0.1, 0.1},
+                {4, 0.6, 0.3}};
+        boolean modes = true;
+        for (double[] c : cases) {
+            m.setDrawMode(EditorModel.DrawMode.values()[(int) c[0]]);
+            m.beginEdit();
+            m.drawSegment(0.5, c[1], 0.5, c[1]);
+            m.drawSegment(0.5, c[1], 0.5, c[1]); // the same spot again doesn't stack
+            modes &= Math.abs(m.selectedFrame()[128] - c[2]) < 1e-6 && Math.abs(m.selectedFrame()[0] - 0.3) < 1e-6;
+            m.undo();
+        }
+        check(modes, "draw modes: replace, add, multiply, lift only, lower only (no stacking within a stroke)");
+        m.setDrawMode(EditorModel.DrawMode.REPLACE);
+        m.setBrush(4 / 256.0);
+        m.beginEdit();
+        m.drawSegment(0.5, 1, 0.5, 1);
+        float[] soft = m.selectedFrame();
+        check(soft[128] == 1 && Math.abs(soft[126] - (0.3 + 0.7 * 0.6)) < 1e-6 && Math.abs(soft[123] - 0.3) < 1e-6,
+                "the brush's soft edge fades the stroke in");
+        m.undo();
+        m.setBrush(0);
+
+        // A range of frames, for processing and sweeps.
+        m = flatTable(64, 6);
+        m.select(1);
+        m.selectRange(3);
+        check(m.hasRange() && m.rangeStart() == 1 && m.rangeEnd() == 3, "Shift-click selects a range");
+        m.process(EditorModel.Process.INVERT, false);
+        check(m.table().frame(2)[0] == -0.2f && m.table().frame(0)[0] == 0f && m.table().frame(4)[0] == 0.4f,
+                "processing works on the range");
+        m.undo();
+        m.setTableMode(EditorModel.TableMode.LFO); // exact shapes
+        m.select(1);
+        m.selectRange(3);
+        m.preview(Waveform.SQUARE, new double[] {0}, new double[] {1}, EditorModel.Scope.SWEEP, false);
+        m.applyPreview();
+        check(m.table().frame(1)[40] == 0.1f && m.table().frame(3)[40] == -1f
+                && Math.abs(m.table().frame(2)[40] - (0.2 - 1.2 * 0.5)) < 1e-6 && m.table().frame(4)[40] == 0.4f,
+                "a sweep runs across the range only");
+        m.undo();
+
+        // Moving, inserting, copying, deleting.
+        m = flatTable(64, 6);
+        m.select(1);
+        m.toggleKeyframe();
+        m.selectRange(2);
+        check(m.moveFrames(1) && m.table().frame(1)[0] == 0.3f && m.table().frame(2)[0] == 0.1f
+                && m.table().frame(3)[0] == 0.2f && m.rangeStart() == 2 && m.rangeEnd() == 3 && m.isKeyframe(2),
+                "a range moves right, key frames with it");
+        check(m.moveFrames(-1) && m.table().frame(1)[0] == 0.1f && m.isKeyframe(1), "and back");
+        m.select(0);
+        check(!m.moveFrames(-1), "nothing moves past the edge");
+        m.select(2);
+        m.insertFrame(true);
+        check(m.table().frameCount() == 7 && m.selected() == 3 && Math.abs(m.table().frame(3)[0] - 0.25) < 1e-6,
+                "insert between: the blend of the neighbours");
+        m.insertFrame(false);
+        check(m.table().frameCount() == 8 && m.selectedFrame()[5] == 0f, "insert blank: silence");
+        m.undo();
+        m.undo();
+        m.select(4);
+        m.selectRange(5);
+        check(m.copyFrames() == 2, "copy takes the range");
+        m.select(0);
+        check(m.pasteFrames() == 2 && m.table().frameCount() == 8 && m.table().frame(1)[0] == 0.4f
+                && m.table().frame(2)[0] == 0.5f && m.rangeStart() == 1 && m.rangeEnd() == 2,
+                "paste inserts after the selection and selects what it pasted");
+        EditorModel other = flatTable(128, 2);
+        other.select(1);
+        check(other.pasteFrames() == 2 && other.table().frame(2).length == 128, "pasting into another frame size resamples");
+        m.select(1);
+        m.selectRange(2);
+        check(m.deleteFrame() && m.table().frameCount() == 6 && m.table().frame(1)[0] == 0.1f && !m.hasRange(),
+                "delete removes the range");
     }
 
     private static void appliedCopies(Path out) throws IOException {

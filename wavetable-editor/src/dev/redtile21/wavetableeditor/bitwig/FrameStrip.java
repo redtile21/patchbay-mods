@@ -24,6 +24,8 @@ final class FrameStrip extends dXM {
     static final long HEIGHT = 56L;
     private static final SZB CELL = new SZB(0.12f, 0.12f, 0.13f);
     private static final SZB SELECTED = new SZB(0.26f, 0.24f, 0.20f);
+    private static final SZB IN_RANGE = new SZB(0.19f, 0.18f, 0.16f);
+    private static final int SHIFT = 1;
     private static final SZB THUMB = new SZB(0.70f, 0.70f, 0.74f);
     private static final SZB KEY = WaveCanvas.BAR;
 
@@ -88,7 +90,8 @@ final class FrameStrip extends dXM {
                 double x0 = Math.floor(i * cw);
                 double x1 = Math.floor((i + 1) * cw);
                 boolean sel = i == model.selected();
-                WaveCanvas.rect(g, x0, 0, Math.max(1, x1 - x0 - gap), h, sel ? SELECTED : CELL);
+                boolean inRange = model.hasRange() && i >= model.rangeStart() && i <= model.rangeEnd();
+                WaveCanvas.rect(g, x0, 0, Math.max(1, x1 - x0 - gap), h, sel ? SELECTED : inRange ? IN_RANGE : CELL);
                 if (x1 - x0 - gap >= 3) {
                     WaveCanvas.drawWave(g, t.frame(i), x0 + 1, inset, x1 - x0 - gap - 2, h - 2 * inset,
                             sel ? WaveCanvas.WAVE : THUMB, line, range);
@@ -100,9 +103,11 @@ final class FrameStrip extends dXM {
         }
     }
 
-    private void selectAt(double px) {
+    private void selectAt(double px, boolean extend) {
         int n = model.table().frameCount();
-        model.select((int) Math.floor(px / Math.max(1, rtK()) * n));
+        int f = (int) Math.floor(px / Math.max(1, rtK()) * n);
+        if (extend) model.selectRange(f);
+        else model.select(f);
     }
 
     @Override
@@ -134,6 +139,7 @@ final class FrameStrip extends dXM {
     private dtt chooser(double x) {
         return new dtt() {
             private double startEvX;
+            private boolean extend;
 
             @Override
             public boolean jD_() {
@@ -144,7 +150,9 @@ final class FrameStrip extends dXM {
             public void beI(dLf press) {
                 super.beI(press);
                 startEvX = press.wLf();
-                EditorSession.run("choosing a frame", () -> selectAt(x));
+                eqv mods = press.ymo();
+                extend = mods != null && (mods.ymo() & SHIFT) != 0;
+                EditorSession.run("choosing a frame", () -> selectAt(x, extend));
                 takeFocus();
             }
 
@@ -157,7 +165,8 @@ final class FrameStrip extends dXM {
             @Override
             public void beI(dLk drag) {
                 super.beI(drag);
-                EditorSession.run("choosing a frame", () -> selectAt(x + drag.wLf() - startEvX));
+                // A drag scrubs through the frames; with Shift held at the press, it sweeps out a range.
+                EditorSession.run("choosing frames", () -> selectAt(x + drag.wLf() - startEvX, extend));
             }
         };
     }

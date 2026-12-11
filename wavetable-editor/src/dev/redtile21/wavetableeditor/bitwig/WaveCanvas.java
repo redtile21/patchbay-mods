@@ -602,9 +602,11 @@ final class WaveCanvas extends dXM {
             boolean[] done = {false};
             EditorSession.run("deleting points", () -> {
                 done[0] = deletePicked();
-                if (done[0]) stepNews.accept("Removed the selected points.");
+                stepNews.accept(done[0] ? "Removed the selected points."
+                        : "Select points to delete (click, Ctrl-click or drag a box); in the Curve tab Delete never "
+                        + "removes the frame (Delete Frame does).");
             });
-            if (done[0]) return true;
+            return true;
         }
         return model != null && EditorKeys.keyDown(key, model) || super.Gef(key);
     }
