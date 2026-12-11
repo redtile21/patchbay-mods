@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 
 /**
  * The editor's own data for a table, beside it as {@code <name>.wt.json}: keyframes, the morph mode, whether it is
- * an LFO table, and the frames drawn as steps (their levels and glide, so they stay editable). Bitwig never reads it;
+ * an LFO table, and the frames drawn as steps or curves (their levels, glide and points, so they stay editable). Bitwig never reads it;
  * a table without one opens with no keyframes, as an audio table. Small, fixed JSON, written and read without a
  * library.
  */
@@ -27,9 +27,9 @@ public final class Sidecar {
     public static final int VERSION = 1;
 
     /** What the sidecar holds. */
-    public record Data(SortedSet<Integer> keyframes, Morph.Mode mode, boolean lfo, SortedMap<Integer, Steps> steps) {
+    public record Data(SortedSet<Integer> keyframes, Morph.Mode mode, boolean lfo, SortedMap<Integer, Drawn> drawn) {
         public Data {
-            steps = Collections.unmodifiableSortedMap(new TreeMap<>(steps));
+            drawn = Collections.unmodifiableSortedMap(new TreeMap<>(drawn));
         }
 
         public Data(SortedSet<Integer> keyframes, Morph.Mode mode, boolean lfo) {
@@ -40,9 +40,9 @@ public final class Sidecar {
             this(keyframes, mode, false);
         }
 
-        /** Nothing an audio table without keyframes or steps wouldn't have: no sidecar needed. */
+        /** Nothing an audio table without keyframes or drawn frames wouldn't have: no sidecar needed. */
         boolean plain() {
-            return keyframes.isEmpty() && !lfo && steps.isEmpty();
+            return keyframes.isEmpty() && !lfo && drawn.isEmpty();
         }
     }
 
@@ -58,15 +58,38 @@ public final class Sidecar {
         for (int i : d.keyframes()) k.append(k.length() == 0 ? "" : ", ").append(i);
         return "{\n  \"editor\": \"wavetable-editor\",\n  \"version\": " + VERSION + ",\n  \"keyframes\": [" + k
                 + "],\n  \"morph\": \"" + d.mode().name().toLowerCase(java.util.Locale.ROOT) + "\",\n  \"table\": \""
-                + (d.lfo() ? "lfo" : "audio") + "\"" + stepsJson(d.steps()) + "\n}\n";
+                + (d.lfo() ? "lfo" : "audio") + "\"" + stepsJson(d.drawn()) + curvesJson(d.drawn()) + "\n}\n";
     }
 
-    private static String stepsJson(Map<Integer, Steps> steps) {
-        if (steps.isEmpty()) return "";
+    private static String curvesJson(Map<Integer, Drawn> drawn) {
+        StringBuilder b = new StringBuilder();
+        for (Map.Entry<Integer, Drawn> e : drawn.entrySet()) {
+            if (!(e.getValue() instanceof Curve c)) continue;
+            StringBuilder x = new StringBuilder();
+            StringBuilder y = new StringBuilder();
+            StringBuilder bend = new StringBuilder();
+            StringBuilder hold = new StringBuilder();
+            for (int i = 0; i < c.count(); i++) {
+                x.append(i == 0 ? "" : ", ").append(c.x(i));
+                y.append(i == 0 ? "" : ", ").append(c.y(i));
+                if (i < c.count() - 1) {
+                    bend.append(i == 0 ? "" : ", ").append(c.bend(i));
+                    hold.append(i == 0 ? "" : ", ").append(c.hold(i) ? 1 : 0);
+                }
+            }
+            b.append(b.length() == 0 ? "" : ",").append("\n    {\"curve\": ").append(e.getKey())
+                    .append(", \"x\": [").append(x).append("], \"y\": [").append(y).append("], \"bend\": [")
+                    .append(bend).append("], \"hold\": [").append(hold).append("], \"loop\": ")
+                    .append(c.loop() ? 1 : 0).append('}');
+        }
+        return b.length() == 0 ? "" : ",\n  \"curves\": [" + b + "\n  ]";
+    }
+
+    private static String stepsJson(Map<Integer, Drawn> drawn) {
         StringBuilder b = new StringBuilder(",\n  \"steps\": [");
         boolean first = true;
-        for (Map.Entry<Integer, Steps> e : steps.entrySet()) {
-            Steps st = e.getValue();
+        for (Map.Entry<Integer, Drawn> e : drawn.entrySet()) {
+            if (!(e.getValue() instanceof Steps st)) continue;
             StringBuilder l = new StringBuilder();
             StringBuilder g = new StringBuilder();
             for (int i = 0; i < st.count(); i++) {
@@ -79,17 +102,20 @@ public final class Sidecar {
                     .append(", \"edge\": ").append(st.edge()).append('}');
             first = false;
         }
-        return b.append("\n  ]").toString();
+        return first ? "" : b.append("\n  ]").toString();
     }
 
     private static final String NUMBER = "-?\\d+(?:\\.\\d+)?(?:[eE][-+]?\\d+)?";
     private static final Pattern STEP = Pattern.compile("\\{\\s*\"frame\"\\s*:\\s*(\\d+)([^{}]*)\\}");
+    private static final Pattern CURVE = Pattern.compile("\\{\\s*\"curve\"\\s*:\\s*(\\d+)([^{}]*)\\}");
 
     /** Lenient: whatever can't be read is left at its default (no keyframes, spectral morph, audio, no steps). */
     public static Data fromJson(String json) {
         String steps = "";
         int at = json.indexOf("\"steps\"");
-        if (at >= 0) { // the step entries' own lists stay out of the lookups below
+        int curves = json.indexOf("\"curves\"");
+        if (curves >= 0 && (at < 0 || curves < at)) at = curves;
+        if (at >= 0) { // the entries' own lists stay out of the lookups below
             steps = json.substring(at);
             json = json.substring(0, at);
         }
@@ -104,12 +130,28 @@ public final class Sidecar {
         if (mm.find() && mm.group(1).equalsIgnoreCase("crossfade")) mode = Morph.Mode.CROSSFADE;
         Matcher tm = Pattern.compile("\"table\"\\s*:\\s*\"(\\w+)\"").matcher(json);
         boolean lfo = tm.find() && tm.group(1).equalsIgnoreCase("lfo");
-        return new Data(keys, mode, lfo, stepsFrom(steps));
+        return new Data(keys, mode, lfo, drawnFrom(steps));
     }
 
-    /** The frames drawn as steps; an entry that can't be read is skipped (that frame opens as plain samples). */
-    private static SortedMap<Integer, Steps> stepsFrom(String json) {
-        SortedMap<Integer, Steps> out = new TreeMap<>();
+    /** The frames drawn as steps or curves; an entry that can't be read is skipped (that frame opens as samples). */
+    private static SortedMap<Integer, Drawn> drawnFrom(String json) {
+        SortedMap<Integer, Drawn> out = new TreeMap<>();
+        Matcher cm = CURVE.matcher(json);
+        while (cm.find()) {
+            try {
+                String body = cm.group(2);
+                double[] x = numbers(list(body, "x"));
+                double[] y = numbers(list(body, "y"));
+                double[] bend = numbers(list(body, "bend"));
+                double[] h = numbers(list(body, "hold"));
+                boolean[] hold = new boolean[Math.max(0, x.length - 1)];
+                for (int i = 0; i < hold.length; i++) hold[i] = i < h.length && h[i] != 0;
+                if (bend.length != hold.length) bend = java.util.Arrays.copyOf(bend, hold.length);
+                out.put(Integer.parseInt(cm.group(1)), new Curve(x, y, bend, hold, value(body, "loop") != 0));
+            } catch (RuntimeException ignored) {
+                // a damaged entry
+            }
+        }
         Matcher m = STEP.matcher(json);
         while (m.find()) {
             try {

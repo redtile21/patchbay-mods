@@ -48,6 +48,7 @@ public final class CoreTests {
         sidecar(out);
         appliedCopies(out);
         steps(out);
+        curves(out);
         wavImport(out);
         keyframeModel(out);
         saveFormats(out);
@@ -798,10 +799,10 @@ public final class CoreTests {
         m.setTableMode(EditorModel.TableMode.LFO);
         m.select(1);
         m.beginEdit();
-        m.setSteps(five);
+        m.setDrawn(five);
         check(five.equals(m.selectedSteps()) && m.steps(0) == null, "the frame is now steps");
-        m.changeSteps("glide", five.withGlide(0.1));
-        m.changeSteps("glide", five.withGlide(0.2));
+        m.changeDrawn("glide", five.withGlide(0.1));
+        m.changeDrawn("glide", five.withGlide(0.2));
         m.undo();
         check(five.equals(m.selectedSteps()), "a run of one kind of change is one Undo step");
         m.beginEdit();
@@ -820,21 +821,21 @@ public final class CoreTests {
         m.select(2);
         Steps seven = Steps.flat(7, -1, 0.25, -0.4, 6).withLevel(3, 1).withLevel(5, 0.2).withGlideFlag(5, false);
         m.beginEdit();
-        m.setSteps(seven);
+        m.setDrawn(seven);
         m.select(0);
         m.beginEdit();
-        m.setSteps(new Steps(new double[] {-1, 1, -0.5, 0.5}, new boolean[] {true, true, false, true}, 0.4, 0.7, 0));
+        m.setDrawn(new Steps(new double[] {-1, 1, -0.5, 0.5}, new boolean[] {true, true, false, true}, 0.4, 0.7, 0));
         Path f = out.resolve("steps.wt");
         m.saveTo(f.toFile());
         EditorModel back = new EditorModel();
         back.open(f.toFile(), false);
-        check(back.validSteps().keySet().equals(java.util.Set.of(0, 1, 2)) && seven.equals(back.steps(2)),
+        check(back.validDrawn().keySet().equals(java.util.Set.of(0, 1, 2)) && seven.equals(back.steps(2)),
                 "steps reopen from the sidecar, still editable");
 
         EditorModel audio = new EditorModel();
         audio.newTable(FrameOps.Shape.SINE, 1024, 1);
         audio.beginEdit();
-        audio.setSteps(seven);
+        audio.setDrawn(seven);
         Path a = out.resolve("steps-audio.wt");
         audio.saveTo(a.toFile(), EditorModel.SaveFormat.INT16);
         EditorModel aback = new EditorModel();
@@ -843,7 +844,134 @@ public final class CoreTests {
 
         Sidecar.Data d = Sidecar.fromJson(Sidecar.toJson(new Sidecar.Data(new java.util.TreeSet<>(List.of(4)),
                 Morph.Mode.SPECTRAL, false, new java.util.TreeMap<>(java.util.Map.of(9, five)))));
-        check(d.keyframes().equals(java.util.Set.of(4)) && five.equals(d.steps().get(9)), "sidecar JSON keeps steps exactly");
+        check(d.keyframes().equals(java.util.Set.of(4)) && five.equals(d.drawn().get(9)), "sidecar JSON keeps steps exactly");
+    }
+
+    private static void curves(Path out) throws IOException {
+        float[] ramp = Curve.through(false, -1, 1).render(1000);
+        boolean straight = true;
+        for (int i = 0; i < 1000; i++) straight &= Math.abs(ramp[i] - (-1 + 2.0 * i / 1000)) < 1e-6;
+        check(straight, "a two-point curve is a straight ramp");
+        Curve exp = Curve.Preset.EXPONENTIAL.curve();
+        check(exp.valueAt(0.5) < -0.3 && Math.abs(exp.valueAt(0.999) - 1) < 0.02, "a negative bend bulges down");
+        Curve fall = Curve.through(false, 1, -1).withBend(0, 0.5);
+        check(fall.valueAt(0.5) > 0.2, "a positive bend bulges up on a falling segment too");
+        float[] sq = Curve.Preset.SQUARE.curve().render(512);
+        check(sq[0] == 1 && sq[255] == 1 && sq[256] == -1 && sq[511] == -1, "held segments are flat, then jump");
+        float[] pulse = Curve.Preset.PULSE.curve().render(2048);
+        check(pulse[511] == 1 && pulse[512] == -1, "the pulse preset is high for a quarter");
+
+        Curve tri = Curve.Preset.TRIANGLE.curve();
+        Curve lifted = tri.withPoint(0, 0, 0.3);
+        check(lifted.y(2) == 0.3 && tri.withLoop(false).withPoint(0, 0, 0.3).y(2) == -1,
+                "with Loop the ends stay level; without it they move alone");
+        check(tri.withPoint(1, 0.8, 1).x(1) == 0.8 && tri.withPoint(2, 0.5, -1).x(2) == 1, "the ends stay at the edges");
+        Curve four = Curve.through(false, -1, 0, 0.5, 1);
+        Curve pushed = four.moved(java.util.Set.of(1), 1, 0);
+        check(pushed.x(1) == four.x(2), "a moved point stops at its neighbour");
+        Curve both = four.moved(java.util.Set.of(1, 2), 0.2, -0.1);
+        check(Math.abs(both.x(2) - four.x(2) - 0.2) < 1e-12 && Math.abs(both.x(1) - four.x(1) - 0.2) < 1e-12
+                && Math.abs(both.y(2) - 0.4) < 1e-12, "selected points move together");
+
+        Curve bent = tri.withBend(0, 0.4).withBend(1, -0.2);
+        double y = bent.valueAt(0.3);
+        Curve on = Curve.through(true, -1, 1, -1).inserted(0.3, Curve.through(true, -1, 1, -1).valueAt(0.3));
+        float[] a = on.render(1024);
+        float[] b = Curve.through(true, -1, 1, -1).render(1024);
+        double dev = 0;
+        for (int i = 0; i < a.length; i++) dev = Math.max(dev, Math.abs(a[i] - b[i]));
+        check(on.count() == 4 && dev < 1e-6, "a point added on a straight line changes nothing");
+        check(on.removed(java.util.Set.of(1)).equals(Curve.through(true, -1, 1, -1)), "removing it gives the curve back");
+        check(tri.removed(java.util.Set.of(0, 2)).equals(tri), "the end points can't be removed");
+        check(bent.inserted(0.3, y).bend(0) == 0.4 && bent.inserted(0.3, y).bend(1) == 0.4
+                && bent.inserted(0.3, y).bend(2) == -0.2, "a split segment's halves keep its bend");
+
+        // Steps become a curve with the same shape: holds, and a bent segment for each glide.
+        Steps flat = new Steps(new double[] {-1, 0.5, 0.5, 1}, new boolean[] {true, true, true, true}, 0, 0, 0);
+        check(Arrays.equals(Curve.fromSteps(flat).render(2048), flat.render(2048)), "steps as a curve: the same frame");
+        Steps glided = new Steps(new double[] {-1, 0.5, -0.25, 1, 0.2}, new boolean[] {true, false, true, true, true},
+                0.35, -0.6, 0);
+        float[] gs = glided.render(2000);
+        float[] gc = Curve.fromSteps(glided).render(2000);
+        int off = 0;
+        for (int i = 0; i < gs.length; i++) if (Math.abs(gs[i] - gc[i]) > 1e-5) off++;
+        check(off <= 5, "gliding steps as a curve: the same frame (" + off + " boundary samples differ)");
+        Steps all = Steps.flat(64, 0, 1, 0.3, 0).randomized(3, 0);
+        check(Curve.fromSteps(all).count() <= Curve.MAX, "64 gliding steps fit in a curve");
+
+        // A drawn frame becomes a curve that follows it: jumps as holds, the rest within the tolerance.
+        float[] drawnFrame = new float[2048];
+        FrameOps.paintShape(drawnFrame, Waveform.SINE, 0, 0.5, 2, -1, 1);
+        FrameOps.paintShape(drawnFrame, Waveform.SQUARE, 0.5, 0.75, 1, -0.5, 0.5);
+        FrameOps.paintShape(drawnFrame, Waveform.SAW_UP, 0.75, 1, 1, -1, 0);
+        Curve fitted = Curve.fit(drawnFrame, Curve.FIT_TOLERANCE, 128);
+        float[] fr = fitted.render(2048);
+        double worst = 0;
+        for (int i = 0; i < fr.length; i++) worst = Math.max(worst, Math.abs(fr[i] - drawnFrame[i]));
+        int holdsFound = 0;
+        for (int j = 0; j < fitted.count() - 1; j++) if (fitted.hold(j)) holdsFound++;
+        check(worst <= Curve.FIT_TOLERANCE + 1e-6 && fitted.count() <= 128 && holdsFound >= 3,
+                "a drawn frame becomes a curve that follows it (" + fitted.count() + " points, " + holdsFound
+                        + " jumps, off by at most " + String.format(java.util.Locale.ROOT, "%.4f", worst) + ")");
+        float[] st4 = Steps.flat(4, 0, 0, 0, 0).withLevel(1, 1).withLevel(3, -0.5).render(1024);
+        check(Arrays.equals(Curve.fit(st4, Curve.FIT_TOLERANCE, 128).render(1024), st4)
+                && Curve.fit(st4, Curve.FIT_TOLERANCE, 128).count() <= 9, "steps drawn as samples fit exactly, a point a side");
+        check(Curve.fit(FrameOps.shape(FrameOps.Shape.SINE, 2048), 1e-5, 40).count() <= 40, "fitting respects the point cap");
+
+        // Painting a preset into cells of a curve.
+        Curve flatCurve = Curve.through(true, 0, 0);
+        Curve withTri = flatCurve.painted(Curve.Preset.TRIANGLE.curve(), 0.25, 0.5, 1, -1, 1);
+        check(Math.abs(withTri.valueAt(0.375) - 1) < 1e-9 && withTri.valueAt(0.1) == 0 && withTri.valueAt(0.7) == 0
+                && withTri.loop(), "a preset painted into one cell leaves the curve outside it");
+        Curve twice = flatCurve.painted(Curve.Preset.RAMP_UP.curve(), 0, 0.5, 2, 0, 1);
+        check(Math.abs(twice.valueAt(0.2) - 0.8) < 1e-9 && Math.abs(twice.valueAt(0.45) - 0.8) < 1e-9
+                && twice.valueAt(0.6) == 0, "two cycles of a preset between the heights dragged");
+        Curve flipped = flatCurve.painted(Curve.Preset.EXPONENTIAL.curve(), 0.5, 1, 1, 1, -1);
+        check(flipped.valueAt(0.75) > 0.3 && !flipped.loop(), "a downward drag flips the preset (and its bend)");
+        check(flatCurve.painted(Curve.Preset.SINE.curve(), 0, 1, 64, -1, 1) == null, "painting past the point limit is refused");
+
+        // Painting a shape into part of a frame.
+        float[] painted = new float[1024];
+        FrameOps.paintShape(painted, Waveform.SINE, 0.25, 0.5, 1, -1, 1);
+        check(painted[255] == 0 && Math.abs(painted[256 + 64] - 1) < 1e-6 && Math.abs(painted[256 + 192] + 1) < 1e-6
+                && painted[512] == 0, "a shape painted into one cell leaves the rest");
+        float[] two = new float[1024];
+        FrameOps.paintShape(two, Waveform.SAW_UP, 0, 0.5, 2, 0, 0.5);
+        boolean inBox = true;
+        for (int i = 0; i < 512; i++) inBox &= two[i] >= -1e-6 && two[i] <= 0.5 + 1e-6;
+        check(inBox && two[600] == 0, "two cycles between the heights dragged");
+
+        float[] sine = FrameOps.shape(FrameOps.Shape.SINE, 2048);
+        Curve fromSine = Curve.fromFrame(sine, 8);
+        check(fromSine.count() == 9 && fromSine.loop() && fromSine.y(2) == sine[512], "a frame becomes points along it");
+
+        EditorModel m = new EditorModel();
+        m.newTable(FrameOps.Shape.SINE, 2048, 3);
+        m.setTableMode(EditorModel.TableMode.LFO);
+        m.beginEdit();
+        m.setDrawn(Curve.Preset.SINE.curve());
+        check(Curve.Preset.SINE.curve().equals(m.selectedCurve()) && m.selectedSteps() == null, "the frame is now a curve");
+        m.beginEdit();
+        m.setDrawn(Steps.flat(4, 0, 0, 0, 0));
+        check(m.selectedCurve() == null && m.selectedSteps() != null, "steps replace the curve");
+        m.undo();
+        check(m.selectedCurve() != null, "Undo brings the curve back");
+        m.select(1);
+        m.beginEdit();
+        m.setDrawn(Curve.Preset.S_CURVE.curve().withHold(1, true));
+        m.select(2);
+        m.beginEdit();
+        m.setDrawn(new Curve(new double[] {0, 0.1, 0.1, 0.7, 1}, new double[] {-1, 0.6, -0.2, 0.9, -1},
+                new double[] {0.3, 0, -0.8, 0.5}, new boolean[] {false, false, false, true}, true));
+        Path f = out.resolve("curves.wt");
+        m.saveTo(f.toFile());
+        EditorModel back = new EditorModel();
+        back.open(f.toFile(), false);
+        check(back.validDrawn().size() == 3 && m.curve(2).equals(back.curve(2)) && m.curve(1).equals(back.curve(1)),
+                "curves reopen from the sidecar, still editable");
+        Sidecar.Data d = Sidecar.fromJson(Sidecar.toJson(new Sidecar.Data(new java.util.TreeSet<>(), Morph.Mode.SPECTRAL,
+                true, new java.util.TreeMap<>(java.util.Map.of(0, Steps.flat(3, 0.5, 0.2, 0, 0), 1, tri)))));
+        check(d.drawn().get(0) instanceof Steps && tri.equals(d.drawn().get(1)), "steps and curves share a sidecar");
     }
 
     private static void appliedCopies(Path out) throws IOException {

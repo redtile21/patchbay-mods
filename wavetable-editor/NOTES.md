@@ -206,6 +206,33 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
   `Wavetables/Wavetable Editor/Applied/<name> #n.wt`; copies in the old `LFO Applies` folder still lead back to their
   table. Bitwig's own tables load as they are.
 - **2026-12-10, live test 5.5.1:** confirmed. Repeated Apply to an oscillator changes the sound at once.
+- **2026-12-10, build 5.6 (curve drawing).** `core/Drawn` (sealed: `Steps`, `Curve`) is what the model keeps per
+  frame (`drawn`, was `steps`), with the same match-the-render rule. `core/Curve`: points from x = 0 to 1 (ends fixed
+  at the edges, x never before the left neighbour), per segment a bend (−1..1, positive bulges up either way:
+  curve = −bend·sign(rise) into `Drawn.shape`) or a hold; Loop keeps the last point level with the first. Presets,
+  from-frame (one point per Grid X column), move-together with neighbour limits, insert (halves keep the bend),
+  remove (never the ends). Sidecar: `"curves"` entries `{"curve": f, "x", "y", "bend", "hold", "loop"}` beside
+  `"steps"` (`{"frame": f, ...}`). Curve tab: Preset dropdown, Loop, From Frame, Delete Points, Straighten; canvas
+  double-click (timed here, 400 ms, same spot), Ctrl-click and box select, diamonds to bend, Alt-click to hold,
+  Delete/Backspace key (names guessed: "delete", "backspace"; check the log's first-key line if it doesn't work).
+  Offline: core tests and a NumPy model of the render on three saved curve frames.
+- **2026-12-10, live test 5.6 and build 5.6.1.** Curves work. Asked for: shapes painted into grid cells, steps kept
+  when switching to a curve (it turned them into a zig-zag of points sampled across the jumps), bigger handles.
+  Build 5.6.1: Draw's **Shape** tool (`FrameOps.paintShape`, `EditorModel.repaintShape` redraws from the stroke's
+  start like Line): one cycle of the chosen shape's exact form per grid column dragged across, bottom at the press
+  height, top at the pointer's (a sideways drag fills the full height). `Curve.fromSteps` is exact: a hold per step,
+  and a bent segment per glide (bend = −curve·sign(rise)); edge smoothing has no curve form. Curve.MAX 256 (64
+  gliding steps need 129 points). The canvas remembers the last steps↔curve switch, so switching back before an edit
+  restores the original exactly. Handles: points 8 units, step bars 4, hit radius 9.
+- **2026-12-10, live test 5.6.1 and build 5.6.2.** Steps to curve confirmed. Wanted: the curve presets paintable in
+  the Curve tab, and drawn frames converting to curves as faithfully as steps do. Build 5.6.2: Curve tab Edit Points /
+  Paint; the preset menu picks what Paint uses, Fill Frame puts it across the frame. `Curve.painted` replaces the
+  points inside the cells with the preset (cycles per cell, flipped with its bends on a downward drag), jumps in and
+  out at the edges, keeps Loop only while the ends still match. Draw's Shape tool shares the cell geometry
+  (`WaveCanvas.cells`). `Curve.fit`: Douglas-Peucker per run between single-sample jumps (a jump: > 0.05 and over 4x
+  the steps beside it), the jumps as holds, then a golden-section bend per segment kept only if it lowers the squared
+  error and stays within the tolerance (0.004); loosened until it fits 128 points.
+- **2026-12-10, live test 5.6.2:** confirmed (preset painting in Curve, faithful frame-to-curve).
 
 ## UI layer (Windows 6.1.7 names)
 
@@ -325,6 +352,9 @@ Best references, all Windows 6.1.7 unless noted:
 - `WavetableAtomInsertionPoint`: paste target for wavetables (a possible route for applying a table).
 
 ## Gotchas
+
+- **The Bash tool collapses doubled backslashes, even in a quoted heredoc.** Python edit scripts with Java regexes
+  (`"\\{"`) lose a level; write such scripts with the Write tool and run them from the scratchpad.
 
 - **javac's definite assignment covers `this.x` in a constructor lambda.** A lambda in the constructor that reads a
   final field assigned later fails to compile even as `this.wave`; call a method instead.

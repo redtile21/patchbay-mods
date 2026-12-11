@@ -14,6 +14,10 @@ import com.bitwig.base.geom.uXa; // a widget size
 import com.bitwig.graphics.iiG; // a font
 import com.bitwig.graphics.ijY; // Bitwig's 2D graphics
 import com.bitwig.graphics.uDD; // how stroked path segments join
+import bitwig.obf.eqo; // a key (sCA: its name)
+import dev.redtile21.wavetableeditor.core.Curve;
+import dev.redtile21.wavetableeditor.core.Drawn;
+import dev.redtile21.wavetableeditor.core.Waveform;
 import dev.redtile21.wavetableeditor.core.EditorModel;
 import dev.redtile21.wavetableeditor.core.Grid;
 import dev.redtile21.wavetableeditor.core.Harmonics;
@@ -33,6 +37,12 @@ import dev.redtile21.wavetableeditor.core.Steps;
  * (with Snap, on the grid's rows), Alt-click turns a step's glide off or on. A frame that isn't steps yet becomes
  * steps on the first press, quantized from what is drawn ({@link #stepCount} and the glide settings come from the
  * panel).
+ *
+ * <p>In the Curve display the frame is breakpoints with curved or held segments, as in Bitwig's curve editors:
+ * double-click adds a point (or removes the one under the pointer), dragging a point moves it and any other selected
+ * ones (Shift: fine, Snap: on the grid), Ctrl-click adds a point to the selection, dragging empty space selects a box,
+ * dragging a segment's diamond up or down bends it, Alt-click on a diamond holds that segment, Delete removes the
+ * selected points. A plain frame becomes a curve through {@link #gridX} segments on the first press.
  *
  * <p>Sizes are in layout units turned into device pixels with {@code wGt}, so the panel follows Panel Scale and HiDPI.
  */
@@ -54,9 +64,19 @@ final class WaveCanvas extends dXM {
     /** Harmonics shown and editable, at most (fewer when the frame is small). */
     static final int BARS = 64;
 
-    enum Tool { FREEHAND, LINE }
+    enum Tool { FREEHAND, LINE, SHAPE }
 
-    enum Display { WAVE, STEPS, HARMONICS }
+    enum Display { WAVE, STEPS, CURVE, HARMONICS }
+
+    static final SZB POINT = new SZB(0.55f, 0.85f, 1.00f);
+    static final SZB POINT_PICKED = new SZB(1.00f, 1.00f, 1.00f);
+    static final SZB BEND = new SZB(0.40f, 0.62f, 0.80f);
+    static final SZB BEND_HOLD = new SZB(0.85f, 0.45f, 0.75f);
+    static final SZB BOX = new SZB(0.70f, 0.70f, 0.75f);
+    private static final int SHIFT = 1;
+    private static final int CTRL = 2;
+    private static final int CMD = 4;
+    private static final long DOUBLE_NS = 400_000_000L;
 
     static final SZB STEP_LINE = new SZB(0.30f, 0.42f, 0.55f);
     static final SZB STEP_HANDLE = new SZB(0.55f, 0.85f, 1.00f);
@@ -65,6 +85,16 @@ final class WaveCanvas extends dXM {
 
     private EditorModel model;
     Tool tool = Tool.FREEHAND;
+    /** What the Shape tool paints: one cycle per grid cell dragged across. */
+    Waveform paintWith = Waveform.SINE;
+    /** The Curve display paints {@link #paintPreset} into grid cells instead of editing points. */
+    boolean curvePaint;
+    Curve.Preset paintPreset = Curve.Preset.TRIANGLE;
+    /** Most points a frame gets when it becomes a curve. */
+    static final int FIT_POINTS = 128;
+    /** The last change between steps and a curve: switching back before any edit restores what was there. */
+    private Drawn convertedFrom;
+    private Drawn convertedTo;
     Display display = Display.WAVE;
     boolean snap;
     /** An LFO table: rows are labelled 0..1 (the samples are the same). */
@@ -76,8 +106,15 @@ final class WaveCanvas extends dXM {
     double stepGlide;
     double stepCurve;
     int stepEdge;
-    /** Told when a press turns a plain frame into steps, or toggles a step's glide. */
+    /** Told when a press turns a plain frame into steps or a curve, or changes something worth saying. */
     java.util.function.Consumer<String> stepNews = s -> { };
+    /** The curve's selected points (indices). */
+    final java.util.SortedSet<Integer> picked = new java.util.TreeSet<>();
+    /** A box being dragged out to select points, in widget pixels (null when none). */
+    private double[] box;
+    private long lastCurvePress;
+    private double lastCurveX;
+    private double lastCurveY;
     private static boolean dragLogged;
 
     static WaveCanvas create(EditorModel model) {
@@ -163,6 +200,155 @@ final class WaveCanvas extends dXM {
         paintLabels(g, pad, iw, ih, range);
         if (display == Display.STEPS) paintSteps(g, pad, iw, ih, range);
         drawWave(g, model.selectedFrame(), pad, pad, iw, ih, WAVE, Math.max(1.0, wGt(2L)), range);
+        if (display == Display.CURVE) paintCurve(g);
+    }
+
+    /** The points (selected ones white), a diamond on each segment (pink when held) and the selection box. */
+    private void paintCurve(ijY g) {
+        Curve c = model.selectedCurve();
+        if (c != null) {
+            double r = Math.max(3, wGt(4L));
+            for (int j = 0; j < c.count() - 1; j++) {
+                double[] h = handle(c, j);
+                SZB col = c.hold(j) ? BEND_HOLD : BEND;
+                rect(g, h[0] - r * 0.7, h[1] - r * 0.7, r * 1.4, r * 1.4, col);
+            }
+            for (int i = 0; i < c.count(); i++) {
+                rect(g, px(c.x(i)) - r, py(c.y(i)) - r, 2 * r, 2 * r, picked.contains(i) ? POINT_PICKED : POINT);
+            }
+        }
+        if (box != null) {
+            double x0 = Math.min(box[0], box[2]);
+            double y0 = Math.min(box[1], box[3]);
+            double x1 = Math.max(box[0], box[2]);
+            double y1 = Math.max(box[1], box[3]);
+            rect(g, x0, y0, x1 - x0, 1, BOX);
+            rect(g, x0, y1, x1 - x0, 1, BOX);
+            rect(g, x0, y0, 1, y1 - y0, BOX);
+            rect(g, x1, y0, 1, y1 - y0 + 1, BOX);
+        }
+    }
+
+    /** Widget pixels for x (0..1) and a sample level. */
+    private double px(double x) {
+        double pad = pad();
+        return pad + x * Math.max(1, rtK() - 2 * pad);
+    }
+
+    private double py(double y) {
+        double pad = pad();
+        double ih = Math.max(1, cBV() - 2 * pad);
+        return pad + ih / 2 - y / range() * ih / 2;
+    }
+
+    /** Where segment j's bend handle sits: its middle, on the curve. */
+    private double[] handle(Curve c, int j) {
+        double mx = (c.x(j) + c.x(j + 1)) / 2;
+        double my = c.hold(j) ? c.y(j) : c.valueAt(Math.min(mx, Math.nextDown(c.x(j + 1))));
+        return new double[] {px(mx), py(my)};
+    }
+
+    private double hitRadius() {
+        return Math.max(5, wGt(9L));
+    }
+
+    /** The point under (x, y) in widget pixels, nearest first; −1 when none. */
+    private int pointAt(Curve c, double x, double y) {
+        int best = -1;
+        double bestD = hitRadius();
+        for (int i = 0; i < c.count(); i++) {
+            double d = Math.hypot(px(c.x(i)) - x, py(c.y(i)) - y);
+            if (d <= bestD) {
+                best = i;
+                bestD = d;
+            }
+        }
+        return best;
+    }
+
+    /** The segment whose bend handle is under (x, y); −1 when none. */
+    private int handleAt(Curve c, double x, double y) {
+        for (int j = 0; j < c.count() - 1; j++) {
+            double[] h = handle(c, j);
+            if (Math.hypot(h[0] - x, h[1] - y) <= hitRadius()) return j;
+        }
+        return -1;
+    }
+
+    /** The selected curve; a plain frame first becomes one through the grid's columns (as its own Undo step). */
+    private Curve curve() {
+        Curve c = model.selectedCurve();
+        if (c != null) return c;
+        Drawn was = model.drawn(model.selected());
+        String how;
+        if (was != null && was.equals(convertedTo) && convertedFrom instanceof Curve back) {
+            c = back;
+            how = "its curve again";
+        } else if (was instanceof Steps st) {
+            c = Curve.fromSteps(st);
+            how = "a curve with the same shape as its steps (" + c.count() + " points)";
+        } else {
+            c = Curve.fit(model.selectedFrame(), Curve.FIT_TOLERANCE, FIT_POINTS);
+            how = "a curve of " + c.count() + " points following what was drawn";
+        }
+        model.changeDrawn(null, c);
+        if (was != null) {
+            convertedFrom = was;
+            convertedTo = c;
+        }
+        picked.clear();
+        stepNews.accept("Frame " + (model.selected() + 1) + " is now " + how + " (Undo puts it back).");
+        return c;
+    }
+
+    /**
+     * The cells a paint drag covers, from the press (ax, ay) to the pointer (bx, by), in widget pixels: {x0, x1,
+     * cycles, yFrom, yTo}. One cycle per grid column crossed (without Snap and past one column: exactly between the
+     * two, one cycle); bottom at the press height, top at the pointer's, the full height for a sideways drag.
+     */
+    double[] cells(double ax, double ay, double bx, double by) {
+        double pad = pad();
+        double iw = Math.max(1, rtK() - 2 * pad);
+        double a = Math.max(0, Math.min(1, (ax - pad) / iw));
+        double b = Math.max(0, Math.min(1, (bx - pad) / iw));
+        int c0 = Math.min(gridX - 1, (int) Math.floor(a * gridX));
+        int c1 = Math.min(gridX - 1, (int) Math.floor(b * gridX));
+        double x0;
+        double x1;
+        int cycles;
+        if (snap || Math.abs(b - a) < 1.0 / gridX) {
+            x0 = (double) Math.min(c0, c1) / gridX;
+            x1 = (double) (Math.max(c0, c1) + 1) / gridX;
+            cycles = Math.abs(c1 - c0) + 1;
+        } else {
+            x0 = Math.min(a, b);
+            x1 = Math.max(a, b);
+            cycles = 1;
+        }
+        double yFrom = toY(ay);
+        double yTo = toY(by);
+        if (Math.abs(yTo - yFrom) < range() / gridY) { // a sideways drag: the full height
+            yFrom = -range();
+            yTo = range();
+        }
+        return new double[] {x0, x1, cycles, Math.max(-1, yFrom), Math.min(1, yTo)};
+    }
+
+    /** Removes the selected points (never the ends). False when nothing was removed. */
+    boolean deletePicked() {
+        Curve c = model.selectedCurve();
+        if (c == null) return false;
+        Curve next = c.removed(picked);
+        picked.clear();
+        if (next == c) return false;
+        model.changeDrawn(null, next);
+        return true;
+    }
+
+    private void keepPickedValid() {
+        Curve c = model.selectedCurve();
+        int n = c == null ? 0 : c.count();
+        picked.removeIf(i -> i >= n);
     }
 
     /**
@@ -175,7 +361,7 @@ final class WaveCanvas extends dXM {
         for (int s = 1; s < count; s++) rect(g, Math.floor(pad + iw * s / count), pad, 1, ih, STEP_LINE);
         if (st == null) return;
         double half = ih / 2 / range;
-        double thick = Math.max(2, wGt(3L));
+        double thick = Math.max(3, wGt(4L));
         for (int s = 0; s < count; s++) {
             double x0 = Math.floor(pad + iw * s / count) + 2;
             double x1 = Math.floor(pad + iw * (s + 1) / count) - 2;
@@ -357,6 +543,19 @@ final class WaveCanvas extends dXM {
     private Steps steps() {
         Steps st = model.selectedSteps();
         if (st != null) return st;
+        Drawn was = model.drawn(model.selected());
+        if (was != null && was.equals(convertedTo) && convertedFrom instanceof Steps back) {
+            stepNews.accept("Frame " + (model.selected() + 1) + " is its steps again.");
+            return back;
+        }
+        if (was != null) {
+            Steps made = Steps.fromFrame(model.selectedFrame(), stepCount, stepGlide, stepCurve, stepEdge);
+            convertedFrom = was;
+            convertedTo = made;
+            stepNews.accept("Frame " + (model.selected() + 1) + " is now " + stepCount + " steps, each at the average of "
+                    + "the curve there (switch back before editing to get the curve again).");
+            return made;
+        }
         stepNews.accept("Frame " + (model.selected() + 1) + " is now " + stepCount + " steps, quantized from what was "
                 + "drawn (Undo puts the samples back).");
         return Steps.fromFrame(model.selectedFrame(), stepCount, stepGlide, stepCurve, stepEdge);
@@ -374,7 +573,7 @@ final class WaveCanvas extends dXM {
         Steps st = steps();
         int s = stepAt(px, st.count());
         Steps next = st.withGlideFlag(s, !st.glides(s));
-        model.changeSteps(null, next);
+        model.changeDrawn(null, next);
         if (!plain) {
             stepNews.accept("Step " + (s + 1) + (next.glides(s) ? " glides in from the step before"
                     : " jumps straight to its level") + (next.glide() == 0 ? " (once Glide is above 0)." : "."));
@@ -396,10 +595,28 @@ final class WaveCanvas extends dXM {
         return y * range(); // the view may reach past full scale
     }
 
-    /** Keys while the waveform has keyboard focus: see {@link EditorKeys}. */
+    /** Keys while the waveform has keyboard focus: Delete in the Curve display, then {@link EditorKeys}. */
     @Override
     public boolean Gef(eqr key) {
+        if (model != null && display == Display.CURVE && isDelete(key)) {
+            boolean[] done = {false};
+            EditorSession.run("deleting points", () -> {
+                done[0] = deletePicked();
+                if (done[0]) stepNews.accept("Removed the selected points.");
+            });
+            if (done[0]) return true;
+        }
         return model != null && EditorKeys.keyDown(key, model) || super.Gef(key);
+    }
+
+    private static boolean isDelete(eqr e) {
+        try {
+            eqo key = e.scr() != null ? e.scr() : e.BBg();
+            String name = key == null || key.sCA == null ? "" : key.sCA.toLowerCase(java.util.Locale.ROOT);
+            return name.equals("delete") || name.equals("backspace") || name.equals("del");
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     /** Takes keyboard focus (a click), so Ctrl+Z here undoes the editor's strokes. */
@@ -440,6 +657,11 @@ final class WaveCanvas extends dXM {
         private int lastBar;
         private double lastLevel;
         private int lastStep;
+        /** In the Curve display: what the drag does, and the curve as it was at the press. */
+        private int curveMode; // 0 none, 1 move points, 2 bend, 3 box
+        private Curve base;
+        private int grabbed;
+        private boolean boxAdds;
 
         Stroke(double x, double y) {
             pressX = x;
@@ -463,6 +685,10 @@ final class WaveCanvas extends dXM {
                 lastY = toY(pressY);
                 takeFocus();
                 eqv mods = press.ymo();
+                if (display == Display.CURVE) {
+                    pressCurve(mods == null ? 0 : mods.ymo());
+                    return;
+                }
                 if (display == Display.STEPS && mods != null && (mods.ymo() & ALT) != 0) {
                     active = false; // Alt-click: a step's glide, no drag
                     toggleGlide(pressX);
@@ -472,11 +698,13 @@ final class WaveCanvas extends dXM {
                 if (display == Display.STEPS) {
                     lastStep = stepAt(pressX, steps().count());
                     lastLevel = toY(pressY);
-                    model.setSteps(steps().withLevel(lastStep, lastLevel));
+                    model.setDrawn(steps().withLevel(lastStep, lastLevel));
                 } else if (display == Display.HARMONICS) {
                     lastBar = barAt(pressX);
                     lastLevel = levelAt(pressY);
                     model.setHarmonic(lastBar + 1, lastLevel);
+                } else if (tool == Tool.SHAPE) {
+                    paintCells(pressX, pressY);
                 } else if (tool == Tool.FREEHAND) {
                     model.drawSegment(lastX, lastY, lastX, lastY);
                 }
@@ -504,8 +732,17 @@ final class WaveCanvas extends dXM {
                     dragSteps(px, toY(py));
                     return;
                 }
+                if (display == Display.CURVE) {
+                    eqv mods = drag.ymo();
+                    dragCurve(px, py, mods != null && (mods.ymo() & SHIFT) != 0);
+                    return;
+                }
                 double x = toX(px);
                 double y = toY(py);
+                if (tool == Tool.SHAPE) {
+                    paintCells(px, py);
+                    return;
+                }
                 if (tool == Tool.LINE) {
                     model.redrawLine(toX(pressX), toY(pressY), x, y);
                 } else {
@@ -514,6 +751,149 @@ final class WaveCanvas extends dXM {
                     lastY = y;
                 }
             });
+        }
+
+        private void pressCurve(int bits) {
+            long now = System.nanoTime();
+            boolean twice = now - lastCurvePress < DOUBLE_NS
+                    && Math.hypot(pressX - lastCurveX, pressY - lastCurveY) <= hitRadius();
+            lastCurvePress = twice ? 0 : now;
+            lastCurveX = pressX;
+            lastCurveY = pressY;
+            if (curvePaint) {
+                lastCurvePress = 0;
+                base = curve();
+                model.beginEdit();
+                curveMode = 4;
+                active = true;
+                paintPreset(pressX, pressY);
+                return;
+            }
+            boolean hadCurve = model.selectedCurve() != null;
+            Curve c = curve();
+            keepPickedValid();
+            int point = pointAt(c, pressX, pressY);
+            int seg = point < 0 ? handleAt(c, pressX, pressY) : -1;
+            curveMode = 0;
+            active = false;
+            if (twice && hadCurve) {
+                if (point > 0 && point < c.count() - 1) {
+                    model.changeDrawn(null, c.removed(java.util.Set.of(point)));
+                    picked.clear();
+                } else if (point < 0 && c.count() < Curve.MAX) {
+                    double x = toX(pressX);
+                    model.changeDrawn(null, c.inserted(x, toY(pressY)));
+                    picked.clear();
+                    picked.add(c.insertIndex(x));
+                }
+                return;
+            }
+            if (point >= 0) {
+                if ((bits & (CTRL | CMD)) != 0) {
+                    if (!picked.remove(point)) picked.add(point);
+                    repaint();
+                    return;
+                }
+                if (!picked.contains(point)) {
+                    picked.clear();
+                    picked.add(point);
+                }
+                curveMode = 1;
+                grabbed = point;
+            } else if (seg >= 0) {
+                if ((bits & ALT) != 0) {
+                    Curve next = c.withHold(seg, !c.hold(seg));
+                    model.changeDrawn(null, next);
+                    stepNews.accept("Segment " + (seg + 1) + (next.hold(seg) ? " holds its first point's level, then "
+                            + "jumps." : " is a curve again."));
+                    return;
+                }
+                curveMode = 2;
+                grabbed = seg;
+            } else {
+                curveMode = 3;
+                boxAdds = (bits & (CTRL | CMD)) != 0;
+                if (!boxAdds) picked.clear();
+                box = new double[] {pressX, pressY, pressX, pressY};
+                active = true;
+                repaint();
+                return;
+            }
+            base = model.selectedCurve();
+            model.beginEdit();
+            active = true;
+        }
+
+        private void dragCurve(double x, double y, boolean fine) {
+            double scale = fine ? 0.1 : 1;
+            double pad = pad();
+            double iw = Math.max(1, rtK() - 2 * pad);
+            double ih = Math.max(1, cBV() - 2 * pad);
+            if (curveMode == 4) {
+                paintPreset(x, y);
+                return;
+            }
+            if (curveMode == 3) {
+                box[2] = x;
+                box[3] = y;
+                repaint();
+                return;
+            }
+            if (base == null) return;
+            if (curveMode == 1) {
+                double dx = (x - pressX) / iw * scale;
+                double dy = -(y - pressY) / (ih / 2) * range() * scale;
+                if (snap && !fine) { // the grabbed point lands on the grid; the others keep their distance
+                    dx = Grid.snapX(base.x(grabbed) + dx, gridX) - base.x(grabbed);
+                    dy = Grid.snapY((base.y(grabbed) + dy) / range(), gridY, 1) * range() - base.y(grabbed);
+                }
+                model.setDrawn(base.moved(picked, dx, dy));
+            } else if (curveMode == 2) {
+                double bend = base.bend(grabbed) - (y - pressY) / (ih / 2) * (fine ? 0.25 : 1.5);
+                model.setDrawn(base.withBend(grabbed, bend));
+            }
+        }
+
+        /** Selects the points inside the box. */
+        private void endBox() {
+            Curve c = model.selectedCurve();
+            if (c != null && box != null) {
+                double x0 = Math.min(box[0], box[2]);
+                double x1 = Math.max(box[0], box[2]);
+                double y0 = Math.min(box[1], box[3]);
+                double y1 = Math.max(box[1], box[3]);
+                for (int i = 0; i < c.count(); i++) {
+                    double px = px(c.x(i));
+                    double py = py(c.y(i));
+                    if (px >= x0 && px <= x1 && py >= y0 && py <= y1) picked.add(i);
+                }
+                if (!picked.isEmpty()) stepNews.accept(picked.size() + " point" + (picked.size() == 1 ? "" : "s")
+                        + " selected: drag one to move them together, Delete removes them.");
+            }
+            box = null;
+            repaint();
+        }
+
+        /**
+         * The Shape tool: one cycle of {@link #paintWith} in each grid column from the press to the pointer (without
+         * Snap: exactly between them, one cycle). Vertically it runs from the press height (its bottom) to the
+         * pointer's (its top); a drag that stays within half a row fills the full height.
+         */
+        private void paintCells(double px, double py) {
+            double[] c = cells(pressX, pressY, px, py);
+            model.repaintShape(paintWith, c[0], c[1], (int) c[2], c[3], c[4]);
+        }
+
+        /** The Curve display's paint mode: {@link #paintPreset} into the cells, over the curve at the press. */
+        private void paintPreset(double px, double py) {
+            if (base == null) return;
+            double[] c = cells(pressX, pressY, px, py);
+            Curve next = base.painted(paintPreset.curve(), c[0], c[1], (int) c[2], c[3], c[4]);
+            if (next == null) {
+                stepNews.accept("That would take the curve past " + Curve.MAX + " points; paint fewer cells.");
+                return;
+            }
+            model.setDrawn(next);
         }
 
         /** Sets every step from the last one to this one, the levels in a straight line between. */
@@ -527,7 +907,7 @@ final class WaveCanvas extends dXM {
                 if (snap) v = Grid.snapY(v / range(), gridY, 1) * range();
                 st = st.withLevel(lastStep + i * dir, v);
             }
-            model.setSteps(st);
+            model.setDrawn(st);
             lastStep = step;
             lastLevel = level;
         }
@@ -548,6 +928,8 @@ final class WaveCanvas extends dXM {
         @Override
         public void beI(dLg release) {
             active = false;
+            if (curveMode == 3) EditorSession.run("selecting points", this::endBox);
+            curveMode = 0;
             super.beI(release);
             takeFocus(); // Bitwig's own click handling can take focus back after the press
         }
@@ -556,6 +938,11 @@ final class WaveCanvas extends dXM {
         @Override
         public void jW_() {
             active = false;
+            if (curveMode == 3) {
+                box = null;
+                repaint();
+            }
+            curveMode = 0;
             super.jW_();
         }
     }

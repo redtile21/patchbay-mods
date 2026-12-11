@@ -9,6 +9,25 @@ public final class FrameOps {
     private FrameOps() {
     }
 
+    /**
+     * Paints {@code shape} (its exact form, at its default amounts) into {@code frame} between x0 and x1 (0..1 of the
+     * cycle), {@code cycles} times across, its −1 at {@code yFrom} and its +1 at {@code yTo}; the rest is left alone.
+     */
+    public static void paintShape(float[] frame, Waveform shape, double x0, double x1, int cycles, double yFrom,
+            double yTo) {
+        int n = frame.length;
+        double lo = Math.max(0, Math.min(x0, x1));
+        double hi = Math.min(1, Math.max(x0, x1));
+        if (hi <= lo) return;
+        double[] defaults = shape.defaults();
+        int reps = Math.max(1, cycles);
+        for (int i = (int) Math.ceil(lo * n); i < n && (double) i / n < hi; i++) {
+            double t = ((double) i / n - lo) / (hi - lo) * reps;
+            double v = shape.exact(t, defaults);
+            frame[i] = (float) (yFrom + (v + 1) / 2 * (yTo - yFrom));
+        }
+    }
+
     /** Subtracts the frame's mean so it has no DC offset (several factory tables carry one). */
     public static void removeDc(float[] f) {
         double sum = 0;

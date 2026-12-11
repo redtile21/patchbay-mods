@@ -198,6 +198,11 @@ A **Curve** tool, after Bitwig's own breakpoint editors (the Curves modulator, e
 - Like steps, points are kept in the sidecar per frame and re-rendered; morphing between two curve keyframes with
   the same number of points can morph the points themselves (later candidate).
 
+As built: a segment's bend is dragged on a diamond at its middle (up bulges up, whichever way the segment runs);
+Alt-click on the diamond holds the segment. Ctrl-click adds to the selection (Shift is for fine moves). A plain frame
+becomes a curve on the first press, one point per Grid X column along what is drawn; Straighten clears every bend and
+hold. Presets: ramp up/down, exponential, S-curve, triangle, sine-ish, square, pulse.
+
 ### M5.7: More editor options
 
 - **Draw modes**: replace (now), add, multiply, and lift-only/lower-only; brush width for freehand.

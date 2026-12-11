@@ -12,13 +12,11 @@ import java.util.Random;
  * <p>Sample {@code i} of {@code n} belongs to step {@code floor(i·N/n)}, as in the Stairs shape and the LFO generator's
  * blocks when N divides n.
  */
-public final class Steps {
+public final class Steps implements Drawn {
 
     public static final int MIN = 2;
     public static final int MAX = 64;
     public static final int MAX_EDGE = 64;
-    /** A frame still shows its steps while it matches their render this closely (a 15-bit save rounds by 1/16384). */
-    public static final double MATCH = 2e-4;
 
     private final double[] levels;
     private final boolean[] glides;
@@ -102,6 +100,7 @@ public final class Steps {
     // ----- rendering -----
 
     /** The frame these steps make, {@code n} samples. */
+    @Override
     public float[] render(int n) {
         int count = levels.length;
         double[] out = new double[n];
@@ -124,8 +123,7 @@ public final class Steps {
 
     /** A glide's progress at {@code t} (0..1): straight at curve 0; above 0 it starts slowly, below 0 quickly. */
     static double shape(double t, double curve) {
-        double k = 6 * curve;
-        return Math.abs(k) < 1e-9 ? t : Math.expm1(k * t) / Math.expm1(k);
+        return Drawn.shape(t, curve);
     }
 
     /** A cyclic moving average {@code w} samples wide: a jump becomes a straight ramp of {@code w} samples. */
@@ -142,12 +140,6 @@ public final class Steps {
         return out;
     }
 
-    /** Whether {@code frame} is (still) these steps' render: false once it was drawn on or processed. */
-    public boolean matches(float[] frame) {
-        float[] r = render(frame.length);
-        for (int i = 0; i < r.length; i++) if (!(Math.abs(r[i] - frame[i]) <= MATCH)) return false;
-        return true;
-    }
 
     // ----- changes (each returns new steps) -----
 

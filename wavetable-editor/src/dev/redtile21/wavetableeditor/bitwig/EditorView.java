@@ -15,6 +15,7 @@ import bitwig.obf.egG; // a named colour (a widget background)
 import bitwig.obf.eem; // binds a text field to a text value
 import bitwig.obf.xEo; // a text value of our own
 import bml.panels.ViewContext;
+import dev.redtile21.wavetableeditor.core.Curve;
 import dev.redtile21.wavetableeditor.core.EditorModel;
 import dev.redtile21.wavetableeditor.core.Grid;
 import dev.redtile21.wavetableeditor.core.Modifier;
@@ -28,7 +29,7 @@ import java.util.List;
 
 /**
  * The Wavetable Editor panel: what it edits and applies to, a question row when one is pending, the tool tabs (Draw,
- * Steps, Harmonics) with the grid and Snap beside them and the current tab's options under them, frame shapes and modifiers
+ * Steps, Curve, Harmonics) with the grid and Snap beside them and the current tab's options under them, frame shapes and modifiers
  * (two dropdowns, and while one is open its amounts, scope, Done and Revert), the waveform (or its
  * harmonics), the frames, frame commands, key frames with morphing and processing, and the name with Save / Save as
  * New Name / Apply. One of these per place the panel is shown; they all show the one {@link EditorSession}.
@@ -55,9 +56,17 @@ final class EditorView {
     private final xEo nameValue = new xEo("");
     private final CNg freehand = new CNg(true);
     private final CNg line = new CNg(false);
+    private final CNg shapeTool = new CNg(false);
+    private Waveform paintShape = Waveform.SINE;
     private final CNg snap = new CNg(EditorSettings.snap());
     private final CNg drawTab = new CNg(true);
     private final CNg stepsTab = new CNg(false);
+    private final CNg curveTab = new CNg(false);
+    private final CNg curveLoop = new CNg(true);
+    private final CNg curveEditMode = new CNg(true);
+    private final CNg curvePaintMode = new CNg(false);
+    private Curve.Preset paintPreset = Curve.Preset.TRIANGLE;
+    private boolean settingLoop;
     private final CNg harmonicsTab = new CNg(false);
     private final CNg audioTable = new CNg(true);
     private final CNg lfoTable = new CNg(false);
@@ -65,6 +74,8 @@ final class EditorView {
     private final dXL drawOptions;
     private final dXL harmonicsOptions;
     private final dXL stepsOptions;
+    private final dXL curveOptions;
+    private final Dropdown curvePreset;
     private final Amount stepCount;
     private final Amount stepGlide;
     private final Amount stepCurve;
@@ -148,6 +159,7 @@ final class EditorView {
         tabs.unz(0.5f);
         tabs.IvP(toggle("Draw", drawTab));
         tabs.IvP(toggle("Steps", stepsTab));
+        tabs.IvP(toggle("Curve", curveTab));
         tabs.IvP(toggle("Harmonics", harmonicsTab));
         tabs.IvP(dwy.GwM("      Table for:"));
         tabs.IvP(toggle("Audio", audioTable));
@@ -168,6 +180,13 @@ final class EditorView {
         drawOptions.unz(0.5f);
         drawOptions.IvP(toggle("Freehand", freehand));
         drawOptions.IvP(toggle("Line", line));
+        drawOptions.IvP(toggle("Shape", shapeTool));
+        String[] paintLabels = new String[Waveform.values().length];
+        for (int i = 0; i < paintLabels.length; i++) paintLabels[i] = Waveform.values()[i].label;
+        Dropdown paintChoice = new Dropdown(paintLabels, new boolean[paintLabels.length], "Shape to paint", 150L,
+                this::paintShapeIndex, this::choosePaintShape);
+        drawOptions.IvP(paintChoice.widget());
+        drawOptions.IvP(dwy.GwM("  one cycle per grid cell you drag across; drag up or down to set its height"));
         drawOptions.ocs();
         harmonicsOptions = dXL.BBg(4);
         harmonicsOptions.unz(0.5f);
@@ -205,9 +224,31 @@ final class EditorView {
         stepsOptions.IvP(button("Randomize", this::randomizeSteps));
         stepsOptions.ocs();
         stepsOptions.t_(false);
-        dXL options = dXL.unz(0); // column: one of the three shows
+        curveOptions = dXL.BBg(4);
+        curveOptions.unz(0.5f);
+        String[] presetLabels = new String[Curve.Preset.values().length];
+        for (int i = 0; i < presetLabels.length; i++) presetLabels[i] = Curve.Preset.values()[i].label;
+        curveOptions.IvP(toggle("Edit Points", curveEditMode));
+        curveOptions.IvP(toggle("Paint", curvePaintMode));
+        curvePreset = new Dropdown(presetLabels, new boolean[presetLabels.length], "Preset curve", 150L,
+                this::paintPresetIndex, i -> choosePreset(Curve.Preset.values()[i]));
+        curveOptions.IvP(curvePreset.widget());
+        curveOptions.IvP(button("Fill Frame", this::fillFrame));
+        curveEditMode.addListener(e -> chooseCurveMode(false));
+        curvePaintMode.addListener(e -> chooseCurveMode(true));
+        curveOptions.IvP(dAW.beI("Loop (ends level)", curveLoop));
+        curveOptions.IvP(button("From Frame", this::curveFromFrame));
+        curveOptions.IvP(button("Delete Points", this::deletePoints));
+        curveOptions.IvP(button("Straighten", this::straighten));
+        curveOptions.ocs();
+        curveOptions.t_(false);
+        curveLoop.addListener(e -> {
+            if (!settingLoop) EditorSession.run("curve loop", this::setLoop);
+        });
+        dXL options = dXL.unz(0); // column: one of the four shows
         options.IvP(drawOptions);
         options.IvP(stepsOptions);
+        options.IvP(curveOptions);
         options.IvP(harmonicsOptions);
         root.IvP(doV.beI(options, 8, 8, 0, 0));
 
@@ -323,6 +364,8 @@ final class EditorView {
 
         freehand.addListener(e -> chooseTool(WaveCanvas.Tool.FREEHAND));
         line.addListener(e -> chooseTool(WaveCanvas.Tool.LINE));
+        shapeTool.addListener(e -> chooseTool(WaveCanvas.Tool.SHAPE));
+        wave.paintWith = paintShape;
         wave.snap = snap.getBoolValue();
         wave.gridX = EditorSettings.gridX();
         wave.gridY = EditorSettings.gridY();
@@ -351,6 +394,7 @@ final class EditorView {
         });
         drawTab.addListener(e -> chooseDisplay(WaveCanvas.Display.WAVE));
         stepsTab.addListener(e -> chooseDisplay(WaveCanvas.Display.STEPS));
+        curveTab.addListener(e -> chooseDisplay(WaveCanvas.Display.CURVE));
         harmonicsTab.addListener(e -> chooseDisplay(WaveCanvas.Display.HARMONICS));
         audioTable.addListener(e -> chooseTableMode(EditorModel.TableMode.AUDIO));
         lfoTable.addListener(e -> chooseTableMode(EditorModel.TableMode.LFO));
@@ -401,6 +445,7 @@ final class EditorView {
                 + (model.isKeyframe(model.selected()) ? " (key)" : "") + "  ");
         showMorphMode(model.morphMode()); // a table opened with its sidecar brings its own
         showSteps();
+        showCurve();
         // Only when the name changes in the model (a table opened, saved under a new name), never while typing:
         // a field cleared to retype a name must stay empty.
         if (!model.name().equals(shownName)) {
@@ -587,10 +632,23 @@ final class EditorView {
             // A radio pair: the clicked one on, the other off (clicking the lit one keeps it lit).
             freehand.setBoolValue(tool == WaveCanvas.Tool.FREEHAND);
             line.setBoolValue(tool == WaveCanvas.Tool.LINE);
+            shapeTool.setBoolValue(tool == WaveCanvas.Tool.SHAPE);
             wave.tool = tool;
         } finally {
             settingTools = false;
         }
+    }
+
+    private int paintShapeIndex() {
+        return paintShape.ordinal();
+    }
+
+    private void choosePaintShape(int i) {
+        paintShape = Waveform.values()[i];
+        wave.paintWith = paintShape;
+        chooseTool(WaveCanvas.Tool.SHAPE);
+        session.setStatus("Shape tool: " + paintShape.label + ". Drag across grid cells to paint one cycle in each (Grid X "
+                + "sets the cells); drag up or down from where you press to set its height, or sideways for full height.");
     }
 
     private void chooseDisplay(WaveCanvas.Display d) {
@@ -599,14 +657,21 @@ final class EditorView {
         try {
             drawTab.setBoolValue(d == WaveCanvas.Display.WAVE);
             stepsTab.setBoolValue(d == WaveCanvas.Display.STEPS);
+            curveTab.setBoolValue(d == WaveCanvas.Display.CURVE);
             harmonicsTab.setBoolValue(d == WaveCanvas.Display.HARMONICS);
             drawOptions.t_(d == WaveCanvas.Display.WAVE);
             stepsOptions.t_(d == WaveCanvas.Display.STEPS);
+            curveOptions.t_(d == WaveCanvas.Display.CURVE);
             harmonicsOptions.t_(d == WaveCanvas.Display.HARMONICS);
             wave.display = d;
             wave.repaint();
         } finally {
             settingTools = false;
+        }
+        if (d == WaveCanvas.Display.CURVE) {
+            session.setStatus(model.selectedCurve() != null ? CURVE_HELP
+                    : "Press on the frame to make it a curve that follows what is drawn, or choose a preset to paint. "
+                    + CURVE_HELP);
         }
         if (d == WaveCanvas.Display.STEPS) {
             Steps st = model.selectedSteps();
@@ -617,6 +682,110 @@ final class EditorView {
                     + "drawn), or click From Frame; then drag to set levels. Drawing on it in Draw makes it plain "
                     + "samples again.");
         }
+    }
+
+    // ----- curves -----
+
+    private static final String CURVE_HELP = "Double-click adds a point (or removes one); drag points to move them "
+            + "(Shift: fine; Snap: on the grid); Ctrl-click or drag a box to select several; drag a diamond up or down "
+            + "to bend its segment, Alt-click it to hold; Delete removes the selected points.";
+
+    /** Shows whether the selected curve loops. */
+    private void showCurve() {
+        Curve c = model.selectedCurve();
+        if (c == null || c.loop() == curveLoop.getBoolValue()) return;
+        settingLoop = true;
+        try {
+            curveLoop.setBoolValue(c.loop());
+        } finally {
+            settingLoop = false;
+        }
+    }
+
+    private void setLoop() {
+        Curve c = model.selectedCurve();
+        boolean on = curveLoop.getBoolValue();
+        if (c == null) {
+            session.setStatus("Frame " + (model.selected() + 1) + " isn't a curve yet: press on it in Curve, choose a "
+                    + "preset, or click From Frame.");
+            return;
+        }
+        model.changeDrawn(null, c.withLoop(on));
+        session.setStatus(on ? "Loop: the last point stays level with the first, so the cycle has no jump."
+                : "Loop off: the first and last points move on their own (a jump where the cycle wraps).");
+    }
+
+    private int paintPresetIndex() {
+        return paintPreset.ordinal();
+    }
+
+    /** Picks the preset to paint, and switches to Paint. */
+    private void choosePreset(Curve.Preset preset) {
+        paintPreset = preset;
+        wave.paintPreset = preset;
+        chooseCurveMode(true);
+    }
+
+    private void chooseCurveMode(boolean paint) {
+        if (settingTools) return;
+        settingTools = true;
+        try {
+            curveEditMode.setBoolValue(!paint);
+            curvePaintMode.setBoolValue(paint);
+        } finally {
+            settingTools = false;
+        }
+        wave.curvePaint = paint;
+        wave.picked.clear();
+        session.setStatus(paint ? "Paint: drag across grid cells to paint " + paintPreset.label + " into them, one per "
+                + "cell (Grid X sets the cells); drag up or down from where you press to set its height, or sideways "
+                + "for the full height. The rest of the curve stays. Fill Frame puts it across the whole frame."
+                : CURVE_HELP);
+    }
+
+    /** The preset across the whole frame. */
+    private void fillFrame() {
+        model.changeDrawn(null, paintPreset.curve());
+        wave.picked.clear();
+        session.setStatus("Frame " + (model.selected() + 1) + " is the " + paintPreset.label + " curve.");
+    }
+
+    private void curveFromFrame() {
+        Steps st = model.selectedSteps();
+        if (st != null) {
+            Curve c = Curve.fromSteps(st);
+            model.changeDrawn(null, c);
+            wave.picked.clear();
+            session.setStatus("Frame " + (model.selected() + 1) + " is now a curve with the same shape as its steps ("
+                    + c.count() + " points).");
+            return;
+        }
+        Curve fitted = Curve.fit(model.selectedFrame(), Curve.FIT_TOLERANCE, WaveCanvas.FIT_POINTS);
+        model.changeDrawn(null, fitted);
+        wave.picked.clear();
+        session.setStatus("Frame " + (model.selected() + 1) + " is now a curve of " + fitted.count() + " points "
+                + "following what was drawn.");
+    }
+
+    private void deletePoints() {
+        int n = wave.picked.size();
+        if (!wave.deletePicked()) {
+            session.setStatus("Select points first (click one, Ctrl-click more, or drag a box); the end points stay.");
+            return;
+        }
+        session.setStatus("Removed " + n + " point" + (n == 1 ? "" : "s") + ".");
+    }
+
+    /** Every segment straight and curved (no bends, no holds). */
+    private void straighten() {
+        Curve c = model.selectedCurve();
+        if (c == null) {
+            session.setStatus("Frame " + (model.selected() + 1) + " isn't a curve yet.");
+            return;
+        }
+        for (int j = 0; j < c.count() - 1; j++) c = c.withBend(j, 0).withHold(j, false);
+        model.changeDrawn(null, c);
+        session.setStatus("Every segment is a straight line now.");
     }
 
     // ----- steps -----
@@ -646,7 +815,7 @@ final class EditorView {
                         + "steps takes these settings.");
                 return;
             }
-            model.changeSteps(kind, change.apply(st));
+            model.changeDrawn(kind, change.apply(st));
             if (kind.equals("count")) countShown = model.selectedSteps();
         });
     }
@@ -658,7 +827,7 @@ final class EditorView {
                     + "From Frame.");
             return;
         }
-        model.changeSteps(null, change.apply(st));
+        model.changeDrawn(null, change.apply(st));
         session.setStatus(done + ".");
     }
 
@@ -674,7 +843,7 @@ final class EditorView {
     /** Quantizes what is drawn on the frame into steps (the Steps amount's count). */
     private void stepsFromFrame() {
         int count = (int) stepCount.value();
-        model.changeSteps(null, Steps.fromFrame(model.selectedFrame(), count, stepGlide.value(), stepCurve.value(),
+        model.changeDrawn(null, Steps.fromFrame(model.selectedFrame(), count, stepGlide.value(), stepCurve.value(),
                 (int) Math.round(stepEdge.value())));
         session.setStatus("Frame " + (model.selected() + 1) + " is now " + count + " steps, each at the average of what "
                 + "was drawn there.");

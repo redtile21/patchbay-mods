@@ -261,6 +261,25 @@ def steps_render(n, levels, glides, glide, curve, edge):
     return v
 
 
+def curve_render(n, xs, ys, bends, holds):
+    """An independent model of core/Curve.render: sample i at x = i/n falls in the last segment j with xs[j] <= x
+    (the final segment takes the rest); held segments stay at ys[j]; otherwise ys[j] + rise * shape(t), with
+    shape = expm1(k t)/expm1(k), k = 6 * (-bend * sign(rise))."""
+    xs = np.asarray(xs, float)
+    ys = np.asarray(ys, float)
+    x = np.arange(n) / n
+    j = np.clip(np.searchsorted(xs, x, side="right") - 1, 0, len(xs) - 2)
+    w = xs[j + 1] - xs[j]
+    t = np.clip(np.divide(x - xs[j], w, out=np.zeros(n), where=w > 0), 0, 1)
+    rise = ys[j + 1] - ys[j]
+    k = 6 * (-np.asarray(bends, float)[j] * np.sign(rise))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        shaped = np.where(np.abs(k) < 1e-9, t, np.expm1(k * t) / np.expm1(k))
+    v = ys[j] + rise * shaped
+    flat = np.asarray(holds, bool)[j] | (w <= 0)
+    return np.where(flat, ys[j], v)
+
+
 def main():
     folder = Path(sys.argv[1] if len(sys.argv) > 1 else "build/test-out")
     size, count, flags, t = read_wt(folder / "sine-to-saw-2048x64.wt")
@@ -404,6 +423,16 @@ def main():
         dev = np.abs(st[e["frame"]] - model).max()
         check(dev < 1e-6, f"step frame {e['frame']} ({len(e['levels'])} steps, glide {e['glide']}, curve "
                           f"{e['curve']}, edge {e['edge']}) matches the NumPy model (max dev {dev:.1e})")
+
+    # Curve frames: the table as saved, against the NumPy model of the points its sidecar keeps.
+    size, count, flags, cv = read_wt(folder / "curves.wt")
+    side = json.loads((folder / "curves.wt.json").read_text())
+    check(len(side["curves"]) == 3, "the curves table's sidecar keeps three curve frames")
+    for e in side["curves"]:
+        model = curve_render(size, e["x"], e["y"], e["bend"], e["hold"])
+        dev = np.abs(cv[e["curve"]] - model).max()
+        check(dev < 1e-6, f"curve frame {e['curve']} ({len(e['x'])} points, holds {sum(e['hold'])}) matches the "
+                          f"NumPy model (max dev {dev:.1e})")
 
     print("CROSSCHECK_OK" if not fails else f"CROSSCHECK_FAILED {len(fails)}")
     sys.exit(1 if fails else 0)
