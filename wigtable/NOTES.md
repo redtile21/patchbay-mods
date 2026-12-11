@@ -260,6 +260,10 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
 - **2026-12-11, release 0.1.0 packaged:** `python package-release.py .` (Windows counterpart of `package-mod.sh`) writes
   `releases/wigtable-0.1.0.zip`; it checks the packaged manifest against `mod.json` and that `helper.jar` holds only
   `dev/redtile21/` classes. Root README lists the mod.
+- **2026-12-11, 0.1.0 released:** PR #27 merged to `main` (b91a82e); GitHub release `mods-2026-12-11` "Mods:
+  WigTable 0.1.0" (published, not prerelease) with `wigtable-0.1.0.zip`; the downloaded asset matches the committed zip.
+  GitHub CLI is installed per user via winget (`gh` on PATH in new shells).
+- **2026-12-11, Launcher Check:** lists WigTable 0.1.0.
 
 ## UI layer (Windows 6.1.7 names)
 
