@@ -256,6 +256,10 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
   `File`, no AWT/Swing or `os.name`. Known limits: the build scripts are Windows/PowerShell dev tooling only;
   `built_against` is Windows 6.1.4 (Patchbay translates for other platforms); the Delete key's name ("delete" /
   "backspace") is still unverified live.
+- **2026-12-11, live test 6:** confirmed (Delete and Backspace work); committed as f175c57.
+- **2026-12-11, release 0.1.0 packaged:** `python package-release.py .` (Windows counterpart of `package-mod.sh`) writes
+  `releases/wigtable-0.1.0.zip`; it checks the packaged manifest against `mod.json` and that `helper.jar` holds only
+  `dev/redtile21/` classes. Root README lists the mod.
 
 ## UI layer (Windows 6.1.7 names)
 
