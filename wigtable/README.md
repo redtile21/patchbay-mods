@@ -1,6 +1,7 @@
 # Devices: WigTable
 
-Version 0.1.0.
+Version 0.2.0. New: a **3D view** of the whole table beside the frame view (click or drag in it to pick frames;
+the **3D** checkbox hides it). Tested live on Windows with Bitwig 6.1.7; macOS not yet tested.
 
 Edit Bitwig's own wavetables inside Bitwig. Right-click a **Wavetable** oscillator (Polymer), a Grid **Wavetable**
 module or a **Wavetable LFO** and choose **Edit Wavetable…** or **New Wavetable…**. The editor opens as a docked
@@ -15,6 +16,7 @@ Requires the Patchbay frameworks Actions and Menus, Panels, Settings and Notific
 
 Highlights:
 
+- A 3D view of the whole table that updates as you draw.
 - Four ways to edit a frame: **Draw** (freehand, line, shape painting; replace, add, multiply, lift, lower),
   **Steps** (levels, glide, curve, edge), **Curve** (points, bends, holds, paintable presets) and **Harmonics**.
 - 17 frame shapes and 27 modifiers, on one frame, every frame, or swept across the table.

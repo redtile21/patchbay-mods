@@ -48,6 +48,8 @@ final class EditorView {
     private final dBz nextTarget;
     private final WaveCanvas wave;
     private final FrameStrip strip;
+    private final Table3D table3d;
+    private final CNg show3d = new CNg(EditorSettings.show3d());
     private final dwy frameLabel;
     private final dXL promptRow;
     private dXL promptBand;
@@ -170,6 +172,8 @@ final class EditorView {
         Amount gridY = Amount.choice("Grid Y", Grid.Y_DIVISIONS, Grid.DEFAULT_Y).width(96L);
         tabs.IvP(gridX);
         tabs.IvP(gridY);
+        tabs.IvP(dwy.GwM("   "));
+        tabs.IvP(dAW.beI("3D", show3d)); // the 3D view beside the frame
         tabs.ocs();
         tabs.IvP(button("Undo", model::undo));
         tabs.IvP(button("Redo", model::redo));
@@ -300,7 +304,13 @@ final class EditorView {
         fromThisFrame.addListener(e -> EditorSession.run("from this frame", this::previewModifier));
 
         wave = WaveCanvas.create(model);
-        root.beI(doV.beI(wave, 8, 8, 0, 0), 1.0f);
+        // The frame, with the whole table in 3D to its right.
+        table3d = Table3D.create(model);
+        table3d.t_(show3d.getBoolValue());
+        dXL views = dXL.BBg(8); // row
+        views.beI(wave, 1.0f);
+        views.IvP(table3d);
+        root.beI(doV.beI(views, 8, 8, 0, 0), 1.0f);
         strip = FrameStrip.create(model);
         root.IvP(doV.beI(strip, 8, 8, 0, 0));
 
@@ -384,6 +394,10 @@ final class EditorView {
         stepCount.set(Math.max(Steps.MIN, Math.min(Steps.MAX, wave.gridX))); // new steps follow the grid
         wave.stepCount = (int) stepCount.value();
         wave.stepNews = session::setStatus;
+        show3d.addListener(e -> {
+            table3d.t_(show3d.getBoolValue());
+            EditorSettings.setShow3d(show3d.getBoolValue());
+        });
         snap.addListener(e -> {
             wave.snap = snap.getBoolValue();
             EditorSettings.setSnap(wave.snap);
@@ -476,6 +490,7 @@ final class EditorView {
         statusLabel.dvk(session.status());
         wave.repaint();
         strip.repaint();
+        table3d.repaint();
     }
 
     // ----- frame modifiers -----

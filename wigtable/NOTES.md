@@ -260,6 +260,24 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
 - **2026-12-11, release 0.1.0 packaged:** `python package-release.py .` (Windows counterpart of `package-mod.sh`) writes
   `releases/wigtable-0.1.0.zip`; it checks the packaged manifest against `mod.json` and that `helper.jar` holds only
   `dev/redtile21/` classes. Root README lists the mod.
+- **2026-12-11, 0.1.0 released:** PR #27 merged to `main` (b91a82e); GitHub release `mods-2026-12-11` "Mods:
+  WigTable 0.1.0" (published, not prerelease) with `wigtable-0.1.0.zip`; the downloaded asset matches the committed zip.
+  GitHub CLI is installed per user via winget (`gh` on PATH in new shells).
+- **2026-12-11, Launcher Check:** lists WigTable 0.1.0.
+- **2026-12-11, release follow-up:** `docs/RELEASING.md` (on `main`, not on the old branch) also wants
+  `check-launcher.py` and a Discord post: `check-launcher.py wigtable --github` passes for the mod (it reports the
+  missing `~/dev/Patchbay-devices` checkout on this machine); `releases/discord-post-0.1.0.md` drafted, not committed.
+  `gh` lives in `%LOCALAPPDATA%\Microsoft\WinGet\Packages\GitHub.cli_*in` (put it on PATH for check-launcher).
+- **2026-12-11, build 0.2.0-dev.1 (3D view, branch `wigtable-3d`).** `Table3D` beside the frame view: every frame
+  as a line in an oblique view (first frame front-left, last back-right), drawn back to front with each frame's area
+  filled with the background so it hides those behind; selected orange, range lighter, key frames blue; at most 64
+  lines (every k-th plus selected, range ends, keys) at about a point per 2 px. Click/drag picks frames (Shift:
+  range). A **3D** checkbox (setting `show_3d`, default on) hides it. Fill is `gNZ`, move/line, `scr()`. `SZB`'s
+  getters read a packed int (channel order unverified), so colours are blended from our own float triples.
+- **2026-12-11, live test 0.2.0-dev.1:** confirmed (3D view beside the frame at full height, live updates, frame
+  picking and Shift ranges, key frames blue, the 3D checkbox hides it).
+- **2026-12-11, release 0.2.0:** the 3D view; same code as the tested dev.1 build, version bumped. Packaged with
+  `package-release.py`, PREPARE_OK, check-launcher passes for the mod; branch `wigtable-0.2.0`.
 
 ## UI layer (Windows 6.1.7 names)
 
