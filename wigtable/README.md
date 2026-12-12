@@ -1,6 +1,6 @@
 # Devices: WigTable
 
-Version 0.4.0-dev.1. New: open `.wt` and `.wav` files from the browser's folder view, and by dragging them onto the
+Version 0.4.0. New: open `.wt` and `.wav` files from the browser's folder view, and by dragging them onto the
 panel from the browser, Finder or Explorer. 0.3.0 redesigned the panel in cards; 0.2.0 added the 3D view. Tested
 live on macOS with Bitwig 6.1.10 (this version) and on Windows with Bitwig 6.1.7 (0.3.0).
 
