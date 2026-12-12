@@ -94,7 +94,8 @@ set closed in `finally` (one Undo step).
 | M3 ✅ | Keyframes and morphing (spectral or crossfade, kept in a `.wt.json` sidecar), harmonic editor, WAV import (browser right-click), Reverse/Invert/Smooth; the typed name field came in M2 | Core tests, NumPy DSP checks, `PREPARE_OK`, live test 3 |
 | M4 ✅ | Settings (save format, new-table defaults, WAV fallback size), a Commander action on the selected device, unlinking when the target device goes away (relinking after Undo), multi-mod prepare. The display click is dropped (see Entry). | Live tests 4–4.2 |
 | M5 ✅ | Editing expansion: frame modifiers, more shapes, LFO mode, step and curve drawing, grid and editor options (see "M5 plan" below), in steps M5.1–M5.7 | Core tests + NumPy model per operation, `PREPARE_OK`, a live test per step |
-| M6 | Release 0.1.0: rename to WigTable, `MANUAL.md`, cross-platform keys and file handling | KB 08 §5 checklist, Launcher **Check**, live test 6 |
+| M6 ✅ | Release 0.1.0: rename to WigTable, `MANUAL.md`, cross-platform keys and file handling | KB 08 §5 checklist, Launcher **Check**, live test 6 |
+| M7 | 0.2.0 3D table view ✅; 0.3.0 panel redesign in cards (header, toolbar cards, workspace with 3D, timeline, dock, footer), in steps M7.1 (layout and painted accents), M7.2 (polish from live tests) | Offline checks, a live test per step |
 
 ## M5 plan: editing expansion (2026-12-09)
 

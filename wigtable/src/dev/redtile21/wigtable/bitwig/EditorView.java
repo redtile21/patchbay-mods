@@ -8,6 +8,7 @@ import bitwig.obf.dBz; // a push button: label + action
 import bitwig.obf.cjx; // a fixed size, in layout units
 import bitwig.obf.dXL; // a row or column of widgets
 import bitwig.obf.doV; // padding around a widget
+import bitwig.obf.dwF; // a widget
 import bitwig.obf.dwy; // a label
 import bitwig.obf.SZB; // an RGB colour
 import bitwig.obf.edN; // a text field
@@ -49,6 +50,9 @@ final class EditorView {
     private final WaveCanvas wave;
     private final FrameStrip strip;
     private final Table3D table3d;
+    private final Caption toolsCaption;
+    private final Dropdown sizeChoice;
+    private final ApplyButton applyButton;
     private final CNg show3d = new CNg(EditorSettings.show3d());
     private final dwy frameLabel;
     private final dXL promptRow;
@@ -131,82 +135,70 @@ final class EditorView {
 
     private EditorView(ViewContext context) {
         this.context = context;
-        root = dXL.unz(4); // column
+        root = dXL.unz(0); // column
+        root.unz(PANEL_FILL); // background
 
-        // What is being edited, and where Apply goes.
-        dXL header = dXL.BBg(8); // row
+        // ----- header: the table, Audio/LFO, where Apply goes, Undo/Redo and the frame size -----
+        dXL header = dXL.BBg(10); // row
         header.unz(0.5f);
-        title = dwy.LYs("");
-        header.beI(title, 1.0f);
-        root.IvP(doV.beI(header, 8, 8, 6, 0));
+        dXL names = dXL.unz(0);
+        names.IvP(dwy.LYs("WigTable"));
+        title = dwy.GwM("");
+        names.IvP(title);
+        header.IvP(names);
+        header.ocs();
+        header.IvP(segment(toggle("Audio", audioTable), toggle("LFO", lfoTable)));
+        targetBar = dXL.BBg(8);
+        targetBar.unz(0.5f);
+        targetLabel = dwy.LYs("");
+        targetBar.IvP(targetLabel);
+        nextTarget = button("Next Wavetable", session::nextTarget);
+        targetBar.IvP(nextTarget);
+        header.IvP(bar(targetBar, LINK_NONE));
+        header.ocs();
+        header.IvP(button("Undo", model::undo));
+        header.IvP(button("Redo", model::redo));
+        header.IvP(dwy.GwM("Size:"));
+        String[] sizeLabels = new String[EditorModel.FRAME_SIZES.length];
+        for (int i = 0; i < sizeLabels.length; i++) sizeLabels[i] = String.valueOf(EditorModel.FRAME_SIZES[i]);
+        sizeChoice = new Dropdown(sizeLabels, new boolean[sizeLabels.length], "Size", 80L, this::sizeIndex,
+                i -> model.setFrameSize(EditorModel.FRAME_SIZES[i]));
+        header.IvP(sizeChoice.widget());
+        root.IvP(bar(header, HEADER_FILL));
 
-        // A pending question (discard unsaved changes? overwrite?), at the top on a bright band; hidden otherwise.
+        // A pending question (discard unsaved changes? overwrite?), on a bright band under the header; hidden otherwise.
         promptRow = dXL.BBg(6);
         promptRow.unz(0.5f);
         promptBand = bar(promptRow, PROMPT_FILL);
         promptBand.t_(false); // until a question comes
-        root.IvP(doV.beI(promptBand, 8, 8, 2, 2));
+        root.IvP(doV.beI(promptBand, 8, 8, 6, 0));
 
-        // Where Apply goes, on a bar coloured by its state (linked, removed, none).
-        targetBar = dXL.BBg(8);
-        targetBar.unz(0.5f);
-        targetLabel = dwy.LYs("");
-        targetBar.beI(targetLabel, 1.0f);
-        nextTarget = button("Next Wavetable", session::nextTarget);
-        targetBar.IvP(nextTarget);
-        root.IvP(doV.beI(bar(targetBar, LINK_NONE), 8, 8, 0, 0));
+        // ----- toolbar: edit mode, the tab's tools, grid and snap, shapes and modifiers -----
+        dXL toolbar = dXL.BBg(6); // row
+        toolbar.IvP(card(Caption.create("EDIT MODE"), segment(toggle("Draw", drawTab), toggle("Steps", stepsTab),
+                toggle("Curve", curveTab), toggle("Harmonics", harmonicsTab))));
 
-        // Tool tabs, with the grid and Snap (shared by every tool) beside them.
-        dXL tabs = dXL.BBg(4);
-        tabs.unz(0.5f);
-        tabs.IvP(toggle("Draw", drawTab));
-        tabs.IvP(toggle("Steps", stepsTab));
-        tabs.IvP(toggle("Curve", curveTab));
-        tabs.IvP(toggle("Harmonics", harmonicsTab));
-        tabs.IvP(dwy.GwM("      Table for:"));
-        tabs.IvP(toggle("Audio", audioTable));
-        tabs.IvP(toggle("LFO", lfoTable));
-        tabs.IvP(dwy.GwM("      "));
-        tabs.IvP(dAW.beI("Snap", snap)); // a checkbox on our own value
-        Amount gridX = Amount.choice("Grid X", Grid.X_DIVISIONS, Grid.DEFAULT_X).width(96L);
-        Amount gridY = Amount.choice("Grid Y", Grid.Y_DIVISIONS, Grid.DEFAULT_Y).width(96L);
-        tabs.IvP(gridX);
-        tabs.IvP(gridY);
-        tabs.IvP(dwy.GwM("   "));
-        tabs.IvP(dAW.beI("3D", show3d)); // the 3D view beside the frame
-        tabs.ocs();
-        tabs.IvP(button("Undo", model::undo));
-        tabs.IvP(button("Redo", model::redo));
-        root.IvP(doV.beI(tabs, 8, 8, 0, 0));
-
-        // The current tab's options.
         drawOptions = dXL.BBg(4);
         drawOptions.unz(0.5f);
-        drawOptions.IvP(toggle("Freehand", freehand));
-        drawOptions.IvP(toggle("Line", line));
-        drawOptions.IvP(toggle("Shape", shapeTool));
+        drawOptions.IvP(segment(toggle("Freehand", freehand), toggle("Line", line), toggle("Shape Paint", shapeTool)));
         String[] paintLabels = new String[Waveform.values().length];
         for (int i = 0; i < paintLabels.length; i++) paintLabels[i] = Waveform.values()[i].label;
-        Dropdown paintChoice = new Dropdown(paintLabels, new boolean[paintLabels.length], "Shape to paint", 150L,
+        Dropdown paintChoice = new Dropdown(paintLabels, new boolean[paintLabels.length], "Shape to paint", 130L,
                 this::paintShapeIndex, this::choosePaintShape);
         drawOptions.IvP(paintChoice.widget());
-        drawOptions.IvP(dwy.GwM("   Mode:"));
+        drawOptions.IvP(dwy.GwM("  Mode:"));
         String[] modeLabels = new String[EditorModel.DrawMode.values().length];
         for (int i = 0; i < modeLabels.length; i++) modeLabels[i] = EditorModel.DrawMode.values()[i].label;
-        drawOptions.IvP(new Dropdown(modeLabels, new boolean[modeLabels.length], "Replace", 120L,
+        drawOptions.IvP(new Dropdown(modeLabels, new boolean[modeLabels.length], "Replace", 110L,
                 () -> model.drawMode().ordinal(), this::chooseDrawMode).widget());
         drawOptions.IvP(Amount.range("Brush", 0, 0.125, 0).width(110L)
                 .format(v -> v <= 0 ? "1 smp" : Math.round(v * 1000) / 10.0 + " %")
                 .onChange(model::setBrush));
-        drawOptions.ocs();
         harmonicsOptions = dXL.BBg(4);
         harmonicsOptions.unz(0.5f);
         harmonicsHint = dwy.GwM("");
         harmonicsOptions.IvP(harmonicsHint);
-        harmonicsOptions.ocs();
         harmonicsOptions.t_(false);
-        stepsOptions = dXL.BBg(4);
-        stepsOptions.unz(0.5f);
         stepCount = Amount.range("Steps", Steps.MIN, Steps.MAX, 8).whole().width(96L)
                 .onChange(v -> stepsAmount("count", st -> {
                     if (countBase == null || st != countShown) countBase = st;
@@ -222,37 +214,27 @@ final class EditorView {
         stepEdge = Amount.range("Edge", 0, Steps.MAX_EDGE, 0).whole().width(96L)
                 .format(v -> (int) Math.round(v) + " smp")
                 .onChange(v -> stepsAmount("edge", st -> st.withEdge((int) Math.round(v))));
-        stepsOptions.IvP(stepCount);
-        stepsOptions.IvP(stepGlide);
-        stepsOptions.IvP(stepCurve);
-        stepsOptions.IvP(stepEdge);
-        stepsOptions.IvP(dwy.GwM("  "));
-        stepsOptions.IvP(button("From Frame", this::stepsFromFrame));
-        stepsOptions.IvP(button("Shift Left", () -> stepsCommand("Shifted the steps left", st -> st.shifted(-1))));
-        stepsOptions.IvP(button("Shift Right", () -> stepsCommand("Shifted the steps right", st -> st.shifted(1))));
-        stepsOptions.IvP(button("Reverse", () -> stepsCommand("Reversed the steps", Steps::reversed)));
-        stepsOptions.IvP(button("Invert", () -> stepsCommand("Turned the steps upside down", Steps::inverted)));
-        stepsOptions.IvP(button("Randomize", this::randomizeSteps));
-        stepsOptions.ocs();
+        stepsOptions = dXL.unz(4); // column: amounts, then commands
+        stepsOptions.IvP(row(stepCount, stepGlide, stepCurve, stepEdge));
+        stepsOptions.IvP(row(button("From Frame", this::stepsFromFrame),
+                button("Shift Left", () -> stepsCommand("Shifted the steps left", st -> st.shifted(-1))),
+                button("Shift Right", () -> stepsCommand("Shifted the steps right", st -> st.shifted(1))),
+                button("Reverse", () -> stepsCommand("Reversed the steps", Steps::reversed)),
+                button("Invert", () -> stepsCommand("Turned the steps upside down", Steps::inverted)),
+                button("Randomize", this::randomizeSteps)));
         stepsOptions.t_(false);
-        curveOptions = dXL.BBg(4);
-        curveOptions.unz(0.5f);
         String[] presetLabels = new String[Curve.Preset.values().length];
         for (int i = 0; i < presetLabels.length; i++) presetLabels[i] = Curve.Preset.values()[i].label;
-        curveOptions.IvP(toggle("Edit Points", curveEditMode));
-        curveOptions.IvP(toggle("Paint", curvePaintMode));
-        curvePreset = new Dropdown(presetLabels, new boolean[presetLabels.length], "Preset curve", 150L,
+        curvePreset = new Dropdown(presetLabels, new boolean[presetLabels.length], "Preset curve", 130L,
                 this::paintPresetIndex, i -> choosePreset(Curve.Preset.values()[i]));
-        curveOptions.IvP(curvePreset.widget());
-        curveOptions.IvP(button("Fill Frame", this::fillFrame));
+        curveOptions = dXL.unz(4); // column: modes and presets, then commands
+        curveOptions.IvP(row(segment(toggle("Edit Points", curveEditMode), toggle("Paint", curvePaintMode)),
+                curvePreset.widget(), button("Fill Frame", this::fillFrame)));
+        curveOptions.IvP(row(dAW.beI("Loop (ends level)", curveLoop), button("From Frame", this::curveFromFrame),
+                button("Delete Points", this::deletePoints), button("Straighten", this::straighten)));
+        curveOptions.t_(false);
         curveEditMode.addListener(e -> chooseCurveMode(false));
         curvePaintMode.addListener(e -> chooseCurveMode(true));
-        curveOptions.IvP(dAW.beI("Loop (ends level)", curveLoop));
-        curveOptions.IvP(button("From Frame", this::curveFromFrame));
-        curveOptions.IvP(button("Delete Points", this::deletePoints));
-        curveOptions.IvP(button("Straighten", this::straighten));
-        curveOptions.ocs();
-        curveOptions.t_(false);
         curveLoop.addListener(e -> {
             if (!settingLoop) EditorSession.run("curve loop", this::setLoop);
         });
@@ -261,20 +243,21 @@ final class EditorView {
         options.IvP(stepsOptions);
         options.IvP(curveOptions);
         options.IvP(harmonicsOptions);
-        root.IvP(doV.beI(options, 8, 8, 0, 0));
+        toolsCaption = Caption.create("DRAW TOOLS");
+        toolbar.beI(card(toolsCaption, options), 1.0f);
 
-        // Frame shapes and modifiers: one dropdown each; choosing one opens a row with its amounts.
-        dXL modify = dXL.BBg(4);
-        modify.unz(0.5f);
-        modify.IvP(dwy.GwM("Shape:"));
+        Amount gridX = Amount.choice("Grid X", Grid.X_DIVISIONS, Grid.DEFAULT_X).width(92L);
+        Amount gridY = Amount.choice("Grid Y", Grid.Y_DIVISIONS, Grid.DEFAULT_Y).width(92L);
         shapeChoice = dropdown(shapeMenu, "Choose a shape");
-        modify.IvP(shapeChoice.widget());
-        modify.IvP(dwy.GwM("   Modify:"));
         modifierChoice = dropdown(modifierMenu, "Choose a modifier");
-        modify.IvP(modifierChoice.widget());
-        modify.ocs();
-        root.IvP(doV.beI(modify, 8, 8, 0, 0));
+        toolbar.IvP(card(Caption.create("WAVEFORM GENERATOR"), row(dwy.GwM("Shape:"), shapeChoice.widget(),
+                dwy.GwM("  Modify:"), modifierChoice.widget())));
 
+        toolbar.IvP(card(Caption.create("GRID & SNAP"), row(dAW.beI("Snap", snap), gridX, gridY,
+                dAW.beI("3D", show3d))));
+        root.IvP(doV.beI(toolbar, 8, 8, 6, 0));
+
+        // The open shape's or modifier's amounts, scope, Done and Revert, on a blue band; hidden otherwise.
         modifierRow = dXL.BBg(6);
         modifierRow.unz(0.5f);
         modifierTitle = dwy.LYs("");
@@ -283,9 +266,7 @@ final class EditorView {
         startAmounts.unz(0.5f);
         modifierRow.IvP(startAmounts);
         modifierRow.IvP(dwy.GwM("  "));
-        modifierRow.IvP(toggle("Frame", scopeFrame));
-        modifierRow.IvP(toggle("All Frames", scopeAll));
-        modifierRow.IvP(toggle("Sweep", scopeSweep));
+        modifierRow.IvP(segment(toggle("Frame", scopeFrame), toggle("All Frames", scopeAll), toggle("Sweep", scopeSweep)));
         endAmounts = dXL.BBg(4);
         endAmounts.unz(0.5f);
         modifierRow.IvP(endAmounts);
@@ -296,91 +277,83 @@ final class EditorView {
         modifierRow.IvP(button("Revert", this::cancelModifier));
         dXL modifierBand = bar(modifierRow, MODIFY_FILL);
         modifierBand.t_(false);
-        root.IvP(doV.beI(modifierBand, 8, 8, 0, 0));
+        root.IvP(doV.beI(modifierBand, 8, 8, 6, 0));
         this.modifierBand = modifierBand;
         scopeFrame.addListener(e -> chooseScope(EditorModel.Scope.FRAME));
         scopeAll.addListener(e -> chooseScope(EditorModel.Scope.ALL));
         scopeSweep.addListener(e -> chooseScope(EditorModel.Scope.SWEEP));
         fromThisFrame.addListener(e -> EditorSession.run("from this frame", this::previewModifier));
 
+        // ----- workspace: the frame, with the whole table in 3D to its right -----
         wave = WaveCanvas.create(model);
-        // The frame, with the whole table in 3D to its right.
         table3d = Table3D.create(model);
         table3d.t_(show3d.getBoolValue());
-        dXL views = dXL.BBg(8); // row
+        dXL views = dXL.BBg(6); // row: the frame takes the width, the 3D view keeps its own on the right
         views.beI(wave, 1.0f);
         views.IvP(table3d);
-        root.beI(doV.beI(views, 8, 8, 0, 0), 1.0f);
-        strip = FrameStrip.create(model);
-        root.IvP(doV.beI(strip, 8, 8, 0, 0));
+        root.beI(doV.beI(views, 8, 8, 6, 0), 1.0f);
 
-        // Frame and table commands.
-        dXL frames = dXL.BBg(4);
-        frames.unz(0.5f);
+        // ----- timeline: the frames, and frame commands -----
         frameLabel = dwy.GwM("");
-        frames.IvP(frameLabel);
-        frames.IvP(button("Duplicate Frame", () -> frameCommand(EditorKeys.Command.DUPLICATE)));
-        frames.IvP(button("Delete Frame", () -> frameCommand(EditorKeys.Command.DELETE)));
         frameCount = Amount.range("Frames", 1, EditorModel.MAX_FRAMES, 16).whole().width(110L)
                 .onChange(v -> countPending = true)
                 .onRelease(this::setFrameCount);
-        frames.IvP(frameCount);
-        frames.IvP(dAW.beI("Stretch", stretchFrames));
-        frames.IvP(dwy.GwM("   "));
-        frames.IvP(button("Move Left", () -> frameCommand(EditorKeys.Command.MOVE_LEFT)));
-        frames.IvP(button("Move Right", () -> frameCommand(EditorKeys.Command.MOVE_RIGHT)));
-        frames.IvP(button("Insert Blank", () -> frameCommand(EditorKeys.Command.INSERT_BLANK)));
-        frames.IvP(button("Insert Between", () -> frameCommand(EditorKeys.Command.INSERT_BETWEEN)));
-        frames.IvP(button("Copy", () -> frameCommand(EditorKeys.Command.COPY)));
-        frames.IvP(button("Paste", () -> frameCommand(EditorKeys.Command.PASTE)));
-        frames.ocs();
-        frames.IvP(dwy.GwM("Size:"));
-        for (int size : EditorModel.FRAME_SIZES) frames.IvP(button(String.valueOf(size), () -> model.setFrameSize(size)));
-        frames.IvP(button("Normalize", model::normalizeTable));
-        frames.IvP(button("Remove DC", model::removeDc));
-        root.IvP(doV.beI(frames, 8, 8, 0, 0));
+        dXL timelineHead = row(Caption.create("FRAME TIMELINE"), button("◀", () -> stepFrame(-1)), frameLabel,
+                button("▶", () -> stepFrame(1)));
+        timelineHead.ocs();
+        timelineHead.IvP(button("Duplicate", () -> frameCommand(EditorKeys.Command.DUPLICATE)));
+        timelineHead.IvP(button("Delete", () -> frameCommand(EditorKeys.Command.DELETE)));
+        timelineHead.IvP(segment(button("Move Left", () -> frameCommand(EditorKeys.Command.MOVE_LEFT)),
+                button("Move Right", () -> frameCommand(EditorKeys.Command.MOVE_RIGHT))));
+        timelineHead.IvP(button("Insert Blank", () -> frameCommand(EditorKeys.Command.INSERT_BLANK)));
+        timelineHead.IvP(button("Insert Between", () -> frameCommand(EditorKeys.Command.INSERT_BETWEEN)));
+        timelineHead.IvP(button("Copy", () -> frameCommand(EditorKeys.Command.COPY)));
+        timelineHead.IvP(button("Paste", () -> frameCommand(EditorKeys.Command.PASTE)));
+        timelineHead.IvP(frameCount);
+        timelineHead.IvP(dAW.beI("Stretch", stretchFrames));
+        strip = FrameStrip.create(model);
+        dXL timeline = dXL.unz(6); // column
+        timeline.IvP(timelineHead);
+        timeline.IvP(strip);
+        root.IvP(doV.beI(card(null, timeline), 8, 8, 6, 0));
 
-        // Key frames and morphing; processing the frame or the table.
-        dXL morph = dXL.BBg(4);
-        morph.unz(0.5f);
-        morph.IvP(button("Key Frame", this::toggleKeyframe));
-        morph.IvP(dwy.GwM("   Morph mode:"));
-        morph.IvP(toggle("Spectral", spectral));
-        morph.IvP(toggle("Crossfade", crossfade));
-        morph.IvP(button("Morph Between Keys", this::morph));
-        morph.ocs();
-        morph.IvP(button("Reverse", () -> model.process(EditorModel.Process.REVERSE, allFrames.getBoolValue())));
-        morph.IvP(button("Invert", () -> model.process(EditorModel.Process.INVERT, allFrames.getBoolValue())));
+        // ----- dock: key frames and morphing, processing, saving and applying -----
+        dXL dock = dXL.BBg(6); // row
+        dock.IvP(card(Caption.create("KEYFRAMES & MORPHING"), row(button("Key Frame", this::toggleKeyframe),
+                dwy.GwM("Mode:"), segment(toggle("Spectral", spectral), toggle("Crossfade", crossfade)),
+                button("Morph Between Keys", this::morph))));
         Amount smoothWidth = Amount.range("Width", EditorSettings.SMOOTH_MIN, EditorSettings.SMOOTH_MAX,
                 EditorModel.SMOOTH_WIDTH).whole().width(92L)
                 .onChange(EditorSettings::setSmoothWidth);
         smoothWidth.set(EditorSettings.smoothWidth());
-        morph.IvP(button("Smooth", () -> model.process(EditorModel.Process.SMOOTH, allFrames.getBoolValue(),
-                smoothWidth.value())));
-        morph.IvP(smoothWidth);
-        morph.IvP(dAW.beI("All Frames", allFrames));
-        root.IvP(doV.beI(morph, 8, 8, 0, 0));
-
-        // A pending question (overwrite? discard?), hidden otherwise; rebuilt for each question.
-
-        // The name, saving and applying.
-        dXL save = dXL.BBg(6);
-        save.unz(0.5f);
-        save.IvP(dwy.GwM("Name:"));
+        dock.beI(card(Caption.create("PROCESSING"), row(
+                button("Reverse", () -> model.process(EditorModel.Process.REVERSE, allFrames.getBoolValue())),
+                button("Invert", () -> model.process(EditorModel.Process.INVERT, allFrames.getBoolValue())),
+                button("Normalize", model::normalizeTable),
+                button("Remove DC", model::removeDc),
+                button("Smooth", () -> model.process(EditorModel.Process.SMOOTH, allFrames.getBoolValue(),
+                        smoothWidth.value())),
+                smoothWidth,
+                dAW.beI("All Frames", allFrames))), 1.0f);
         edN nameField = edN.beI(new eem(nameValue));
-        nameField.a_(new cjx(260L)); // width
+        nameField.a_(new cjx(200L)); // width
         nameField.Gef(new cjx(18L)); // height: one line (the editor is multi-line and would take any height)
-        save.IvP(fieldBox(nameField));
-        save.IvP(button("Save", session::save));
-        save.IvP(button("Save as New Name", session::saveAsNewName));
-        save.IvP(button("Apply to Device", session::apply));
-        save.ocs();
-        root.IvP(doV.beI(save, 8, 8, 0, 2));
+        applyButton = ApplyButton.create(session::apply, session::applySubtitle,
+                () -> session.link() == EditorSession.Link.LINKED);
+        dock.IvP(card(Caption.create("SAVE & DEVICE ACTION"), row(dwy.GwM("Name:"), fieldBox(nameField),
+                button("Save", session::save), button("Save as New", session::saveAsNewName), applyButton)));
+        root.IvP(doV.beI(dock, 8, 8, 6, 0));
+
+        // ----- footer: what just happened, and the main keys -----
         statusLabel = dwy.LYs("");
-        dXL status = dXL.BBg(0);
+        dXL status = dXL.BBg(8);
         status.unz(0.5f);
-        status.beI(statusLabel, 1.0f);
-        root.IvP(doV.beI(bar(status, STATUS_FILL), 8, 8, 2, 8));
+        status.IvP(statusLabel);
+        status.ocs(); // a flexible gap: the bar spans the panel, the keys sit at its right end
+        String cmd = Platform.cmd();
+        status.IvP(dwy.GwM(cmd + "+Z: Undo  ·  " + cmd + "+D: Duplicate  ·  1-4: Tabs"));
+        root.IvP(dwy.GwM(" ")); // a little space above the footer
+        root.IvP(bar(status, STATUS_FILL));
 
         freehand.addListener(e -> chooseTool(WaveCanvas.Tool.FREEHAND));
         line.addListener(e -> chooseTool(WaveCanvas.Tool.LINE));
@@ -454,9 +427,11 @@ final class EditorView {
         String from = model.sourceReadOnly() ? "   (Bitwig's own table: saving makes a copy)" : "";
         double peak = model.peak();
         String loud = peak > 1.0005 ? String.format(java.util.Locale.ROOT, "   ·   peak %.2f, over full scale", peak) : "";
-        title.dvk(model.name() + (model.dirty() ? " *" : "") + "   ·   " + model.table().frameCount() + " frames × "
+        title.dvk(model.name() + (model.dirty() ? " *" : "") + "  ·  " + model.table().frameCount() + " frames × "
                 + model.table().frameSize() + " samples" + (model.lfo() ? "   ·   LFO table (0..1)" : "") + from + loud);
-        targetLabel.dvk(session.targetText());
+        targetLabel.dvk(session.pillText());
+        sizeChoice.changed();
+        applyButton.repaint();
         EditorSession.Link link = session.link();
         if (link != shownLink) {
             shownLink = link;
@@ -651,6 +626,17 @@ final class EditorView {
         EditorKeys.frameCommand(c, model);
     }
 
+    /** The previous or next frame (the timeline's arrows). */
+    private void stepFrame(int by) {
+        model.select(model.selected() + by);
+    }
+
+    private int sizeIndex() {
+        int size = model.table().frameSize();
+        for (int i = 0; i < EditorModel.FRAME_SIZES.length; i++) if (EditorModel.FRAME_SIZES[i] == size) return i;
+        return -1;
+    }
+
     private void setStatusText(String s) {
         statusLabel.dvk(s);
     }
@@ -713,6 +699,8 @@ final class EditorView {
             stepsOptions.t_(d == WaveCanvas.Display.STEPS);
             curveOptions.t_(d == WaveCanvas.Display.CURVE);
             harmonicsOptions.t_(d == WaveCanvas.Display.HARMONICS);
+            toolsCaption.set(d == WaveCanvas.Display.WAVE ? "DRAW TOOLS" : d == WaveCanvas.Display.STEPS
+                    ? "STEP TOOLS" : d == WaveCanvas.Display.CURVE ? "CURVE TOOLS" : "HARMONICS");
             wave.display = d;
             wave.repaint();
         } finally {
@@ -1031,6 +1019,41 @@ final class EditorView {
         band.beI(doV.beI(content, 8, 8, 4, 4), 1.0f);
         if (content == targetBar) targetFrame = band;
         return band;
+    }
+
+    private static final egG PANEL_FILL = egG.beI("wigtable_panel", new SZB(0.10f, 0.10f, 0.11f));
+    private static final egG HEADER_FILL = egG.beI("wigtable_header", new SZB(0.13f, 0.13f, 0.14f));
+    private static final egG CARD_FILL = egG.beI("wigtable_card", new SZB(0.15f, 0.15f, 0.16f));
+    private static final egG CARD_BORDER = egG.beI("wigtable_card_border", new SZB(0.22f, 0.22f, 0.24f));
+
+    /** A card: a heading (or none) over its content, on a raised fill with a 1-unit border. */
+    private static dXL card(Caption caption, dwF content) {
+        dXL column = dXL.unz(6);
+        if (caption != null) column.IvP(caption);
+        column.IvP(content);
+        dXL fill = dXL.BBg(0);
+        fill.unz(CARD_FILL); // background
+        fill.beI(doV.beI(column, 10, 10, 6, 8), 1.0f);
+        dXL border = dXL.BBg(0);
+        border.unz(CARD_BORDER);
+        border.beI(doV.beI(fill, 1, 1, 1, 1), 1.0f);
+        return border;
+    }
+
+    /** A row of widgets, centred vertically; strings become labels. */
+    private static dXL row(Object... items) {
+        dXL r = dXL.BBg(4);
+        r.unz(0.5f);
+        for (Object o : items) r.IvP(o instanceof String text ? dwy.GwM(text) : (dwF) o);
+        return r;
+    }
+
+    /** Widgets side by side with no gap: a segmented control. */
+    private static dXL segment(dwF... items) {
+        dXL r = dXL.BBg(0);
+        r.unz(0.5f);
+        for (dwF o : items) r.IvP(o);
+        return r;
     }
 
     private static final egG FIELD_BORDER = egG.beI("wigtable_field_border", new SZB(0.36f, 0.36f, 0.39f));

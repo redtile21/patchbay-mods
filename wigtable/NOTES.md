@@ -278,6 +278,34 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
   picking and Shift ranges, key frames blue, the 3D checkbox hides it).
 - **2026-12-11, release 0.2.0:** the 3D view; same code as the tested dev.1 build, version bumped. Packaged with
   `package-release.py`, PREPARE_OK, check-launcher passes for the mod; branch `wigtable-0.2.0`.
+- **2026-12-11, build 0.3.0-dev.1 (M7.1 panel redesign, branch `wigtable-ui`, not live-tested).** After a mockup the
+  user brought: a header (WigTable, name and size, Audio/LFO segment, link pill with Next Wavetable, Undo/Redo, a
+  Size dropdown); a toolbar of cards (Edit Mode, the tab's tools with a caption that follows the tab, Grid & Snap
+  with 3D, Waveform Generator with the Shape/Modify dropdowns); the blue modifier band under it; the frame view with
+  a 3D Wavetable card; a Frame Timeline card (prev/next arrows, frame commands, Frames, Stretch, the strip); a dock of
+  Keyframes & Morphing, Processing (Normalize and Remove DC moved here) and Save & Device Action cards; a footer with
+  the status and the main keys. Painted additions: `Caption` (muted card headings: Bitwig's labels take no colour),
+  `ApplyButton` (orange, two lines, dimmed when unlinked; runs on release), a faint orange fill under the wave
+  (`SZB` has an alpha constructor), "Frame n of N" on the canvas, numbered strip cards with KEY diamonds and an
+  orange outline, the selected 3D frame tinted and outlined. Not done from the mockup: icons (none of our own
+  yet; Bitwig's can't be copied), rounded corners, a Settings button (no way found to open Bitwig's settings
+  page), inline Mix/Amount sliders (the band keeps them). Card heights in a row and the 3D card's height are the
+  things to check live.
+- **2026-12-11, live test 0.3.0-dev.1 and build dev.2.** Layout works. Asked for: Waveform Generator next to the
+  tools card (Grid & Snap last), the 3D view on the right with the 2D wave filling. Cause: the 3D card was a column
+  (caption + view), and a column shares out spare row width though the view inside has a fixed maximum; the 3D view
+  now paints its own heading and sits in the row alone. The footer was wrapped in padding, which stopped it
+  stretching; now added directly. Gotchas: a blanket text replace of a version string also hit a `requires`
+  `min_version` (replace with context); PowerShell 5.1 `Set-Content -Encoding utf8` writes a BOM that
+  `finish_manifest.py` rejects (write with `UTF8Encoding($false)` or Python).
+- **2026-12-11, live test 0.3.0-dev.2 and build dev.3.** Confirmed: card order, 3D view on the right with the wave
+  filling, link pill, Size dropdown, Apply with the device name, frame name on the canvas, wave fill, numbered strip
+  with the orange outline, 3D selection box, two-line Steps tools. Still off: the footer only as wide as its text
+  (a label given weight 1 doesn't make a bar stretch; the header stretches because of its `ocs()` gaps), now fixed
+  with an `ocs()` before the keys. Known: cards in one row keep their own heights (top-aligned). Alignment lives in
+  `dXM`'s protected layout code; no public stretch option found, so left as is.
+- **2026-12-11, live test dev.3:** confirmed (footer spans the panel). **Release 0.3.0**: same code, version bumped;
+  manual's panel overview rewritten for the cards; branch `wigtable-0.3.0`.
 
 ## UI layer (Windows 6.1.7 names)
 

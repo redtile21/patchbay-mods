@@ -83,27 +83,34 @@ right-clicked, so you can send one table to several devices.
 
 From top to bottom:
 
-1. **Title line.** The table's name (`*` when there are unsaved changes), its size (frames × samples), *LFO table*
-   when it is one, a note when it is one of Bitwig's own tables, and a warning when the table peaks above full scale.
+1. **Header.** *WigTable*, with the table's name (`*` when there are unsaved changes), its size (frames × samples),
+   *LFO table* when it is one, a note when it is one of Bitwig's own tables, and a warning when it peaks above full
+   scale. Then:
+   - **Audio** / **LFO**: the table type ([section 4](#4-audio-and-lfo-tables)).
+   - **The link pill**: where Apply goes. Green *LINKED TO*: a device. Red *REMOVED*: that device was deleted
+     (undoing the removal in Bitwig brings the link back). Amber *NOT LINKED*: no device, so Save works but Apply has
+     nowhere to go. **Next Wavetable** appears in it when the device has several wavetables.
+   - **Undo**, **Redo**, and **Size**: samples per frame ([Frame count, size and level](#frame-count-size-and-level)).
 2. **Question bar** (only while a question is waiting): unsaved changes, overwrite, or a table too loud for 16-bit.
-3. **Target bar.** Where Apply goes. Green: linked to a device. Red: that device was removed (undoing the removal in
-   Bitwig brings the link back). Amber: no device, so Save works but Apply has nowhere to go. **Next Wavetable**
-   appears when the device has several wavetables.
-4. **Tabs row.** The four tabs (**Draw**, **Steps**, **Curve**, **Harmonics**), the table type (**Audio** / **LFO**),
-   **Snap**, **Grid X**, **Grid Y**, **3D**, **Undo** and **Redo**.
-5. **Tab options.** The controls for the current tab.
-6. **Shape / Modify.** Two dropdowns that put a shape on the frame or change it ([section 10](#10-shapes-and-modifiers)).
-   While one is open, a blue band below shows its amounts.
-7. **The frame view.** The selected frame, drawn large, with the grid behind it. All drawing happens here. To its
-   right, the [3D view](#the-3d-view) shows the whole table.
-8. **The frame strip.** Every frame as a thumbnail. Key frames have a mark along their top edge; a frame range is
-   shaded.
-9. **Frames row.** Frame label, frame commands, **Frames**, **Stretch**, **Size**, **Normalize**, **Remove DC**.
-10. **Key frames and processing row.** **Key Frame**, morph mode, **Morph Between Keys**, **Reverse**, **Invert**,
-    **Smooth**, **Width**, **All Frames**.
-11. **Name and save row.** The **Name** field, **Save**, **Save as New Name**, **Apply to Device**.
-12. **Status line.** What just happened, and hints for the tool you picked. Read it when something doesn't do what
-    you expect.
+3. **Toolbar**, four cards:
+   - **Edit Mode**: the four tabs, **Draw**, **Steps**, **Curve** and **Harmonics**.
+   - **Draw Tools** / **Step Tools** / **Curve Tools** / **Harmonics**: the current tab's controls.
+   - **Waveform Generator**: the **Shape** and **Modify** dropdowns ([section 10](#10-shapes-and-modifiers)). While one
+     is open, a blue band below the toolbar shows its amounts.
+   - **Grid & Snap**: **Snap**, **Grid X**, **Grid Y** and **3D**.
+4. **The frame view.** The selected frame, drawn large, with the grid behind it and its name in the corner
+   (*Frame 3 of 16*, *(Key Frame)*, or a range). All drawing happens here. To its right, the
+   [3D view](#the-3d-view) shows the whole table.
+5. **Frame Timeline.** **◀** / **▶** step through the frames, then the frame commands, **Frames** and **Stretch**.
+   Below them, every frame as a numbered card: key frames have a blue ◆ KEY badge, the selected frame an orange
+   outline, and a range is shaded.
+6. **Dock**, three cards:
+   - **Keyframes & Morphing**: **Key Frame**, the morph **Mode**, **Morph Between Keys**.
+   - **Processing**: **Reverse**, **Invert**, **Normalize**, **Remove DC**, **Smooth**, **Width**, **All Frames**.
+   - **Save & Device Action**: the **Name** field, **Save**, **Save as New**, and the orange **APPLY TO DEVICE**
+     button with the device's name under it (dimmed when there is no device).
+7. **Footer.** What just happened, and hints for the tool you picked (read it when something doesn't do what you
+   expect); the main keys on the right.
 
 **Undo** and **Redo** cover every change made in the editor (64 steps). They do not undo an Apply: use Bitwig's
 own Undo for that (see [Saving and applying](#14-saving-and-applying)).
@@ -145,7 +152,7 @@ Draw on the frame directly, sample by sample.
 - **Freehand**: drag to draw. Fast movements are joined with straight lines, so nothing is skipped.
 - **Line**: press, drag and let go: a straight line from the press to the pointer. Until you let go, the line
   follows the pointer and leaves the rest of the frame alone.
-- **Shape**: paints the shape chosen in the dropdown next to it (any of the [frame shapes](#frame-shapes)). Drag
+- **Shape Paint**: paints the shape chosen in the dropdown next to it (any of the [frame shapes](#frame-shapes)). Drag
   across grid cells to paint one cycle of the shape into each cell. Drag up or down from where you pressed to set
   its height (the press is its bottom, the pointer its top), or sideways to paint it at full height. Choosing a
   shape in the dropdown also switches to the Shape tool.
@@ -360,7 +367,7 @@ fully open) and **Phase Align** (it has no amount; it is the operation).
 
 ### Selecting frames
 
-In the frame strip:
+In the Frame Timeline (or the 3D view):
 
 - Click a frame to select it.
 - Drag along the strip to scrub through the frames.
@@ -378,7 +385,7 @@ draw, so you can see how a change sits in the table.
 
 - Click a frame line to select it; drag to move through the frames.
 - Shift-click or Shift-drag selects a range.
-- Untick **3D** in the tabs row to hide it and give the frame view the whole width (remembered).
+- Untick **3D** in the Grid & Snap card to hide it and give the frame view the whole width (remembered).
 
 Tables with many frames show every few frames (always including the selected frame, the range's ends and the key
 frames).
@@ -387,8 +394,8 @@ frames).
 
 | Button | Key | What it does |
 |---|---|---|
-| Duplicate Frame | Cmd+D | Duplicates the frame or range after itself. |
-| Delete Frame | Delete | Deletes the frame or range. A table keeps at least one frame. |
+| Duplicate | Cmd+D | Duplicates the frame or range after itself. |
+| Delete | Delete | Deletes the frame or range. A table keeps at least one frame. |
 | Move Left / Move Right | Cmd+← / Cmd+→ | Moves the frame or range one place. |
 | Insert Blank | | Inserts a silent frame after the selection. |
 | Insert Between | | Inserts a blend of the selected frame and the next one. |
@@ -400,9 +407,9 @@ frames).
 - **Frames** (1–256): set the number of frames, applied when you let go. Without **Stretch**, frames are added at the
   end as copies of the last frame, or cut from the end. With **Stretch**, the table's evolution is spread over the new
   count. Key frames move with it.
-- **Size**: 256, 512, 1024 or 2048 samples per frame. Audio tables resample by harmonics, LFO tables in time.
-- **Normalize**: scales the whole table so its peak sits at 0.98 (audio) or so it fills 0 … 1 (LFO).
-- **Remove DC**: removes each frame's average offset, so it centres on zero.
+- **Size** (in the header): 256, 512, 1024 or 2048 samples per frame. Audio tables resample by harmonics, LFO tables in time.
+- **Normalize** (in Processing): scales the whole table so its peak sits at 0.98 (audio) or so it fills 0 … 1 (LFO).
+- **Remove DC** (in Processing): removes each frame's average offset, so it centres on zero.
 
 ## 12. Key frames and morphing
 
@@ -436,8 +443,8 @@ added.
 
 - **Save** writes `<name>.wt` to `Wavetables/WigTable/` in your user library. If the file exists and wasn't the one you
   opened, you're asked: **Overwrite**, **Save as New Name** or **Cancel**.
-- **Save as New Name** saves under a free name (`<name> 2.wt`, `<name> 3.wt`, …).
-- **Apply to Device** saves (if needed) and loads the table into the target device. If nothing changed since the
+- **Save as New** saves under a free name (`<name> 2.wt`, `<name> 3.wt`, …).
+- **APPLY TO DEVICE** saves (if needed) and loads the table into the target device. If nothing changed since the
   last save, Apply loads the file as it is. Bitwig's own tables load as they are.
 
 **Why Apply makes copies.** Bitwig keeps a wavetable in memory by its file name, so loading a changed file under the
