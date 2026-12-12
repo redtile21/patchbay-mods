@@ -55,12 +55,13 @@ saves go to `Wavetables/WigTable/`. The editor's settings start again from their
 
 ## 2. Opening the editor
 
-There are four ways in:
+There are five ways in:
 
 | From | Do this |
 |---|---|
 | A device | Right-click a Wavetable oscillator, a Grid Wavetable module or a Wavetable LFO (its header, a knob, or the module or modulator itself) and choose **Edit Wavetable…** or **New Wavetable…**. |
-| The browser | Right-click a `.wt` or `.wav` file and choose **Open in WigTable**. |
+| The browser | Right-click a `.wt` or `.wav` file and choose **Open in WigTable**: in search results and in the browser's folder view alike. |
+| Drag and drop | Drag a `.wt` or `.wav` file onto the WigTable panel: from Bitwig's browser, or from Finder or Explorer. |
 | The Commander or a shortcut | Run **WigTable: Edit Selected Device's Wavetable**. It opens the wavetable of the selected device on the current track. Bind it to a key in Bitwig's Shortcuts settings if you use it often. |
 | The panel button | Click the WigTable button in the bottom bar to show the panel with whatever you were last editing. |
 
@@ -68,8 +69,10 @@ There are four ways in:
   read-only: you can change it freely, and saving makes a copy under your own name. Bitwig's files are never changed.
 - **New Wavetable…** starts a fresh table as set in [Settings](#16-settings) (by default 16 frames of 2048 samples,
   morphing from sine to saw).
-- **Open in WigTable** from the browser opens a file without linking it to a device. A `.wav` file is imported
-  (see [WAV import](#wav-import)).
+- **Open in WigTable** and drag and drop open a file without linking it to a device: Apply keeps going to the
+  device you last opened from. A `.wav` file is imported (see [WAV import](#wav-import)).
+- Drop one file at a time. When you drop several, WigTable opens the first and the status line says how many were
+  left out.
 
 A device whose wavetable you open becomes the editor's **target**: Apply loads the table there. A device with more
 than one wavetable slot (for example a Poly Grid with two Wavetable modules) offers **Next Wavetable** to choose
@@ -480,7 +483,8 @@ files. Without it, a table opens fine, as plain samples. Bitwig ignores sidecars
 
 ### WAV import
 
-Right-click a `.wav` file in Bitwig's browser and choose **Open in WigTable**.
+Right-click a `.wav` file in Bitwig's browser and choose **Open in WigTable**, or drag it onto the panel from the
+browser, Finder or Explorer.
 
 - Formats: PCM 8, 16, 24 or 32-bit and float 32 or 64-bit, any channel count (mixed to mono).
 - Frame size: read from the file when it says (tables made by Serum, Vital and others do). Otherwise the setting

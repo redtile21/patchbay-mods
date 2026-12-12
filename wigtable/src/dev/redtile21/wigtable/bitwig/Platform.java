@@ -1,8 +1,8 @@
 package dev.redtile21.wigtable.bitwig;
 
-// Bitwig names are Windows 6.1.7 (compile jar); retarget.py translates them to Windows 6.1.4 for release.
-import bitwig.obf.ef; // Bitwig's platform facts (Gef(): running on macOS)
-import bitwig.obf.eqv; // modifier keys (beI: the platform's shortcut bit, Cmd on macOS, Ctrl elsewhere)
+// Bitwig names are macOS 6.1.10 (compile jar); retarget-mod.py translates them to Windows 6.1.4 for release.
+import bitwig.obf.oYM; // Bitwig's platform facts (Gef(): running on macOS)
+import bitwig.obf.eqJ; // modifier keys (beI: the platform's shortcut bit, Cmd on macOS, Ctrl elsewhere)
 
 /**
  * The platform's keys, as Bitwig itself decides them: the shortcut modifier (Cmd on macOS, Ctrl on Windows and
@@ -20,7 +20,7 @@ final class Platform {
     /** The shortcut modifier's bit: Cmd (4) on macOS, Ctrl (2) elsewhere. */
     static int shortcut() {
         try {
-            return eqv.beI;
+            return eqJ.sxw;
         } catch (Throwable t) {
             return 2;
         }
@@ -28,7 +28,7 @@ final class Platform {
 
     static boolean mac() {
         try {
-            return ef.Gef();
+            return oYM.PDZ();
         } catch (Throwable t) {
             return false;
         }

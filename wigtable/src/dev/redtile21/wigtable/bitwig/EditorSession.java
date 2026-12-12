@@ -1,6 +1,6 @@
 package dev.redtile21.wigtable.bitwig;
 
-import bitwig.obf.VPK; // the wavetable atom (see DeviceWavetables)
+import bitwig.obf.cZl; // the wavetable atom (see DeviceWavetables)
 import bml.notifications.Notifications;
 import dev.redtile21.wigtable.core.AppliedCopies;
 import dev.redtile21.wigtable.core.EditorModel;
@@ -28,7 +28,7 @@ public final class EditorSession {
     }
 
     private final EditorModel model = new EditorModel();
-    private List<VPK> targets = List.of();
+    private List<cZl> targets = List.of();
     /**
      * Per target, where it was: its owner-chain top (the project's document) and its child-index path from there, and
      * the file it last held. A deleted device is detached (its chain ends elsewhere); Bitwig's Undo puts back a copy,
@@ -54,7 +54,7 @@ public final class EditorSession {
     private void watch() {
         if (targets.isEmpty()) return;
         try {
-            bitwig.obf.drf.EO().asyncExec(() -> run("checking the device", this::check));
+            bitwig.obf.dqY.qXe().asyncExec(() -> run("checking the device", this::check));
         } catch (Throwable t) {
             WigTableMod.log("scheduling the device check failed", t);
         }
@@ -70,7 +70,7 @@ public final class EditorSession {
         }
         if (alive == shownAlive) return;
         shownAlive = alive;
-        VPK atom = targets.get(targetIndex);
+        cZl atom = targets.get(targetIndex);
         WigTableMod.log("target " + (alive ? "back" : "gone") + ": owner-chain top now "
                 + Names.of(DeviceWavetables.root(atom)) + ", was " + Names.of(targetRoots.get(targetIndex)));
         if (alive) setStatus("The device is back; Apply goes to " + DeviceWavetables.place(atom) + " again.");
@@ -89,12 +89,12 @@ public final class EditorSession {
     private boolean relink() {
         try {
             int i = targetIndex;
-            VPK old = targets.get(i);
-            VPK found = DeviceWavetables.resolve(targetRoots.get(i), targetPaths.get(i));
+            cZl old = targets.get(i);
+            cZl found = DeviceWavetables.resolve(targetRoots.get(i), targetPaths.get(i));
             if (found == null || found == old || found.getClass() != old.getClass()) return false;
             if (DeviceWavetables.root(found) != targetRoots.get(i)) return false;
             if (!java.util.Objects.equals(DeviceWavetables.currentFile(found), targetFiles.get(i))) return false;
-            List<VPK> next = new ArrayList<>(targets);
+            List<cZl> next = new ArrayList<>(targets);
             next.set(i, found);
             targets = next;
             WigTableMod.log("relinked target " + (i + 1) + " to the restored device");
@@ -165,7 +165,7 @@ public final class EditorSession {
         for (long ms : new long[] {50, 400}) {
             LATER.schedule(() -> {
                 try {
-                    bitwig.obf.drf.EO().asyncExec(this::refreshViews); // drf: Bitwig's UI event loop
+                    bitwig.obf.dqY.qXe().asyncExec(this::refreshViews); // drf: Bitwig's UI event loop
                 } catch (Throwable t) {
                     WigTableMod.log("scheduling a refresh failed", t);
                 }
@@ -265,12 +265,12 @@ public final class EditorSession {
     // ----- opening (from the menu actions) -----
 
     /** Edit Wavetable: opens the first atom's current table. */
-    public void edit(List<VPK> atoms) {
+    public void edit(List<cZl> atoms) {
         whenDiscardAllowed(atoms, () -> openCurrent(atoms));
     }
 
     /** New Wavetable: a fresh table that will apply to these atoms. */
-    public void newTable(List<VPK> atoms) {
+    public void newTable(List<cZl> atoms) {
         whenDiscardAllowed(atoms, () -> {
             setTargets(atoms);
             startNew();
@@ -282,7 +282,7 @@ public final class EditorSession {
 
     /** Open in WigTable (browser): a .wt file opens, a .wav file is imported; Apply keeps its target. */
     public void openFile(File f) {
-        List<VPK> keep = targets;
+        List<cZl> keep = targets;
         whenDiscardAllowed(keep, () -> {
             confirmed = null;
             String n = f.getName().toLowerCase(java.util.Locale.ROOT);
@@ -317,7 +317,7 @@ public final class EditorSession {
         if (EditorSettings.newLfo()) model.setTableMode(EditorModel.TableMode.LFO);
     }
 
-    private void whenDiscardAllowed(List<VPK> atoms, Runnable then) {
+    private void whenDiscardAllowed(List<cZl> atoms, Runnable then) {
         if (!model.dirty()) {
             then.run();
             announce();
@@ -340,13 +340,13 @@ public final class EditorSession {
         announce();
     }
 
-    private void setTargets(List<VPK> atoms) {
+    private void setTargets(List<cZl> atoms) {
         targets = List.copyOf(atoms);
         targetIndex = 0;
         List<Object> roots = new ArrayList<>();
         List<int[]> paths = new ArrayList<>();
         List<File> files = new ArrayList<>();
-        for (VPK a : targets) {
+        for (cZl a : targets) {
             roots.add(DeviceWavetables.root(a));
             int[] path = null;
             File file = null;
@@ -374,7 +374,7 @@ public final class EditorSession {
         }
     }
 
-    private void openCurrent(List<VPK> atoms) {
+    private void openCurrent(List<cZl> atoms) {
         setTargets(atoms);
         confirmed = null;
         File f = atoms.isEmpty() ? null : DeviceWavetables.currentFile(atoms.get(0));
@@ -503,7 +503,7 @@ public final class EditorSession {
     }
 
     private void load(File file) {
-        VPK atom = targets.get(targetIndex);
+        cZl atom = targets.get(targetIndex);
         try {
             File loaded = file;
             File folder = WigTableMod.tableFolder();

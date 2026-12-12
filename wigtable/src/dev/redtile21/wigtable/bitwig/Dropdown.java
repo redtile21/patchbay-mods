@@ -1,10 +1,10 @@
 package dev.redtile21.wigtable.bitwig;
 
-import bitwig.obf.MNh; // a value's change event (source, before, now)
-import bitwig.obf.NVD; // a value listener
-import bitwig.obf.cjx; // a fixed size (layout units)
-import bitwig.obf.dDu; // Bitwig's dropdown
-import bitwig.obf.uB1; // an observable, settable value (what a dropdown shows and sets)
+import bitwig.obf.xji; // a value's change event (source, before, now)
+import bitwig.obf.BVh; // a value listener
+import bitwig.obf.SAo; // a fixed size (layout units)
+import bitwig.obf.dDf; // Bitwig's dropdown
+import bitwig.obf.lUw; // an observable, settable value (what a dropdown shows and sets)
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.IntConsumer;
@@ -16,15 +16,15 @@ import java.util.function.IntSupplier;
  * (−1, or anything outside the list, shows the placeholder) and {@code set} is told about a choice. Options marked
  * as headings ({@code isHeading}) can't be chosen: choosing one shows the old value again.
  */
-final class Dropdown implements uB1 {
+final class Dropdown implements lUw {
 
-    private final CopyOnWriteArrayList<NVD> listeners = new CopyOnWriteArrayList<>();
+    private final CopyOnWriteArrayList<BVh> listeners = new CopyOnWriteArrayList<>();
     private final String[] options;
     private final boolean[] heading;
     private final String placeholder;
     private final IntSupplier get;
     private final IntConsumer set;
-    private final dDu widget;
+    private final dDf widget;
     private Object shown;
 
     Dropdown(String[] options, boolean[] heading, String placeholder, long width, IntSupplier get, IntConsumer set) {
@@ -34,12 +34,12 @@ final class Dropdown implements uB1 {
         this.get = get;
         this.set = set;
         this.shown = getValue();
-        this.widget = dDu.beI(this, (Object[]) this.options); // a String option shows as it is
-        widget.BBg(placeholder); // shown when the value isn't one of the options
-        widget.a_(new cjx(width));
+        this.widget = dDf.sxw(this, (Object[]) this.options); // a String option shows as it is
+        widget.FUU(placeholder); // shown when the value isn't one of the options
+        widget.a_(new SAo(width));
     }
 
-    dDu widget() {
+    dDf widget() {
         return widget;
     }
 
@@ -49,8 +49,8 @@ final class Dropdown implements uB1 {
         Object before = shown;
         shown = now;
         if (Objects.equals(before, now)) return;
-        MNh event = new MNh(this, before, now);
-        for (NVD l : listeners) {
+        xji event = new xji(this, before, now);
+        for (BVh l : listeners) {
             try {
                 l.eventOccurred(event);
             } catch (Throwable t) {
@@ -87,12 +87,12 @@ final class Dropdown implements uB1 {
     }
 
     @Override
-    public void addListener(NVD listener) {
+    public void addListener(BVh listener) {
         if (listener != null) listeners.addIfAbsent(listener);
     }
 
     @Override
-    public void removeListener(NVD listener) {
+    public void removeListener(BVh listener) {
         listeners.remove(listener);
     }
 }

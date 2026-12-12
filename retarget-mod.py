@@ -213,7 +213,19 @@ def main():
         text = subprocess.run([javap, "-c", "-p", "-s", "-constants", "-cp", jar] + names, check=True,
                               capture_output=True, text=True).stdout
         return re.sub(r"#\d+(:#\d+)?", "#", text)
-    if code(helper) != code(back): fail("translating back doesn't give the same code")
+    if code(helper) != code(back):
+        import difflib
+        diff = [l for l in difflib.unified_diff(code(helper).splitlines(), code(back).splitlines(), "built", "back", n=0,
+                                                lineterm="") if l[:1] in "+-" and l[:3] not in ("+++", "---")]
+        fail("translating back doesn't give the same code:\n  " + "\n  ".join(diff[:12]))
+    # The remapper rewrites every Utf8 constant that parses as a type signature, string literals included: the text
+    # "Loop: ..." is "L" + class oop + ":" and came out as "LfBe: ...". Translating back restores it, so the round
+    # trip can't see it; compare the literals themselves.
+    def literals(jar):
+        return sorted(re.findall(r"// String (.*)", code(jar)))
+    changed = sorted(set(literals(helper)) - set(literals(out)))
+    if changed: fail("the remapper changed string literals (reword them so they don't read as L<class>: or "
+                     "L<class>;): " + "; ".join(s[:60] for s in changed[:5]))
     with zipfile.ZipFile(out) as z:
         if any("bridge" in n for n in z.namelist()): fail("the remapper added its reflection bridge")
     unknown = check_names(javap, out, names, classes, members, edges) | new_only_used(javap, helper, names, classes)

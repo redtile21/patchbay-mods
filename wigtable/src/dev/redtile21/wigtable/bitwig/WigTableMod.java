@@ -35,7 +35,7 @@ public final class WigTableMod {
      * ({@code <library>/Wavetables/<folder>}). Null when Bitwig has no valid user library.
      */
     public static File tableFolder() {
-        File lib = com.bitwig.flt.app.Hvv.mEL().IKw(); // Bitwig's application: the user library folder
+        File lib = com.bitwig.flt.app.ZCd.z31().MdY(); // Bitwig's application: the user library folder
         if (lib == null) return null;
         return new File(new File(lib, "Wavetables"), FOLDER);
     }
