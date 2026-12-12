@@ -1,9 +1,9 @@
 package dev.redtile21.wigtable.bitwig;
 
-// Bitwig names are Windows 6.1.7 (compile jar); retarget.py translates them to Windows 6.1.4 for release.
-import bitwig.obf.eqo; // a key (sCA: its name)
-import bitwig.obf.eqr; // a key-down event (scr()/BBg(): the key, byf(): the modifiers)
-import bitwig.obf.eqv; // modifier keys (ymo(): bits)
+// Bitwig names are macOS 6.1.10 (compile jar); retarget-mod.py translates them to Windows 6.1.4 for release.
+import bitwig.obf.eqD; // a key (sCA: its name)
+import bitwig.obf.eqG; // a key-down event (scr()/BBg(): the key, byf(): the modifiers)
+import bitwig.obf.eqJ; // modifier keys (ymo(): bits)
 import dev.redtile21.wigtable.core.EditorModel;
 
 import java.util.Locale;
@@ -62,12 +62,12 @@ final class EditorKeys {
     }
 
     /** True when the key was used (Bitwig then does nothing else with it). */
-    static boolean keyDown(eqr e, EditorModel model) {
+    static boolean keyDown(eqG e, EditorModel model) {
         try {
-            eqo key = e.scr() != null ? e.scr() : e.BBg(); // the key as typed, else the physical key
-            String name = key == null || key.sCA == null ? "" : key.sCA.toLowerCase(Locale.ROOT);
-            eqv mods = e.byf();
-            int bits = mods == null ? 0 : mods.ymo();
+            eqD key = e.Nr() != null ? e.Nr() : e.FUU(); // the key as typed, else the physical key
+            String name = key == null || key.oUy == null ? "" : key.oUy.toLowerCase(Locale.ROOT);
+            eqJ mods = e.VWV();
+            int bits = mods == null ? 0 : mods.byo();
             if (!logged) {
                 logged = true;
                 WigTableMod.log("first key in the editor: '" + name + "' modifiers " + bits);

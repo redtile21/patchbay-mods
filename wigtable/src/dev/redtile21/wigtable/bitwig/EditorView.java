@@ -1,20 +1,20 @@
 package dev.redtile21.wigtable.bitwig;
 
-// Bitwig names are Windows 6.1.7 (compile jar); retarget.py translates them to Windows 6.1.4 for release.
-import bitwig.obf.CNg; // an observable boolean (a toggle's or checkbox's state)
-import bitwig.obf.dAW; // a checkbox
-import bitwig.obf.dBC; // a toggle button
-import bitwig.obf.dBz; // a push button: label + action
-import bitwig.obf.cjx; // a fixed size, in layout units
-import bitwig.obf.dXL; // a row or column of widgets
-import bitwig.obf.doV; // padding around a widget
-import bitwig.obf.dwF; // a widget
-import bitwig.obf.dwy; // a label
-import bitwig.obf.SZB; // an RGB colour
-import bitwig.obf.edN; // a text field
-import bitwig.obf.egG; // a named colour (a widget background)
-import bitwig.obf.eem; // binds a text field to a text value
-import bitwig.obf.xEo; // a text value of our own
+// Bitwig names are macOS 6.1.10 (compile jar); retarget-mod.py translates them to Windows 6.1.4 for release.
+import bitwig.obf.BcP; // an observable boolean (a toggle's or checkbox's state)
+import bitwig.obf.dAK; // a checkbox
+import bitwig.obf.dBp; // a toggle button
+import bitwig.obf.dBm; // a push button: label + action
+import bitwig.obf.SAo; // a fixed size, in layout units
+import bitwig.obf.dXW; // a row or column of widgets
+import bitwig.obf.doR; // padding around a widget
+import bitwig.obf.dws; // a widget
+import bitwig.obf.dwm; // a label
+import bitwig.obf.iK; // an RGB colour
+import bitwig.obf.eef; // a text field
+import bitwig.obf.egT; // a named colour (a widget background)
+import bitwig.obf.eeF; // binds a text field to a text value
+import bitwig.obf.cGB; // a text value of our own
 import bml.panels.ViewContext;
 import dev.redtile21.wigtable.core.Curve;
 import dev.redtile21.wigtable.core.EditorModel;
@@ -41,46 +41,46 @@ final class EditorView {
     private final EditorSession session = EditorSession.INSTANCE;
     private final EditorModel model = session.model();
 
-    private final dXL root;
-    private final dwy title;
-    private final dwy targetLabel;
-    private final dXL targetBar;
+    private final dXW root;
+    private final dwm title;
+    private final dwm targetLabel;
+    private final dXW targetBar;
     private EditorSession.Link shownLink;
-    private final dBz nextTarget;
+    private final dBm nextTarget;
     private final WaveCanvas wave;
     private final FrameStrip strip;
     private final Table3D table3d;
     private final Caption toolsCaption;
     private final Dropdown sizeChoice;
     private final ApplyButton applyButton;
-    private final CNg show3d = new CNg(EditorSettings.show3d());
-    private final dwy frameLabel;
-    private final dXL promptRow;
-    private dXL promptBand;
+    private final BcP show3d = new BcP(EditorSettings.show3d());
+    private final dwm frameLabel;
+    private final dXW promptRow;
+    private dXW promptBand;
     private EditorSession.Prompt shownPrompt;
-    private final dwy statusLabel;
-    private final xEo nameValue = new xEo("");
-    private final CNg freehand = new CNg(true);
-    private final CNg line = new CNg(false);
-    private final CNg shapeTool = new CNg(false);
+    private final dwm statusLabel;
+    private final cGB nameValue = new cGB("");
+    private final BcP freehand = new BcP(true);
+    private final BcP line = new BcP(false);
+    private final BcP shapeTool = new BcP(false);
     private Waveform paintShape = Waveform.SINE;
-    private final CNg snap = new CNg(EditorSettings.snap());
-    private final CNg drawTab = new CNg(true);
-    private final CNg stepsTab = new CNg(false);
-    private final CNg curveTab = new CNg(false);
-    private final CNg curveLoop = new CNg(true);
-    private final CNg curveEditMode = new CNg(true);
-    private final CNg curvePaintMode = new CNg(false);
+    private final BcP snap = new BcP(EditorSettings.snap());
+    private final BcP drawTab = new BcP(true);
+    private final BcP stepsTab = new BcP(false);
+    private final BcP curveTab = new BcP(false);
+    private final BcP curveLoop = new BcP(true);
+    private final BcP curveEditMode = new BcP(true);
+    private final BcP curvePaintMode = new BcP(false);
     private Curve.Preset paintPreset = Curve.Preset.TRIANGLE;
     private boolean settingLoop;
-    private final CNg harmonicsTab = new CNg(false);
-    private final CNg audioTable = new CNg(true);
-    private final CNg lfoTable = new CNg(false);
-    private final dwy harmonicsHint;
-    private final dXL drawOptions;
-    private final dXL harmonicsOptions;
-    private final dXL stepsOptions;
-    private final dXL curveOptions;
+    private final BcP harmonicsTab = new BcP(false);
+    private final BcP audioTable = new BcP(true);
+    private final BcP lfoTable = new BcP(false);
+    private final dwm harmonicsHint;
+    private final dXW drawOptions;
+    private final dXW harmonicsOptions;
+    private final dXW stepsOptions;
+    private final dXW curveOptions;
     private final Dropdown curvePreset;
     private final Amount stepCount;
     private final Amount stepGlide;
@@ -96,16 +96,16 @@ final class EditorView {
     private final List<Transform> modifierMenu = menu(false);
     private final Dropdown shapeChoice;
     private final Dropdown modifierChoice;
-    private final dXL modifierRow;
-    private final dwy modifierTitle;
-    private final dXL startAmounts;
-    private final dXL endAmounts;
-    private final CNg scopeFrame = new CNg(true);
-    private final CNg scopeAll = new CNg(false);
-    private final CNg scopeSweep = new CNg(false);
-    private final CNg fromThisFrame = new CNg(false);
+    private final dXW modifierRow;
+    private final dwm modifierTitle;
+    private final dXW startAmounts;
+    private final dXW endAmounts;
+    private final BcP scopeFrame = new BcP(true);
+    private final BcP scopeAll = new BcP(false);
+    private final BcP scopeSweep = new BcP(false);
+    private final BcP fromThisFrame = new BcP(false);
     private Amount frameCount;
-    private final CNg stretchFrames = new CNg(false);
+    private final BcP stretchFrames = new BcP(false);
     /** The Frames control is being dragged: refresh leaves it alone until it is let go. */
     private boolean countPending;
     private Transform open;
@@ -114,9 +114,9 @@ final class EditorView {
     private EditorModel.Scope scope = EditorModel.Scope.FRAME;
     /** A preview of {@link #open} is showing (so its ending elsewhere closes the row). */
     private boolean previewShown;
-    private final CNg spectral = new CNg(true);
-    private final CNg crossfade = new CNg(false);
-    private final CNg allFrames = new CNg(false);
+    private final BcP spectral = new BcP(true);
+    private final BcP crossfade = new BcP(false);
+    private final BcP allFrames = new BcP(false);
     private boolean settingTools;
     private boolean settingName;
     private String shownName;
@@ -126,78 +126,78 @@ final class EditorView {
             EditorView v = new EditorView(context);
             EditorSession.INSTANCE.addView(v);
             v.refresh();
-            return v.root;
+            return FileDrop.wrap(v.root);
         } catch (Throwable t) {
             WigTableMod.log("building the editor panel failed", t);
-            return dwy.GwM("WigTable failed to start; see the Patchbay log.");
+            return dwm.nRx("WigTable failed to start; see the Patchbay log.");
         }
     }
 
     private EditorView(ViewContext context) {
         this.context = context;
-        root = dXL.unz(0); // column
-        root.unz(PANEL_FILL); // background
+        root = dXW.cyM(0); // column
+        root.cyM(PANEL_FILL); // background
 
         // ----- header: the table, Audio/LFO, where Apply goes, Undo/Redo and the frame size -----
-        dXL header = dXL.BBg(10); // row
-        header.unz(0.5f);
-        dXL names = dXL.unz(0);
-        names.IvP(dwy.LYs("WigTable"));
-        title = dwy.GwM("");
-        names.IvP(title);
-        header.IvP(names);
-        header.ocs();
-        header.IvP(segment(toggle("Audio", audioTable), toggle("LFO", lfoTable)));
-        targetBar = dXL.BBg(8);
-        targetBar.unz(0.5f);
-        targetLabel = dwy.LYs("");
-        targetBar.IvP(targetLabel);
+        dXW header = dXW.FUU(10); // row
+        header.cyM(0.5f);
+        dXW names = dXW.cyM(0);
+        names.gs(dwm.gou("WigTable"));
+        title = dwm.nRx("");
+        names.gs(title);
+        header.gs(names);
+        header.dmb();
+        header.gs(segment(toggle("Audio", audioTable), toggle("LFO", lfoTable)));
+        targetBar = dXW.FUU(8);
+        targetBar.cyM(0.5f);
+        targetLabel = dwm.gou("");
+        targetBar.gs(targetLabel);
         nextTarget = button("Next Wavetable", session::nextTarget);
-        targetBar.IvP(nextTarget);
-        header.IvP(bar(targetBar, LINK_NONE));
-        header.ocs();
-        header.IvP(button("Undo", model::undo));
-        header.IvP(button("Redo", model::redo));
-        header.IvP(dwy.GwM("Size:"));
+        targetBar.gs(nextTarget);
+        header.gs(bar(targetBar, LINK_NONE));
+        header.dmb();
+        header.gs(button("Undo", model::undo));
+        header.gs(button("Redo", model::redo));
+        header.gs(dwm.nRx("Size:"));
         String[] sizeLabels = new String[EditorModel.FRAME_SIZES.length];
         for (int i = 0; i < sizeLabels.length; i++) sizeLabels[i] = String.valueOf(EditorModel.FRAME_SIZES[i]);
         sizeChoice = new Dropdown(sizeLabels, new boolean[sizeLabels.length], "Size", 80L, this::sizeIndex,
                 i -> model.setFrameSize(EditorModel.FRAME_SIZES[i]));
-        header.IvP(sizeChoice.widget());
-        root.IvP(bar(header, HEADER_FILL));
+        header.gs(sizeChoice.widget());
+        root.gs(bar(header, HEADER_FILL));
 
         // A pending question (discard unsaved changes? overwrite?), on a bright band under the header; hidden otherwise.
-        promptRow = dXL.BBg(6);
-        promptRow.unz(0.5f);
+        promptRow = dXW.FUU(6);
+        promptRow.cyM(0.5f);
         promptBand = bar(promptRow, PROMPT_FILL);
         promptBand.t_(false); // until a question comes
-        root.IvP(doV.beI(promptBand, 8, 8, 6, 0));
+        root.gs(doR.sxw(promptBand, 8, 8, 6, 0));
 
         // ----- toolbar: edit mode, the tab's tools, grid and snap, shapes and modifiers -----
-        dXL toolbar = dXL.BBg(6); // row
-        toolbar.IvP(card(Caption.create("EDIT MODE"), segment(toggle("Draw", drawTab), toggle("Steps", stepsTab),
+        dXW toolbar = dXW.FUU(6); // row
+        toolbar.gs(card(Caption.create("EDIT MODE"), segment(toggle("Draw", drawTab), toggle("Steps", stepsTab),
                 toggle("Curve", curveTab), toggle("Harmonics", harmonicsTab))));
 
-        drawOptions = dXL.BBg(4);
-        drawOptions.unz(0.5f);
-        drawOptions.IvP(segment(toggle("Freehand", freehand), toggle("Line", line), toggle("Shape Paint", shapeTool)));
+        drawOptions = dXW.FUU(4);
+        drawOptions.cyM(0.5f);
+        drawOptions.gs(segment(toggle("Freehand", freehand), toggle("Line", line), toggle("Shape Paint", shapeTool)));
         String[] paintLabels = new String[Waveform.values().length];
         for (int i = 0; i < paintLabels.length; i++) paintLabels[i] = Waveform.values()[i].label;
         Dropdown paintChoice = new Dropdown(paintLabels, new boolean[paintLabels.length], "Shape to paint", 130L,
                 this::paintShapeIndex, this::choosePaintShape);
-        drawOptions.IvP(paintChoice.widget());
-        drawOptions.IvP(dwy.GwM("  Mode:"));
+        drawOptions.gs(paintChoice.widget());
+        drawOptions.gs(dwm.nRx("  Mode:"));
         String[] modeLabels = new String[EditorModel.DrawMode.values().length];
         for (int i = 0; i < modeLabels.length; i++) modeLabels[i] = EditorModel.DrawMode.values()[i].label;
-        drawOptions.IvP(new Dropdown(modeLabels, new boolean[modeLabels.length], "Replace", 110L,
+        drawOptions.gs(new Dropdown(modeLabels, new boolean[modeLabels.length], "Replace", 110L,
                 () -> model.drawMode().ordinal(), this::chooseDrawMode).widget());
-        drawOptions.IvP(Amount.range("Brush", 0, 0.125, 0).width(110L)
+        drawOptions.gs(Amount.range("Brush", 0, 0.125, 0).width(110L)
                 .format(v -> v <= 0 ? "1 smp" : Math.round(v * 1000) / 10.0 + " %")
                 .onChange(model::setBrush));
-        harmonicsOptions = dXL.BBg(4);
-        harmonicsOptions.unz(0.5f);
-        harmonicsHint = dwy.GwM("");
-        harmonicsOptions.IvP(harmonicsHint);
+        harmonicsOptions = dXW.FUU(4);
+        harmonicsOptions.cyM(0.5f);
+        harmonicsHint = dwm.nRx("");
+        harmonicsOptions.gs(harmonicsHint);
         harmonicsOptions.t_(false);
         stepCount = Amount.range("Steps", Steps.MIN, Steps.MAX, 8).whole().width(96L)
                 .onChange(v -> stepsAmount("count", st -> {
@@ -214,9 +214,9 @@ final class EditorView {
         stepEdge = Amount.range("Edge", 0, Steps.MAX_EDGE, 0).whole().width(96L)
                 .format(v -> (int) Math.round(v) + " smp")
                 .onChange(v -> stepsAmount("edge", st -> st.withEdge((int) Math.round(v))));
-        stepsOptions = dXL.unz(4); // column: amounts, then commands
-        stepsOptions.IvP(row(stepCount, stepGlide, stepCurve, stepEdge));
-        stepsOptions.IvP(row(button("From Frame", this::stepsFromFrame),
+        stepsOptions = dXW.cyM(4); // column: amounts, then commands
+        stepsOptions.gs(row(stepCount, stepGlide, stepCurve, stepEdge));
+        stepsOptions.gs(row(button("From Frame", this::stepsFromFrame),
                 button("Shift Left", () -> stepsCommand("Shifted the steps left", st -> st.shifted(-1))),
                 button("Shift Right", () -> stepsCommand("Shifted the steps right", st -> st.shifted(1))),
                 button("Reverse", () -> stepsCommand("Reversed the steps", Steps::reversed)),
@@ -227,10 +227,10 @@ final class EditorView {
         for (int i = 0; i < presetLabels.length; i++) presetLabels[i] = Curve.Preset.values()[i].label;
         curvePreset = new Dropdown(presetLabels, new boolean[presetLabels.length], "Preset curve", 130L,
                 this::paintPresetIndex, i -> choosePreset(Curve.Preset.values()[i]));
-        curveOptions = dXL.unz(4); // column: modes and presets, then commands
-        curveOptions.IvP(row(segment(toggle("Edit Points", curveEditMode), toggle("Paint", curvePaintMode)),
+        curveOptions = dXW.cyM(4); // column: modes and presets, then commands
+        curveOptions.gs(row(segment(toggle("Edit Points", curveEditMode), toggle("Paint", curvePaintMode)),
                 curvePreset.widget(), button("Fill Frame", this::fillFrame)));
-        curveOptions.IvP(row(dAW.beI("Loop (ends level)", curveLoop), button("From Frame", this::curveFromFrame),
+        curveOptions.gs(row(dAK.sxw("Loop (ends level)", curveLoop), button("From Frame", this::curveFromFrame),
                 button("Delete Points", this::deletePoints), button("Straighten", this::straighten)));
         curveOptions.t_(false);
         curveEditMode.addListener(e -> chooseCurveMode(false));
@@ -238,46 +238,46 @@ final class EditorView {
         curveLoop.addListener(e -> {
             if (!settingLoop) EditorSession.run("curve loop", this::setLoop);
         });
-        dXL options = dXL.unz(0); // column: one of the four shows
-        options.IvP(drawOptions);
-        options.IvP(stepsOptions);
-        options.IvP(curveOptions);
-        options.IvP(harmonicsOptions);
+        dXW options = dXW.cyM(0); // column: one of the four shows
+        options.gs(drawOptions);
+        options.gs(stepsOptions);
+        options.gs(curveOptions);
+        options.gs(harmonicsOptions);
         toolsCaption = Caption.create("DRAW TOOLS");
-        toolbar.beI(card(toolsCaption, options), 1.0f);
+        toolbar.sxw(card(toolsCaption, options), 1.0f);
 
         Amount gridX = Amount.choice("Grid X", Grid.X_DIVISIONS, Grid.DEFAULT_X).width(92L);
         Amount gridY = Amount.choice("Grid Y", Grid.Y_DIVISIONS, Grid.DEFAULT_Y).width(92L);
         shapeChoice = dropdown(shapeMenu, "Choose a shape");
         modifierChoice = dropdown(modifierMenu, "Choose a modifier");
-        toolbar.IvP(card(Caption.create("WAVEFORM GENERATOR"), row(dwy.GwM("Shape:"), shapeChoice.widget(),
-                dwy.GwM("  Modify:"), modifierChoice.widget())));
+        toolbar.gs(card(Caption.create("WAVEFORM GENERATOR"), row(dwm.nRx("Shape:"), shapeChoice.widget(),
+                dwm.nRx("  Modify:"), modifierChoice.widget())));
 
-        toolbar.IvP(card(Caption.create("GRID & SNAP"), row(dAW.beI("Snap", snap), gridX, gridY,
-                dAW.beI("3D", show3d))));
-        root.IvP(doV.beI(toolbar, 8, 8, 6, 0));
+        toolbar.gs(card(Caption.create("GRID & SNAP"), row(dAK.sxw("Snap", snap), gridX, gridY,
+                dAK.sxw("3D", show3d))));
+        root.gs(doR.sxw(toolbar, 8, 8, 6, 0));
 
         // The open shape's or modifier's amounts, scope, Done and Revert, on a blue band; hidden otherwise.
-        modifierRow = dXL.BBg(6);
-        modifierRow.unz(0.5f);
-        modifierTitle = dwy.LYs("");
-        modifierRow.IvP(modifierTitle);
-        startAmounts = dXL.BBg(4);
-        startAmounts.unz(0.5f);
-        modifierRow.IvP(startAmounts);
-        modifierRow.IvP(dwy.GwM("  "));
-        modifierRow.IvP(segment(toggle("Frame", scopeFrame), toggle("All Frames", scopeAll), toggle("Sweep", scopeSweep)));
-        endAmounts = dXL.BBg(4);
-        endAmounts.unz(0.5f);
-        modifierRow.IvP(endAmounts);
+        modifierRow = dXW.FUU(6);
+        modifierRow.cyM(0.5f);
+        modifierTitle = dwm.gou("");
+        modifierRow.gs(modifierTitle);
+        startAmounts = dXW.FUU(4);
+        startAmounts.cyM(0.5f);
+        modifierRow.gs(startAmounts);
+        modifierRow.gs(dwm.nRx("  "));
+        modifierRow.gs(segment(toggle("Frame", scopeFrame), toggle("All Frames", scopeAll), toggle("Sweep", scopeSweep)));
+        endAmounts = dXW.FUU(4);
+        endAmounts.cyM(0.5f);
+        modifierRow.gs(endAmounts);
         endAmounts.t_(false);
-        modifierRow.IvP(dAW.beI("From This Frame", fromThisFrame));
-        modifierRow.ocs();
-        modifierRow.IvP(button("Done", this::applyModifier));
-        modifierRow.IvP(button("Revert", this::cancelModifier));
-        dXL modifierBand = bar(modifierRow, MODIFY_FILL);
+        modifierRow.gs(dAK.sxw("From This Frame", fromThisFrame));
+        modifierRow.dmb();
+        modifierRow.gs(button("Done", this::applyModifier));
+        modifierRow.gs(button("Revert", this::cancelModifier));
+        dXW modifierBand = bar(modifierRow, MODIFY_FILL);
         modifierBand.t_(false);
-        root.IvP(doV.beI(modifierBand, 8, 8, 6, 0));
+        root.gs(doR.sxw(modifierBand, 8, 8, 6, 0));
         this.modifierBand = modifierBand;
         scopeFrame.addListener(e -> chooseScope(EditorModel.Scope.FRAME));
         scopeAll.addListener(e -> chooseScope(EditorModel.Scope.ALL));
@@ -288,45 +288,45 @@ final class EditorView {
         wave = WaveCanvas.create(model);
         table3d = Table3D.create(model);
         table3d.t_(show3d.getBoolValue());
-        dXL views = dXL.BBg(6); // row: the frame takes the width, the 3D view keeps its own on the right
-        views.beI(wave, 1.0f);
-        views.IvP(table3d);
-        root.beI(doV.beI(views, 8, 8, 6, 0), 1.0f);
+        dXW views = dXW.FUU(6); // row: the frame takes the width, the 3D view keeps its own on the right
+        views.sxw(wave, 1.0f);
+        views.gs(table3d);
+        root.sxw(doR.sxw(views, 8, 8, 6, 0), 1.0f);
 
         // ----- timeline: the frames, and frame commands -----
-        frameLabel = dwy.GwM("");
+        frameLabel = dwm.nRx("");
         frameCount = Amount.range("Frames", 1, EditorModel.MAX_FRAMES, 16).whole().width(110L)
                 .onChange(v -> countPending = true)
                 .onRelease(this::setFrameCount);
-        dXL timelineHead = row(Caption.create("FRAME TIMELINE"), button("◀", () -> stepFrame(-1)), frameLabel,
+        dXW timelineHead = row(Caption.create("FRAME TIMELINE"), button("◀", () -> stepFrame(-1)), frameLabel,
                 button("▶", () -> stepFrame(1)));
-        timelineHead.ocs();
-        timelineHead.IvP(button("Duplicate", () -> frameCommand(EditorKeys.Command.DUPLICATE)));
-        timelineHead.IvP(button("Delete", () -> frameCommand(EditorKeys.Command.DELETE)));
-        timelineHead.IvP(segment(button("Move Left", () -> frameCommand(EditorKeys.Command.MOVE_LEFT)),
+        timelineHead.dmb();
+        timelineHead.gs(button("Duplicate", () -> frameCommand(EditorKeys.Command.DUPLICATE)));
+        timelineHead.gs(button("Delete", () -> frameCommand(EditorKeys.Command.DELETE)));
+        timelineHead.gs(segment(button("Move Left", () -> frameCommand(EditorKeys.Command.MOVE_LEFT)),
                 button("Move Right", () -> frameCommand(EditorKeys.Command.MOVE_RIGHT))));
-        timelineHead.IvP(button("Insert Blank", () -> frameCommand(EditorKeys.Command.INSERT_BLANK)));
-        timelineHead.IvP(button("Insert Between", () -> frameCommand(EditorKeys.Command.INSERT_BETWEEN)));
-        timelineHead.IvP(button("Copy", () -> frameCommand(EditorKeys.Command.COPY)));
-        timelineHead.IvP(button("Paste", () -> frameCommand(EditorKeys.Command.PASTE)));
-        timelineHead.IvP(frameCount);
-        timelineHead.IvP(dAW.beI("Stretch", stretchFrames));
+        timelineHead.gs(button("Insert Blank", () -> frameCommand(EditorKeys.Command.INSERT_BLANK)));
+        timelineHead.gs(button("Insert Between", () -> frameCommand(EditorKeys.Command.INSERT_BETWEEN)));
+        timelineHead.gs(button("Copy", () -> frameCommand(EditorKeys.Command.COPY)));
+        timelineHead.gs(button("Paste", () -> frameCommand(EditorKeys.Command.PASTE)));
+        timelineHead.gs(frameCount);
+        timelineHead.gs(dAK.sxw("Stretch", stretchFrames));
         strip = FrameStrip.create(model);
-        dXL timeline = dXL.unz(6); // column
-        timeline.IvP(timelineHead);
-        timeline.IvP(strip);
-        root.IvP(doV.beI(card(null, timeline), 8, 8, 6, 0));
+        dXW timeline = dXW.cyM(6); // column
+        timeline.gs(timelineHead);
+        timeline.gs(strip);
+        root.gs(doR.sxw(card(null, timeline), 8, 8, 6, 0));
 
         // ----- dock: key frames and morphing, processing, saving and applying -----
-        dXL dock = dXL.BBg(6); // row
-        dock.IvP(card(Caption.create("KEYFRAMES & MORPHING"), row(button("Key Frame", this::toggleKeyframe),
-                dwy.GwM("Mode:"), segment(toggle("Spectral", spectral), toggle("Crossfade", crossfade)),
+        dXW dock = dXW.FUU(6); // row
+        dock.gs(card(Caption.create("KEYFRAMES & MORPHING"), row(button("Key Frame", this::toggleKeyframe),
+                dwm.nRx("Mode:"), segment(toggle("Spectral", spectral), toggle("Crossfade", crossfade)),
                 button("Morph Between Keys", this::morph))));
         Amount smoothWidth = Amount.range("Width", EditorSettings.SMOOTH_MIN, EditorSettings.SMOOTH_MAX,
                 EditorModel.SMOOTH_WIDTH).whole().width(92L)
                 .onChange(EditorSettings::setSmoothWidth);
         smoothWidth.set(EditorSettings.smoothWidth());
-        dock.beI(card(Caption.create("PROCESSING"), row(
+        dock.sxw(card(Caption.create("PROCESSING"), row(
                 button("Reverse", () -> model.process(EditorModel.Process.REVERSE, allFrames.getBoolValue())),
                 button("Invert", () -> model.process(EditorModel.Process.INVERT, allFrames.getBoolValue())),
                 button("Normalize", model::normalizeTable),
@@ -334,26 +334,26 @@ final class EditorView {
                 button("Smooth", () -> model.process(EditorModel.Process.SMOOTH, allFrames.getBoolValue(),
                         smoothWidth.value())),
                 smoothWidth,
-                dAW.beI("All Frames", allFrames))), 1.0f);
-        edN nameField = edN.beI(new eem(nameValue));
-        nameField.a_(new cjx(200L)); // width
-        nameField.Gef(new cjx(18L)); // height: one line (the editor is multi-line and would take any height)
+                dAK.sxw("All Frames", allFrames))), 1.0f);
+        eef nameField = eef.sxw(new eeF(nameValue));
+        nameField.a_(new SAo(200L)); // width
+        nameField.PDZ(new SAo(18L)); // height: one line (the editor is multi-line and would take any height)
         applyButton = ApplyButton.create(session::apply, session::applySubtitle,
                 () -> session.link() == EditorSession.Link.LINKED);
-        dock.IvP(card(Caption.create("SAVE & DEVICE ACTION"), row(dwy.GwM("Name:"), fieldBox(nameField),
+        dock.gs(card(Caption.create("SAVE & DEVICE ACTION"), row(dwm.nRx("Name:"), fieldBox(nameField),
                 button("Save", session::save), button("Save as New", session::saveAsNewName), applyButton)));
-        root.IvP(doV.beI(dock, 8, 8, 6, 0));
+        root.gs(doR.sxw(dock, 8, 8, 6, 0));
 
         // ----- footer: what just happened, and the main keys -----
-        statusLabel = dwy.LYs("");
-        dXL status = dXL.BBg(8);
-        status.unz(0.5f);
-        status.IvP(statusLabel);
-        status.ocs(); // a flexible gap: the bar spans the panel, the keys sit at its right end
+        statusLabel = dwm.gou("");
+        dXW status = dXW.FUU(8);
+        status.cyM(0.5f);
+        status.gs(statusLabel);
+        status.dmb(); // a flexible gap: the bar spans the panel, the keys sit at its right end
         String cmd = Platform.cmd();
-        status.IvP(dwy.GwM(cmd + "+Z: Undo  ·  " + cmd + "+D: Duplicate  ·  1-4: Tabs"));
-        root.IvP(dwy.GwM(" ")); // a little space above the footer
-        root.IvP(bar(status, STATUS_FILL));
+        status.gs(dwm.nRx(cmd + "+Z: Undo  ·  " + cmd + "+D: Duplicate  ·  1-4: Tabs"));
+        root.gs(dwm.nRx(" ")); // a little space above the footer
+        root.gs(bar(status, STATUS_FILL));
 
         freehand.addListener(e -> chooseTool(WaveCanvas.Tool.FREEHAND));
         line.addListener(e -> chooseTool(WaveCanvas.Tool.LINE));
@@ -419,7 +419,7 @@ final class EditorView {
     void refresh() {
         showTableMode(model.tableMode());
         wave.lfo = model.lfo();
-        harmonicsHint.dvk(model.lfo()
+        harmonicsHint.beK(model.lfo()
                 ? "LFO table: the bars are the shape's harmonics. Steps and sharp corners need hundreds of them, so "
                         + "draw those in Steps or Draw; use this for smooth shapes."
                 : "Drag across the bars to set each harmonic's level; their phases are kept. With Snap, levels land "
@@ -427,20 +427,20 @@ final class EditorView {
         String from = model.sourceReadOnly() ? "   (Bitwig's own table: saving makes a copy)" : "";
         double peak = model.peak();
         String loud = peak > 1.0005 ? String.format(java.util.Locale.ROOT, "   ·   peak %.2f, over full scale", peak) : "";
-        title.dvk(model.name() + (model.dirty() ? " *" : "") + "  ·  " + model.table().frameCount() + " frames × "
+        title.beK(model.name() + (model.dirty() ? " *" : "") + "  ·  " + model.table().frameCount() + " frames × "
                 + model.table().frameSize() + " samples" + (model.lfo() ? "   ·   LFO table (0..1)" : "") + from + loud);
-        targetLabel.dvk(session.pillText());
+        targetLabel.beK(session.pillText());
         sizeChoice.changed();
         applyButton.repaint();
         EditorSession.Link link = session.link();
         if (link != shownLink) {
             shownLink = link;
-            targetFrame.unz(link == EditorSession.Link.LINKED ? LINK_OK : link == EditorSession.Link.REMOVED
+            targetFrame.cyM(link == EditorSession.Link.LINKED ? LINK_OK : link == EditorSession.Link.REMOVED
                     ? LINK_GONE : LINK_NONE);
         }
         nextTarget.t_(session.hasSeveralTargets());
         if (!countPending) frameCount.set(model.table().frameCount());
-        frameLabel.dvk((model.hasRange() ? "Frames " + (model.rangeStart() + 1) + "-" + (model.rangeEnd() + 1)
+        frameLabel.beK((model.hasRange() ? "Frames " + (model.rangeStart() + 1) + "-" + (model.rangeEnd() + 1)
                 : "Frame " + (model.selected() + 1)) + " of " + model.table().frameCount()
                 + (!model.hasRange() && model.isKeyframe(model.selected()) ? " (key)" : "") + "  ");
         showMorphMode(model.morphMode()); // a table opened with its sidecar brings its own
@@ -462,7 +462,7 @@ final class EditorView {
             closeModifier();
         }
         showPrompt(session.prompt());
-        statusLabel.dvk(session.status());
+        statusLabel.beK(session.status());
         wave.repaint();
         strip.repaint();
         table3d.repaint();
@@ -470,7 +470,7 @@ final class EditorView {
 
     // ----- frame modifiers -----
 
-    private dXL modifierBand;
+    private dXW modifierBand;
 
     /** Shapes (or modifiers) in their groups' order, each group after a heading (a null entry). */
     private static List<Transform> menu(boolean shapes) {
@@ -517,22 +517,22 @@ final class EditorView {
         previewShown = false;
         model.applyPreview(); // the last one is kept
         open = m;
-        modifierTitle.dvk(m.label() + ":");
+        modifierTitle.beK(m.label() + ":");
         shapeChoice.changed();
         modifierChoice.changed();
-        startAmounts.PBq();
-        endAmounts.PBq();
+        startAmounts.vnG();
+        endAmounts.vnG();
         Transform.Param[] ps = m.params();
         starts = new Amount[ps.length];
         ends = new Amount[ps.length];
-        if (ps.length > 0) endAmounts.IvP(dwy.GwM("to"));
+        if (ps.length > 0) endAmounts.gs(dwm.nRx("to"));
         for (int i = 0; i < ps.length; i++) {
             starts[i] = amountFor(ps[i], ps[i].name());
             ends[i] = amountFor(ps[i], ps[i].name());
-            startAmounts.IvP(starts[i]);
-            endAmounts.IvP(ends[i]);
+            startAmounts.gs(starts[i]);
+            endAmounts.gs(ends[i]);
         }
-        if (ps.length == 0) startAmounts.IvP(dwy.GwM("(no amount)"));
+        if (ps.length == 0) startAmounts.gs(dwm.nRx("(no amount)"));
         modifierBand.t_(true);
         if (m.showsAtOnce()) previewModifier();
         session.setStatus(m.label() + (m instanceof Waveform ? " is on the frame; Mix blends from the frame to the shape."
@@ -610,14 +610,14 @@ final class EditorView {
     private void showPrompt(EditorSession.Prompt p) {
         if (p == shownPrompt) return;
         shownPrompt = p;
-        promptRow.PBq(); // remove the old question's widgets
+        promptRow.vnG(); // remove the old question's widgets
         if (p != null) {
-            promptRow.IvP(dwy.LYs(p.text()));
+            promptRow.gs(dwm.gou(p.text()));
             for (int i = 0; i < p.labels().size(); i++) {
                 int index = i;
-                promptRow.IvP(button(p.labels().get(i), () -> session.answer(index)));
+                promptRow.gs(button(p.labels().get(i), () -> session.answer(index)));
             }
-            promptRow.ocs();
+            promptRow.dmb();
         }
         promptBand.t_(p != null);
     }
@@ -638,7 +638,7 @@ final class EditorView {
     }
 
     private void setStatusText(String s) {
-        statusLabel.dvk(s);
+        statusLabel.beK(s);
     }
 
     private void chooseTool(WaveCanvas.Tool tool) {
@@ -749,7 +749,7 @@ final class EditorView {
             return;
         }
         model.changeDrawn(null, c.withLoop(on));
-        session.setStatus(on ? "Loop: the last point stays level with the first, so the cycle has no jump."
+        session.setStatus(on ? "Loop on: the last point stays level with the first, so the cycle has no jump."
                 : "Loop off: the first and last points move on their own (a jump where the cycle wraps).");
     }
 
@@ -1003,81 +1003,81 @@ final class EditorView {
         return a == b ? String.valueOf(a) : a + "-" + b;
     }
 
-    private static final egG LINK_OK = egG.beI("wigtable_link_ok", new SZB(0.12f, 0.27f, 0.20f));
-    private static final egG LINK_GONE = egG.beI("wigtable_link_gone", new SZB(0.42f, 0.12f, 0.10f));
-    private static final egG LINK_NONE = egG.beI("wigtable_link_none", new SZB(0.32f, 0.25f, 0.08f));
-    private static final egG PROMPT_FILL = egG.beI("wigtable_prompt", new SZB(0.62f, 0.40f, 0.06f));
-    private static final egG MODIFY_FILL = egG.beI("wigtable_modify", new SZB(0.16f, 0.22f, 0.30f));
-    private static final egG STATUS_FILL = egG.beI("wigtable_status", new SZB(0.17f, 0.18f, 0.22f));
-    private dXL targetFrame;
+    private static final egT LINK_OK = egT.sxw("wigtable_link_ok", new iK(0.12f, 0.27f, 0.20f));
+    private static final egT LINK_GONE = egT.sxw("wigtable_link_gone", new iK(0.42f, 0.12f, 0.10f));
+    private static final egT LINK_NONE = egT.sxw("wigtable_link_none", new iK(0.32f, 0.25f, 0.08f));
+    private static final egT PROMPT_FILL = egT.sxw("wigtable_prompt", new iK(0.62f, 0.40f, 0.06f));
+    private static final egT MODIFY_FILL = egT.sxw("wigtable_modify", new iK(0.16f, 0.22f, 0.30f));
+    private static final egT STATUS_FILL = egT.sxw("wigtable_status", new iK(0.17f, 0.18f, 0.22f));
+    private dXW targetFrame;
 
     /** A full-width band with a background and padding around {@code content}. */
-    private dXL bar(dXL content, egG colour) {
-        dXL band = dXL.BBg(0);
-        band.unz(0.5f);
-        band.unz(colour); // background
-        band.beI(doV.beI(content, 8, 8, 4, 4), 1.0f);
+    private dXW bar(dXW content, egT colour) {
+        dXW band = dXW.FUU(0);
+        band.cyM(0.5f);
+        band.cyM(colour); // background
+        band.sxw(doR.sxw(content, 8, 8, 4, 4), 1.0f);
         if (content == targetBar) targetFrame = band;
         return band;
     }
 
-    private static final egG PANEL_FILL = egG.beI("wigtable_panel", new SZB(0.10f, 0.10f, 0.11f));
-    private static final egG HEADER_FILL = egG.beI("wigtable_header", new SZB(0.13f, 0.13f, 0.14f));
-    private static final egG CARD_FILL = egG.beI("wigtable_card", new SZB(0.15f, 0.15f, 0.16f));
-    private static final egG CARD_BORDER = egG.beI("wigtable_card_border", new SZB(0.22f, 0.22f, 0.24f));
+    private static final egT PANEL_FILL = egT.sxw("wigtable_panel", new iK(0.10f, 0.10f, 0.11f));
+    private static final egT HEADER_FILL = egT.sxw("wigtable_header", new iK(0.13f, 0.13f, 0.14f));
+    private static final egT CARD_FILL = egT.sxw("wigtable_card", new iK(0.15f, 0.15f, 0.16f));
+    private static final egT CARD_BORDER = egT.sxw("wigtable_card_border", new iK(0.22f, 0.22f, 0.24f));
 
     /** A card: a heading (or none) over its content, on a raised fill with a 1-unit border. */
-    private static dXL card(Caption caption, dwF content) {
-        dXL column = dXL.unz(6);
-        if (caption != null) column.IvP(caption);
-        column.IvP(content);
-        dXL fill = dXL.BBg(0);
-        fill.unz(CARD_FILL); // background
-        fill.beI(doV.beI(column, 10, 10, 6, 8), 1.0f);
-        dXL border = dXL.BBg(0);
-        border.unz(CARD_BORDER);
-        border.beI(doV.beI(fill, 1, 1, 1, 1), 1.0f);
+    private static dXW card(Caption caption, dws content) {
+        dXW column = dXW.cyM(6);
+        if (caption != null) column.gs(caption);
+        column.gs(content);
+        dXW fill = dXW.FUU(0);
+        fill.cyM(CARD_FILL); // background
+        fill.sxw(doR.sxw(column, 10, 10, 6, 8), 1.0f);
+        dXW border = dXW.FUU(0);
+        border.cyM(CARD_BORDER);
+        border.sxw(doR.sxw(fill, 1, 1, 1, 1), 1.0f);
         return border;
     }
 
     /** A row of widgets, centred vertically; strings become labels. */
-    private static dXL row(Object... items) {
-        dXL r = dXL.BBg(4);
-        r.unz(0.5f);
-        for (Object o : items) r.IvP(o instanceof String text ? dwy.GwM(text) : (dwF) o);
+    private static dXW row(Object... items) {
+        dXW r = dXW.FUU(4);
+        r.cyM(0.5f);
+        for (Object o : items) r.gs(o instanceof String text ? dwm.nRx(text) : (dws) o);
         return r;
     }
 
     /** Widgets side by side with no gap: a segmented control. */
-    private static dXL segment(dwF... items) {
-        dXL r = dXL.BBg(0);
-        r.unz(0.5f);
-        for (dwF o : items) r.IvP(o);
+    private static dXW segment(dws... items) {
+        dXW r = dXW.FUU(0);
+        r.cyM(0.5f);
+        for (dws o : items) r.gs(o);
         return r;
     }
 
-    private static final egG FIELD_BORDER = egG.beI("wigtable_field_border", new SZB(0.36f, 0.36f, 0.39f));
-    private static final egG FIELD_FILL = egG.beI("wigtable_field_fill", new SZB(0.11f, 0.11f, 0.12f));
+    private static final egT FIELD_BORDER = egT.sxw("wigtable_field_border", new iK(0.36f, 0.36f, 0.39f));
+    private static final egT FIELD_FILL = egT.sxw("wigtable_field_fill", new iK(0.11f, 0.11f, 0.12f));
 
     /**
      * Bitwig's text editor draws no frame of its own: a 1-unit border and a dark inset with padding, as Bitwig's
      * own fields look, so it reads as somewhere to type.
      */
-    private static dXL fieldBox(edN field) {
-        dXL fill = dXL.BBg(0);
-        fill.unz(0.5f);
-        fill.unz(FIELD_FILL); // background
-        fill.IvP(doV.beI(field, 5, 5, 2, 2));
-        dXL border = dXL.BBg(0);
-        border.unz(FIELD_BORDER);
-        border.IvP(doV.beI(fill, 1, 1, 1, 1));
+    private static dXW fieldBox(eef field) {
+        dXW fill = dXW.FUU(0);
+        fill.cyM(0.5f);
+        fill.cyM(FIELD_FILL); // background
+        fill.gs(doR.sxw(field, 5, 5, 2, 2));
+        dXW border = dXW.FUU(0);
+        border.cyM(FIELD_BORDER);
+        border.gs(doR.sxw(fill, 1, 1, 1, 1));
         return border;
     }
 
-    private static dBC toggle(String label, CNg prop) {
-        dBC b = dBC.beI(prop);
-        b.BBg(label);
-        b.a_(new cjx(width(label)));
+    private static dBp toggle(String label, BcP prop) {
+        dBp b = dBp.sxw(prop);
+        b.FUU(label);
+        b.a_(new SAo(width(label)));
         return b;
     }
 
@@ -1087,9 +1087,9 @@ final class EditorView {
     }
 
     /** Bitwig's push button; the action is logged instead of thrown into Bitwig's event loop. */
-    private static dBz button(String label, Runnable run) {
-        dBz b = dBz.beI(label, () -> EditorSession.run(label, run));
-        b.a_(new cjx(width(label)));
+    private static dBm button(String label, Runnable run) {
+        dBm b = dBm.sxw(label, () -> EditorSession.run(label, run));
+        b.a_(new SAo(width(label)));
         return b;
     }
 }

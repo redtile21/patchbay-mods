@@ -1,20 +1,20 @@
 package dev.redtile21.wigtable.bitwig;
 
-// Bitwig names are Windows 6.1.7 (compile jar); retarget.py translates them to Windows 6.1.4 for release.
-import bitwig.obf.SZB; // an RGB colour
-import bitwig.obf.dLf; // a mouse press, delivered to the controller only on a real press (not a hover probe)
-import bitwig.obf.dLg; // a mouse release
-import bitwig.obf.dLk; // a mouse drag
-import bitwig.obf.dXM; // a container that paints itself (iP_() true, beI(ijY) paints)
-import bitwig.obf.dtt; // a mouse gesture controller
-import bitwig.obf.eqr; // a key-down event
-import bitwig.obf.eqv; // modifier keys
-import bitwig.obf.eqw; // a mouse button (eqw.beI: the left button)
-import com.bitwig.base.geom.uXa; // a widget size
-import com.bitwig.graphics.iiG; // a font
-import com.bitwig.graphics.ijY; // Bitwig's 2D graphics
-import com.bitwig.graphics.uDD; // how stroked path segments join
-import bitwig.obf.eqo; // a key (sCA: its name)
+// Bitwig names are macOS 6.1.10 (compile jar); retarget-mod.py translates them to Windows 6.1.4 for release.
+import bitwig.obf.iK; // an RGB colour
+import bitwig.obf.dKW; // a mouse press, delivered to the controller only on a real press (not a hover probe)
+import bitwig.obf.dKX; // a mouse release
+import bitwig.obf.dLb; // a mouse drag
+import bitwig.obf.dXX; // a container that paints itself (iP_() true, beI(ijY) paints)
+import bitwig.obf.dtg; // a mouse gesture controller
+import bitwig.obf.eqG; // a key-down event
+import bitwig.obf.eqJ; // modifier keys
+import bitwig.obf.eqK; // a mouse button (eqw.beI: the left button)
+import com.bitwig.base.geom.Gvk; // a widget size
+import com.bitwig.graphics.OMF; // a font
+import com.bitwig.graphics.mew; // Bitwig's 2D graphics
+import com.bitwig.graphics.fIB; // how stroked path segments join
+import bitwig.obf.eqD; // a key (sCA: its name)
 import dev.redtile21.wigtable.core.Curve;
 import dev.redtile21.wigtable.core.Drawn;
 import dev.redtile21.wigtable.core.Waveform;
@@ -46,21 +46,21 @@ import dev.redtile21.wigtable.core.Steps;
  *
  * <p>Sizes are in layout units turned into device pixels with {@code wGt}, so the panel follows Panel Scale and HiDPI.
  */
-final class WaveCanvas extends dXM {
+final class WaveCanvas extends dXX {
 
-    static final SZB BG = new SZB(0.09f, 0.09f, 0.10f);
-    static final SZB GRID = new SZB(0.17f, 0.17f, 0.19f);
-    static final SZB AXIS = new SZB(0.30f, 0.30f, 0.34f);
-    static final SZB BORDER = new SZB(0.30f, 0.30f, 0.34f);
-    static final SZB WAVE = new SZB(0.98f, 0.62f, 0.20f);
-    static final SZB LIMIT = new SZB(0.80f, 0.22f, 0.18f);
-    static final SZB MAJOR = new SZB(0.23f, 0.23f, 0.26f);
-    static final SZB LABEL = new SZB(0.45f, 0.45f, 0.50f);
+    static final iK BG = new iK(0.09f, 0.09f, 0.10f);
+    static final iK GRID = new iK(0.17f, 0.17f, 0.19f);
+    static final iK AXIS = new iK(0.30f, 0.30f, 0.34f);
+    static final iK BORDER = new iK(0.30f, 0.30f, 0.34f);
+    static final iK WAVE = new iK(0.98f, 0.62f, 0.20f);
+    static final iK LIMIT = new iK(0.80f, 0.22f, 0.18f);
+    static final iK MAJOR = new iK(0.23f, 0.23f, 0.26f);
+    static final iK LABEL = new iK(0.45f, 0.45f, 0.50f);
     /** Points per stroke call: long paths are stroked in pieces. */
     private static final int CHUNK = 512;
 
-    static final SZB BAR = new SZB(0.36f, 0.70f, 0.98f);
-    static final SZB BAR_BG = new SZB(0.13f, 0.13f, 0.15f);
+    static final iK BAR = new iK(0.36f, 0.70f, 0.98f);
+    static final iK BAR_BG = new iK(0.13f, 0.13f, 0.15f);
     /** Harmonics shown and editable, at most (fewer when the frame is small). */
     static final int BARS = 64;
 
@@ -68,17 +68,17 @@ final class WaveCanvas extends dXM {
 
     enum Display { WAVE, STEPS, CURVE, HARMONICS }
 
-    static final SZB POINT = new SZB(0.55f, 0.85f, 1.00f);
-    static final SZB POINT_PICKED = new SZB(1.00f, 1.00f, 1.00f);
-    static final SZB BEND = new SZB(0.40f, 0.62f, 0.80f);
-    static final SZB BEND_HOLD = new SZB(0.85f, 0.45f, 0.75f);
-    static final SZB BOX = new SZB(0.70f, 0.70f, 0.75f);
+    static final iK POINT = new iK(0.55f, 0.85f, 1.00f);
+    static final iK POINT_PICKED = new iK(1.00f, 1.00f, 1.00f);
+    static final iK BEND = new iK(0.40f, 0.62f, 0.80f);
+    static final iK BEND_HOLD = new iK(0.85f, 0.45f, 0.75f);
+    static final iK BOX = new iK(0.70f, 0.70f, 0.75f);
     private static final int SHIFT = 1;
     private static final long DOUBLE_NS = 400_000_000L;
 
-    static final SZB STEP_LINE = new SZB(0.30f, 0.42f, 0.55f);
-    static final SZB STEP_HANDLE = new SZB(0.55f, 0.85f, 1.00f);
-    static final SZB STEP_NO_GLIDE = new SZB(0.85f, 0.45f, 0.75f);
+    static final iK STEP_LINE = new iK(0.30f, 0.42f, 0.55f);
+    static final iK STEP_HANDLE = new iK(0.55f, 0.85f, 1.00f);
+    static final iK STEP_NO_GLIDE = new iK(0.85f, 0.45f, 0.75f);
     private static final int ALT = 8;
 
     private EditorModel model;
@@ -117,56 +117,56 @@ final class WaveCanvas extends dXM {
 
     static WaveCanvas create(EditorModel model) {
         WaveCanvas c = new WaveCanvas();
-        c.VsA(); // dXM init
-        c.I_(); // widget init
+        c.Caa(); // dXM init
+        c.H_(); // widget init
         c.model = model;
         return c;
     }
 
     @Override
-    public uXa iI_() {
-        return BBg(640L, 260L); // preferred, in layout units scaled to device pixels
+    public Gvk iH_() {
+        return FUU(640L, 260L); // preferred, in layout units scaled to device pixels
     }
 
     @Override
-    public uXa mM_() {
-        return BBg(160L, 100L); // minimum
+    public Gvk mL_() {
+        return FUU(160L, 100L); // minimum
     }
 
     @Override
-    public uXa nk_() {
-        return new uXa(Integer.MAX_VALUE, Integer.MAX_VALUE); // grows with the panel
+    public Gvk nj_() {
+        return new Gvk(Integer.MAX_VALUE, Integer.MAX_VALUE); // grows with the panel
     }
 
     @Override
-    public boolean iP_() {
+    public boolean iO_() {
         return true; // paints itself
     }
 
     @Override
-    public boolean g_(double x, double y) {
+    public boolean h_(double x, double y) {
         return true; // the whole area takes the mouse
     }
 
     void repaint() {
         try {
-            OCx(); // repaint
+            Gcw(); // repaint
         } catch (Throwable ignored) {
             // not showing
         }
     }
 
     private double pad() {
-        return wGt(6L);
+        return Cwy(6L);
     }
 
     // ----- painting -----
 
     @Override
-    public void beI(ijY g) {
+    public void sxw(mew g) {
         try {
-            double w = rtK();
-            double h = cBV();
+            double w = vN();
+            double h = COd();
             if (w <= 2 || h <= 2 || model == null) return;
             double pad = pad();
             rect(g, 0, 0, w, h, BG);
@@ -183,7 +183,7 @@ final class WaveCanvas extends dXM {
         }
     }
 
-    private void paintWave(ijY g, double pad, double iw, double ih) {
+    private void paintWave(mew g, double pad, double iw, double ih) {
         int major = Grid.majorEvery(gridX);
         for (int i = 1; i < gridX; i++) {
             rect(g, Math.floor(pad + iw * i / gridX), pad, 1, ih, major > 0 && i % major == 0 ? MAJOR : GRID);
@@ -198,19 +198,19 @@ final class WaveCanvas extends dXM {
         paintLabels(g, pad, iw, ih, range);
         if (display == Display.STEPS) paintSteps(g, pad, iw, ih, range);
         fillWave(g, model.selectedFrame(), pad, pad, iw, ih, range, lfo);
-        drawWave(g, model.selectedFrame(), pad, pad, iw, ih, WAVE, Math.max(1.0, wGt(2L)), range);
+        drawWave(g, model.selectedFrame(), pad, pad, iw, ih, WAVE, Math.max(1.0, Cwy(2L)), range);
         paintFrameName(g, pad);
         if (display == Display.CURVE) paintCurve(g);
     }
 
     /** The points (selected ones white), a diamond on each segment (pink when held) and the selection box. */
-    private void paintCurve(ijY g) {
+    private void paintCurve(mew g) {
         Curve c = model.selectedCurve();
         if (c != null) {
-            double r = Math.max(3, wGt(4L));
+            double r = Math.max(3, Cwy(4L));
             for (int j = 0; j < c.count() - 1; j++) {
                 double[] h = handle(c, j);
-                SZB col = c.hold(j) ? BEND_HOLD : BEND;
+                iK col = c.hold(j) ? BEND_HOLD : BEND;
                 rect(g, h[0] - r * 0.7, h[1] - r * 0.7, r * 1.4, r * 1.4, col);
             }
             for (int i = 0; i < c.count(); i++) {
@@ -232,12 +232,12 @@ final class WaveCanvas extends dXM {
     /** Widget pixels for x (0..1) and a sample level. */
     private double px(double x) {
         double pad = pad();
-        return pad + x * Math.max(1, rtK() - 2 * pad);
+        return pad + x * Math.max(1, vN() - 2 * pad);
     }
 
     private double py(double y) {
         double pad = pad();
-        double ih = Math.max(1, cBV() - 2 * pad);
+        double ih = Math.max(1, COd() - 2 * pad);
         return pad + ih / 2 - y / range() * ih / 2;
     }
 
@@ -249,7 +249,7 @@ final class WaveCanvas extends dXM {
     }
 
     private double hitRadius() {
-        return Math.max(5, wGt(9L));
+        return Math.max(5, Cwy(9L));
     }
 
     /** The point under (x, y) in widget pixels, nearest first; −1 when none. */
@@ -308,7 +308,7 @@ final class WaveCanvas extends dXM {
      */
     double[] cells(double ax, double ay, double bx, double by) {
         double pad = pad();
-        double iw = Math.max(1, rtK() - 2 * pad);
+        double iw = Math.max(1, vN() - 2 * pad);
         double a = Math.max(0, Math.min(1, (ax - pad) / iw));
         double b = Math.max(0, Math.min(1, (bx - pad) / iw));
         int c0 = Math.min(gridX - 1, (int) Math.floor(a * gridX));
@@ -355,13 +355,13 @@ final class WaveCanvas extends dXM {
      * The steps: a line at each step boundary and a handle at each level (pink where a step doesn't glide). A frame
      * that isn't steps yet shows only the boundaries it would get.
      */
-    private void paintSteps(ijY g, double pad, double iw, double ih, double range) {
+    private void paintSteps(mew g, double pad, double iw, double ih, double range) {
         Steps st = model.selectedSteps();
         int count = st != null ? st.count() : stepCount;
         for (int s = 1; s < count; s++) rect(g, Math.floor(pad + iw * s / count), pad, 1, ih, STEP_LINE);
         if (st == null) return;
         double half = ih / 2 / range;
-        double thick = Math.max(3, wGt(4L));
+        double thick = Math.max(3, Cwy(4L));
         for (int s = 0; s < count; s++) {
             double x0 = Math.floor(pad + iw * s / count) + 2;
             double x1 = Math.floor(pad + iw * (s + 1) / count) - 2;
@@ -376,11 +376,11 @@ final class WaveCanvas extends dXM {
      * The grid's labels, dim, inside the edges: each row's value on the left (as many as fit without touching),
      * and step numbers along the bottom, centred in their columns (every second, fourth... when narrow).
      */
-    private void paintLabels(ijY g, double pad, double iw, double ih, double range) {
-        iiG font = Ink.font(this);
+    private void paintLabels(mew g, double pad, double iw, double ih, double range) {
+        OMF font = Ink.font(this);
         if (font == null) return;
         double ascent = Ink.ascent(font);
-        double gap = wGt(3L);
+        double gap = Cwy(3L);
         double rowH = ih / gridY;
         int everyY = Math.max(1, (int) Math.ceil((ascent + gap) / Math.max(1, rowH)));
         for (int i = 0; i <= gridY; i += everyY) {
@@ -405,7 +405,7 @@ final class WaveCanvas extends dXM {
     }
 
     /** One bar per harmonic, its height the square root of the harmonic's level (full height: level 1). */
-    private void paintBars(ijY g, double pad, double iw, double ih) {
+    private void paintBars(mew g, double pad, double iw, double ih) {
         double[] amp = Harmonics.analyze(model.selectedFrame()).amp();
         int n = bars();
         double bw = iw / n;
@@ -426,13 +426,13 @@ final class WaveCanvas extends dXM {
     private int barAt(double px) {
         double pad = pad();
         int n = bars();
-        return (int) Math.max(0, Math.min(n - 1, Math.floor((px - pad) / Math.max(1, rtK() - 2 * pad) * n)));
+        return (int) Math.max(0, Math.min(n - 1, Math.floor((px - pad) / Math.max(1, vN() - 2 * pad) * n)));
     }
 
     /** The level for a pointer at {@code py}: the square of its height (with Snap, the height on the grid's rows). */
     private double levelAt(double py) {
         double pad = pad();
-        double v = Math.max(0, Math.min(1, 1 - (py - pad) / Math.max(1, cBV() - 2 * pad)));
+        double v = Math.max(0, Math.min(1, 1 - (py - pad) / Math.max(1, COd() - 2 * pad)));
         if (snap) v = Grid.snapLevel(v, gridY);
         return v * v;
     }
@@ -451,18 +451,18 @@ final class WaveCanvas extends dXM {
         return peak > 1.0005 ? Math.ceil(peak * 4) / 4 : 1.0;
     }
 
-    static void drawWave(ijY g, float[] f, double x, double y, double w, double h, SZB colour, double width,
+    static void drawWave(mew g, float[] f, double x, double y, double w, double h, iK colour, double width,
             double range) {
         int n = f.length;
         double half = h / 2 / range;
         double mid = y + half;
         int cols = Math.max(1, (int) Math.floor(w));
-        g.ZRB(); // save
+        g.Dmn(); // save
         try {
-            g.sCA(colour);
-            g.BBg(width); // line width
-            g.beI(uDD.sCA); // bevel joins
-            g.gNZ(); // new path
+            g.oUy(colour);
+            g.FUU(width); // line width
+            g.sxw(fIB.oUy); // bevel joins
+            g.Ac(); // new path
             Path p = new Path(g);
             if (n <= 2 * cols) {
                 for (int i = 0; i <= n; i++) p.to(x + w * i / n, mid - clamp(f[i % n], range) * half);
@@ -495,80 +495,80 @@ final class WaveCanvas extends dXM {
                 }
                 p.to(x + w, mid - clamp(f[0], range) * half);
             }
-            g.wLf(); // stroke what is left
+            g.dKC(); // stroke what is left
         } finally {
-            g.jTs(); // restore
+            g.Jib(); // restore
         }
     }
 
     /** Builds a polyline, stroking it every {@link #CHUNK} points and carrying on from the last point. */
     private static final class Path {
-        private final ijY g;
+        private final mew g;
         private int count;
         private double lx;
         private double ly;
 
-        Path(ijY g) {
+        Path(mew g) {
             this.g = g;
         }
 
         void to(double x, double y) {
-            if (count == 0) g.Gef(x, y); // move to
-            else g.beI(x, y); // line to
+            if (count == 0) g.PDZ(x, y); // move to
+            else g.sxw(x, y); // line to
             count++;
             lx = x;
             ly = y;
             if (count % CHUNK == 0) {
-                g.wLf(); // stroke
-                g.gNZ();
-                g.Gef(lx, ly); // the line carries on from here
+                g.dKC(); // stroke
+                g.Ac();
+                g.PDZ(lx, ly); // the line carries on from here
             }
         }
     }
 
-    static void rect(ijY g, double x, double y, double w, double h, SZB colour) {
+    static void rect(mew g, double x, double y, double w, double h, iK colour) {
         if (w <= 0 || h <= 0) return;
-        g.sCA(colour);
-        g.Gef(x, y, w, h);
-        g.scr();
+        g.oUy(colour);
+        g.PDZ(x, y, w, h);
+        g.Nr();
     }
 
     /** The wave's area, faint orange: down to the zero line (audio) or the bottom (LFO). */
-    static final SZB WAVE_FILL = new SZB(0.98f, 0.62f, 0.20f, 0.13f);
+    static final iK WAVE_FILL = new iK(0.98f, 0.62f, 0.20f, 0.13f);
 
-    static void fillWave(ijY g, float[] f, double x, double y, double w, double h, double range, boolean toBottom) {
+    static void fillWave(mew g, float[] f, double x, double y, double w, double h, double range, boolean toBottom) {
         int n = f.length;
         double half = h / 2 / range;
         double mid = y + half * range;
         double floor = toBottom ? y + h : mid;
         int cols = Math.max(2, Math.min(n, (int) Math.floor(w / 2)));
-        g.ZRB(); // save
+        g.Dmn(); // save
         try {
-            g.gNZ(); // new path
-            g.Gef(x, floor); // move to
+            g.Ac(); // new path
+            g.PDZ(x, floor); // move to
             for (int c = 0; c <= cols; c++) {
                 int s = (int) ((long) c * n / cols) % n;
-                g.beI(x + w * c / cols, mid - clamp(f[s], range) * half); // line to
+                g.sxw(x + w * c / cols, mid - clamp(f[s], range) * half); // line to
             }
-            g.beI(x + w, floor);
-            g.sCA(WAVE_FILL);
-            g.scr(); // fill
+            g.sxw(x + w, floor);
+            g.oUy(WAVE_FILL);
+            g.Nr(); // fill
         } finally {
-            g.jTs(); // restore
+            g.Jib(); // restore
         }
     }
 
     /** "Frame 3 of 16 (Key Frame)" or "Frames 2-5 of 16", top left, past the row labels. */
-    private void paintFrameName(ijY g, double pad) {
-        iiG font = Ink.font(this);
+    private void paintFrameName(mew g, double pad) {
+        OMF font = Ink.font(this);
         if (font == null) return;
         int n = model.table().frameCount();
         String s = model.hasRange() ? "Frames " + (model.rangeStart() + 1) + "-" + (model.rangeEnd() + 1) + " of " + n
                 : "Frame " + (model.selected() + 1) + " of " + n + (model.isKeyframe(model.selected()) ? " (Key Frame)" : "");
-        Ink.text(g, font, pad + wGt(56L), pad + Ink.ascent(font) + wGt(6L), s, NAME);
+        Ink.text(g, font, pad + Cwy(56L), pad + Ink.ascent(font) + Cwy(6L), s, NAME);
     }
 
-    static final SZB NAME = new SZB(0.86f, 0.86f, 0.88f);
+    static final iK NAME = new iK(0.86f, 0.86f, 0.88f);
 
     private static double clamp(double v, double range) {
         return Double.isFinite(v) ? Math.max(-range, Math.min(range, v)) : 0;
@@ -601,7 +601,7 @@ final class WaveCanvas extends dXM {
     /** The step under {@code px}, of {@code count}. */
     private int stepAt(double px, int count) {
         double pad = pad();
-        double x = Math.max(0, Math.min(1, (px - pad) / Math.max(1, rtK() - 2 * pad)));
+        double x = Math.max(0, Math.min(1, (px - pad) / Math.max(1, vN() - 2 * pad)));
         return Math.min(count - 1, (int) Math.floor(x * count));
     }
 
@@ -620,21 +620,21 @@ final class WaveCanvas extends dXM {
     /** 0..1 across the frame. */
     private double toX(double px) {
         double pad = pad();
-        double x = Math.max(0, Math.min(1, (px - pad) / Math.max(1, rtK() - 2 * pad)));
+        double x = Math.max(0, Math.min(1, (px - pad) / Math.max(1, vN() - 2 * pad)));
         return snap ? Grid.snapX(x, gridX) : x;
     }
 
     /** -1..1, up is positive. */
     private double toY(double py) {
         double pad = pad();
-        double y = Math.max(-1, Math.min(1, 1 - 2 * (py - pad) / Math.max(1, cBV() - 2 * pad)));
+        double y = Math.max(-1, Math.min(1, 1 - 2 * (py - pad) / Math.max(1, COd() - 2 * pad)));
         y = snap ? Grid.snapY(y, gridY, 1) : y;
         return y * range(); // the view may reach past full scale
     }
 
     /** Keys while the waveform has keyboard focus: Delete in the Curve display, then {@link EditorKeys}. */
     @Override
-    public boolean Gef(eqr key) {
+    public boolean PDZ(eqG key) {
         if (model != null && display == Display.CURVE && isDelete(key)) {
             boolean[] done = {false};
             EditorSession.run("deleting points", () -> {
@@ -645,13 +645,13 @@ final class WaveCanvas extends dXM {
             });
             return true;
         }
-        return model != null && EditorKeys.keyDown(key, model) || super.Gef(key);
+        return model != null && EditorKeys.keyDown(key, model) || super.PDZ(key);
     }
 
-    private static boolean isDelete(eqr e) {
+    private static boolean isDelete(eqG e) {
         try {
-            eqo key = e.scr() != null ? e.scr() : e.BBg();
-            String name = key == null || key.sCA == null ? "" : key.sCA.toLowerCase(java.util.Locale.ROOT);
+            eqD key = e.Nr() != null ? e.Nr() : e.FUU();
+            String name = key == null || key.oUy == null ? "" : key.oUy.toLowerCase(java.util.Locale.ROOT);
             return name.equals("delete") || name.equals("backspace") || name.equals("del");
         } catch (Throwable t) {
             return false;
@@ -661,7 +661,7 @@ final class WaveCanvas extends dXM {
     /** Takes keyboard focus (a click), so Ctrl+Z here undoes the editor's strokes. */
     void takeFocus() {
         try {
-            jv_();
+            ju_();
         } catch (Throwable ignored) {
             // not in a window
         }
@@ -669,15 +669,15 @@ final class WaveCanvas extends dXM {
 
     // Bitwig asks for the primary gesture (beI) before the fallback (Gef); both start a stroke.
     @Override
-    public dtt beI(eqw button, double x, double y, eqv mods, int clickCount) {
-        if (button != eqw.beI || model == null) return super.beI(button, x, y, mods, clickCount);
+    public dtg sxw(eqK button, double x, double y, eqJ mods, int clickCount) {
+        if (button != eqK.sxw || model == null) return super.sxw(button, x, y, mods, clickCount);
         // Bitwig also calls this while hovering, to ask whether a click would be handled; only act on the press.
         return new Stroke(x, y);
     }
 
     @Override
-    public dtt Gef(eqw button, double x, double y, eqv mods, int clickCount) {
-        if (button != eqw.beI || model == null) return super.Gef(button, x, y, mods, clickCount);
+    public dtg PDZ(eqK button, double x, double y, eqJ mods, int clickCount) {
+        if (button != eqK.sxw || model == null) return super.PDZ(button, x, y, mods, clickCount);
         return new Stroke(x, y);
     }
 
@@ -685,7 +685,7 @@ final class WaveCanvas extends dXM {
      * One stroke. The press position (x, y) is in this widget's own coordinates; later points add how far the pointer
      * has moved since the press, which is the same in any coordinate space.
      */
-    private final class Stroke extends dtt {
+    private final class Stroke extends dtg {
         private final double pressX;
         private final double pressY;
         private double startEvX;
@@ -709,26 +709,26 @@ final class WaveCanvas extends dXM {
 
         /** A drag gesture: keep sending the drag events after the press (without this, none arrive). */
         @Override
-        public boolean jD_() {
+        public boolean jC_() {
             return true;
         }
 
         @Override
-        public void beI(dLf press) {
-            super.beI(press);
+        public void sxw(dKW press) {
+            super.sxw(press);
             EditorSession.run("starting a stroke", () -> {
-                startEvX = press.wLf();
-                startEvY = press.dvk();
+                startEvX = press.dKC();
+                startEvY = press.beK();
                 active = true;
                 lastX = toX(pressX);
                 lastY = toY(pressY);
                 takeFocus();
-                eqv mods = press.ymo();
+                eqJ mods = press.byo();
                 if (display == Display.CURVE) {
-                    pressCurve(mods == null ? 0 : mods.ymo());
+                    pressCurve(mods == null ? 0 : mods.byo());
                     return;
                 }
-                if (display == Display.STEPS && mods != null && (mods.ymo() & ALT) != 0) {
+                if (display == Display.STEPS && mods != null && (mods.byo() & ALT) != 0) {
                     active = false; // Alt-click: a step's glide, no drag
                     toggleGlide(pressX);
                     return;
@@ -751,17 +751,17 @@ final class WaveCanvas extends dXM {
         }
 
         @Override
-        public void beI(dLk drag) {
-            super.beI(drag);
+        public void sxw(dLb drag) {
+            super.sxw(drag);
             if (!active) return;
             EditorSession.run("drawing", () -> {
-                double px = pressX + (drag.wLf() - startEvX);
-                double py = pressY + (drag.dvk() - startEvY);
+                double px = pressX + (drag.dKC() - startEvX);
+                double py = pressY + (drag.beK() - startEvY);
                 if (!dragLogged) {
                     dragLogged = true;
                     WigTableMod.log("first drag: press local " + pressX + "," + pressY + " press event "
-                            + startEvX + "," + startEvY + " drag event " + drag.wLf() + "," + drag.dvk()
-                            + " -> local " + px + "," + py + " of " + rtK() + "x" + cBV());
+                            + startEvX + "," + startEvY + " drag event " + drag.dKC() + "," + drag.beK()
+                            + " -> local " + px + "," + py + " of " + vN() + "x" + COd());
                 }
                 if (display == Display.HARMONICS) {
                     dragBars(barAt(px), levelAt(py));
@@ -772,8 +772,8 @@ final class WaveCanvas extends dXM {
                     return;
                 }
                 if (display == Display.CURVE) {
-                    eqv mods = drag.ymo();
-                    dragCurve(px, py, mods != null && (mods.ymo() & SHIFT) != 0);
+                    eqJ mods = drag.byo();
+                    dragCurve(px, py, mods != null && (mods.byo() & SHIFT) != 0);
                     return;
                 }
                 double x = toX(px);
@@ -866,8 +866,8 @@ final class WaveCanvas extends dXM {
         private void dragCurve(double x, double y, boolean fine) {
             double scale = fine ? 0.1 : 1;
             double pad = pad();
-            double iw = Math.max(1, rtK() - 2 * pad);
-            double ih = Math.max(1, cBV() - 2 * pad);
+            double iw = Math.max(1, vN() - 2 * pad);
+            double ih = Math.max(1, COd() - 2 * pad);
             if (curveMode == 4) {
                 paintPreset(x, y);
                 return;
@@ -965,24 +965,24 @@ final class WaveCanvas extends dXM {
         }
 
         @Override
-        public void beI(dLg release) {
+        public void sxw(dKX release) {
             active = false;
             if (curveMode == 3) EditorSession.run("selecting points", this::endBox);
             curveMode = 0;
-            super.beI(release);
+            super.sxw(release);
             takeFocus(); // Bitwig's own click handling can take focus back after the press
         }
 
         /** The gesture was cancelled (focus lost, Escape): the stroke so far stays, as one Undo step. */
         @Override
-        public void jW_() {
+        public void jV_() {
             active = false;
             if (curveMode == 3) {
                 box = null;
                 repaint();
             }
             curveMode = 0;
-            super.jW_();
+            super.jV_();
         }
     }
 }

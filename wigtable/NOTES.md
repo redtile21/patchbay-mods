@@ -306,6 +306,24 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
   `dXM`'s protected layout code; no public stretch option found, so left as is.
 - **2026-12-11, live test dev.3:** confirmed (footer spans the panel). **Release 0.3.0**: same code, version bumped;
   manual's panel overview rewritten for the cards; branch `wigtable-0.3.0`.
+- **2026-12-12, moved to macOS 6.1.10 names (0.4.0-dev.1, branch `wigtable-file-handling`).** Ported with
+  `tools/port-bitwig-names` and the map pack's `windows-6.1.7__macos-6.1.10` remap (1,216 edits, 16 files);
+  `build.sh` builds on the Mac like the other mods. Checked against the 0.3.0 release (`javap -c -p -s -constants`):
+  identical code but two port faults, both fixed: Translate renamed `Caption`'s override `iI_` → `iH_` but not the
+  call to it in `mL_()` (which then called an unrelated Bitwig method), and Patchbay's remapper rewrote the status
+  text "Loop: ..." to "LfBe: ..." (see Gotchas). `build.ps1` and `retarget.py` are the old Windows tooling and no
+  longer match the sources.
+- **2026-12-12, file handling, live test 7 (macOS 6.1.10): everything works.**
+  - **Folder view**: its items are plain `java.io.File`s in the same results list (`dFl`), so the framework already
+    offered our action there; `browserFile` only accepted `Dd` rows. `BrowserFiles.of` now takes `File`, `IBR`,
+    `Dd` and `Dh` (→ `oWP()`). A probe hook on the library list's menu provider (`cDZ`) showed the framework covered
+    every case, so it was removed: the mod has no hooks again.
+  - **Drag and drop**: the panel root is wrapped in Bitwig's drop area, `dpL.sxw(widget, dKc)` (schema
+    `data_source_drop_area_widget`). Our `dKc` returns an insertion point (`zVN` subclass taking any `J1X`) whose
+    insert (`INJ`, `sxw(xF)`, no completion call, as Bitwig's `aRU`) opens the first file. Finder drags: the files come
+    from the drag data, `dKL.PDZ()` (`epR`) → `oUy(File.class)`, else its `text/uri-list`. Browser drags: the
+    wavetable data source `gTr.pHP()` (`bV` refs → file). Tested: `.wav` and `.wt` from Finder (iCloud folders), a
+    user-library `.wt` and a Serum table from Bitwig's browser, and the folder-view menu on both.
 
 ## UI layer (Windows 6.1.7 names)
 
@@ -395,7 +413,14 @@ Best references, all Windows 6.1.7 unless noted:
 - Two classes share the short name `lYN` (`bitwig.obf.lYN` and `com.bitwig.flt.document.core.master.lYN`); the
   wavetable resource is the latter. Same for `Hvv` (`com.bitwig.flt.app.Hvv` vs `...packaging.core.Hvv`).
 
-## Environment (this Windows machine)
+## Environment (the Mac, since 2026-12-12)
+
+- Bitwig 6.1.10. Build: `PATCHBAY=~/Library/Application\ Support/PatchbayLauncher/installs/BML-0.36.0-dev.17-macos sh
+  build.sh` (JDK 25). Install test builds into that install's `mods/`; Bitwig's log is
+  `~/Library/Logs/Bitwig/BitwigStudio.log`.
+- Sources use **macOS 6.1.10** names; `../retarget-mod.py` translates them to Windows 6.1.4 for release.
+
+## Environment (the Windows machine, until 0.3.0)
 
 - Bitwig 6.1.7 at `C:\Program Files\Bitwig Studio`. Factory wavetables:
   `%LOCALAPPDATA%\Bitwig Studio\installed-packages\5.0\Bitwig\Essentials\Wavetables\` (read in place by the tests;
@@ -425,6 +450,16 @@ Best references, all Windows 6.1.7 unless noted:
 - `WavetableAtomInsertionPoint`: paste target for wavetables (a possible route for applying a table).
 
 ## Gotchas
+
+- **Patchbay's remapper rewrites string literals that read as type signatures**: "Loop: ..." is `L` + class `oop` +
+  `:` (a generic signature), and `oop` is a macOS 6.1.10 class, so the Windows 6.1.4 build said "LfBe: ...". The
+  round trip can't see it (translating back restores it); `retarget-mod.py` now compares the literals and fails.
+  Don't start a message with `L` + a short name + `:` or `;`.
+- **A class with no counterpart passes through by name and can collide**: `epW` (macOS 6.1.10, the drag-data helper)
+  has no Windows 6.1.4 counterpart, kept its name, and `epW` in 6.1.4 is another class; only the round trip caught
+  it. Use mapped classes (`epR` here) and read the remap when the round trip fails.
+- **`BEFORE_RETURN` can't read arguments that are dead by then**: a hook on `cFY.addContextMenuItems` failed deep
+  verification ("Bad local variable type", locals `{ 'cFY' }`). Hook at `ENTRY` when the arguments are needed.
 
 - **Platform shortcut key**: Bitwig's modifier set `eqv` has bits Shift 1, Ctrl 2, Cmd/Super 4, Alt 8, AltGr 16, and
   the static `eqv.beI` is the platform's shortcut bit (4 on macOS, 2 elsewhere); `ef.Gef()` is "is macOS" (Windows

@@ -1,7 +1,6 @@
 package dev.redtile21.wigtable.bitwig;
 
-import bitwig.obf.CT; // a result in the browser's list
-import bitwig.obf.VPK; // the wavetable atom (see DeviceWavetables)
+import bitwig.obf.cZl; // the wavetable atom (see DeviceWavetables)
 import bml.actions.ActionContext;
 import bml.actions.ActionProvider;
 import bml.actions.Actions;
@@ -42,7 +41,7 @@ public final class WavetableActions implements ActionProvider {
         // For the Commander and a shortcut: the current track's selected device.
         actions.action("wigtable_edit_selected", "WigTable: Edit Selected Device's Wavetable")
                 .onRun(c -> run("Edit Selected Device's Wavetable", () -> {
-                    List<VPK> atoms = selectedAtoms();
+                    List<cZl> atoms = selectedAtoms();
                     if (atoms.isEmpty()) {
                         Notifications.toast("WigTable: select a device with a wavetable (Polymer, Poly Grid, "
                                 + "a Wavetable LFO) first.");
@@ -62,7 +61,7 @@ public final class WavetableActions implements ActionProvider {
                 }));
     }
 
-    private static List<VPK> selectedAtoms() {
+    private static List<cZl> selectedAtoms() {
         Object device = null;
         try {
             device = DeviceWavetables.selectedDevice();
@@ -73,19 +72,9 @@ public final class WavetableActions implements ActionProvider {
         }
     }
 
-    /** The .wt or .wav file of the browser result right-clicked, or null. */
+    /** The .wt or .wav file of the browser item right-clicked, or null. */
     private static File browserFile(ActionContext c) {
-        try {
-            if (!(c.item() instanceof CT row)) return null;
-            com.bitwig.base.io.Lpf path = row.mEL(); // the result's file, when it has one
-            File f = path == null ? null : path.beI();
-            if (f == null || !f.isFile()) return null;
-            String n = f.getName().toLowerCase(java.util.Locale.ROOT);
-            return n.endsWith(".wt") || n.endsWith(".wav") ? f : null;
-        } catch (Throwable t) {
-            WigTableMod.log("reading a browser result's file failed on " + Names.of(c.item()), t);
-            return null;
-        }
+        return BrowserFiles.of(c.item());
     }
 
     private static void run(String what, Runnable r) {
@@ -104,7 +93,7 @@ public final class WavetableActions implements ActionProvider {
         return c.selection();
     }
 
-    private static List<VPK> atoms(ActionContext c) {
+    private static List<cZl> atoms(ActionContext c) {
         try {
             return DeviceWavetables.find(target(c));
         } catch (Throwable t) {
