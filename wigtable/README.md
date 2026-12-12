@@ -1,7 +1,8 @@
 # Devices: WigTable
 
-Version 0.2.0. New: a **3D view** of the whole table beside the frame view (click or drag in it to pick frames;
-the **3D** checkbox hides it). Tested live on Windows with Bitwig 6.1.7; macOS not yet tested.
+Version 0.3.0. New: a redesigned panel in cards (header with the link and frame size, toolbar of edit mode,
+tools, waveform generator and grid, a frame timeline, and a dock for morphing, processing and saving), with a large
+Apply to Device button; 0.2.0 added the 3D view. Tested live on Windows with Bitwig 6.1.7; macOS not yet tested.
 
 Edit Bitwig's own wavetables inside Bitwig. Right-click a **Wavetable** oscillator (Polymer), a Grid **Wavetable**
 module or a **Wavetable LFO** and choose **Edit Wavetable…** or **New Wavetable…**. The editor opens as a docked

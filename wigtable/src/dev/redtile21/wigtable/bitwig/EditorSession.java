@@ -237,6 +237,20 @@ public final class EditorSession {
         return t;
     }
 
+    /** The header's link pill: "LINKED TO: Track › Polymer (wavetable 1 of 2)", "REMOVED: …" or "NOT LINKED". */
+    public String pillText() {
+        if (targets.isEmpty()) return "NOT LINKED: right-click a wavetable device → Edit or New Wavetable";
+        String which = targets.size() > 1 ? " (wavetable " + (targetIndex + 1) + " of " + targets.size() + ")" : "";
+        String where = DeviceWavetables.place(targets.get(targetIndex)) + which;
+        return targetAlive() ? "LINKED TO:  " + where : "REMOVED:  " + where + " (Undo in Bitwig brings it back)";
+    }
+
+    /** Under Apply: where it goes, or nothing when there is no live device. */
+    public String applySubtitle() {
+        if (targets.isEmpty() || !targetAlive()) return "";
+        return DeviceWavetables.place(targets.get(targetIndex));
+    }
+
     public boolean hasSeveralTargets() {
         return targets.size() > 1;
     }

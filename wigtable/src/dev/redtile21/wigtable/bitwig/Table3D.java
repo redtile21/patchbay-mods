@@ -32,6 +32,8 @@ final class Table3D extends dXM {
     private static final float[] FRONT = {0.78f, 0.78f, 0.82f};
     private static final SZB RANGE = new SZB(0.95f, 0.80f, 0.55f);
     private static final SZB KEY = WaveCanvas.BAR;
+    /** The card's fill around the view (as the panel's cards). */
+    private static final SZB CARD = new SZB(0.15f, 0.15f, 0.16f);
     private static final int SHIFT = 1;
 
     private EditorModel model;
@@ -83,11 +85,16 @@ final class Table3D extends dXM {
         return wGt(6L);
     }
 
-    /** {frame width, half height, depth run across, depth run up} in pixels. */
+    /** Room at the top for the "3D WAVETABLE" heading. */
+    private double head() {
+        return wGt(22L);
+    }
+
+    /** {frame width, half height, depth run across, depth run up} in pixels, below the heading. */
     private double[] box() {
         double pad = pad();
         double iw = Math.max(1, rtK() - 2 * pad);
-        double ih = Math.max(1, cBV() - 2 * pad);
+        double ih = Math.max(1, cBV() - 2 * pad - head());
         double fw = iw * 0.62;
         double half = ih * 0.15;
         return new double[] {fw, half, iw - fw, Math.max(0, ih - 2 * half)};
@@ -112,7 +119,10 @@ final class Table3D extends dXM {
             double w = rtK();
             double h = cBV();
             if (w <= 2 || h <= 2 || model == null) return;
-            WaveCanvas.rect(g, 0, 0, w, h, WaveCanvas.BG);
+            WaveCanvas.rect(g, 0, 0, w, h, CARD);
+            WaveCanvas.rect(g, pad(), head(), w - 2 * pad(), h - head() - pad(), WaveCanvas.BG);
+            var font = Ink.font(this);
+            Ink.text(g, font, pad() + wGt(2L), (head() + Ink.ascent(font)) / 2, "3D WAVETABLE", Caption.MUTED);
             Wavetable t = model.table();
             int n = t.frameCount();
             double pad = pad();
@@ -134,7 +144,11 @@ final class Table3D extends dXM {
                 double x0 = pad + b[2] * d;
                 double mid = baseY - b[3] * d;
                 SZB colour = i == sel ? WaveCanvas.WAVE : key ? KEY : inRange ? RANGE : mix(BACK, FRONT, 1 - d);
-                frame(g, t.frame(i), x0, mid, b[0], b[1] / range, points, colour, i == sel ? 2 * line : line, range);
+                if (i == sel) { // a faint orange slab behind the selected frame, outlined
+                    FrameStrip.outline(g, x0, mid - b[1], b[0], 2 * b[1], line, WaveCanvas.WAVE);
+                }
+                frame(g, t.frame(i), x0, mid, b[0], b[1] / range, points, colour, i == sel ? 2 * line : line, range,
+                        i == sel);
             }
             WaveCanvas.rect(g, 0, 0, w, 1, WaveCanvas.BORDER);
             WaveCanvas.rect(g, 0, h - 1, w, 1, WaveCanvas.BORDER);
@@ -147,7 +161,7 @@ final class Table3D extends dXM {
 
     /** One frame: its area down to the slab's floor filled with the background, then its line. */
     private static void frame(ijY g, float[] f, double x0, double mid, double fw, double half, int points, SZB colour,
-            double width, double range) {
+            double width, double range, boolean tint) {
         int n = f.length;
         int p = Math.min(n, points);
         double[] xs = new double[p + 1];
@@ -167,6 +181,14 @@ final class Table3D extends dXM {
             g.beI(xs[p], floor);
             g.sCA(WaveCanvas.BG);
             g.scr(); // fill
+            if (tint) {
+                g.gNZ();
+                g.Gef(xs[0], floor);
+                for (int k = 0; k <= p; k++) g.beI(xs[k], ys[k]);
+                g.beI(xs[p], floor);
+                g.sCA(WaveCanvas.WAVE_FILL);
+                g.scr();
+            }
             g.gNZ();
             g.sCA(colour);
             g.BBg(width); // line width

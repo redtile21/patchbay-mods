@@ -197,7 +197,9 @@ final class WaveCanvas extends dXM {
         }
         paintLabels(g, pad, iw, ih, range);
         if (display == Display.STEPS) paintSteps(g, pad, iw, ih, range);
+        fillWave(g, model.selectedFrame(), pad, pad, iw, ih, range, lfo);
         drawWave(g, model.selectedFrame(), pad, pad, iw, ih, WAVE, Math.max(1.0, wGt(2L)), range);
+        paintFrameName(g, pad);
         if (display == Display.CURVE) paintCurve(g);
     }
 
@@ -530,6 +532,43 @@ final class WaveCanvas extends dXM {
         g.Gef(x, y, w, h);
         g.scr();
     }
+
+    /** The wave's area, faint orange: down to the zero line (audio) or the bottom (LFO). */
+    static final SZB WAVE_FILL = new SZB(0.98f, 0.62f, 0.20f, 0.13f);
+
+    static void fillWave(ijY g, float[] f, double x, double y, double w, double h, double range, boolean toBottom) {
+        int n = f.length;
+        double half = h / 2 / range;
+        double mid = y + half * range;
+        double floor = toBottom ? y + h : mid;
+        int cols = Math.max(2, Math.min(n, (int) Math.floor(w / 2)));
+        g.ZRB(); // save
+        try {
+            g.gNZ(); // new path
+            g.Gef(x, floor); // move to
+            for (int c = 0; c <= cols; c++) {
+                int s = (int) ((long) c * n / cols) % n;
+                g.beI(x + w * c / cols, mid - clamp(f[s], range) * half); // line to
+            }
+            g.beI(x + w, floor);
+            g.sCA(WAVE_FILL);
+            g.scr(); // fill
+        } finally {
+            g.jTs(); // restore
+        }
+    }
+
+    /** "Frame 3 of 16 (Key Frame)" or "Frames 2-5 of 16", top left, past the row labels. */
+    private void paintFrameName(ijY g, double pad) {
+        iiG font = Ink.font(this);
+        if (font == null) return;
+        int n = model.table().frameCount();
+        String s = model.hasRange() ? "Frames " + (model.rangeStart() + 1) + "-" + (model.rangeEnd() + 1) + " of " + n
+                : "Frame " + (model.selected() + 1) + " of " + n + (model.isKeyframe(model.selected()) ? " (Key Frame)" : "");
+        Ink.text(g, font, pad + wGt(56L), pad + Ink.ascent(font) + wGt(6L), s, NAME);
+    }
+
+    static final SZB NAME = new SZB(0.86f, 0.86f, 0.88f);
 
     private static double clamp(double v, double range) {
         return Double.isFinite(v) ? Math.max(-range, Math.min(range, v)) : 0;

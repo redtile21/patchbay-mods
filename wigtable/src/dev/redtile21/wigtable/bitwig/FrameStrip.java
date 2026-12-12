@@ -21,7 +21,7 @@ import dev.redtile21.wigtable.core.Wavetable;
  */
 final class FrameStrip extends dXM {
 
-    static final long HEIGHT = 56L;
+    static final long HEIGHT = 64L;
     private static final SZB CELL = new SZB(0.12f, 0.12f, 0.13f);
     private static final SZB SELECTED = new SZB(0.26f, 0.24f, 0.20f);
     private static final SZB IN_RANGE = new SZB(0.19f, 0.18f, 0.16f);
@@ -86,21 +86,66 @@ final class FrameStrip extends dXM {
             double gap = cw >= 6 ? 1 : 0;
             double inset = wGt(4L);
             double line = Math.max(1.0, wGt(1L));
+            var font = Ink.font(this);
+            double ascent = Ink.ascent(font);
             for (int i = 0; i < n; i++) {
                 double x0 = Math.floor(i * cw);
                 double x1 = Math.floor((i + 1) * cw);
                 boolean sel = i == model.selected();
                 boolean inRange = model.hasRange() && i >= model.rangeStart() && i <= model.rangeEnd();
-                WaveCanvas.rect(g, x0, 0, Math.max(1, x1 - x0 - gap), h, sel ? SELECTED : inRange ? IN_RANGE : CELL);
-                if (x1 - x0 - gap >= 3) {
-                    WaveCanvas.drawWave(g, t.frame(i), x0 + 1, inset, x1 - x0 - gap - 2, h - 2 * inset,
-                            sel ? WaveCanvas.WAVE : THUMB, line, range);
+                double cellW = Math.max(1, x1 - x0 - gap);
+                WaveCanvas.rect(g, x0, 0, cellW, h, sel ? SELECTED : inRange ? IN_RANGE : CELL);
+                boolean labels = font != null && cellW >= Ink.width(font, "888") + 2 * inset;
+                double top = labels ? ascent + inset + 2 : inset;
+                if (cellW >= 3) {
+                    WaveCanvas.drawWave(g, t.frame(i), x0 + 1, top, cellW - 2, h - top - inset,
+                            sel ? WaveCanvas.WAVE : inRange ? IN_RANGE_WAVE : THUMB, line, range);
                 }
-                if (model.isKeyframe(i)) WaveCanvas.rect(g, x0, 0, Math.max(1, x1 - x0 - gap), wGt(3L), KEY);
+                if (labels) Ink.text(g, font, x0 + inset, inset + ascent, String.valueOf(i + 1), sel ? NUMBER_SEL : NUMBER);
+                if (model.isKeyframe(i)) {
+                    double d = Math.max(3, wGt(4L));
+                    double kx = x0 + cellW - inset - d;
+                    if (labels && cellW >= Ink.width(font, "88 KEY") + 4 * inset + 2 * d) {
+                        double kw = Ink.width(font, "KEY");
+                        kx = x0 + cellW - inset - kw - 2 * d - 2;
+                        Ink.text(g, font, kx + 2 * d + 2, inset + ascent, "KEY", KEY);
+                    }
+                    diamond(g, kx + d, inset + (labels ? ascent / 2 + 1 : d), d, KEY);
+                }
+                if (sel) outline(g, x0, 0, cellW, h, Math.max(1.0, wGt(2L)), WaveCanvas.WAVE);
             }
         } catch (Throwable t) {
             WigTableMod.log("painting the frame strip failed", t);
         }
+    }
+
+    private static final SZB NUMBER = new SZB(0.55f, 0.55f, 0.58f);
+    private static final SZB NUMBER_SEL = new SZB(0.95f, 0.95f, 0.95f);
+    private static final SZB IN_RANGE_WAVE = new SZB(0.95f, 0.80f, 0.55f);
+
+    /** A filled diamond of half-size {@code r} centred on (x, y). */
+    static void diamond(ijY g, double x, double y, double r, SZB colour) {
+        g.ZRB();
+        try {
+            g.gNZ();
+            g.Gef(x, y - r);
+            g.beI(x + r, y);
+            g.beI(x, y + r);
+            g.beI(x - r, y);
+            g.beI(x, y - r);
+            g.sCA(colour);
+            g.scr(); // fill
+        } finally {
+            g.jTs();
+        }
+    }
+
+    /** A rectangle's outline, {@code t} thick, inside its bounds. */
+    static void outline(ijY g, double x, double y, double w, double h, double t, SZB colour) {
+        WaveCanvas.rect(g, x, y, w, t, colour);
+        WaveCanvas.rect(g, x, y + h - t, w, t, colour);
+        WaveCanvas.rect(g, x, y, t, h, colour);
+        WaveCanvas.rect(g, x + w - t, y, t, h, colour);
     }
 
     private void selectAt(double px, boolean extend) {
