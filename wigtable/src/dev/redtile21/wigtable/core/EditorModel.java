@@ -50,11 +50,21 @@ public final class EditorModel {
     private Object drawnRun;
 
     /**
-     * What a table is for. The samples are the same either way; LFO changes how they are shown (0..1: sample
-     * = 2·value − 1, as the Wavetable LFO reads them) and edited: exact shapes, resizing in time, Normalize fitting the
-     * table to 0..1. Saved in the sidecar.
+     * What a table is for. The samples are the same in every mode; the mode changes how they are shown and edited.
+     * LFO: shown 0..1 (sample = 2·value − 1, as the Wavetable LFO reads them), exact shapes, resizing in time, Normalize
+     * fitting the table to 0..1. Filter: each frame is a filter response (its harmonic levels, as EB WaveFilter reads
+     * them), edited mostly as harmonics. Shaper: each frame is a transfer curve, input −1..+1 across the frame
+     * ({@link ShaperShape}), exact shapes, resizing along the curve, Normalize to full scale. Saved in the sidecar.
      */
-    public enum TableMode { AUDIO, LFO }
+    public enum TableMode {
+        AUDIO("Audio"), LFO("LFO"), FILTER("Filter"), SHAPER("Shaper");
+
+        public final String label;
+
+        TableMode(String label) {
+            this.label = label;
+        }
+    }
 
     /** One Undo step: the table, its keyframes and its drawn frames. */
     private record State(Wavetable table, SortedSet<Integer> keyframes, SortedMap<Integer, Drawn> drawn) {
@@ -199,7 +209,8 @@ public final class EditorModel {
                 if (e.getKey() < w.frameCount()) drawn.put(e.getKey(), e.getValue());
             }
             morphMode = d.mode();
-            tableMode = d.lfo() ? TableMode.LFO : TableMode.AUDIO;
+            tableMode = d.table();
+            hasOwnMode = true;
         }
         changed();
     }
@@ -216,6 +227,7 @@ public final class EditorModel {
         drawn = new TreeMap<>();
         drawnRun = null;
         tableMode = TableMode.AUDIO;
+        hasOwnMode = false;
         previewing = false;
         undo.clear();
         redo.clear();
@@ -424,7 +436,7 @@ public final class EditorModel {
             float[] f = clipboard.get(i);
             Drawn d = clipboardDrawn.get(i);
             frames.add(d != null ? d.render(size) : f.length == size ? f.clone()
-                    : lfo() ? FrameOps.resampleTime(f, size) : FrameOps.resample(f, size));
+                    : resampled(f, size));
         }
         beginEdit();
         insertFrames(rangeEnd() + 1, frames, clipboardDrawn);
@@ -539,6 +551,15 @@ public final class EditorModel {
         return true;
     }
 
+    /** One frame at another size, as this table's mode wants it: in time (LFO), along the curve (Shaper), or band-limited. */
+    private float[] resampled(float[] f, int size) {
+        return switch (tableMode) {
+            case LFO -> FrameOps.resampleTime(f, size);
+            case SHAPER -> FrameOps.resampleCurve(f, size);
+            default -> FrameOps.resample(f, size);
+        };
+    }
+
     /** Resamples every frame to {@code size}: band-limited ({@link FrameOps#resample}), in time for an LFO table. */
     public void setFrameSize(int size) {
         if (size == table.frameSize() || !Wavetable.isValidFrameSize(size)) return;
@@ -548,7 +569,7 @@ public final class EditorModel {
             float[] f = table.frame(i);
             Drawn st = drawn(i);
             frames.add(st != null ? st.render(size) // steps and curves are drawn again at the new size, exactly
-                    : lfo() ? FrameOps.resampleTime(f, size) : FrameOps.resample(f, size));
+                    : resampled(f, size));
         }
         SortedMap<Integer, Drawn> kept = validDrawn();
         setFrames(size, frames);
@@ -567,7 +588,7 @@ public final class EditorModel {
     public void normalizeTable() {
         beginEdit();
         if (lfo()) FrameOps.fitRange(table);
-        else FrameOps.normalizeTable(table, 0.98f);
+        else FrameOps.normalizeTable(table, tableMode == TableMode.SHAPER ? 1f : 0.98f);
         dirty = true;
         changed();
     }
@@ -667,6 +688,26 @@ public final class EditorModel {
         return tableMode == TableMode.LFO;
     }
 
+    /** Shapes are exact samples here rather than band-limited: LFO and Shaper tables. */
+    public boolean exact() {
+        return tableMode == TableMode.LFO || tableMode == TableMode.SHAPER;
+    }
+
+    /**
+     * The mode a table opened for a device suggests (for example Filter for EB WaveFilter), taken only when the table
+     * brought none of its own (no sidecar): it doesn't mark the table changed.
+     */
+    public void suggestTableMode(TableMode mode) {
+        if (mode == null || mode == tableMode || hasOwnMode) return;
+        boolean wasDirty = dirty;
+        setTableMode(mode);
+        dirty = wasDirty;
+        changed();
+    }
+
+    /** The open table's sidecar named its mode. */
+    private boolean hasOwnMode;
+
     /**
      * Makes this an audio or an LFO table (the samples stay as they are; unsaved until saved). An LFO table also
      * morphs by crossfade (a spectral blend of steps rings) and is stored as 32-bit float, so step levels are exact.
@@ -674,9 +715,11 @@ public final class EditorModel {
     public void setTableMode(TableMode mode) {
         if (mode == null || mode == tableMode) return;
         tableMode = mode;
-        if (mode == TableMode.LFO) {
+        if (mode == TableMode.LFO || mode == TableMode.SHAPER) { // a curve blends sample by sample, and stays exact
             morphMode = Morph.Mode.CROSSFADE;
             table.format = Wavetable.SampleFormat.FLOAT32;
+        } else if (mode == TableMode.FILTER) { // responses blend level by level
+            morphMode = Morph.Mode.SPECTRAL;
         }
         dirty = true;
         changed();
@@ -774,9 +817,9 @@ public final class EditorModel {
             boolean inRange = i >= a && i <= b;
             float[] from = fromSelected && scope != Scope.FRAME && inRange ? source : base.frame(i);
             float[] out = switch (scope) {
-                case FRAME -> i == previewFrame ? m.apply(from, lfo(), start) : from;
-                case ALL -> inRange ? m.apply(from, lfo(), start) : from;
-                case SWEEP -> inRange ? m.apply(from, lfo(), m.between(start, end, b == a ? 1 : (i - a) / (double) (b - a)))
+                case FRAME -> i == previewFrame ? m.apply(from, exact(), start) : from;
+                case ALL -> inRange ? m.apply(from, exact(), start) : from;
+                case SWEEP -> inRange ? m.apply(from, exact(), m.between(start, end, b == a ? 1 : (i - a) / (double) (b - a)))
                         : from;
             };
             System.arraycopy(out, 0, table.frame(i), 0, size);
@@ -910,7 +953,7 @@ public final class EditorModel {
         table.format = formatFor(table, pref);
         Path p = file.toPath();
         WtCodec.write(table, p);
-        Sidecar.write(file, new Sidecar.Data(keyframes, morphMode, lfo(), validDrawn()));
+        Sidecar.write(file, new Sidecar.Data(keyframes, morphMode, tableMode, validDrawn()));
         source = file;
         sourceReadOnly = false;
         name = baseName(file);

@@ -21,6 +21,8 @@ import dev.redtile21.wigtable.core.Waveform;
 import dev.redtile21.wigtable.core.EditorModel;
 import dev.redtile21.wigtable.core.Grid;
 import dev.redtile21.wigtable.core.Harmonics;
+import dev.redtile21.wigtable.core.FilterGuides;
+import dev.redtile21.wigtable.core.ShaperGuides;
 import dev.redtile21.wigtable.core.Steps;
 
 /**
@@ -97,6 +99,8 @@ final class WaveCanvas extends dXX {
     boolean snap;
     /** An LFO table: rows are labelled 0..1 (the samples are the same). */
     boolean lfo;
+    /** The table's mode: Filter shows harmonics in dB with WaveFilter's bands, Shaper the transfer-curve guides. */
+    EditorModel.TableMode mode = EditorModel.TableMode.AUDIO;
     int gridX = Grid.DEFAULT_X;
     int gridY = Grid.DEFAULT_Y;
     /** For a frame that becomes steps on the first press: how many, and the glide settings (from the panel). */
@@ -195,11 +199,14 @@ final class WaveCanvas extends dXX {
             rect(g, pad, Math.floor(pad + ih / 2 * (1 - 1 / range)), iw, 1, LIMIT);
             rect(g, pad, Math.floor(pad + ih / 2 * (1 + 1 / range)), iw, 1, LIMIT);
         }
-        paintLabels(g, pad, iw, ih, range);
+        boolean shaper = mode == EditorModel.TableMode.SHAPER;
+        if (shaper) paintShaperGuides(g, pad, iw, ih, range);
+        else paintLabels(g, pad, iw, ih, range);
         if (display == Display.STEPS) paintSteps(g, pad, iw, ih, range);
-        fillWave(g, model.selectedFrame(), pad, pad, iw, ih, range, lfo);
-        drawWave(g, model.selectedFrame(), pad, pad, iw, ih, WAVE, Math.max(1.0, Cwy(2L)), range);
+        fillWave(g, model.selectedFrame(), pad, pad, iw, ih, range, lfo, shaper);
+        drawWave(g, model.selectedFrame(), pad, pad, iw, ih, WAVE, Math.max(1.0, Cwy(2L)), range, shaper);
         paintFrameName(g, pad);
+        if (shaper) paintShaperReadout(g, pad, iw);
         if (display == Display.CURVE) paintCurve(g);
     }
 
@@ -406,6 +413,10 @@ final class WaveCanvas extends dXX {
 
     /** One bar per harmonic, its height the square root of the harmonic's level (full height: level 1). */
     private void paintBars(mew g, double pad, double iw, double ih) {
+        if (mode == EditorModel.TableMode.FILTER) {
+            paintResponse(g, pad, iw, ih);
+            return;
+        }
         double[] amp = Harmonics.analyze(model.selectedFrame()).amp();
         int n = bars();
         double bw = iw / n;
@@ -426,15 +437,209 @@ final class WaveCanvas extends dXX {
     private int barAt(double px) {
         double pad = pad();
         int n = bars();
+        if (mode == EditorModel.TableMode.FILTER) {
+            double bw = bandsWidth(Math.max(1, vN() - 2 * pad - gutterLeft()));
+            return FilterGuides.bandAt((px - pad - gutterLeft()) / Math.max(1, bw), n) - 1;
+        }
         return (int) Math.max(0, Math.min(n - 1, Math.floor((px - pad) / Math.max(1, vN() - 2 * pad) * n)));
     }
 
-    /** The level for a pointer at {@code py}: the square of its height (with Snap, the height on the grid's rows). */
+    /**
+     * The level for a pointer at {@code py}: the square of its height (with Snap, the height on the grid's rows). In a
+     * Filter table the height is dB below the loudest band as the drag began ({@link #dbRef}), Snap on 6 dB steps.
+     */
     private double levelAt(double py) {
         double pad = pad();
         double v = Math.max(0, Math.min(1, 1 - (py - pad) / Math.max(1, COd() - 2 * pad)));
+        if (mode == EditorModel.TableMode.FILTER) {
+            v = Math.max(0, Math.min(1, 1 - (py - pad) / Math.max(1, COd() - 2 * pad - gutterBottom())));
+            double db = (v - 1) * FilterGuides.FLOOR_DB;
+            if (snap) db = Math.rint(db / 6) * 6;
+            return db <= -FilterGuides.FLOOR_DB + 0.01 ? 0 : dbRef * Math.pow(10, db / 20);
+        }
         if (snap) v = Grid.snapLevel(v, gridY);
         return v * v;
+    }
+
+    /** A Filter table's 0 dB, as the drag began: the loudest band's level (or a level for a silent frame). */
+    private double dbRef = 0.5;
+
+    // ----- Filter tables: the response, in dB, with WaveFilter's bands -----
+
+    private static final iK RESPONSE = new iK(0.40f, 0.86f, 0.70f);
+    private static final iK BEYOND = new iK(0.80f, 0.45f, 0.20f);
+
+    private static final iK SPIKE = new iK(0.95f, 0.75f, 0.30f);
+    private static final iK GHOST = new iK(0.60f, 0.60f, 0.66f);
+
+    /** The width of the column at the right of a Filter view that shows what is above band 64. */
+    private double beyondWidth(double iw) {
+        return Math.max(Cwy(22L), Math.floor(iw * 0.045));
+    }
+
+    /** The width the 64 bands take in a Filter view (the rest is the gap and the column above band 64). */
+    private double bandsWidth(double iw) {
+        return iw - beyondWidth(iw) - Cwy(4L);
+    }
+
+    /** A Filter view's margin on the left, for the dB labels (the bars start after it). */
+    private double gutterLeft() {
+        return Cwy(46L);
+    }
+
+    /** A Filter view's margin at the bottom, for the band labels (the bars end above it). */
+    private double gutterBottom() {
+        return Cwy(16L);
+    }
+
+    /**
+     * The frame as a filter response: bar k is EB WaveFilter's band k (k × its Frequency), on an octave axis (each
+     * octave the same width, as an EQ draws it), its height the level in dB below the loudest band (−60 dB at the
+     * bottom). Guides: rows at 0, −6, −12, −24, −36 and −48 dB, labelled in a margin on the left; octave lines,
+     * labelled in a margin below with the band and its pitch at the device's default Frequency; the previous frame's
+     * response as a thin line; bands that spike away from their neighbours in amber; a column at the right for the
+     * level above band 64 (not played). No text sits over the bars: the readout is in the Harmonics card.
+     */
+    private void paintResponse(mew g, double pad, double iw0, double ih0) {
+        double[] amp = Harmonics.analyze(model.selectedFrame()).amp();
+        int n = bars();
+        double ref = FilterGuides.loudest(amp, n);
+        boolean[] spikes = FilterGuides.spikes(amp, n);
+        double x0v = pad + gutterLeft(); // the bars' area
+        double iw = Math.max(1, iw0 - gutterLeft());
+        double ih = Math.max(1, ih0 - gutterBottom());
+        double bw = bandsWidth(iw);
+        for (int h = 1; h <= n; h++) {
+            double x0 = Math.floor(x0v + bw * FilterGuides.x(h - 0.5, n));
+            double x1 = Math.floor(x0v + bw * FilterGuides.x(h + 0.5, n));
+            double gap = x1 - x0 >= 5 ? Math.max(1, Math.floor((x1 - x0) * 0.15)) : 0;
+            double bwi = Math.max(1, x1 - x0 - gap);
+            rect(g, x0, pad, bwi, ih, BAR_BG);
+            double a = h < amp.length ? amp[h] : 0;
+            double bh = Math.floor(FilterGuides.height(a, ref) * ih);
+            rect(g, x0, pad + ih - bh, bwi, bh, spikes[h] ? SPIKE : RESPONSE);
+        }
+        // Above band 64: not played by WaveFilter.
+        double cw = beyondWidth(iw);
+        double cx = x0v + iw - cw;
+        double over = FilterGuides.beyond(amp, n);
+        rect(g, cx, pad, cw, ih, BAR_BG);
+        double oh = Math.floor(FilterGuides.height(over, ref > 0 ? ref : over) * ih);
+        rect(g, cx, pad + ih - oh, cw, oh, BEYOND);
+        // The previous frame, for continuity across the table.
+        int sel = model.selected();
+        if (sel > 0 && !model.hasRange()) {
+            double[] prev = Harmonics.analyze(model.table().frame(sel - 1)).amp();
+            double pref = FilterGuides.loudest(prev, n);
+            if (pref > 0) {
+                g.Dmn();
+                try {
+                    g.oUy(GHOST);
+                    g.FUU(Math.max(1.0, Cwy(1L)));
+                    g.Ac();
+                    for (int h = 1; h <= n; h++) {
+                        double x = x0v + bw * (FilterGuides.x(h - 0.5, n) + FilterGuides.x(h + 0.5, n)) / 2;
+                        double y = pad + ih - FilterGuides.height(h < prev.length ? prev[h] : 0, pref) * ih;
+                        if (h == 1) g.PDZ(x, y);
+                        else g.sxw(x, y);
+                    }
+                    g.dKC();
+                } finally {
+                    g.Jib();
+                }
+            }
+        }
+        for (int db : FilterGuides.ROWS_DB) {
+            double y = Math.floor(pad + ih * (-db / FilterGuides.FLOOR_DB));
+            rect(g, x0v, y, bw, 1, db == 0 ? AXIS : db == -6 ? MAJOR : GRID);
+        }
+        for (int h = 2; h <= n; h *= 2) {
+            double x = Math.floor(x0v + bw * (FilterGuides.x(h - 0.5, n) + FilterGuides.x(h + 0.5, n)) / 2);
+            rect(g, x, pad, 1, ih, MAJOR);
+        }
+        OMF font = Ink.font(this);
+        if (font == null) return;
+        double ascent = Ink.ascent(font);
+        double gapT = Cwy(3L);
+        double lastLabel = Double.NEGATIVE_INFINITY;
+        for (int db : FilterGuides.ROWS_DB) { // in the left margin, right-aligned against the bars
+            double y = Math.floor(pad + ih * (-db / FilterGuides.FLOOR_DB));
+            String t = db == 0 ? "0 dB" : db + " dB";
+            double base = Math.min(pad + ih, Math.max(pad + ascent, y + ascent / 2 - 1));
+            if (base - lastLabel < ascent + gapT) continue; // a short view: skip labels that would overlap
+            Ink.text(g, font, x0v - gapT - Ink.width(font, t), base, t, db == -6 ? NAME : LABEL);
+            lastLabel = base;
+        }
+        double octave = bw * FilterGuides.x(2, n) - bw * FilterGuides.x(1, n);
+        boolean withHz = octave > Ink.width(font, "h16 1.8 kHz") + 3 * gapT;
+        double below = pad + ih + ascent + Cwy(3L);
+        for (int h = 1; h <= n; h *= 2) { // in the bottom margin
+            double x = Math.floor(x0v + bw * (FilterGuides.x(h - 0.5, n) + FilterGuides.x(h + 0.5, n)) / 2);
+            String label = "h" + h + (withHz ? " " + FilterGuides.freq(h * FilterGuides.DEVICE_HZ) : "");
+            double tx = h == 1 ? x0v : x - Ink.width(font, label) / 2;
+            if (tx + Ink.width(font, label) > cx - gapT) continue;
+            Ink.text(g, font, tx, below, label, LABEL);
+        }
+        String col = (n + 1) + "+";
+        Ink.text(g, font, cx + (cw - Ink.width(font, col)) / 2, below, col,
+                over > 0 && FilterGuides.db(over, ref) > -24 ? BEYOND : LABEL);
+    }
+
+    // ----- Shaper tables: the transfer curve's guides -----
+
+    private static final iK CLEAN = new iK(0.40f, 0.62f, 0.86f);
+
+    /**
+     * Behind a Shaper frame: the clean diagonal (output = input), the input-0 line, output rows labelled on the left and
+     * the input along the bottom (−1 at the left edge, +1 at the right).
+     */
+    private void paintShaperGuides(mew g, double pad, double iw, double ih, double range) {
+        double half = ih / 2 / range;
+        double mid = pad + ih / 2;
+        rect(g, Math.floor(pad + iw / 2), pad, 1, ih, AXIS); // input 0
+        g.Dmn();
+        try { // the clean line, dashed
+            g.oUy(CLEAN);
+            g.FUU(Math.max(1.0, Cwy(1L)));
+            int dashes = 32;
+            for (int d = 0; d < dashes; d += 2) {
+                double u0 = d / (double) dashes;
+                double u1 = (d + 1) / (double) dashes;
+                g.Ac();
+                g.PDZ(pad + iw * u0, mid - (2 * u0 - 1) * half);
+                g.sxw(pad + iw * u1, mid - (2 * u1 - 1) * half);
+                g.dKC();
+            }
+        } finally {
+            g.Jib();
+        }
+        OMF font = Ink.font(this);
+        if (font == null) return;
+        double ascent = Ink.ascent(font);
+        double gap = Cwy(3L);
+        double rowH = ih / gridY;
+        int everyY = Math.max(1, (int) Math.ceil((ascent + gap) / Math.max(1, rowH)));
+        for (int i = 0; i <= gridY; i += everyY) {
+            double y = pad + rowH * i;
+            double base = i == 0 ? y + ascent + 1 : i == gridY ? y - 2 - ascent - gap : y + ascent / 2 - 1;
+            Ink.text(g, font, pad + gap, base, Grid.yLabel(Grid.yValue(i, gridY, range)), LABEL);
+        }
+        String[] ins = {"in -1", "-0.5", "0", "+0.5", "+1"};
+        for (int k = 0; k < ins.length; k++) {
+            double x = pad + iw * k / 4.0;
+            double tw = Ink.width(font, ins[k]);
+            double tx = k == 0 ? x + gap : k == 4 ? x - tw - gap : x - tw / 2;
+            Ink.text(g, font, tx, pad + ih - 2, ins[k], LABEL);
+        }
+    }
+
+    /** Top right of a Shaper frame: what input 0 gives, the gain there, and its symmetry. */
+    private void paintShaperReadout(mew g, double pad, double iw) {
+        OMF font = Ink.font(this);
+        if (font == null) return;
+        String s = ShaperGuides.readout(model.selectedFrame());
+        double right = pad + iw - Ink.width(font, s) - Cwy(6L);
+        Ink.text(g, font, right, pad + Ink.ascent(font) + Cwy(6L), s, s.startsWith("!") ? LIMIT : LABEL);
     }
 
     /**
@@ -453,6 +658,12 @@ final class WaveCanvas extends dXX {
 
     static void drawWave(mew g, float[] f, double x, double y, double w, double h, iK colour, double width,
             double range) {
+        drawWave(g, f, x, y, w, h, colour, width, range, false);
+    }
+
+    /** As above; {@code curve}: a transfer curve, first sample at the left edge and last at the right, not a cycle. */
+    static void drawWave(mew g, float[] f, double x, double y, double w, double h, iK colour, double width,
+            double range, boolean curve) {
         int n = f.length;
         double half = h / 2 / range;
         double mid = y + half;
@@ -465,7 +676,8 @@ final class WaveCanvas extends dXX {
             g.Ac(); // new path
             Path p = new Path(g);
             if (n <= 2 * cols) {
-                for (int i = 0; i <= n; i++) p.to(x + w * i / n, mid - clamp(f[i % n], range) * half);
+                if (curve) for (int i = 0; i < n; i++) p.to(x + w * i / Math.max(1, n - 1), mid - clamp(f[i], range) * half);
+                else for (int i = 0; i <= n; i++) p.to(x + w * i / n, mid - clamp(f[i % n], range) * half);
             } else {
                 double lastY = mid - clamp(f[0], range) * half;
                 p.to(x, lastY);
@@ -493,7 +705,7 @@ final class WaveCanvas extends dXX {
                         lastY = yLo;
                     }
                 }
-                p.to(x + w, mid - clamp(f[0], range) * half);
+                p.to(x + w, mid - clamp(f[curve ? n - 1 : 0], range) * half);
             }
             g.dKC(); // stroke what is left
         } finally {
@@ -537,6 +749,11 @@ final class WaveCanvas extends dXX {
     static final iK WAVE_FILL = new iK(0.98f, 0.62f, 0.20f, 0.13f);
 
     static void fillWave(mew g, float[] f, double x, double y, double w, double h, double range, boolean toBottom) {
+        fillWave(g, f, x, y, w, h, range, toBottom, false);
+    }
+
+    static void fillWave(mew g, float[] f, double x, double y, double w, double h, double range, boolean toBottom,
+            boolean curve) {
         int n = f.length;
         double half = h / 2 / range;
         double mid = y + half * range;
@@ -547,7 +764,7 @@ final class WaveCanvas extends dXX {
             g.Ac(); // new path
             g.PDZ(x, floor); // move to
             for (int c = 0; c <= cols; c++) {
-                int s = (int) ((long) c * n / cols) % n;
+                int s = curve ? (int) Math.min(n - 1, (long) c * (n - 1) / cols) : (int) ((long) c * n / cols) % n;
                 g.sxw(x + w * c / cols, mid - clamp(f[s], range) * half); // line to
             }
             g.sxw(x + w, floor);
@@ -739,6 +956,10 @@ final class WaveCanvas extends dXX {
                     lastLevel = toY(pressY);
                     model.setDrawn(steps().withLevel(lastStep, lastLevel));
                 } else if (display == Display.HARMONICS) {
+                    if (mode == EditorModel.TableMode.FILTER) {
+                        double ref = FilterGuides.loudest(Harmonics.analyze(model.selectedFrame()).amp(), bars());
+                        dbRef = ref > 1e-9 ? ref : 0.05;
+                    }
                     lastBar = barAt(pressX);
                     lastLevel = levelAt(pressY);
                     model.setHarmonic(lastBar + 1, lastLevel);
@@ -952,12 +1173,19 @@ final class WaveCanvas extends dXX {
         }
 
         /** Sets every bar from the last one to this one, the levels in a straight line between, so none are skipped. */
+        /** A level between two dragged-over bars: in dB in a Filter table (the heights drawn), else linear. */
+        private double between(double from, double to, double t) {
+            if (mode != EditorModel.TableMode.FILTER) return from + (to - from) * t;
+            double h = FilterGuides.height(from, dbRef) + (FilterGuides.height(to, dbRef) - FilterGuides.height(from, dbRef)) * t;
+            return h <= 0 ? 0 : dbRef * Math.pow(10, (h - 1) * FilterGuides.FLOOR_DB / 20);
+        }
+
         private void dragBars(int bar, double level) {
             int step = bar >= lastBar ? 1 : -1;
             int span = Math.abs(bar - lastBar);
             for (int i = span == 0 ? 0 : 1; i <= span; i++) {
                 int b = lastBar + i * step;
-                double v = span == 0 ? level : lastLevel + (level - lastLevel) * i / span;
+                double v = span == 0 ? level : between(lastLevel, level, (double) i / span);
                 model.setHarmonic(b + 1, v);
             }
             lastBar = bar;

@@ -129,6 +129,25 @@ def modify(name, x, a):
         gain = np.exp(-0.5 * (np.log2(hs / half ** a0) / a1) ** 2)
     elif name == "TILT":
         gain, match = hs ** a0, True
+    elif name == "SMOOTH":
+        amp = np.abs(X) * np.where(h == half, 1.0, 2.0)  # as Harmonics.analyze scales the Nyquist harmonic
+        amp[0] = 0
+        loud = amp[1:].max()
+        last = int(np.nonzero(amp[1:] > loud * 1e-5)[0].max()) + 1
+        d = 20 * np.log10(np.maximum(amp[1:last + 1], loud * 1e-3))
+        lg = np.log2(np.arange(1, last + 1))
+        o = (lg[None, :] - lg[:, None]) / (a0 / 2)
+        w = np.where(np.abs(o) <= 3, np.exp(-0.5 * o ** 2), 0.0)
+        s = 10 ** ((w @ d) / w.sum(axis=1) / 20)
+        gain = np.ones(half + 1)
+        silent = amp[1:last + 1] <= loud * 1e-5
+        gain[1:last + 1] = np.where(silent, 0.0, s / np.maximum(amp[1:last + 1], 1e-300))
+        hh = np.arange(1, last + 1)
+        X = X.copy()
+        scale = np.where(hh == half, 1.0, 0.5)  # amp above is 2|X| (|X| at Nyquist), as Java's level times n
+        X[1:last + 1] = np.where(silent, s * scale * np.exp(1j * np.pi * (hh - 1) ** 2 / last), X[1:last + 1])
+        gain[1:last + 1] = np.where(silent, 1.0, gain[1:last + 1])
+        match = True
     elif name == "ODD_EVEN":
         gain = np.where(hs % 2 == 1, min(1, 1 - a0), min(1, 1 + a0))
     elif name == "ALIGN":
@@ -280,6 +299,98 @@ def curve_render(n, xs, ys, bends, holds):
     return np.where(flat, ys[j], v)
 
 
+# ----- filter responses and shaper curves (core/FilterShape.java and core/ShaperShape.java document them) -----
+
+FORMANTS = {  # Csound's bass-voice formant table: (Hz, dB, bandwidth Hz) per vowel A E I O U
+    "F": [[600, 1040, 2250, 2450, 2750], [400, 1620, 2400, 2800, 3100], [250, 1750, 2600, 3050, 3340],
+          [400, 750, 2400, 2600, 2900], [350, 600, 2400, 2675, 2950]],
+    "DB": [[0, -7, -9, -9, -20], [0, -12, -9, -12, -18], [0, -30, -16, -22, -28], [0, -11, -21, -20, -40],
+           [0, -20, -32, -28, -36]],
+    "BW": [[60, 70, 110, 120, 130], [40, 80, 100, 120, 120], [60, 90, 100, 120, 120], [40, 80, 100, 120, 120],
+           [40, 80, 100, 120, 120]],
+}
+
+
+def filter_response(name, h, a):
+    """g(h) for harmonics h (array), before scaling to the loudest."""
+    if name in ("LOW_PASS", "HIGH_PASS"):
+        c = 64.0 ** a[0]
+        w = h / c if name == "LOW_PASS" else c / h
+        order = 2 * int(round(a[2]))
+        # Butterworth of that order: |H|^2 = 1/(1 + w^(2N)), except the resonance changes the sharpest section's Q
+        g = np.ones_like(w)
+        for k in range(1, order // 2 + 1):
+            q = 1 / (2 * np.sin((2 * k - 1) * np.pi / (2 * order)))
+            if k == 1:
+                q *= 20.0 ** a[1]
+            g /= np.sqrt((1 - w ** 2) ** 2 + (w / q) ** 2)
+        return g
+    if name in ("BAND_PASS", "NOTCH"):
+        w = h / 64.0 ** a[0]
+        r = 2.0 ** a[1]
+        q = np.sqrt(r) / (r - 1)
+        den = np.sqrt((1 - w ** 2) ** 2 + (w / q) ** 2)
+        if name == "BAND_PASS":
+            return ((w / q) / den) ** int(round(a[2]))
+        return 1 - a[2] * (1 - np.abs(1 - w ** 2) / den)
+    if name == "COMB":
+        peak = ((1 + np.cos(2 * np.pi * (h / a[0] - a[1]))) / 2) ** (1 + 15 * a[2])
+        return 1 - a[3] * (1 - peak)
+    if name == "FORMANT":
+        f = h * a[3]
+        v0 = int(min(3, max(0, np.floor(a[0]))))
+        t = min(1.0, max(0.0, a[0] - v0))
+        sh = 2.0 ** a[1]
+        out = np.zeros_like(f)
+        for i in range(5):
+            lerp = lambda k: FORMANTS[k][v0][i] + (FORMANTS[k][v0 + 1][i] - FORMANTS[k][v0][i]) * t
+            fc, db, bw = lerp("F") * sh, lerp("DB"), lerp("BW") * a[2] * sh
+            out += 10 ** (db / 20) / np.sqrt(1 + ((f ** 2 - fc ** 2) / (f * bw)) ** 2)
+        return out
+    if name == "TILT":
+        return h ** (a[0] / (20 * np.log10(2)))
+    raise ValueError(name)
+
+
+def shaper_curve(name, x, a):
+    """The transfer curve at inputs x, before Mix."""
+    d = a[0] if len(a) > 1 else 0.0
+    if name == "LINEAR":
+        y = x.copy()
+    elif name == "SOFT_CLIP":
+        y = np.tanh(20 * d * x) / np.tanh(20 * d) if d > 0 else x.copy()
+    elif name == "HARD_CLIP":
+        t = 1 - 0.99 * d
+        y = np.clip(x, -t, t) / t
+    elif name == "ASYM_SATURATE":
+        g, b = max(1e-4, 20 * d), a[1]
+        y = np.tanh(g * (x + b)) - np.tanh(g * b)
+        y = y / max(abs(y[0]), abs(y[-1]))
+    elif name == "FOLD":
+        v = (1 + 7 * d) * x  # reflect into -1..1: a triangle wave of period 4
+        y = 1 - np.abs(((v + 1) % 4) - 2)
+    elif name == "SINE_FOLD":
+        y = np.sin(np.pi / 2 * (1 + 7 * d) * x)
+    elif name == "WRAP":
+        v = (1 + 7 * d) * x
+        y = np.where(np.abs(v) <= 1, v, ((v + 1) % 2) - 1)
+    elif name == "QUANTIZE":
+        l = round(d) / 2
+        y = np.round(x * l) / l
+    elif name == "RECTIFY":
+        y = np.where(x >= 0, x, x * (1 - 2 * d))
+    elif name == "DEAD_ZONE":
+        t = 0.95 * d
+        y = np.sign(x) * np.maximum(0, np.abs(x) - t) / (1 - t)
+    elif name == "CURVE":
+        y = np.sign(x) * np.abs(x) ** (4.0 ** -d)
+    elif name == "CHEBYSHEV":
+        y = np.polynomial.chebyshev.chebval(x, [0] * int(round(d)) + [1])
+    else:
+        raise ValueError(name)
+    return np.clip(y, -1, 1)
+
+
 def main():
     folder = Path(sys.argv[1] if len(sys.argv) > 1 else "build/test-out")
     size, count, flags, t = read_wt(folder / "sine-to-saw-2048x64.wt")
@@ -382,6 +493,41 @@ def main():
         dev = np.abs(want - mods[k + 1]).max()
         worst.append((dev, name))
         check(dev < 2e-5, f"modifier {name} {amounts} matches the NumPy model (max dev {dev:.1e})")
+
+    # Filter shapes (float32): each frame's harmonic levels against the NumPy response (Flat) or response/h (Saw),
+    # peak 0.98, no DC.
+    _, _, _, flt = read_wt(folder / "filters-1024.wt")
+    cases = [l.split() for l in (folder / "filters-1024.txt").read_text().splitlines() if l.strip()]
+    n = flt.shape[1]
+    h = np.arange(1, n // 2)
+    for k, c in enumerate(cases):
+        name, a = c[0], [float(v) for v in c[1:]]
+        g = filter_response(name, h.astype(np.float64), a)
+        g = g / g.max()
+        want = g / h if a[-1] >= 0.5 else np.where(h <= 64, g, 0.0)  # Flat frames stop at WaveFilter's band 64
+        got = np.abs(np.fft.rfft(flt[k].astype(np.float64)))[1:n // 2]
+        dev = np.abs(got / got.max() - want / want.max()).max()
+        check(dev < 1e-4, f"filter {name} {a}: harmonic levels match the NumPy response (max dev {dev:.1e})")
+        check(abs(np.abs(flt[k]).max() - 0.98) < 1e-6 and abs(flt[k].mean()) < 1e-6, f"filter {name}: peak 0.98, no DC")
+    # Shaper curves (float32): sample i is the curve at -1 + 2i/(n-1), blended from the test frame by Mix.
+    _, _, _, shp = read_wt(folder / "shapers-512.wt")
+    cases = [l.split() for l in (folder / "shapers-512.txt").read_text().splitlines() if l.strip()]
+    n = shp.shape[1]
+    xin = -1 + 2 * np.arange(n) / (n - 1)
+    for k, c in enumerate(cases):
+        name, a = c[0], [float(v) for v in c[1:]]
+        want = shaper_curve(name, xin, a)
+        if a[-1] < 1:
+            continue  # Mix below 1 blends with the test frame, which isn't stored: the Java test checks Mix
+        dev = np.abs(want - shp[k]).max()
+        check(dev < 2e-6, f"shaper {name} {a} matches the NumPy curve (max dev {dev:.1e})")
+    # Chebyshev 5 shapes a full-scale cosine into exactly harmonic 5 (read the stored curve by interpolation).
+    i5 = [k for k, c in enumerate(cases) if c[0] == "CHEBYSHEV"][0]
+    t = np.arange(4096) / 4096
+    y = np.interp(np.cos(2 * np.pi * t), xin, shp[i5].astype(np.float64))
+    spec = np.abs(np.fft.rfft(y)) / 2048
+    others = np.delete(spec, 5)
+    check(spec[5] > 0.99 and others.max() < 1e-3, f"Chebyshev 5 turns a cosine into harmonic 5 (others {others.max():.1e})")
 
     # Frame shapes: frame 0 is the input, frame k+1 the Java result of case k (resolved amounts, Mix last).
     _, _, _, shp = read_wt(folder / "waveforms-1024.wt")

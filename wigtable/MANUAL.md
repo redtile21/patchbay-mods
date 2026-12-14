@@ -15,7 +15,7 @@ Contents
 1. [Install](#1-install)
 2. [Opening the editor](#2-opening-the-editor)
 3. [The panel at a glance](#3-the-panel-at-a-glance)
-4. [Audio and LFO tables](#4-audio-and-lfo-tables)
+4. [Table types: Audio, LFO, Filter, Shaper](#4-table-types)
 5. [Grid and Snap](#5-grid-and-snap)
 6. [Draw tab](#6-draw-tab)
 7. [Steps tab](#7-steps-tab)
@@ -87,30 +87,33 @@ right-clicked, so you can send one table to several devices.
 From top to bottom:
 
 1. **Header.** *WigTable*, with the table's name (`*` when there are unsaved changes), its size (frames × samples),
-   *LFO table* when it is one, a note when it is one of Bitwig's own tables, and a warning when it peaks above full
-   scale. Then:
-   - **Audio** / **LFO**: the table type ([section 4](#4-audio-and-lfo-tables)).
+   a note when it is one of Bitwig's own tables, and a warning when it peaks above full scale. Long names are
+   shortened with "…" so the panel fits a laptop screen. Then:
+   - **Audio** / **LFO** / **Filter** / **Shaper**: the table type ([section 4](#4-table-types)).
    - **The link pill**: where Apply goes. Green *LINKED TO*: a device. Red *REMOVED*: that device was deleted
      (undoing the removal in Bitwig brings the link back). Amber *NOT LINKED*: no device, so Save works but Apply has
-     nowhere to go. **Next Wavetable** appears in it when the device has several wavetables.
-   - **Undo**, **Redo**, and **Size**: samples per frame ([Frame count, size and level](#frame-count-size-and-level)).
+     nowhere to go. **Next** appears in it when the device has several wavetables.
+   - **Undo**, **Redo**, and the **Size** dropdown: samples per frame ([Frame count, size and level](#frame-count-size-and-level)).
 2. **Question bar** (only while a question is waiting): unsaved changes, overwrite, or a table too loud for 16-bit.
-3. **Toolbar**, four cards:
+3. **Toolbar**, two rows of cards (the second row's cards are one line high, their headings beside the controls:
+   *Generate*, *Grid*, *Process*):
    - **Edit Mode**: the four tabs, **Draw**, **Steps**, **Curve** and **Harmonics**.
    - **Draw Tools** / **Step Tools** / **Curve Tools** / **Harmonics**: the current tab's controls.
    - **Waveform Generator**: the **Shape** and **Modify** dropdowns ([section 10](#10-shapes-and-modifiers)). While one
-     is open, a blue band below the toolbar shows its amounts.
+     is open, a blue band below the toolbar shows its amounts: the first line has its scope and **Done**/**Revert**,
+     the next its amounts, and with Sweep a third line the amounts it ends at.
    - **Grid & Snap**: **Snap**, **Grid X**, **Grid Y** and **3D**.
+   - **Processing**: the **Process…** dropdown, **Width** and **All Frames** ([section 13](#13-processing)).
 4. **The frame view.** The selected frame, drawn large, with the grid behind it and its name in the corner
    (*Frame 3 of 16*, *(Key Frame)*, or a range). All drawing happens here. To its right, the
    [3D view](#the-3d-view) shows the whole table.
-5. **Frame Timeline.** **◀** / **▶** step through the frames, then the frame commands, **Frames** and **Stretch**.
+5. **Frame Timeline.** **◀** / **▶** step through the frames, then the **Frame…** dropdown of
+   [frame commands](#frame-commands), **Frames** and **Stretch**.
    Below them, every frame as a numbered card: key frames have a blue ◆ KEY badge, the selected frame an orange
    outline, and a range is shaded.
-6. **Dock**, three cards:
-   - **Keyframes & Morphing**: **Key Frame**, the morph **Mode**, **Morph Between Keys**.
-   - **Processing**: **Reverse**, **Invert**, **Normalize**, **Remove DC**, **Smooth**, **Width**, **All Frames**.
-   - **Save & Device Action**: the **Name** field, **Save**, **Save as New**, and the orange **APPLY TO DEVICE**
+6. **Dock**, two one-line cards:
+   - **Morph** (key frames and morphing): **Key Frame**, the morph mode (**Spectral** / **Crossfade**), **Morph Between Keys**.
+   - **Save** (saving and applying): the **Name** field, **Save**, **Save as New**, and the orange **APPLY TO DEVICE**
      button with the device's name under it (dimmed when there is no device).
 7. **Footer.** What just happened, and hints for the tool you picked (read it when something doesn't do what you
    expect); the main keys on the right.
@@ -118,22 +121,93 @@ From top to bottom:
 **Undo** and **Redo** cover every change made in the editor (64 steps). They do not undo an Apply: use Bitwig's
 own Undo for that (see [Saving and applying](#14-saving-and-applying)).
 
-## 4. Audio and LFO tables
+## 4. Table types
 
-The **Audio** / **LFO** toggle says what the table is for. It changes how the editor treats the samples, not the
-samples themselves.
+The **Audio** / **LFO** / **Filter** / **Shaper** toggle says what the table is for. It changes how the editor shows
+and treats the samples, not the samples themselves.
 
-| | Audio | LFO |
-|---|---|---|
-| View | −1 … +1 | 0 … 1 (bottom to top of the LFO's range) |
-| Shapes | Band-limited: no aliasing at any pitch | Exact: sharp corners and steps stay sharp |
-| Size | Resamples by harmonics | Resamples in time |
-| Normalize | Peak at 0.98 | Fills 0 … 1 |
-| Morph | Spectral or Crossfade | Crossfade |
-| Saved as | 16-bit or 32-bit float (see [Settings](#16-settings)) | Always 32-bit float |
+| | Audio | LFO | Filter | Shaper |
+|---|---|---|---|---|
+| For | Oscillators | The Wavetable LFO | EB WaveFilter | Wavetable shapers (WigTableShaper) |
+| A frame is | One cycle of sound | One cycle of movement | A filter response | A transfer curve |
+| View | −1 … +1 | 0 … 1 | Harmonics, in dB | Input −1 … +1 across, output up and down |
+| Shapes | Waves, band-limited | Waves, exact | Filter responses | Shaper curves, exact |
+| Size | Resamples by harmonics | Resamples in time | Resamples by harmonics | Resamples along the curve |
+| Normalize | Peak at 0.98 | Fills 0 … 1 | Peak at 0.98 | Peak at full scale |
+| Morph | Spectral or Crossfade | Crossfade | Spectral | Crossfade |
+| Saved as | 16-bit or 32-bit float | 32-bit float | 16-bit or 32-bit float | 32-bit float |
 
-Pick **LFO** for any table meant for the Wavetable LFO. Tables made with WigTable remember their type in their
-sidecar file. New tables start as the type set in Settings (**New tables are for**).
+Tables made with WigTable remember their type in their sidecar file. New tables start as the type set in Settings
+(**New tables are for**): a new Filter table starts flat (every band passes), a new Shaper table as the clean line
+on every frame. A table opened from **EB WaveFilter** starts as a Filter table, and one opened from a device
+with *Shaper* in its name as a Shaper table, unless the table was saved with a type of its own.
+
+### Filter tables
+
+EB WaveFilter reads each frame as a list of harmonic levels: harmonic *k*'s level is the gain of its band *k*, which
+sits at *k* × the device's **Frequency**. Only the levels count, relative to the frame's loudest harmonic; their
+phases, and so the wave's look, don't matter. So a frame whose harmonics are all equal passes everything, and a
+missing harmonic is a cut.
+
+Switching to Filter opens the [Harmonics tab](#9-harmonics-tab), drawn for filters:
+
+- **The 64 bars are WaveFilter's 64 bands**, all of them, spaced by octaves as an EQ draws them: band 1 is wide, and
+  bands 33–64 share the last octave. Each bar's height is its level in dB below the loudest band, from 0 dB at the
+  top to −60 dB at the bottom. A drag across bars draws a straight line in dB; with Snap it lands on 6 dB steps;
+  dragging to the bottom cuts the band.
+- **Octave lines** at bands 2, 4 … 64, labelled with the band and its pitch at WaveFilter's default Frequency
+  (110 Hz: *h8 880 Hz*). Turning Frequency moves every band with it.
+- **Guide rows** at 0, −6, −12, −24, −36 and −48 dB. The −6 dB row is brighter: bands above it are what the
+  frame passes.
+- **The 65+ column** at the right is everything above band 64, which WaveFilter doesn't play. Its label turns orange
+  when it is within 24 dB of the loudest band.
+- **Amber bars** stand more than 12 dB above or below both neighbours. Single spikes and holes ring like a comb
+  instead of filtering; **Modify → Smooth Levels** evens them out.
+- **A thin grey line** is the previous frame's response, so each frame can follow on from the last: big jumps from
+  frame to frame make Position jump too.
+- **The readout** is in the Harmonics card above the view, so no text covers the bars: what the frame passes (the
+  bands within 6 dB of the loudest, as low-, high- or band-pass, with their pitch at 110 Hz), and on a second line
+  what needs attention. The dB labels sit in a margin on the left and the band labels in a margin below.
+
+**Making usable filter tables.** A filter that sounds like a filter has a smooth response: a few dB per band at
+most, with slopes rather than steps. The reliable way to get one:
+
+1. Start from a [filter response](#filter-responses) (Low Pass, Band Pass …) and **Sweep** it across the table.
+   The first and last frames are the filter's two ends; Position moves between them.
+2. Adjust single frames in the Harmonics tab by dragging across several bars at once, not by clicking single bars.
+3. Run **Modify → Smooth Levels** (Width 0.3–0.6 oct) over hand-drawn frames to take out spikes.
+4. Make the key frames and let **Morph** (spectral) fill in between, so neighbouring frames stay close (watch the
+   grey line).
+
+Sweeps to start from: a low-pass closing, a band-pass moving up, a comb drifting like a phaser, or vowels in turn.
+
+Filter tables made for oscillators are often a saw played through a filter, so their levels also fall by 6 dB per
+octave. Played in WaveFilter that slope makes them darker than they look. Use **Modify → Tilt** at +100 % (+6 dB per
+octave) on every frame to take it out, or build such tables with **Source: Saw** when they are meant for an
+oscillator.
+
+### Shaper tables
+
+A Shaper frame is a transfer curve: sample *i* of *n* is the output for the input −1 + 2*i*/(*n* − 1). The first
+sample answers −1, the last +1 and the middle 0. A straight line from bottom left to top right leaves the sound as it
+is; anything else distorts it. The table position morphs from one curve to the next.
+
+The frame view shows guides for curves:
+
+- **The clean line**: a dashed blue diagonal. Where the curve is above it, the sound is pushed up; below, pulled
+  down.
+- **The input axis** along the bottom (*in −1*, −0.5, 0, +0.5, +1) and the **input 0** line down the middle; output
+  values down the left.
+- **A readout** at the top right:
+  - *in 0 → out …*: what silence becomes. Anything but 0 adds an offset (DC), shown in red.
+  - *gain at 0*: how much quiet sounds are boosted (×1 is unchanged; a soft clip at high drive has a large gain).
+  - *symmetric* (odd harmonics only, like a tube pushed evenly) or *asymmetric* (adds even harmonics too).
+- The curve is drawn end to end, not as a looping cycle.
+
+Start from a [shaper curve](#shaper-curves). With **Sweep**, a curve opens from the clean line (its first amount at
+0) to a strong setting, so the table's first frame is clean and the position knob drives the effect, the way most
+shaper tables are laid out. Draw, Steps and Curve all work on Shaper frames; Curve is good for hand-made transfer
+curves.
 
 ## 5. Grid and Snap
 
@@ -263,6 +337,9 @@ Shows the selected frame's harmonics as bars, each bar's height the square root 
 On an LFO table, use this tab for smooth shapes only. Steps and sharp corners need hundreds of harmonics, so draw
 them in Draw or Steps.
 
+On a Filter table the bars show dB below the loudest band, with filter guides; see
+[Filter tables](#filter-tables).
+
 ## 10. Shapes and modifiers
 
 The **Shape** dropdown puts a shape on the frame. The **Modify** dropdown changes the frame. Choosing either opens a
@@ -282,8 +359,14 @@ blue band with:
 Changes show as you go. Opening another shape or modifier, or making any other edit, keeps the current one.
 Undo drops it.
 
-Every shape has a **Mix** amount: at 100 % the frame is the shape, lower values blend from the frame to the shape.
-On an audio table shapes are band-limited; on an LFO table they are exact.
+The **Shape** dropdown offers what fits the table type: waves for Audio and LFO tables,
+[filter responses](#filter-responses) for Filter tables, [shaper curves](#shaper-curves) for Shaper tables.
+
+Every wave and curve has a **Mix** amount: at 100 % the frame is the shape, lower values blend from the frame to the
+shape. On an audio table shapes are band-limited; on LFO and Shaper tables they are exact.
+
+Choosing **Sweep** for a filter response or a shaper curve sets the end amounts to a useful sweep (a low-pass
+closing, a clip growing from clean), ready to keep with Done or adjust.
 
 ### Frame shapes
 
@@ -313,6 +396,42 @@ On an audio table shapes are band-limited; on an LFO table they are exact.
 | Odd Harmonics | Harmonics 1–64 | A square built from that many odd harmonics. |
 | Soft | Harmonics 1–64 | Harmonics at 1/h²: rounder than a saw. |
 | Organ | | Drawbars 8′, 4′ and 2⅔′. |
+
+### Filter responses
+
+For [Filter tables](#filter-tables). Each replaces the frame with a response; Cutoff and Centre are in harmonics,
+*h 1* to *h 64* (WaveFilter's bands). Every response ends with **Source**: *Flat* (the response itself, for
+WaveFilter: bands 1–64 only) or *Saw* (a saw played through it, for an oscillator, with harmonics above 64 too).
+
+| Response | Amounts | Notes |
+|---|---|---|
+| Low Pass | Cutoff, Resonance, Slope 12–48 dB/oct | Butterworth: −3 dB at the cutoff. Resonance lifts a peak there (up to about +26 dB). Sweep: closes. |
+| High Pass | Cutoff, Resonance, Slope | The mirror image. Sweep: rises. |
+| Band Pass | Centre, Width 0.1–4 oct, Slope | 0 dB at the centre. Sweep: moves up. |
+| Notch | Centre, Width, Depth | A cut at the centre; Depth below 100 % makes it shallower. Sweep: moves up. |
+| Comb | Spacing, Offset, Sharpness, Depth | Peaks every *Spacing* harmonics (4: on 4, 8, 12 …); Offset moves them by part of a spacing; Sharpness narrows them. Sweep: Offset through a full spacing, like a phaser. |
+| Formant | Vowel A–E–I–O–U, Shift ±1 oct, Width, Pitch | Five formants of a sung vowel; Vowel blends between neighbours. Pitch is what harmonic 1 stands for: set it near the Frequency you will play WaveFilter at. Sweep: A to U. |
+| Tilt | Slope −12 … +12 dB/oct | A straight slope through harmonic 1. |
+
+### Shaper curves
+
+For [Shaper tables](#shaper-tables). Each replaces the frame with a transfer curve; the first amount at 0 is the clean
+line (except Sine Fold, which starts as a gentle sine curve, and Chebyshev, whose clean line is harmonic 1).
+
+| Curve | Amounts | Notes |
+|---|---|---|
+| Linear | | The clean line: a start, or a reset. |
+| Soft Clip | Drive | tanh saturation, scaled so full scale stays full scale. |
+| Hard Clip | Drive | Flat tops; more drive clips lower. |
+| Asym Saturate | Drive, Bias | Saturation around a moved centre: even harmonics, warm and lopsided. Input 0 still gives 0. |
+| Fold | Folds | Triangle wavefolding: past full scale the curve reflects back. |
+| Sine Fold | Folds | A sine curve that folds smoothly as Folds rises. |
+| Wrap | Gain | Past full scale the curve comes back in from the other side. Harsh. |
+| Quantize | Steps 2–256 | A staircase with 0 among its levels: bit reduction. |
+| Rectify | Amount | 50 %: the negative half is silenced (half-wave); 100 %: it is flipped (full-wave, an octave up). |
+| Dead Zone | Amount | Quiet inputs give silence (crossover distortion). |
+| Curve | Curve −100 … +100 % | Above 0 lifts quiet parts (compressing), below 0 presses them down (expanding). |
+| Chebyshev | Harmonic 1–16 | A full-scale sine comes out as exactly that harmonic. |
 
 ### Modifiers
 
@@ -361,6 +480,7 @@ fully open) and **Phase Align** (it has no amount; it is the operation).
 | High-pass | Cutoff | Removes harmonics below the cutoff (fully left is open). |
 | Band | Centre, Width (octaves) | Keeps a band of harmonics. |
 | Tilt | ±6 dB/octave | Brighter or darker, level kept. |
+| Smooth Levels | Width 0–1 oct | Evens out the harmonic levels (in dB) over the width: spikes and holes become slopes, phases are kept. Made for hand-drawn filter frames. |
 | Odd/Even | Balance | Towards odd harmonics only, or even only. |
 | Stretch | Stretch −1 … +1 | Moves harmonics apart or together (inharmonic, metallic). |
 | Phase Align | | Rotates the cycle so it starts like a rising sine. Helps frames morph smoothly. |
@@ -395,7 +515,9 @@ frames).
 
 ### Frame commands
 
-| Button | Key | What it does |
+In the **Frame…** dropdown, or by key:
+
+| Command | Key | What it does |
 |---|---|---|
 | Duplicate | Cmd+D | Duplicates the frame or range after itself. |
 | Delete | Delete | Deletes the frame or range. A table keeps at least one frame. |
@@ -410,8 +532,8 @@ frames).
 - **Frames** (1–256): set the number of frames, applied when you let go. Without **Stretch**, frames are added at the
   end as copies of the last frame, or cut from the end. With **Stretch**, the table's evolution is spread over the new
   count. Key frames move with it.
-- **Size** (in the header): 256, 512, 1024 or 2048 samples per frame. Audio tables resample by harmonics, LFO tables in time.
-- **Normalize** (in Processing): scales the whole table so its peak sits at 0.98 (audio) or so it fills 0 … 1 (LFO).
+- **Size** (in the header): 256, 512, 1024 or 2048 samples per frame. Audio and Filter tables resample by harmonics, LFO tables in time, Shaper tables along the curve.
+- **Normalize** (in Processing): scales the whole table so its peak sits at 0.98 (Audio, Filter), at full scale (Shaper), or so it fills 0 … 1 (LFO).
 - **Remove DC** (in Processing): removes each frame's average offset, so it centres on zero.
 
 ## 12. Key frames and morphing
@@ -431,11 +553,12 @@ Key frames and the morph mode are saved in the sidecar.
 
 ## 13. Processing
 
-On the selected frame (or range), or on every frame with **All Frames** ticked:
+Choose from the **Process…** dropdown in the toolbar. Reverse, Invert and Smooth work on the selected frame (or
+range), or on every frame with **All Frames** ticked; Normalize and Remove DC always work on the whole table.
 
 - **Reverse**: plays the cycle backwards.
 - **Invert**: flips it upside down.
-- **Smooth**: a gentle low-pass; **Width** (1–64 harmonics, default 16) sets how much detail stays. Width is
+- **Smooth (Width)**: a gentle low-pass; **Width** (1–64 harmonics, default 16) sets how much detail stays. Width is
   remembered.
 
 ## 14. Saving and applying
@@ -463,7 +586,7 @@ previous table back.
 **Normalize and Save**, **Save as 32-bit Float** or **Cancel**.
 
 **Sample format.** **Save samples as** in Settings: **As opened** (the format the table came in; new tables save as
-16-bit), **16-bit** or **32-bit float**. LFO tables are always saved as 32-bit float.
+16-bit), **16-bit** or **32-bit float**. LFO and Shaper tables are always saved as 32-bit float.
 
 ## 15. Files and folders
 
@@ -505,7 +628,7 @@ In Bitwig's **Settings → Behaviour**, under **WigTable**:
 | New table frames | 1–256 | 16 |
 | New tables start as | Sine to saw, Sine, Saw, Square, Triangle | Sine to saw |
 | WAV frame size when the file has none | 256, 512, 1024, 2048 | 2048 |
-| New tables are for | Audio, LFO | Audio |
+| New tables are for | Audio, LFO, Filter, Shaper | Audio |
 
 The panel also remembers Grid X, Grid Y, Snap, 3D and the Smooth width.
 

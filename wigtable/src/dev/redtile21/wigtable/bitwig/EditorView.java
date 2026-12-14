@@ -24,6 +24,10 @@ import dev.redtile21.wigtable.core.Morph;
 import dev.redtile21.wigtable.core.Steps;
 import dev.redtile21.wigtable.core.Transform;
 import dev.redtile21.wigtable.core.Waveform;
+import dev.redtile21.wigtable.core.FilterGuides;
+import dev.redtile21.wigtable.core.FilterShape;
+import dev.redtile21.wigtable.core.Harmonics;
+import dev.redtile21.wigtable.core.ShaperShape;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -74,9 +78,10 @@ final class EditorView {
     private Curve.Preset paintPreset = Curve.Preset.TRIANGLE;
     private boolean settingLoop;
     private final BcP harmonicsTab = new BcP(false);
-    private final BcP audioTable = new BcP(true);
-    private final BcP lfoTable = new BcP(false);
+    /** Audio, LFO, Filter, Shaper: one toggle per {@link EditorModel.TableMode}, in its order. */
+    private final BcP[] modeToggles = {new BcP(true), new BcP(false), new BcP(false), new BcP(false)};
     private final dwm harmonicsHint;
+    private final dwm harmonicsNote;
     private final dXW drawOptions;
     private final dXW harmonicsOptions;
     private final dXW stepsOptions;
@@ -91,10 +96,15 @@ final class EditorView {
     private Steps countShown;
     private long randomSeed = 1;
 
-    // Frame shapes and modifiers: a dropdown of each, their groups as headings (null entries).
-    private final List<Transform> shapeMenu = menu(true);
-    private final List<Transform> modifierMenu = menu(false);
-    private final Dropdown shapeChoice;
+    // Frame shapes and modifiers: a dropdown of each, their groups as headings (null entries). Shapes depend on the
+    // table's mode: waves for Audio and LFO tables, filter responses for Filter tables, curves for Shaper tables.
+    private final Menu waveMenu = Menu.of("Waves", waves(Waveform.Category.WAVES), "More", waves(Waveform.Category.MORE));
+    private final Menu filterMenu = Menu.of("Filter responses", List.of(FilterShape.values()));
+    private final Menu shaperMenu = Menu.of("Shaper curves", List.of(ShaperShape.values()));
+    private final Menu modifierMenu = modifiers();
+    private final Dropdown waveChoice;
+    private final Dropdown filterChoice;
+    private final Dropdown shaperChoice;
     private final Dropdown modifierChoice;
     private final dXW modifierRow;
     private final dwm modifierTitle;
@@ -109,6 +119,10 @@ final class EditorView {
     /** The Frames control is being dragged: refresh leaves it alone until it is let go. */
     private boolean countPending;
     private Transform open;
+    /** An amount of the open shape was moved by hand (so choosing Sweep doesn't move the start amounts). */
+    private boolean amountsTouched;
+    /** The table mode the panel last showed. */
+    private EditorModel.TableMode shownMode = EditorModel.TableMode.AUDIO;
     private Amount[] starts = new Amount[0];
     private Amount[] ends = new Amount[0];
     private EditorModel.Scope scope = EditorModel.Scope.FRAME;
@@ -147,18 +161,20 @@ final class EditorView {
         names.gs(title);
         header.gs(names);
         header.dmb();
-        header.gs(segment(toggle("Audio", audioTable), toggle("LFO", lfoTable)));
+        EditorModel.TableMode[] modes = EditorModel.TableMode.values();
+        dBp[] modeButtons = new dBp[modes.length];
+        for (int i = 0; i < modes.length; i++) modeButtons[i] = toggle(modes[i].label, modeToggles[i]);
+        header.gs(segment(modeButtons));
         targetBar = dXW.FUU(8);
         targetBar.cyM(0.5f);
         targetLabel = dwm.gou("");
         targetBar.gs(targetLabel);
-        nextTarget = button("Next Wavetable", session::nextTarget);
+        nextTarget = button("Next", session::nextTarget);
         targetBar.gs(nextTarget);
         header.gs(bar(targetBar, LINK_NONE));
         header.dmb();
         header.gs(button("Undo", model::undo));
         header.gs(button("Redo", model::redo));
-        header.gs(dwm.nRx("Size:"));
         String[] sizeLabels = new String[EditorModel.FRAME_SIZES.length];
         for (int i = 0; i < sizeLabels.length; i++) sizeLabels[i] = String.valueOf(EditorModel.FRAME_SIZES[i]);
         sizeChoice = new Dropdown(sizeLabels, new boolean[sizeLabels.length], "Size", 80L, this::sizeIndex,
@@ -174,7 +190,7 @@ final class EditorView {
         root.gs(doR.sxw(promptBand, 8, 8, 6, 0));
 
         // ----- toolbar: edit mode, the tab's tools, grid and snap, shapes and modifiers -----
-        dXW toolbar = dXW.FUU(6); // row
+        dXW toolbar = dXW.FUU(6); // row: edit mode and the tab's tools
         toolbar.gs(card(Caption.create("EDIT MODE"), segment(toggle("Draw", drawTab), toggle("Steps", stepsTab),
                 toggle("Curve", curveTab), toggle("Harmonics", harmonicsTab))));
 
@@ -183,21 +199,21 @@ final class EditorView {
         drawOptions.gs(segment(toggle("Freehand", freehand), toggle("Line", line), toggle("Shape Paint", shapeTool)));
         String[] paintLabels = new String[Waveform.values().length];
         for (int i = 0; i < paintLabels.length; i++) paintLabels[i] = Waveform.values()[i].label;
-        Dropdown paintChoice = new Dropdown(paintLabels, new boolean[paintLabels.length], "Shape to paint", 130L,
+        Dropdown paintChoice = new Dropdown(paintLabels, new boolean[paintLabels.length], "Shape to paint", 112L,
                 this::paintShapeIndex, this::choosePaintShape);
         drawOptions.gs(paintChoice.widget());
-        drawOptions.gs(dwm.nRx("  Mode:"));
         String[] modeLabels = new String[EditorModel.DrawMode.values().length];
         for (int i = 0; i < modeLabels.length; i++) modeLabels[i] = EditorModel.DrawMode.values()[i].label;
-        drawOptions.gs(new Dropdown(modeLabels, new boolean[modeLabels.length], "Replace", 110L,
+        drawOptions.gs(new Dropdown(modeLabels, new boolean[modeLabels.length], "Replace", 100L,
                 () -> model.drawMode().ordinal(), this::chooseDrawMode).widget());
-        drawOptions.gs(Amount.range("Brush", 0, 0.125, 0).width(110L)
+        drawOptions.gs(Amount.range("Brush", 0, 0.125, 0).width(96L)
                 .format(v -> v <= 0 ? "1 smp" : Math.round(v * 1000) / 10.0 + " %")
                 .onChange(model::setBrush));
-        harmonicsOptions = dXW.FUU(4);
-        harmonicsOptions.cyM(0.5f);
+        harmonicsOptions = dXW.cyM(4); // column: the hint (a Filter table: what the frame passes), then a note
         harmonicsHint = dwm.nRx("");
         harmonicsOptions.gs(harmonicsHint);
+        harmonicsNote = dwm.nRx("");
+        harmonicsOptions.gs(harmonicsNote);
         harmonicsOptions.t_(false);
         stepCount = Amount.range("Steps", Steps.MIN, Steps.MAX, 8).whole().width(96L)
                 .onChange(v -> stepsAmount("count", st -> {
@@ -246,35 +262,62 @@ final class EditorView {
         toolsCaption = Caption.create("DRAW TOOLS");
         toolbar.sxw(card(toolsCaption, options), 1.0f);
 
-        Amount gridX = Amount.choice("Grid X", Grid.X_DIVISIONS, Grid.DEFAULT_X).width(92L);
-        Amount gridY = Amount.choice("Grid Y", Grid.Y_DIVISIONS, Grid.DEFAULT_Y).width(92L);
-        shapeChoice = dropdown(shapeMenu, "Choose a shape");
+        Amount gridX = Amount.choice("Grid X", Grid.X_DIVISIONS, Grid.DEFAULT_X).width(84L);
+        Amount gridY = Amount.choice("Grid Y", Grid.Y_DIVISIONS, Grid.DEFAULT_Y).width(84L);
+        waveChoice = dropdown(waveMenu, "Choose a shape");
+        filterChoice = dropdown(filterMenu, "Choose a filter");
+        shaperChoice = dropdown(shaperMenu, "Choose a curve");
         modifierChoice = dropdown(modifierMenu, "Choose a modifier");
-        toolbar.gs(card(Caption.create("WAVEFORM GENERATOR"), row(dwm.nRx("Shape:"), shapeChoice.widget(),
-                dwm.nRx("  Modify:"), modifierChoice.widget())));
-
-        toolbar.gs(card(Caption.create("GRID & SNAP"), row(dAK.sxw("Snap", snap), gridX, gridY,
-                dAK.sxw("3D", show3d))));
+        dXW shapes = dXW.FUU(0); // one of the three shows, by the table's mode
+        shapes.gs(waveChoice.widget());
+        shapes.gs(filterChoice.widget());
+        shapes.gs(shaperChoice.widget());
+        filterChoice.widget().t_(false);
+        shaperChoice.widget().t_(false);
         root.gs(doR.sxw(toolbar, 8, 8, 6, 0));
 
+        // ----- second toolbar row: shapes and modifiers, grid and snap, processing -----
+        dXW toolbar2 = dXW.FUU(6); // row
+        toolbar2.gs(inlineCard(Caption.create("GENERATE"), row(shapes, modifierChoice.widget())));
+        toolbar2.gs(inlineCard(Caption.create("GRID"), row(dAK.sxw("Snap", snap), gridX, gridY,
+                dAK.sxw("3D", show3d))));
+        Amount smoothWidth = Amount.range("Width", EditorSettings.SMOOTH_MIN, EditorSettings.SMOOTH_MAX,
+                EditorModel.SMOOTH_WIDTH).whole().width(88L)
+                .onChange(EditorSettings::setSmoothWidth);
+        smoothWidth.set(EditorSettings.smoothWidth());
+        String[] processLabels = {"Reverse", "Invert", "Normalize", "Remove DC", "Smooth (Width)"};
+        Runnable[] processes = {
+                () -> model.process(EditorModel.Process.REVERSE, allFrames.getBoolValue()),
+                () -> model.process(EditorModel.Process.INVERT, allFrames.getBoolValue()),
+                model::normalizeTable,
+                model::removeDc,
+                () -> model.process(EditorModel.Process.SMOOTH, allFrames.getBoolValue(), smoothWidth.value())};
+        Dropdown processChoice = new Dropdown(processLabels, new boolean[processLabels.length], "Process…", 120L,
+                () -> -1, i -> processes[i].run());
+        toolbar2.sxw(inlineCard(Caption.create("PROCESS"), row(processChoice.widget(), smoothWidth,
+                dAK.sxw("All Frames", allFrames))), 1.0f);
+        root.gs(doR.sxw(toolbar2, 8, 8, 6, 0));
+
         // The open shape's or modifier's amounts, scope, Done and Revert, on a blue band; hidden otherwise.
-        modifierRow = dXW.FUU(6);
-        modifierRow.cyM(0.5f);
+        // Three lines, so it fits a laptop: the title, scope and buttons; the amounts; a Sweep's end amounts.
+        modifierRow = dXW.cyM(4); // column
         modifierTitle = dwm.gou("");
-        modifierRow.gs(modifierTitle);
+        dXW modifierHead = dXW.FUU(6);
+        modifierHead.cyM(0.5f);
+        modifierHead.gs(modifierTitle);
+        modifierHead.gs(segment(toggle("Frame", scopeFrame), toggle("All Frames", scopeAll), toggle("Sweep", scopeSweep)));
+        modifierHead.gs(dAK.sxw("From This Frame", fromThisFrame));
+        modifierHead.dmb();
+        modifierHead.gs(button("Done", this::applyModifier));
+        modifierHead.gs(button("Revert", this::cancelModifier));
+        modifierRow.gs(modifierHead);
         startAmounts = dXW.FUU(4);
         startAmounts.cyM(0.5f);
         modifierRow.gs(startAmounts);
-        modifierRow.gs(dwm.nRx("  "));
-        modifierRow.gs(segment(toggle("Frame", scopeFrame), toggle("All Frames", scopeAll), toggle("Sweep", scopeSweep)));
         endAmounts = dXW.FUU(4);
         endAmounts.cyM(0.5f);
         modifierRow.gs(endAmounts);
         endAmounts.t_(false);
-        modifierRow.gs(dAK.sxw("From This Frame", fromThisFrame));
-        modifierRow.dmb();
-        modifierRow.gs(button("Done", this::applyModifier));
-        modifierRow.gs(button("Revert", this::cancelModifier));
         dXW modifierBand = bar(modifierRow, MODIFY_FILL);
         modifierBand.t_(false);
         root.gs(doR.sxw(modifierBand, 8, 8, 6, 0));
@@ -301,14 +344,14 @@ final class EditorView {
         dXW timelineHead = row(Caption.create("FRAME TIMELINE"), button("◀", () -> stepFrame(-1)), frameLabel,
                 button("▶", () -> stepFrame(1)));
         timelineHead.dmb();
-        timelineHead.gs(button("Duplicate", () -> frameCommand(EditorKeys.Command.DUPLICATE)));
-        timelineHead.gs(button("Delete", () -> frameCommand(EditorKeys.Command.DELETE)));
-        timelineHead.gs(segment(button("Move Left", () -> frameCommand(EditorKeys.Command.MOVE_LEFT)),
-                button("Move Right", () -> frameCommand(EditorKeys.Command.MOVE_RIGHT))));
-        timelineHead.gs(button("Insert Blank", () -> frameCommand(EditorKeys.Command.INSERT_BLANK)));
-        timelineHead.gs(button("Insert Between", () -> frameCommand(EditorKeys.Command.INSERT_BETWEEN)));
-        timelineHead.gs(button("Copy", () -> frameCommand(EditorKeys.Command.COPY)));
-        timelineHead.gs(button("Paste", () -> frameCommand(EditorKeys.Command.PASTE)));
+        String cmdKey = Platform.cmd();
+        String[] frameLabels = {"Duplicate  (" + cmdKey + "+D)", "Delete", "Move Left", "Move Right",
+                "Insert Blank", "Insert Between", "Copy  (" + cmdKey + "+C)", "Paste  (" + cmdKey + "+V)"};
+        EditorKeys.Command[] frameCommands = {EditorKeys.Command.DUPLICATE, EditorKeys.Command.DELETE,
+                EditorKeys.Command.MOVE_LEFT, EditorKeys.Command.MOVE_RIGHT, EditorKeys.Command.INSERT_BLANK,
+                EditorKeys.Command.INSERT_BETWEEN, EditorKeys.Command.COPY, EditorKeys.Command.PASTE};
+        timelineHead.gs(new Dropdown(frameLabels, new boolean[frameLabels.length], "Frame…", 120L, () -> -1,
+                i -> frameCommand(frameCommands[i])).widget());
         timelineHead.gs(frameCount);
         timelineHead.gs(dAK.sxw("Stretch", stretchFrames));
         strip = FrameStrip.create(model);
@@ -319,28 +362,15 @@ final class EditorView {
 
         // ----- dock: key frames and morphing, processing, saving and applying -----
         dXW dock = dXW.FUU(6); // row
-        dock.gs(card(Caption.create("KEYFRAMES & MORPHING"), row(button("Key Frame", this::toggleKeyframe),
-                dwm.nRx("Mode:"), segment(toggle("Spectral", spectral), toggle("Crossfade", crossfade)),
-                button("Morph Between Keys", this::morph))));
-        Amount smoothWidth = Amount.range("Width", EditorSettings.SMOOTH_MIN, EditorSettings.SMOOTH_MAX,
-                EditorModel.SMOOTH_WIDTH).whole().width(92L)
-                .onChange(EditorSettings::setSmoothWidth);
-        smoothWidth.set(EditorSettings.smoothWidth());
-        dock.sxw(card(Caption.create("PROCESSING"), row(
-                button("Reverse", () -> model.process(EditorModel.Process.REVERSE, allFrames.getBoolValue())),
-                button("Invert", () -> model.process(EditorModel.Process.INVERT, allFrames.getBoolValue())),
-                button("Normalize", model::normalizeTable),
-                button("Remove DC", model::removeDc),
-                button("Smooth", () -> model.process(EditorModel.Process.SMOOTH, allFrames.getBoolValue(),
-                        smoothWidth.value())),
-                smoothWidth,
-                dAK.sxw("All Frames", allFrames))), 1.0f);
+        dock.sxw(inlineCard(Caption.create("MORPH"), row(button("Key Frame", this::toggleKeyframe),
+                segment(toggle("Spectral", spectral), toggle("Crossfade", crossfade)),
+                button("Morph Between Keys", this::morph))), 1.0f);
         eef nameField = eef.sxw(new eeF(nameValue));
-        nameField.a_(new SAo(200L)); // width
+        nameField.a_(new SAo(160L)); // width
         nameField.PDZ(new SAo(18L)); // height: one line (the editor is multi-line and would take any height)
         applyButton = ApplyButton.create(session::apply, session::applySubtitle,
                 () -> session.link() == EditorSession.Link.LINKED);
-        dock.gs(card(Caption.create("SAVE & DEVICE ACTION"), row(dwm.nRx("Name:"), fieldBox(nameField),
+        dock.gs(inlineCard(Caption.create("SAVE"), row(dwm.nRx("Name:"), fieldBox(nameField),
                 button("Save", session::save), button("Save as New", session::saveAsNewName), applyButton)));
         root.gs(doR.sxw(dock, 8, 8, 6, 0));
 
@@ -393,8 +423,12 @@ final class EditorView {
         stepsTab.addListener(e -> chooseDisplay(WaveCanvas.Display.STEPS));
         curveTab.addListener(e -> chooseDisplay(WaveCanvas.Display.CURVE));
         harmonicsTab.addListener(e -> chooseDisplay(WaveCanvas.Display.HARMONICS));
-        audioTable.addListener(e -> chooseTableMode(EditorModel.TableMode.AUDIO));
-        lfoTable.addListener(e -> chooseTableMode(EditorModel.TableMode.LFO));
+        for (EditorModel.TableMode m : EditorModel.TableMode.values()) {
+            modeToggles[m.ordinal()].addListener(e -> {
+                if (modeToggles[m.ordinal()].getBoolValue()) chooseTableMode(m);
+                else showTableMode(model.tableMode()); // a toggle pressed again stays on
+            });
+        }
         spectral.addListener(e -> chooseMorph(Morph.Mode.SPECTRAL));
         crossfade.addListener(e -> chooseMorph(Morph.Mode.CROSSFADE));
         nameValue.addListener(e -> {
@@ -418,18 +452,32 @@ final class EditorView {
     /** Puts the session's state on screen. */
     void refresh() {
         showTableMode(model.tableMode());
+        if (model.tableMode() != shownMode) { // a Filter table is edited as harmonics; leaving one, back to drawing
+            EditorModel.TableMode was = shownMode;
+            shownMode = model.tableMode();
+            if (shownMode == EditorModel.TableMode.FILTER) chooseDisplay(WaveCanvas.Display.HARMONICS);
+            else if (was == EditorModel.TableMode.FILTER) chooseDisplay(WaveCanvas.Display.WAVE);
+        }
         wave.lfo = model.lfo();
-        harmonicsHint.beK(model.lfo()
-                ? "LFO table: the bars are the shape's harmonics. Steps and sharp corners need hundreds of them, so "
-                        + "draw those in Steps or Draw; use this for smooth shapes."
-                : "Drag across the bars to set each harmonic's level; their phases are kept. With Snap, levels land "
-                        + "on the grid's rows.");
-        String from = model.sourceReadOnly() ? "   (Bitwig's own table: saving makes a copy)" : "";
+        wave.mode = model.tableMode();
+        if (model.tableMode() == EditorModel.TableMode.FILTER) { // the readout lives here, not over the bars
+            java.util.List<String> lines = FilterGuides.readout(Harmonics.analyze(model.selectedFrame()).amp(),
+                    FilterShape.BANDS);
+            harmonicsHint.beK(cut("Frame " + (model.selected() + 1) + ":  " + lines.get(0), 96));
+            harmonicsNote.beK(cut(lines.size() > 1 ? lines.get(1)
+                    : "WaveFilter's 64 bands in dB. Drag across several bars; the grey line is the frame before.", 96));
+        } else {
+            harmonicsHint.beK(model.tableMode() == EditorModel.TableMode.LFO
+                    ? "For smooth LFO shapes; draw steps and corners in Steps or Draw."
+                    : "Drag across the bars to set harmonic levels; phases are kept.");
+            harmonicsNote.beK(model.tableMode() == EditorModel.TableMode.LFO ? "" : "With Snap, levels land on the grid's rows.");
+        }
+        String from = model.sourceReadOnly() ? "  ·  Bitwig's table: Save copies" : "";
         double peak = model.peak();
-        String loud = peak > 1.0005 ? String.format(java.util.Locale.ROOT, "   ·   peak %.2f, over full scale", peak) : "";
-        title.beK(model.name() + (model.dirty() ? " *" : "") + "  ·  " + model.table().frameCount() + " frames × "
-                + model.table().frameSize() + " samples" + (model.lfo() ? "   ·   LFO table (0..1)" : "") + from + loud);
-        targetLabel.beK(session.pillText());
+        String loud = peak > 1.0005 ? String.format(java.util.Locale.ROOT, "  ·  peak %.2f!", peak) : "";
+        title.beK(cut(model.name(), 28) + (model.dirty() ? " *" : "") + "  ·  " + model.table().frameCount() + " × "
+                + model.table().frameSize() + from + loud);
+        targetLabel.beK(cut(session.pillText(), 40));
         sizeChoice.changed();
         applyButton.repaint();
         EditorSession.Link link = session.link();
@@ -472,41 +520,55 @@ final class EditorView {
 
     private dXW modifierBand;
 
-    /** Shapes (or modifiers) in their groups' order, each group after a heading (a null entry). */
-    private static List<Transform> menu(boolean shapes) {
-        List<Transform> list = new ArrayList<>();
-        if (shapes) {
-            for (Waveform.Category c : Waveform.Category.values()) {
-                list.add(null);
-                for (Waveform w : Waveform.values()) if (w.category == c) list.add(w);
+    /** A dropdown's entries: the shapes or modifiers, each group after its heading (a null item, its label in labels). */
+    private record Menu(List<Transform> items, String[] labels, boolean[] heading) {
+        /** Groups as heading, list, heading, list... */
+        static Menu of(Object... groups) {
+            List<Transform> items = new ArrayList<>();
+            List<String> labels = new ArrayList<>();
+            for (int g = 0; g + 1 < groups.length; g += 2) {
+                items.add(null);
+                labels.add("— " + groups[g] + " —");
+                for (Object t : (List<?>) groups[g + 1]) {
+                    items.add((Transform) t);
+                    labels.add("    " + ((Transform) t).label());
+                }
             }
-        } else {
-            for (Modifier.Category c : Modifier.Category.values()) {
-                list.add(null);
-                for (Modifier m : Modifier.values()) if (m.category == c) list.add(m);
-            }
+            boolean[] heading = new boolean[items.size()];
+            for (int i = 0; i < heading.length; i++) heading[i] = items.get(i) == null;
+            return new Menu(items, labels.toArray(new String[0]), heading);
         }
+    }
+
+    private static List<Waveform> waves(Waveform.Category c) {
+        List<Waveform> list = new ArrayList<>();
+        for (Waveform w : Waveform.values()) if (w.category == c) list.add(w);
         return list;
     }
 
-    /** A dropdown of {@code items}; it shows the open one when it is in the list, else {@code placeholder}. */
-    private Dropdown dropdown(List<Transform> items, String placeholder) {
-        String[] labels = new String[items.size()];
-        boolean[] heading = new boolean[items.size()];
-        Iterator<Waveform.Category> shapeGroups = List.of(Waveform.Category.values()).iterator();
-        Iterator<Modifier.Category> modifierGroups = List.of(Modifier.Category.values()).iterator();
-        for (int i = 0; i < labels.length; i++) {
-            Transform t = items.get(i);
-            heading[i] = t == null;
-            if (t != null) {
-                labels[i] = "    " + t.label();
-            } else {
-                boolean shapes = i + 1 < items.size() && items.get(i + 1) instanceof Waveform;
-                labels[i] = "— " + (shapes ? shapeGroups.next().label : modifierGroups.next().label) + " —";
-            }
+    private static Menu modifiers() {
+        List<Object> groups = new ArrayList<>();
+        for (Modifier.Category c : Modifier.Category.values()) {
+            List<Modifier> list = new ArrayList<>();
+            for (Modifier m : Modifier.values()) if (m.category == c) list.add(m);
+            groups.add(c.label);
+            groups.add(list);
         }
-        return new Dropdown(labels, heading, placeholder, 170L, () -> items.indexOf(open),
-                i -> openModifier(items.get(i)));
+        return Menu.of(groups.toArray());
+    }
+
+    /** A dropdown of the menu; it shows the open shape or modifier when it is in the list, else {@code placeholder}. */
+    private Dropdown dropdown(Menu menu, String placeholder) {
+        return new Dropdown(menu.labels(), menu.heading(), placeholder, 150L, () -> menu.items().indexOf(open),
+                i -> openModifier(menu.items().get(i)));
+    }
+
+    /** Every dropdown shows what is open now. */
+    private void menusChanged() {
+        waveChoice.changed();
+        filterChoice.changed();
+        shaperChoice.changed();
+        modifierChoice.changed();
     }
 
     /**
@@ -518,33 +580,41 @@ final class EditorView {
         model.applyPreview(); // the last one is kept
         open = m;
         modifierTitle.beK(m.label() + ":");
-        shapeChoice.changed();
-        modifierChoice.changed();
+        menusChanged();
         startAmounts.vnG();
         endAmounts.vnG();
         Transform.Param[] ps = m.params();
         starts = new Amount[ps.length];
         ends = new Amount[ps.length];
         if (ps.length > 0) endAmounts.gs(dwm.nRx("to"));
+        double[] sweepTo = m.sweepEnd();
         for (int i = 0; i < ps.length; i++) {
             starts[i] = amountFor(ps[i], ps[i].name());
             ends[i] = amountFor(ps[i], ps[i].name());
+            ends[i].set(sweepTo[i]); // a sweep that does something from the start
             startAmounts.gs(starts[i]);
             endAmounts.gs(ends[i]);
         }
+        amountsTouched = false;
+        if (scope == EditorModel.Scope.SWEEP) startSweep();
         if (ps.length == 0) startAmounts.gs(dwm.nRx("(no amount)"));
         modifierBand.t_(true);
         if (m.showsAtOnce()) previewModifier();
-        session.setStatus(m.label() + (m instanceof Waveform ? " is on the frame; Mix blends from the frame to the shape."
-                : ": set the amount and watch the frame.") + " Changes are kept as you go (Revert puts the table back"
+        session.setStatus(m.label() + (m instanceof Waveform || m instanceof ShaperShape
+                ? " is on the frame; Mix blends from the frame to the shape."
+                : m instanceof FilterShape ? " is on the frame as a response; Source Saw makes it a filtered saw instead "
+                + "(for oscillators)." : ": set the amount and watch the frame.") + " Changes are kept as you go (Revert puts the table back"
                 + " as it was); Sweep moves the amounts from the first frame to the last.");
     }
 
     private Amount amountFor(Transform.Param p, String name) {
-        Amount a = Amount.range(name, p.min(), p.max(), p.reset()).width(140L);
+        Amount a = Amount.range(name, p.min(), p.max(), p.reset()).width(124L);
         if (p.whole()) a.whole();
         a.format(p.format());
-        a.onChange(v -> previewModifier());
+        a.onChange(v -> {
+            amountsTouched = true;
+            previewModifier();
+        });
         return a;
     }
 
@@ -573,9 +643,16 @@ final class EditorView {
             settingTools = false;
         }
         scope = s;
+        if (s == EditorModel.Scope.SWEEP && open != null && !amountsTouched) startSweep();
         EditorSession.run("choosing the scope", () -> {
             if (model.previewing() || open != null && open.showsAtOnce()) previewModifier();
         });
+    }
+
+    /** The open shape's start amounts where its sweep starts (a shaper starts from the clean line). */
+    private void startSweep() {
+        double[] from = open.sweepStart();
+        for (int i = 0; i < starts.length && i < from.length; i++) starts[i].set(from[i]);
     }
 
     private void applyModifier() {
@@ -603,8 +680,7 @@ final class EditorView {
     private void closeModifier() {
         open = null;
         modifierBand.t_(false);
-        shapeChoice.changed();
-        modifierChoice.changed();
+        menusChanged();
     }
 
     private void showPrompt(EditorSession.Prompt p) {
@@ -891,15 +967,23 @@ final class EditorView {
         if (settingTools) return;
         showTableMode(mode);
         EditorSession.run("choosing the table mode", () -> {
-            boolean was = model.lfo();
+            EditorModel.TableMode was = model.tableMode();
             model.setTableMode(mode);
-            if (was == model.lfo()) return;
-            session.setStatus(model.lfo()
-                    ? "LFO table: the view runs 0..1 (bottom to top of the LFO's range), shapes are exact (sharp steps "
-                            + "and corners), Size resamples in time, Normalize fills 0..1, Morph crossfades, and it saves "
-                            + "as 32-bit float. The samples themselves are unchanged."
-                    : "Audio table: the view runs -1..+1, shapes are band-limited (no aliasing), Size resamples by "
-                            + "harmonics, Normalize peaks at 0.98. The samples themselves are unchanged.");
+            if (was == model.tableMode()) return;
+            if (open != null) cancelModifier(); // its shapes may not be this mode's
+            session.setStatus(switch (mode) {
+                case LFO -> "LFO table: the view runs 0..1 (bottom to top of the LFO's range), shapes are exact (sharp "
+                        + "steps and corners), Size resamples in time, Normalize fills 0..1, Morph crossfades, and it "
+                        + "saves as 32-bit float. The samples themselves are unchanged.";
+                case FILTER -> "Filter table: each frame is a filter response for EB WaveFilter, read as its harmonic "
+                        + "levels (shown in dB in Harmonics). Shapes offers Low Pass, High Pass, Band Pass, Notch, Comb, "
+                        + "Formant and Tilt; Sweep moves one across the table. Morph is spectral.";
+                case SHAPER -> "Shaper table: each frame is a transfer curve, input -1 on the left to +1 on the right, "
+                        + "output up and down; the dashed diagonal leaves the sound clean. Shapes offers clips, folds and "
+                        + "more; Sweep grows one from clean. Exact, crossfade morph, 32-bit float.";
+                default -> "Audio table: the view runs -1..+1, shapes are band-limited (no aliasing), Size resamples by "
+                        + "harmonics, Normalize peaks at 0.98. The samples themselves are unchanged.";
+            });
         });
     }
 
@@ -907,12 +991,20 @@ final class EditorView {
         if (settingTools) return;
         settingTools = true;
         try {
-            boolean lfo = mode == EditorModel.TableMode.LFO;
-            if (lfoTable.getBoolValue() != lfo) lfoTable.setBoolValue(lfo);
-            if (audioTable.getBoolValue() == lfo) audioTable.setBoolValue(!lfo);
+            for (EditorModel.TableMode m : EditorModel.TableMode.values()) {
+                if (modeToggles[m.ordinal()].getBoolValue() != (m == mode)) modeToggles[m.ordinal()].setBoolValue(m == mode);
+            }
+            waveChoice.widget().t_(mode == EditorModel.TableMode.AUDIO || mode == EditorModel.TableMode.LFO);
+            filterChoice.widget().t_(mode == EditorModel.TableMode.FILTER);
+            shaperChoice.widget().t_(mode == EditorModel.TableMode.SHAPER);
         } finally {
             settingTools = false;
         }
+    }
+
+    /** {@code s}, cut to {@code max} characters with "…" (labels don't shorten themselves, and the panel must fit a laptop). */
+    static String cut(String s, int max) {
+        return s == null || s.length() <= max ? s : s.substring(0, max - 1).stripTrailing() + "…";
     }
 
     private void chooseMorph(Morph.Mode mode) {
@@ -1034,6 +1126,21 @@ final class EditorView {
         dXW fill = dXW.FUU(0);
         fill.cyM(CARD_FILL); // background
         fill.sxw(doR.sxw(column, 10, 10, 6, 8), 1.0f);
+        dXW border = dXW.FUU(0);
+        border.cyM(CARD_BORDER);
+        border.sxw(doR.sxw(fill, 1, 1, 1, 1), 1.0f);
+        return border;
+    }
+
+    /** A card one line high: the heading beside its content rather than above it (saves height on a laptop). */
+    private static dXW inlineCard(Caption caption, dws content) {
+        dXW line = dXW.FUU(10);
+        line.cyM(0.5f);
+        line.gs(caption);
+        line.gs(content);
+        dXW fill = dXW.FUU(0);
+        fill.cyM(CARD_FILL); // background
+        fill.sxw(doR.sxw(line, 10, 10, 5, 5), 1.0f);
         dXW border = dXW.FUU(0);
         border.cyM(CARD_BORDER);
         border.sxw(doR.sxw(fill, 1, 1, 1, 1), 1.0f);

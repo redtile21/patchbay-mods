@@ -138,6 +138,24 @@ public final class FrameOps {
         return out;
     }
 
+    /**
+     * Resamples a transfer curve (a Shaper frame) to {@code newSize} by straight lines between its samples, the first
+     * and last samples staying at the ends (input −1 and +1), so a straight line stays exactly straight.
+     */
+    public static float[] resampleCurve(float[] frame, int newSize) {
+        int n = frame.length;
+        if (n == newSize) return frame.clone();
+        float[] out = new float[newSize];
+        for (int i = 0; i < newSize; i++) {
+            double pos = newSize < 2 || n < 2 ? 0 : (double) i * (n - 1) / (newSize - 1);
+            int a = (int) Math.min(n - 1, Math.floor(pos));
+            int b = Math.min(n - 1, a + 1);
+            double t = pos - a;
+            out[i] = (float) (frame[a] + (frame[b] - frame[a]) * t);
+        }
+        return out;
+    }
+
     /** Stretches the whole table, by one gain and offset, so its lowest sample is −1 and its highest 1 (LFO 0..1). */
     public static void fitRange(Wavetable w) {
         double lo = Double.MAX_VALUE;
