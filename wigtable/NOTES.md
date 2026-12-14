@@ -348,16 +348,6 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
   - Shaped by the user's example tables (`~/dev/WT Wavetables/Filters`, `Waveshaping`; read only): shaper tables are
     curves with input −1 → +1 across the frame, frame 0 usually the clean line; the filter tables are saws through a
     filter (levels fall 6 dB/oct), hence Source Saw and the manual's tip to Tilt +6 dB/oct for WaveFilter.
-
-## UI layer (Windows 6.1.7 names)
-
-- Custom painting: subclass `dXM`, `VsA()` + `I_()` after `new`, `iP_()` true, paint in `beI(ijY)`; sizes from
-  `iI_`/`mM_`/`nk_`. Rectangles (`sCA` colour, `Gef(x,y,w,h)`, `scr()` fill) and stroked paths (`gNZ` new path,
-  `Gef(x,y)` move, `beI(x,y)` line, `wLf()` stroke, `beI(uDD.sCA)` bevel joins) both work (live test 2.3).
-- Mouse: override `dwF.beI(eqw, x, y, eqv, clicks)` and return a `dtt` subclass (anonymous `dtt` compiles and maps).
-  `x, y` there are widget-local; act only in `beI(dLf)` (press), because Bitwig also calls the method while hovering.
-  Drag points = press point + (`dLk.wLf()/dvk()` − the press event's), so it works whether events are local or
-  window coordinates. The first drag of a session logs both, to confirm on the live test.
 - **2026-12-14, filter guidance after the first test (0.5.0-dev.1, not live-tested).** Feedback: easy to make
   weird filter tables, hard to make usable ones; unclear whether the 64 bars were the bands; the above-64 warning
   unclear. The warning fired on every new Filter table: Flat frames carried harmonics to n/2 − 1.
@@ -371,6 +361,32 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
     oct, floor −60 dB, harmonics above the last within 100 dB untouched; a harmonic that was silent gets the Newman
     phase (else its phase is FFT noise and the NumPy model can't match). Named so as not to clash with Processing's
     Smooth (a low-pass).
+- **2026-12-14, laptop width (0.5.0-dev.2, not live-tested).** On a laptop (panel about 1,100 layout units) the
+  header, toolbar (about 1,770 units), timeline buttons (about 1,220) and dock (about 1,700) were cut off at the
+  right. Now everything aims at 1,050 or less: toolbar in two rows (Edit Mode + tools; Generator, Grid & Snap,
+  Processing); Processing and the eight frame commands are dropdowns (`Dropdown` with `get` = −1 acts as a menu);
+  the dock is Keyframes + Save; the modifier band is three lines (head, amounts, Sweep's end amounts); the header's
+  title and link pill are cut with "…" (`EditorView.cut`), the type note dropped (the segment shows it), "Size:"
+  dropped, "Next Wavetable" is "Next"; harmonics hints are short (a long label widened the tools card). Filter view:
+  dB labels skip when they would overlap, labels sit on a dark backing over the bars, end bands are never spikes.
+  `dXX.vnG()` clears a container, so a run-time wide/compact switch is possible later if wanted.
+- **2026-12-14, height and readable filter view (0.5.0-dev.3, not live-tested).** dev.2 fit the width but needed a
+  tall window, and the filter text over the bars got in the way of editing. Now the second toolbar row and the dock
+  are one-line cards (`inlineCard`: heading beside the controls), the frame strip is 48 units (was 64), the
+  filter readout is in the Harmonics card (two labels, refreshed with the model), and the filter view keeps
+  margins for its dB labels (left, `gutterLeft`) and band labels (below, `gutterBottom`); `levelAt` and `barAt`
+  use the bars' area.
+- **2026-12-14, 0.5.0 released** (tag `mods-2026-12-14`, PR #31): the dev.3 build, live-tested on a laptop.
+
+## UI layer (Windows 6.1.7 names)
+
+- Custom painting: subclass `dXM`, `VsA()` + `I_()` after `new`, `iP_()` true, paint in `beI(ijY)`; sizes from
+  `iI_`/`mM_`/`nk_`. Rectangles (`sCA` colour, `Gef(x,y,w,h)`, `scr()` fill) and stroked paths (`gNZ` new path,
+  `Gef(x,y)` move, `beI(x,y)` line, `wLf()` stroke, `beI(uDD.sCA)` bevel joins) both work (live test 2.3).
+- Mouse: override `dwF.beI(eqw, x, y, eqv, clicks)` and return a `dtt` subclass (anonymous `dtt` compiles and maps).
+  `x, y` there are widget-local; act only in `beI(dLf)` (press), because Bitwig also calls the method while hovering.
+  Drag points = press point + (`dLk.wLf()/dvk()` − the press event's), so it works whether events are local or
+  window coordinates. The first drag of a session logs both, to confirm on the live test.
 - **Dropdown** (from Framework: Inspector's `Rows.choice`, 6.1.4 `dBX.cfM(rMe, Object[])`): `dDu.beI(uB1, Object[])`.
   The value is our own `uB1` (`getValue`/`setValue`/`isSettable`/`isObservable`, `addListener`/`removeListener(NVD)`
   from `hyr`); tell listeners with `NVD.eventOccurred(new MNh(source, before, now))`. `dDu.BBg(String)` is the text
@@ -559,19 +575,4 @@ Best references, all Windows 6.1.7 unless noted:
 - **Reading Bitwig's jar**: the SDK's `docs/sdk/jarsearch.py` searches `bitwig.jar` in place (strings, callers,
   subclasses); its `read_class` also gives one class's constants and member references, in memory. The compile jar
   has signatures only (no method bodies). Native engine behaviour isn't in the jar at all.
-- **2026-12-14, laptop width (0.5.0-dev.2, not live-tested).** On a laptop (panel about 1,100 layout units) the
-  header, toolbar (about 1,770 units), timeline buttons (about 1,220) and dock (about 1,700) were cut off at the
-  right. Now everything aims at 1,050 or less: toolbar in two rows (Edit Mode + tools; Generator, Grid & Snap,
-  Processing); Processing and the eight frame commands are dropdowns (`Dropdown` with `get` = −1 acts as a menu);
-  the dock is Keyframes + Save; the modifier band is three lines (head, amounts, Sweep's end amounts); the header's
-  title and link pill are cut with "…" (`EditorView.cut`), the type note dropped (the segment shows it), "Size:"
-  dropped, "Next Wavetable" is "Next"; harmonics hints are short (a long label widened the tools card). Filter view:
-  dB labels skip when they would overlap, labels sit on a dark backing over the bars, end bands are never spikes.
-  `dXX.vnG()` clears a container, so a run-time wide/compact switch is possible later if wanted.
-- **2026-12-14, height and readable filter view (0.5.0-dev.3, not live-tested).** dev.2 fit the width but needed a
-  tall window, and the filter text over the bars got in the way of editing. Now the second toolbar row and the dock
-  are one-line cards (`inlineCard`: heading beside the controls), the frame strip is 48 units (was 64), the
-  filter readout is in the Harmonics card (two labels, refreshed with the model), and the filter view keeps
-  margins for its dB labels (left, `gutterLeft`) and band labels (below, `gutterBottom`); `levelAt` and `barAt`
-  use the bars' area.
 

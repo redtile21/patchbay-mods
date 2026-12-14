@@ -1,5 +1,8 @@
 # Bitwig Devices & Patchbay Mods — Local Knowledge Base
 
+> **A summary, written 2026-12-08, not kept up to date.** Start from the task index, [docs/README.md](../README.md).
+> Where this summary and the field notes or [solved-problems.md](../solved-problems.md) disagree, they win.
+
 A structured reference for designing, building, testing, and publishing native Bitwig Studio devices (`.bwdevice`, `.bwmodulator`, `.bwmodule`) and [Patchbay (BML)](https://github.com/shaboogen-dev/Patchbay) mods.
 
 Synthesized from:

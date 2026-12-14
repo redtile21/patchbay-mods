@@ -1,0 +1,93 @@
+# Solved problems
+
+One line per problem this project (or someone else's) has already solved, and where the working solution is. Check
+this list before designing anything; copy the solution and cite it. When you solve something new, add a line.
+
+Paths are in this repository unless they name another one. `Patchbay-devices` is
+[redtile21/Patchbay-devices](https://github.com/redtile21/Patchbay-devices) (`~/dev/Patchbay-devices`). Bitwig's
+internal names change with every build: the files below always hold the current ones.
+
+## Mods: talking to Bitwig
+
+| Problem | Solved in | Notes |
+|---|---|---|
+| A right-click menu item on devices, tracks or browser items | `wigtable/src/dev/redtile21/wigtable/bitwig/WavetableActions.java`, `default-tracks/src/dev/local/defaulttracks/TrackActions.java` | `action-menu-composition-framework` (`ActionProvider`). |
+| The tracks in "the selection", whatever Bitwig passes | `arrangements/src/dev/local/arrangements/TrackSelection.java` (copied in default-tracks, eb-strip-console) | Looks for tracks without naming Bitwig's selection class. |
+| A settings section on Bitwig's Settings page | `wigtable/src/dev/redtile21/wigtable/bitwig/EditorSettings.java`, `save-new-version/src/dev/local/savenewversion/VersionSettings.java` | `preferences-composition-framework` (`PreferenceProvider`). |
+| A folder picker (Bitwig runs AWT headless) | `default-tracks/src/dev/local/defaulttracks/FolderChooser.java` | The system's own dialog. |
+| A block in the Inspector / Project Panel | `arrangements/src/dev/local/arrangements/ArrangementBlock.java` | `inspector-composition-framework` (`BlockContext`, `Rows`). |
+| A docked panel (lower-panel tab with a bottom-bar button) | `wigtable/src/dev/redtile21/wigtable/bitwig/WavetablePanels.java` | `panel-management-framework` (`PanelProvider`). |
+| Showing that panel from code | `wigtable/src/dev/redtile21/wigtable/bitwig/PanelShow.java` | Public `Views.nodes`, no reflection. |
+| A Bitwig dialog showing devices' own chain widgets | `eb-strip-console/src/dev/local/ebstrip/StripView.java` | |
+| Run a Bitwig command, then act on its result | `default-tracks/src/dev/local/defaulttracks/BounceToDefault.java` | |
+| Data saved in the project without a document field | `arrangements/src/dev/local/arrangements/Fields.java` | Hidden text fields on tracks. |
+| A sidecar or backup file next to the project | `arrangements/src/dev/local/arrangements/Backup.java`, `.../Trash.java` | |
+| Replacing a file that Windows has open (OneDrive) | `arrangements/src/dev/local/arrangements/Replace.java` | |
+| Class names in the log that survive Patchbay's renaming | `*/src/**/Names.java` | Don't call `Class.getName()`. |
+| The file behind a browser item (search results and folder view) | `wigtable/src/dev/redtile21/wigtable/bitwig/BrowserFiles.java` | |
+| Files dropped onto a panel (Finder, Explorer, Bitwig's browser) | `wigtable/src/dev/redtile21/wigtable/bitwig/FileDrop.java` | Bitwig's own drop area. |
+| Reading and loading a device's wavetable | `wigtable/src/dev/redtile21/wigtable/bitwig/DeviceWavetables.java` | |
+| Bitwig keeps playing an old wavetable after the file changed | `wigtable/src/dev/redtile21/wigtable/core/AppliedCopies.java` | The engine caches by file name: give each load a new name. |
+| F1 help texts for our own devices | `eb-strip-console/src/dev/local/ebstrip/HelpText.java`, or a `<Device>.help.properties` file read by SenPi's Framework Device Help (`Patchbay-devices/EB WaveFilter/source/help.py`) | The second needs a Device Help build that runs on 6.1.10 (not released yet). |
+| Shortcut key (Cmd on macOS, Ctrl elsewhere) and key names | `wigtable/src/dev/redtile21/wigtable/bitwig/Platform.java` | Never test the Ctrl bit: on macOS Ctrl-click is a right-click. |
+| Keys inside a panel (Undo, Delete, arrows) | `wigtable/src/dev/redtile21/wigtable/bitwig/EditorKeys.java` | Re-take focus after a click. |
+
+## Mods: panel UI
+
+See [bitwig-ui-cheatsheet.md](bitwig-ui-cheatsheet.md) for the building blocks and the size budget.
+
+| Problem | Solved in |
+|---|---|
+| A dropdown inside a panel (no framework offers one) | `wigtable/src/dev/redtile21/wigtable/bitwig/Dropdown.java`; with `get` returning −1 it works as a command menu |
+| A value control (drag, Shift for fine, double-click resets) | `wigtable/src/dev/redtile21/wigtable/bitwig/Amount.java` |
+| Painting a widget and taking mouse drags | `wigtable/src/dev/redtile21/wigtable/bitwig/WaveCanvas.java` |
+| Text in a painted widget, in Bitwig's font | `wigtable/src/dev/redtile21/wigtable/bitwig/Ink.java` |
+| Card headings, a painted main button | `wigtable/src/dev/redtile21/wigtable/bitwig/Caption.java`, `.../ApplyButton.java` |
+| Cards, bars, segmented toggles, one-line cards, a text field with a frame | `EditorView.card / inlineCard / bar / segment / fieldBox` in `wigtable/src/dev/redtile21/wigtable/bitwig/EditorView.java` |
+| Shortening text that would widen a row | `EditorView.cut` (labels never shorten themselves) |
+
+## Devices (`.bwdevice`)
+
+| Problem | Solved in | Notes |
+|---|---|---|
+| An FX slot whose latency Bitwig compensates | polarity's Multiband FX-4 ([polarity/bitwig-devices](https://github.com/polarity/bitwig-devices), `devices/multiband-fx-4`); used in `Patchbay-devices/EB WaveFilter` | A 0-sample latency marker as the slot's input, the chain return straight into the mixer, the dry path through one `delay_compensation` atom, the device's latency marker once after the mixer. Our two invented wirings made Bitwig's delay compensation loop. |
+| The FX slot's box on the panel | `component_display_panel_item` bound to the slot, as Multiband FX-4 does | |
+| A parameter in Hz (log domain) | animatek's atek303 ([animatek/animatek-bitwig](https://github.com/animatek/animatek-bitwig)); `Patchbay-devices/EB WaveFilter` | A LOG-domain value is stored as ln(Hz): store ln 20..ln 20000, and `engine_domain` is what the Nitro receives. |
+| A panel that looks like Bitwig's own devices | atek303's native panel; `Patchbay-devices/EB WaveFilter/source` (`native_panel`) | Framed sections, titled knobs. |
+| A wavetable view that follows Position in 3D | `Patchbay-devices/EB WaveFilter` | Bitwig redraws the table view only when something under it repaints: keep a continuously drawn backdrop behind it. |
+| A wavetable inside a device | `Patchbay-devices/EB WaveFilter` (`wavetable_lfo_atom`, read one point per sample) | |
+| A container device driving its units | `channel-strip/` (EB BlackStrip), see [channel-strip/DESIGN.md](../channel-strip/DESIGN.md) | |
+| F1 help callouts | [field notes](building-bitwig-devices-and-mods.md) (F1 help); EB WaveFilter's sections | A callout shows only inside a group with a help ID below the root. |
+| Everything else about document graphs, Nitro and shaders | [field notes](building-bitwig-devices-and-mods.md) and the blueprint's `docs/AUTHORING.md` | |
+
+## Presets, defaults and help
+
+All verified on macOS 6.1.10 with EB WaveFilter (2026-12-14); details in `Patchbay-devices/EB WaveFilter/DESIGN.md`,
+"Rev 9".
+
+| Problem | Solution |
+|---|---|
+| A preset that carries its own files (wavetables) | Append a ZIP after the document (the header's resources offset points at it) holding `wavetables/<file>.wt`; the file reference names that entry (`#3386`) with an empty package path (`#3284`). **Bitwig unpacks it only when the preset body's two flags (`#5155`, `#5386`) are true.** See `Patchbay-devices/EB WaveFilter/presets/make_presets.py`. |
+| A device file that carries its own wavetable | Not possible: Bitwig ignores files packed into a `.bwdevice` (no log line). Use a factory table as the device's default and ship presets. |
+| A device that opens on a given preset | Bitwig loads `<user library>/.settings/devices/<device UUID>/Default.bwpreset` (the user's "Save as Default Preset"). There is no factory default we can ship; tell users to load Init and save it as the default. |
+| Presets made from a template | Save a template preset from Bitwig after every change to the controls or panel, then generate the others from it (`make_presets.py`). A template without packed files has the two flags off: set them. |
+
+## Wavetables
+
+| Problem | Solved in |
+|---|---|
+| Reading and writing Bitwig's `.wt` ("vawt") | `wigtable/src/dev/redtile21/wigtable/core/WtCodec.java` |
+| WAV wavetables (Serum/Vital `clm ` chunk, any format) | `wigtable/src/dev/redtile21/wigtable/core/WavImport.java` |
+| Harmonics, band-limited resampling, morphing | `wigtable/src/dev/redtile21/wigtable/core/` (`Harmonics`, `FrameOps`, `Morph`) |
+| Filter tables for EB WaveFilter, shaper tables | `wigtable/src/dev/redtile21/wigtable/core/FilterShape.java`, `.../ShaperShape.java`; the conventions are in [contracts.md](contracts.md) |
+
+## Testing and checking
+
+| Problem | Solved in |
+|---|---|
+| The offline check Bitwig will run, without touching the Launcher's install | `sh tools/check-offline.sh <mod-id>` (`--install` copies the build into the Launcher's install) |
+| Retargeting a mod built on macOS 6.1.10 to Windows 6.1.4 names | `retarget-mod.py` (run by each `build.sh`) |
+| Checking a release against the Launcher's rules | `python3 check-launcher.py [<mod-id>] [--github]` |
+| Pure-Java tests with an independent NumPy model | `wigtable/run-tests.sh`, `wigtable/test/`, `wigtable/tools/py/crosscheck.py` |
+| A DSP model before the Nitro | `Patchbay-devices/EB WaveFilter/source/ref.py` and `test_dsp.py` |
+| Porting the sources to a new Bitwig build | `tools/port-bitwig-names/`, [field notes: Porting](building-bitwig-devices-and-mods.md#porting-the-sources-to-a-new-bitwig-build) |
