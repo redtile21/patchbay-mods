@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 
 /**
  * The editor's own data for a table, beside it as {@code <name>.wt.json}: keyframes, the morph mode, whether it is
- * an LFO table, and the frames drawn as steps or curves (their levels, glide and points, so they stay editable). Bitwig never reads it;
+ * an LFO, Filter or Shaper table, and the frames drawn as steps or curves (their levels, glide and points, so they stay editable). Bitwig never reads it;
  * a table without one opens with no keyframes, as an audio table. Small, fixed JSON, written and read without a
  * library.
  */
@@ -27,13 +27,23 @@ public final class Sidecar {
     public static final int VERSION = 1;
 
     /** What the sidecar holds. */
-    public record Data(SortedSet<Integer> keyframes, Morph.Mode mode, boolean lfo, SortedMap<Integer, Drawn> drawn) {
+    public record Data(SortedSet<Integer> keyframes, Morph.Mode mode, EditorModel.TableMode table,
+            SortedMap<Integer, Drawn> drawn) {
         public Data {
             drawn = Collections.unmodifiableSortedMap(new TreeMap<>(drawn));
+            if (table == null) table = EditorModel.TableMode.AUDIO;
+        }
+
+        public Data(SortedSet<Integer> keyframes, Morph.Mode mode, boolean lfo, SortedMap<Integer, Drawn> drawn) {
+            this(keyframes, mode, lfo ? EditorModel.TableMode.LFO : EditorModel.TableMode.AUDIO, drawn);
         }
 
         public Data(SortedSet<Integer> keyframes, Morph.Mode mode, boolean lfo) {
             this(keyframes, mode, lfo, new TreeMap<>());
+        }
+
+        public boolean lfo() {
+            return table == EditorModel.TableMode.LFO;
         }
 
         public Data(SortedSet<Integer> keyframes, Morph.Mode mode) {
@@ -42,7 +52,7 @@ public final class Sidecar {
 
         /** Nothing an audio table without keyframes or drawn frames wouldn't have: no sidecar needed. */
         boolean plain() {
-            return keyframes.isEmpty() && !lfo && drawn.isEmpty();
+            return keyframes.isEmpty() && table == EditorModel.TableMode.AUDIO && drawn.isEmpty();
         }
     }
 
@@ -58,7 +68,7 @@ public final class Sidecar {
         for (int i : d.keyframes()) k.append(k.length() == 0 ? "" : ", ").append(i);
         return "{\n  \"editor\": \"wigtable\",\n  \"version\": " + VERSION + ",\n  \"keyframes\": [" + k
                 + "],\n  \"morph\": \"" + d.mode().name().toLowerCase(java.util.Locale.ROOT) + "\",\n  \"table\": \""
-                + (d.lfo() ? "lfo" : "audio") + "\"" + stepsJson(d.drawn()) + curvesJson(d.drawn()) + "\n}\n";
+                + d.table().name().toLowerCase(java.util.Locale.ROOT) + "\"" + stepsJson(d.drawn()) + curvesJson(d.drawn()) + "\n}\n";
     }
 
     private static String curvesJson(Map<Integer, Drawn> drawn) {
@@ -129,8 +139,13 @@ public final class Sidecar {
         Matcher mm = Pattern.compile("\"morph\"\\s*:\\s*\"(\\w+)\"").matcher(json);
         if (mm.find() && mm.group(1).equalsIgnoreCase("crossfade")) mode = Morph.Mode.CROSSFADE;
         Matcher tm = Pattern.compile("\"table\"\\s*:\\s*\"(\\w+)\"").matcher(json);
-        boolean lfo = tm.find() && tm.group(1).equalsIgnoreCase("lfo");
-        return new Data(keys, mode, lfo, drawnFrom(steps));
+        EditorModel.TableMode table = EditorModel.TableMode.AUDIO;
+        if (tm.find()) {
+            for (EditorModel.TableMode t : EditorModel.TableMode.values()) {
+                if (t.name().equalsIgnoreCase(tm.group(1))) table = t;
+            }
+        }
+        return new Data(keys, mode, table, drawnFrom(steps));
     }
 
     /** The frames drawn as steps or curves; an entry that can't be read is skipped (that frame opens as samples). */

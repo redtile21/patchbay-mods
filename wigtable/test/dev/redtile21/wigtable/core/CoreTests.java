@@ -54,6 +54,9 @@ public final class CoreTests {
         wavImport(out);
         keyframeModel(out);
         saveFormats(out);
+        filterShapes(out);
+        shaperShapes(out);
+        tableModes(out);
 
         System.out.println(failures == 0 ? "CORE_TESTS_OK" : "CORE_TESTS_FAILED " + failures);
         System.exit(failures == 0 ? 0 : 1);
@@ -191,7 +194,7 @@ public final class CoreTests {
                 {Modifier.SQUEEZE, -0.5}, {Modifier.PUSH, 0.5}, {Modifier.ASYM, 0.7}, {Modifier.MIRROR, 0.8},
                 {Modifier.SHIFT, 0.3}, {Modifier.GAIN, -6.0}, {Modifier.BIAS, 0.2}, {Modifier.WINDOW, 0.5},
                 {Modifier.RING, 0.7, 5.0}, {Modifier.SLEW, 0.7}, {Modifier.NOISE, 0.3, 4.0}, {Modifier.LOWPASS, 0.4},
-                {Modifier.HIGHPASS, 0.3}, {Modifier.BAND, 0.3, 1.0}, {Modifier.TILT, -0.5}, {Modifier.ODD_EVEN, 0.4},
+                {Modifier.HIGHPASS, 0.3}, {Modifier.BAND, 0.3, 1.0}, {Modifier.TILT, -0.5}, {Modifier.SMOOTH, 0.6}, {Modifier.ODD_EVEN, 0.4},
                 {Modifier.STRETCH, 0.5}, {Modifier.ALIGN}, {Modifier.SCRAMBLE, 0.8, 3.0},
         };
         List<float[]> frames = new ArrayList<>();
@@ -1099,6 +1102,314 @@ public final class CoreTests {
         check(left.length == AppliedCopies.KEEP && new File(folder, "Steps #14.wt").isFile()
                 && !new File(folder, "Steps #6.wt").exists(), "only the newest copies are kept");
         check(!Sidecar.fileFor(new File(folder, "Steps #6.wt")).exists(), "pruning removes old sidecars too");
+    }
+
+    /** Harmonic h's level relative to the loudest of harmonics 1..top. */
+    private static double[] levels(float[] f, int top) {
+        double[] amp = Harmonics.analyze(f).amp();
+        double m = 0;
+        for (int h = 1; h <= top; h++) m = Math.max(m, amp[h]);
+        double[] r = new double[top + 1];
+        for (int h = 1; h <= top; h++) r[h] = amp[h] / m;
+        return r;
+    }
+
+    private static double db(double v) {
+        return 20 * Math.log10(Math.max(v, 1e-12));
+    }
+
+    private static void filterShapes(Path out) throws IOException {
+        int n = 1024;
+        int top = n / 2 - 1;
+        float[] x = testFrame(n);
+        boolean finite = true;
+        boolean level = true;
+        boolean noDc = true;
+        boolean matches = true;
+        StringBuilder bad = new StringBuilder();
+        for (FilterShape fs : FilterShape.values()) {
+            Transform.Param[] ps = fs.params();
+            check(ps[ps.length - 1].name().equals("Source") && ps[ps.length - 1].reset() == 0,
+                    fs + ": last amount is Source, Flat");
+            for (int k = 0; k < ps.length; k++) {
+                for (double v : new double[] {ps[k].min(), ps[k].reset(), ps[k].max()}) {
+                    double[] a = fs.defaults();
+                    a[k] = v;
+                    float[] f = fs.apply(x, a);
+                    for (float s : f) finite &= Float.isFinite(s);
+                    if (Math.abs(FrameOps.peak(f) - 0.98) > 1e-5) {
+                        level = false;
+                        bad.append(fs).append(' ').append(k).append('=').append(v).append(' ');
+                    }
+                    double mean = 0;
+                    for (float s : f) mean += s;
+                    noDc &= Math.abs(mean / n) < 1e-5;
+                    // The frame's harmonic levels are the response (Flat) or the response on a saw (Saw).
+                    double[] g = fs.response(top, a);
+                    boolean saw = a[ps.length - 1] >= 0.5;
+                    double[] want = new double[top + 1];
+                    double wm = 0;
+                    for (int h = 1; h <= top; h++) wm = Math.max(wm, want[h] = saw ? g[h] / h : h > FilterShape.BANDS ? 0 : g[h]);
+                    double[] got = levels(f, top);
+                    for (int h = 1; h <= top; h++) {
+                        if (Math.abs(got[h] - want[h] / wm) > 1e-4) {
+                            matches = false;
+                            bad.append(fs).append(" h").append(h).append(' ');
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        check(finite, "filter shapes: finite at every amount's ends");
+        check(level, "filter shapes peak at 0.98 (" + bad + ")");
+        check(noDc, "filter shapes have no DC");
+        check(matches, "filter frames' harmonic levels are their responses (" + bad + ")");
+
+        // Low-pass at h 16, 24 dB/oct, no resonance: flat below, -3 dB at the cutoff, about -48 dB two octaves up.
+        double c = Math.log(16) / Math.log(64);
+        double[] lp = FilterShape.LOW_PASS.response(top, c, 0, 2, 0);
+        check(db(lp[2]) > -0.1 && Math.abs(db(lp[16]) + 3.01) < 0.05 && Math.abs(db(lp[64]) + 48.2) < 0.5,
+                String.format("low-pass h16 24 dB/oct: h2 %.2f, h16 %.2f, h64 %.2f dB", db(lp[2]), db(lp[16]), db(lp[64])));
+        double[] res = FilterShape.LOW_PASS.response(top, c, 0.8, 2, 0);
+        int peak = 1;
+        for (int h = 1; h <= 64; h++) if (res[h] > res[peak]) peak = h;
+        check(peak >= 14 && peak <= 16 && db(res[2]) < -12, "resonant low-pass peaks at the cutoff (h" + peak
+                + "), the passband " + String.format("%.1f", db(res[2])) + " dB below it");
+        double[] hp = FilterShape.HIGH_PASS.response(top, c, 0, 2, 0);
+        check(Math.abs(db(hp[16]) + 3.01) < 0.05 && db(hp[4]) < -47 && db(hp[256]) > -0.1, "high-pass mirrors it");
+        double[] bp = FilterShape.BAND_PASS.response(top, Math.log(32) / Math.log(64), 1, 1, 0);
+        check(bp[32] == 1 && Math.abs(db(bp[(int) Math.round(32 * Math.sqrt(2))]) + 3) < 1.5,
+                "band-pass: 0 dB at its centre, about -3 dB half an octave out (1 octave wide)");
+        double[] nt = FilterShape.NOTCH.response(top, Math.log(20) / Math.log(64), 1, 1, 0);
+        check(nt[20] < 1e-9 && nt[1] > 0.99 && nt[200] > 0.99, "notch: silent at its centre, open far from it");
+        double[] cb = FilterShape.COMB.response(top, 4, 0, 1, 1, 0);
+        check(cb[4] == 1 && cb[8] == 1 && cb[2] < 1e-6 && cb[6] < 1e-6, "comb every 4: peaks on 4, 8, nulls between");
+        double[] cbo = FilterShape.COMB.response(top, 4, 0.5, 1, 1, 0);
+        check(cbo[2] == 1 && cbo[6] == 1 && cbo[4] < 1e-6, "comb offset 50%: the peaks move half a spacing");
+        double[] fa = FilterShape.FORMANT.response(top, 0, 0, 1, 100, 0);
+        int fpeak = 1;
+        for (int h = 2; h <= 9; h++) if (fa[h] > fa[fpeak]) fpeak = h;
+        check(fpeak == 6, "formant A at 100 Hz: its first formant (600 Hz) is on harmonic 6 (h" + fpeak + ")");
+        double[] tl = FilterShape.TILT.response(top, -6, 0);
+        check(Math.abs(db(tl[2]) - db(tl[1]) + 6) < 0.01 && Math.abs(db(tl[64]) - db(tl[32]) + 6) < 0.01,
+                "tilt -6 dB/oct: each octave 6 dB lower");
+        float[] silent = FilterShape.NOTCH.render(n, 0, 0.1, 1, 0); // h 1: only a harmonic-1 notch, the rest passes
+        check(FrameOps.peak(silent) > 0.97, "a notch on harmonic 1 still leaves a frame");
+
+        // Sweep ends: a low-pass closing across the table.
+        double[] end = FilterShape.LOW_PASS.sweepEnd();
+        check(end[0] < FilterShape.LOW_PASS.defaults()[0], "low-pass sweep closes the filter");
+
+        // Fixed cases for the NumPy model: frame k is case k (listed in the .txt), float32.
+        Object[][] cases = {
+                {FilterShape.LOW_PASS, 0.5, 0.0, 2.0, 0.0}, {FilterShape.LOW_PASS, 0.4, 0.7, 3.0, 1.0},
+                {FilterShape.HIGH_PASS, 0.45, 0.3, 1.0, 0.0}, {FilterShape.BAND_PASS, 0.55, 0.8, 2.0, 0.0},
+                {FilterShape.NOTCH, 0.5, 1.2, 0.9, 0.0}, {FilterShape.COMB, 3.5, 0.25, 0.4, 0.8, 0.0},
+                {FilterShape.FORMANT, 1.4, 0.3, 1.5, 130.0, 0.0}, {FilterShape.FORMANT, 3.0, -0.4, 0.8, 90.0, 1.0},
+                {FilterShape.TILT, -4.5, 0.0}, {FilterShape.TILT, 3.0, 1.0},
+        };
+        writeCases(out, "filters-1024", n, cases);
+    }
+
+    private static void writeCases(Path out, String name, int n, Object[][] cases) throws IOException {
+        List<float[]> frames = new ArrayList<>();
+        StringBuilder list = new StringBuilder();
+        float[] x = testFrame(n);
+        for (Object[] c : cases) {
+            Transform m = (Transform) c[0];
+            double[] a = new double[c.length - 1];
+            for (int i = 1; i < c.length; i++) a[i - 1] = (Double) c[i];
+            frames.add(m.apply(x, a));
+            list.append(((Enum<?>) m).name());
+            for (double v : m.resolve(a)) list.append(' ').append(v);
+            list.append('\n');
+        }
+        Wavetable w = new Wavetable(n, frames);
+        w.format = Wavetable.SampleFormat.FLOAT32;
+        Files.write(out.resolve(name + ".wt"), WtCodec.encode(w));
+        Files.writeString(out.resolve(name + ".txt"), list.toString());
+    }
+
+    private static void shaperShapes(Path out) throws IOException {
+        int n = 512;
+        float[] x = testFrame(n);
+        float[] line = ShaperShape.LINEAR.render(n);
+        check(line[0] == -1f && line[n - 1] == 1f && ShaperGuides.atZero(line) == 0, "shaper inputs run -1 (first sample) to +1 (last)");
+        boolean finite = true;
+        boolean inRange = true;
+        StringBuilder notClean = new StringBuilder();
+        for (ShaperShape sh : ShaperShape.values()) {
+            Transform.Param[] ps = sh.params();
+            check(ps[ps.length - 1].name().equals("Mix") && ps[ps.length - 1].reset() == 1, sh + ": last amount is Mix, at full");
+            for (int k = 0; k < ps.length; k++) {
+                for (double v : new double[] {ps[k].min(), ps[k].reset(), ps[k].max()}) {
+                    double[] a = sh.defaults();
+                    a[k] = v;
+                    for (float s : sh.apply(x, a)) {
+                        finite &= Float.isFinite(s);
+                    }
+                    for (float s : sh.render(n, a)) inRange &= s >= -1 && s <= 1;
+                }
+            }
+            if (sh != ShaperShape.SINE_FOLD && maxDiff(sh.render(n, sh.sweepStart()), line) > (sh == ShaperShape.QUANTIZE ? 1 / 128.0 : 1e-6)) {
+                notClean.append(sh).append(' ');
+            }
+        }
+        check(finite, "shaper shapes: finite at every amount's ends");
+        check(inRange, "shaper curves stay in -1..1");
+        check(notClean.length() == 0, "every shaper sweep starts from the clean line (" + notClean + ")");
+        for (ShaperShape sh : new ShaperShape[] {ShaperShape.SOFT_CLIP, ShaperShape.HARD_CLIP, ShaperShape.FOLD,
+                ShaperShape.SINE_FOLD, ShaperShape.QUANTIZE, ShaperShape.DEAD_ZONE, ShaperShape.CURVE}) {
+            check(ShaperGuides.asymmetry(sh.render(n, sh.sweepEnd())) < 1e-6, sh + " is symmetric (odd harmonics only)");
+        }
+        float[] rect = ShaperShape.RECTIFY.render(n, 1, 1);
+        check(ShaperGuides.asymmetry(rect) > 0.5 && rect[0] == 1f, "full-wave rectify: -1 gives +1, not symmetric");
+        float[] asym = ShaperShape.ASYM_SATURATE.render(n, 0.5, 0.4, 1);
+        check(Math.abs(ShaperGuides.atZero(asym)) < 1e-6 && ShaperGuides.asymmetry(asym) > 0.05
+                        && Math.max(Math.abs(asym[0]), Math.abs(asym[n - 1])) > 0.9999,
+                "asym saturate: 0 stays 0, lopsided, its larger end full scale");
+        float[] q = ShaperShape.QUANTIZE.render(n, 4, 1);
+        java.util.TreeSet<Float> levels = new java.util.TreeSet<>();
+        for (float v : q) levels.add(v);
+        check(levels.equals(new java.util.TreeSet<>(List.of(-1f, -0.5f, 0f, 0.5f, 1f))), "quantize 4 steps: 5 levels, 0 among them");
+        float[] t3 = ShaperShape.CHEBYSHEV.render(n, 3, 1);
+        double dev = 0;
+        for (int i = 0; i < n; i++) {
+            double in = ShaperShape.input(i, n);
+            dev = Math.max(dev, Math.abs(t3[i] - (4 * in * in * in - 3 * in)));
+        }
+        check(dev < 1e-6, "Chebyshev 3 is 4x^3 - 3x");
+        float[] half = ShaperShape.SOFT_CLIP.apply(line, 0.5, 0.5);
+        float[] full = ShaperShape.SOFT_CLIP.render(n, 0.5, 1);
+        check(Math.abs(half[100] - (line[100] + full[100]) / 2) < 1e-6, "Mix blends the frame and the curve");
+
+        // Guides on known curves.
+        check(Math.abs(ShaperGuides.gainAtZero(line) - 1) < 1e-6 && ShaperGuides.atZero(line) == 0
+                && ShaperGuides.asymmetry(line) == 0 && ShaperGuides.readout(line).startsWith("in 0 → out 0"),
+                "guides: the clean line has gain 1 at 0, no offset, symmetric");
+        float[] soft = ShaperShape.SOFT_CLIP.render(2048, 0.2, 1);
+        double g = 4 / Math.tanh(4);
+        check(Math.abs(ShaperGuides.gainAtZero(soft) - g) < 0.02 * g, String.format(
+                "guides: soft clip drive 20%% has gain %.3f at 0 (tanh slope %.3f)", ShaperGuides.gainAtZero(soft), g));
+        float[] off = ShaperShape.RECTIFY.render(n, 1, 1);
+        check(ShaperGuides.readout(off).startsWith("!") == false, "guides: full-wave rectify still gives 0 for 0");
+        float[] dc = ShaperShape.LINEAR.render(n);
+        for (int i = 0; i < n; i++) dc[i] = dc[i] * 0.5f + 0.25f;
+        check(ShaperGuides.readout(dc).startsWith("! in 0 → out +0.25"), "guides: an offset curve is flagged");
+
+        // Filter guides.
+        check(FilterGuides.height(0.5, 0.5) == 1 && FilterGuides.height(0.0005, 0.5) == 0
+                && Math.abs(FilterGuides.height(0.25, 0.5) - (1 - 6.0206 / 60)) < 1e-4, "filter guides: dB heights");
+        float[] flat = FilterShape.TILT.render(2048, 0, 0);
+        double[] fa = Harmonics.analyze(flat).amp();
+        java.util.List<String> fr = FilterGuides.readout(fa, 64);
+        check(fr.size() == 1 && fr.get(0).startsWith("Flat: every band") && FilterGuides.beyond(fa, 64) < 1e-6,
+                "filter guides: a new (flat) filter frame stops at band 64 and isn't flagged " + fr);
+        float[] closed = FilterShape.LOW_PASS.render(2048, Math.log(8) / Math.log(64), 0, 3, 0);
+        fr = FilterGuides.readout(Harmonics.analyze(closed).amp(), 64);
+        check(fr.size() == 1 && fr.get(0).startsWith("Low-pass: bands 1-8 within 6 dB of the loudest (110 Hz-880 Hz"),
+                "filter guides: a low-pass at h8 reads as one " + fr);
+        fr = FilterGuides.readout(Harmonics.analyze(FilterShape.HIGH_PASS.render(2048, 0.5, 0, 2, 1)).amp(), 64);
+        check(fr.size() == 2 && fr.get(1).startsWith("! Level above band 64"),
+                "filter guides: a saw-source high-pass has level above band 64, flagged " + fr);
+        check(FilterGuides.readout(new double[100], 64).get(0).startsWith("! Silent"), "filter guides: a silent frame is flagged");
+        double[] spiky = new double[100];
+        for (int h = 1; h <= 64; h++) spiky[h] = h == 20 ? 1 : 0.1;
+        boolean[] sp = FilterGuides.spikes(spiky, 64);
+        int count = 0;
+        for (boolean b : sp) if (b) count++;
+        check(sp[20] && count == 1 && FilterGuides.readout(spiky, 64).get(1).startsWith("1 band marked"),
+                "filter guides: a lone band 20 dB up is the one spike");
+        double[] edge = new double[100];
+        for (int h = 1; h <= 64; h++) edge[h] = h == 1 ? 0.001 : 1;
+        boolean none = true;
+        for (boolean b : FilterGuides.spikes(edge, 64)) none &= !b;
+        check(none, "filter guides: a cut band 1 (a high-pass edge) isn't marked");
+        boolean axis = FilterGuides.x(0.5, 64) == 0 && Math.abs(FilterGuides.x(64.5, 64) - 1) < 1e-12;
+        for (int h = 1; h <= 64; h++) {
+            double mid = (FilterGuides.x(h - 0.5, 64) + FilterGuides.x(h + 0.5, 64)) / 2;
+            axis &= FilterGuides.bandAt(mid, 64) == h;
+        }
+        check(axis, "filter guides: the octave axis maps every band's centre back to it");
+        // Smooth: a jagged response becomes smooth, a smooth one stays close, and silent harmonics stay silent.
+        double[] jag = new double[33];
+        double[] jph = new double[33];
+        for (int h = 1; h <= 32; h++) jag[h] = h % 2 == 0 ? 1 : 0.05;
+        float[] jagged = Harmonics.synthesize(new Harmonics.Spectrum(jag, jph), 256);
+        double[] sm = Harmonics.analyze(Modifier.SMOOTH.apply(jagged, 1)).amp();
+        double spread = 0;
+        for (int h = 8; h < 30; h++) spread = Math.max(spread, Math.abs(20 * Math.log10(sm[h] / sm[h + 1])));
+        check(spread < 3 && sm[40] < 1e-6, "smooth: alternating 26 dB steps come out within 3 dB of their neighbours ("
+                + String.format("%.2f", spread) + "), nothing above the last harmonic");
+        check(Arrays.equals(Modifier.SMOOTH.apply(jagged, 0), jagged), "smooth at 0 leaves the frame");
+
+        Object[][] cases = {
+                {ShaperShape.LINEAR, 1.0}, {ShaperShape.SOFT_CLIP, 0.35, 1.0}, {ShaperShape.HARD_CLIP, 0.6, 0.8},
+                {ShaperShape.ASYM_SATURATE, 0.4, -0.35, 1.0}, {ShaperShape.FOLD, 0.45, 1.0},
+                {ShaperShape.SINE_FOLD, 0.3, 1.0}, {ShaperShape.WRAP, 0.5, 1.0}, {ShaperShape.QUANTIZE, 6.0, 1.0},
+                {ShaperShape.RECTIFY, 0.7, 1.0}, {ShaperShape.DEAD_ZONE, 0.4, 1.0}, {ShaperShape.CURVE, -0.6, 1.0},
+                {ShaperShape.CHEBYSHEV, 5.0, 1.0},
+        };
+        writeCases(out, "shapers-512", n, cases);
+    }
+
+    private static void tableModes(Path out) throws IOException {
+        for (EditorModel.TableMode m : EditorModel.TableMode.values()) {
+            java.util.TreeSet<Integer> keys = new java.util.TreeSet<>(List.of(1));
+            Sidecar.Data d = Sidecar.fromJson(Sidecar.toJson(new Sidecar.Data(keys, Morph.Mode.SPECTRAL, m,
+                    new java.util.TreeMap<>())));
+            check(d.table() == m && d.lfo() == (m == EditorModel.TableMode.LFO), "sidecar keeps the " + m + " mode");
+        }
+        check(Sidecar.fromJson("{\"table\": \"lfo\"}").table() == EditorModel.TableMode.LFO
+                && Sidecar.fromJson("{\"table\": \"wobble\"}").table() == EditorModel.TableMode.AUDIO,
+                "older sidecars read as before; an unknown mode is an audio table");
+
+        EditorModel model = new EditorModel();
+        model.newTable(FrameOps.Shape.SINE, 256, 4);
+        System.arraycopy(ShaperShape.LINEAR.render(256), 0, model.table().frame(0), 0, 256);
+        model.setTableMode(EditorModel.TableMode.SHAPER);
+        check(model.exact() && model.morphMode() == Morph.Mode.CROSSFADE
+                && model.table().format == Wavetable.SampleFormat.FLOAT32, "Shaper tables: exact, crossfade, 32-bit float");
+        model.setFrameSize(1024);
+        check(maxDiff(model.table().frame(0), ShaperShape.LINEAR.render(1024)) < 1e-6,
+                "a Shaper table's clean line stays exactly straight when resized");
+        model.normalizeTable();
+        check(Math.abs(FrameOps.peak(model.table().frame(0)) - 1) < 1e-6, "Normalize brings a Shaper table to full scale");
+        model.setTableMode(EditorModel.TableMode.FILTER);
+        check(!model.exact() && model.morphMode() == Morph.Mode.SPECTRAL, "Filter tables: band-limited, spectral morph");
+
+        EditorModel fresh = new EditorModel();
+        fresh.newTable(FrameOps.Shape.SINE, 256, 2);
+        boolean wasDirty = fresh.dirty();
+        fresh.suggestTableMode(EditorModel.TableMode.FILTER);
+        check(fresh.tableMode() == EditorModel.TableMode.FILTER && fresh.dirty() == wasDirty,
+                "a device's suggested mode is taken without marking the table changed");
+        File wt = out.resolve("mode-test.wt").toFile();
+        fresh.setTableMode(EditorModel.TableMode.SHAPER);
+        fresh.saveTo(wt);
+        EditorModel reopened = new EditorModel();
+        reopened.open(wt, false);
+        reopened.suggestTableMode(EditorModel.TableMode.FILTER);
+        check(reopened.tableMode() == EditorModel.TableMode.SHAPER, "a table saved as Shaper keeps its mode over a suggestion");
+
+        // Sweep: a low-pass closing across 8 frames, each darker than the last.
+        EditorModel sweep = new EditorModel();
+        sweep.newTable(FrameOps.Shape.SINE, 1024, 8);
+        sweep.setTableMode(EditorModel.TableMode.FILTER);
+        sweep.preview(FilterShape.LOW_PASS, FilterShape.LOW_PASS.defaults(), FilterShape.LOW_PASS.sweepEnd(),
+                EditorModel.Scope.SWEEP, false);
+        sweep.applyPreview();
+        boolean darker = true;
+        double last = Double.MAX_VALUE;
+        for (int i = 0; i < 8; i++) {
+            double[] lv = levels(sweep.table().frame(i), 64);
+            double sum = 0;
+            for (int h = 8; h <= 64; h++) sum += lv[h];
+            darker &= sum < last;
+            last = sum;
+        }
+        check(darker, "a swept low-pass gets darker frame by frame");
     }
 
     private static void sidecar(Path out) throws IOException {

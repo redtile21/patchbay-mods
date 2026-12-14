@@ -69,6 +69,14 @@ public enum Modifier implements Transform {
             p("Width", 0.25, 8, 2, a -> fmt("%.2f oct", a))),
     /** Gain h^a (±6 dB per octave), peak-matched. */
     TILT(Category.SPECTRUM, "Tilt", p("Tilt", -1, 1, 0, a -> fmt("%+.1f dB/oct", 6 * a))),
+    /**
+     * Evens out the harmonic levels: each level, in dB (floored at −60 dB below the loudest), becomes the Gaussian-
+     * weighted mean of its neighbours over log2 distance, σ = Width/2 octaves (to ±3σ). Harmonics above the last one
+     * within 100 dB of the loudest stay as they are; phases are kept, except that a harmonic that was silent takes
+     * the Newman phase π(h − 1)²/last; peak-matched. Turns jagged, hand-drawn filter
+     * frames into smooth responses.
+     */
+    SMOOTH(Category.SPECTRUM, "Smooth Levels", p("Width", 0, 1, 0, a -> fmt("%.2f oct", a))),
     /** Odd harmonics × min(1, 1 − a), even × min(1, 1 + a): −1 odd only, +1 even only. */
     ODD_EVEN(Category.SPECTRUM, "Odd/Even", p("Balance", -1, 1, 0,
             a -> Math.abs(a) < 0.005 ? "level" : a < 0 ? fmt("odd %.0f%%", -a * 100) : fmt("even %.0f%%", a * 100))),
@@ -233,7 +241,7 @@ public enum Modifier implements Transform {
             case NOISE -> {
                 for (int i = 0; i < n; i++) y[i] = (float) (x[i] + a0 * random((int) a1, i));
             }
-            case LOWPASS, HIGHPASS, BAND, TILT, ODD_EVEN, STRETCH, ALIGN, SCRAMBLE -> {
+            case LOWPASS, HIGHPASS, BAND, TILT, SMOOTH, ODD_EVEN, STRETCH, ALIGN, SCRAMBLE -> {
                 return spectrum(x, a0, a1);
             }
         }
@@ -267,6 +275,39 @@ public enum Modifier implements Transform {
             case TILT -> {
                 if (a0 == 0) return x.clone();
                 for (int h = 1; h <= half; h++) amp[h] *= Math.pow(h, a0);
+                match = true;
+            }
+            case SMOOTH -> {
+                if (a0 <= 0) return x.clone();
+                double loud = 0;
+                for (int h = 1; h <= half; h++) loud = Math.max(loud, amp[h]);
+                int last = 0;
+                for (int h = 1; h <= half; h++) if (amp[h] > loud * 1e-5) last = h;
+                if (last < 2) return x.clone();
+                double floor = loud * 1e-3;
+                double[] d = new double[last + 1];
+                double[] lg = new double[last + 1];
+                for (int h = 1; h <= last; h++) {
+                    d[h] = 20 * Math.log10(Math.max(amp[h], floor));
+                    lg[h] = Math.log(h) / Math.log(2);
+                }
+                double sigma = a0 / 2;
+                double reach = 3 * sigma;
+                for (int h = 1; h <= last; h++) {
+                    int lo = Math.max(1, (int) Math.floor(h * Math.pow(2, -reach)));
+                    int hi = Math.min(last, (int) Math.ceil(h * Math.pow(2, reach)));
+                    double sw = 0;
+                    double sd = 0;
+                    for (int j = lo; j <= hi; j++) {
+                        double o = (lg[j] - lg[h]) / sigma;
+                        if (Math.abs(o) > 3) continue;
+                        double w = Math.exp(-0.5 * o * o);
+                        sw += w;
+                        sd += w * d[j];
+                    }
+                    if (amp[h] <= loud * 1e-5) ph[h] = Math.PI * (h - 1) * (double) (h - 1) / last; // was silent
+                    amp[h] = Math.pow(10, sd / sw / 20);
+                }
                 match = true;
             }
             case ODD_EVEN -> {

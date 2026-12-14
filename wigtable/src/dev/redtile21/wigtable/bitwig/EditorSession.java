@@ -4,6 +4,8 @@ import bitwig.obf.cZl; // the wavetable atom (see DeviceWavetables)
 import bml.notifications.Notifications;
 import dev.redtile21.wigtable.core.AppliedCopies;
 import dev.redtile21.wigtable.core.EditorModel;
+import dev.redtile21.wigtable.core.FilterShape;
+import dev.redtile21.wigtable.core.ShaperShape;
 import dev.redtile21.wigtable.core.FrameOps;
 import dev.redtile21.wigtable.core.WavImport;
 import dev.redtile21.wigtable.core.Wavetable;
@@ -273,10 +275,12 @@ public final class EditorSession {
     public void newTable(List<cZl> atoms) {
         whenDiscardAllowed(atoms, () -> {
             setTargets(atoms);
-            startNew();
+            EditorModel.TableMode kind = startNew(modeFor(atoms));
             confirmed = null;
-            setStatus("New table: " + model.table().frameCount() + " frames of " + model.table().frameSize()
-                    + " samples, " + EditorSettings.newStartLabel() + ".");
+            setStatus("New " + kind.label + " table: " + model.table().frameCount() + " frames of "
+                    + model.table().frameSize() + " samples, " + (kind == EditorModel.TableMode.FILTER
+                    ? "every frame flat (all bands pass)" : kind == EditorModel.TableMode.SHAPER
+                    ? "every frame the clean line" : EditorSettings.newStartLabel()) + ".");
         });
     }
 
@@ -307,14 +311,27 @@ public final class EditorSession {
         });
     }
 
-    /** A new table as Settings say: frame size, frame count, what it starts as and whether it is an LFO table. */
-    private void startNew() {
+    /**
+     * A new table as Settings say, for {@code device}'s kind when given (EB WaveFilter: Filter). Filter tables start
+     * flat (every band passes) and Shaper tables as the clean line; the others from Settings' start shape.
+     */
+    private EditorModel.TableMode startNew(EditorModel.TableMode device) {
         int size = EditorSettings.newFrameSize();
         int frames = EditorSettings.newFrames();
-        FrameOps.Shape shape = EditorSettings.newStart();
-        if (shape == null) model.newTable(FrameOps.sineToSaw(size, frames), "Untitled");
-        else model.newTable(shape, size, frames);
-        if (EditorSettings.newLfo()) model.setTableMode(EditorModel.TableMode.LFO);
+        EditorModel.TableMode kind = device != null ? device : EditorSettings.newKind();
+        if (kind == EditorModel.TableMode.FILTER || kind == EditorModel.TableMode.SHAPER) {
+            float[] f = kind == EditorModel.TableMode.FILTER ? FilterShape.TILT.render(size, 0, 0)
+                    : ShaperShape.LINEAR.render(size);
+            List<float[]> all = new ArrayList<>();
+            for (int i = 0; i < frames; i++) all.add(f.clone());
+            model.newTable(new Wavetable(size, all), "Untitled");
+        } else {
+            FrameOps.Shape shape = EditorSettings.newStart();
+            if (shape == null) model.newTable(FrameOps.sineToSaw(size, frames), "Untitled");
+            else model.newTable(shape, size, frames);
+        }
+        model.setTableMode(kind);
+        return kind;
     }
 
     private void whenDiscardAllowed(List<cZl> atoms, Runnable then) {
@@ -375,16 +392,33 @@ public final class EditorSession {
     }
 
     private void openCurrent(List<cZl> atoms) {
+        openCurrentTable(atoms);
+        model.suggestTableMode(modeFor(atoms)); // a table with a sidecar keeps the mode it was saved in
+    }
+
+    /**
+     * The table mode the device suggests, by its name: Filter for EB WaveFilter, Shaper for a device named as a shaper
+     * (WigTableShaper); null for any other.
+     */
+    static EditorModel.TableMode modeFor(List<cZl> atoms) {
+        if (atoms == null || atoms.isEmpty()) return null;
+        String place = DeviceWavetables.place(atoms.get(0)).toLowerCase(java.util.Locale.ROOT);
+        if (place.contains("wavefilter")) return EditorModel.TableMode.FILTER;
+        if (place.contains("shaper")) return EditorModel.TableMode.SHAPER;
+        return null;
+    }
+
+    private void openCurrentTable(List<cZl> atoms) {
         setTargets(atoms);
         confirmed = null;
         File f = atoms.isEmpty() ? null : DeviceWavetables.currentFile(atoms.get(0));
         if (f == null || !f.isFile()) {
-            startNew();
+            startNew(modeFor(atoms));
             setStatus("This wavetable has no file to open; started a new table instead.");
             return;
         }
         if (!f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".wt")) {
-            startNew();
+            startNew(modeFor(atoms));
             setStatus("'" + f.getName() + "' isn't a .wt file; started a new table (WAV files open from the browser: right-click, Open in WigTable).");
             return;
         }
@@ -394,7 +428,7 @@ public final class EditorSession {
             setStatus(opened(f, readOnly));
         } catch (Throwable t) {
             WigTableMod.log("opening " + f + " failed", t);
-            startNew();
+            startNew(modeFor(atoms));
             setStatus("Couldn't open " + f.getName() + " (" + t.getMessage() + "); started a new table.");
         }
     }

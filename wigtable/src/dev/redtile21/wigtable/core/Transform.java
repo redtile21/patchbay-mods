@@ -39,6 +39,16 @@ public interface Transform {
         return d;
     }
 
+    /** Where a Sweep starts when the shape opens: the defaults, unless the shape knows a better start. */
+    default double[] sweepStart() {
+        return defaults();
+    }
+
+    /** Where a Sweep ends when the shape opens: the defaults (no sweep until an amount moves), unless the shape knows one. */
+    default double[] sweepEnd() {
+        return defaults();
+    }
+
     /** The amounts at sweep position {@code t} (0..1) from {@code start} to {@code end}, whole where they must be. */
     default double[] between(double[] start, double[] end, double t) {
         Param[] ps = params();

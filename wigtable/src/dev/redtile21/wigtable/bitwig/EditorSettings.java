@@ -34,8 +34,8 @@ public final class EditorSettings implements PreferenceProvider {
                 .value(() -> index("new_start", 0, STARTS.length), v -> put("new_start", v));
         p.dropdown("import_frame_size", "WAV frame size when the file has none", SIZES).in(s)
                 .value(() -> index("import_frame_size", 3, SIZES.length), v -> put("import_frame_size", v));
-        p.choice("new_kind", "New tables are for", "Audio", "LFO").in(s)
-                .value(() -> index("new_kind", 0, 2), v -> put("new_kind", v));
+        p.choice("new_kind", "New tables are for", "Audio", "LFO", "Filter", "Shaper").in(s)
+                .value(() -> index("new_kind", 0, 4), v -> put("new_kind", v));
     }
 
     // ----- values (read by the editor) -----
@@ -61,9 +61,9 @@ public final class EditorSettings implements PreferenceProvider {
         return STARTS[index("new_start", 0, STARTS.length)].toLowerCase(java.util.Locale.ROOT);
     }
 
-    /** New tables start as LFO tables (0..1, exact shapes). */
-    static boolean newLfo() {
-        return index("new_kind", 0, 2) == 1;
+    /** What new tables are for: Audio, LFO, Filter or Shaper (in {@link EditorModel.TableMode}'s order). */
+    static EditorModel.TableMode newKind() {
+        return EditorModel.TableMode.values()[index("new_kind", 0, 4)];
     }
 
     static int importFrameSize() {

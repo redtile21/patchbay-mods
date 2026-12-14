@@ -21,7 +21,7 @@ import dev.redtile21.wigtable.core.Wavetable;
  */
 final class FrameStrip extends dXX {
 
-    static final long HEIGHT = 64L;
+    static final long HEIGHT = 48L;
     private static final iK CELL = new iK(0.12f, 0.12f, 0.13f);
     private static final iK SELECTED = new iK(0.26f, 0.24f, 0.20f);
     private static final iK IN_RANGE = new iK(0.19f, 0.18f, 0.16f);
