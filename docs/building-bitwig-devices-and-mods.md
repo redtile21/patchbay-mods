@@ -1,8 +1,9 @@
 # Building native Bitwig devices and Patchbay mods: field notes
 
 Lessons from building **EB BlackStrip**, a channel strip made of eleven native (Nitro) devices and a Patchbay mod
-that drives them, and three more mods (Arrangements, Default Tracks, Save New Version), with an LLM coding agent
-doing most of the work. Point your agent at this file next to the official
+that drives them, **EB WaveFilter**, and more mods (Arrangements, Clip Panel, Default Tracks, Save New Version,
+WigTable), with an LLM coding agent doing most of the work. Start from the task index, [README.md](README.md); solved
+problems are listed one per line in [solved-problems.md](solved-problems.md). Point your agent at this file next to the official
 guides; it covers what those guides don't: what broke, why, and the habits that made the work go faster.
 
 The stack:
@@ -13,8 +14,9 @@ The stack:
 - **[Patchbay (BML)](https://github.com/shaboogen-dev/Patchbay)** loads mods (Java hooks into Bitwig) and, through its
   Nitro Devices framework, your own devices. Read its SDK guide (`docs/sdk/` in a Patchbay install), especially
   `writing.md`, `mods.md` and `building.md`.
-- Everything here was verified on **Bitwig Studio 6.1.7, macOS**, Patchbay loader 0.36. Bitwig's internal (obfuscated)
-  class and method names in this file are 6.1.7-macOS names: they are different on every Bitwig build and platform.
+- Most of this was verified on **Bitwig Studio 6.1.7, macOS**, Patchbay loader 0.36, and still holds on **6.1.10**
+  (the current target since 2026-12-12; WigTable and EB WaveFilter were built on it). Bitwig's internal (obfuscated)
+  class and method names in this file are 6.1.7-macOS names unless they say otherwise: they are different on every Bitwig build and platform.
   Treat them as examples of what to look for, not as names to paste. Since December 2026 the sources use **macOS
   6.1.10** names and are compiled on macOS 6.1.10 (see [Porting the sources to a new Bitwig
   build](#porting-the-sources-to-a-new-bitwig-build)); they still ship with Windows 6.1.4 names, so they load on
@@ -55,6 +57,18 @@ These are the habits that saved the most round trips. Put them in your agent's i
     `~/Library/Application Support/PatchbayLauncher/installs/BML-<version>-macos/`, with its own `mods/`), separate
     from any Patchbay folder you unpacked yourself. Check `ps` for the launch script's path, and install test builds
     into that install's `mods/`. A mod copied into the other folder never loads, and the "fix" seems to do nothing.
+    `sh tools/check-offline.sh <mod-id> --install` finds that install and installs there. Then ask for a restart of
+    **Bitwig only**: the Launcher puts its selected version back over a hand-installed mod when it starts.
+13. **Study existing devices and mods before designing.** Most problems here are solved already, in this repository
+    or in someone else's ([solved-problems.md](solved-problems.md), [sources.json](sources.json)). Copy the proven
+    pattern and cite it; don't invent a new one and test it live. EB WaveFilter lost three live tests to an invented
+    latency wiring that made Bitwig's delay compensation loop; polarity's Multiband FX-4 had the working one.
+14. **Lay out panels for a laptop from the start** (the [size budget](bitwig-ui-cheatsheet.md#the-size-budget)), and
+    ask for a screenshot at the first live test of any UI. WigTable 0.5.0 needed two rework rounds for width and height.
+15. **A new or default state shows no warnings.** If a fresh table, device or project triggers a warning, the warning
+    or the default is wrong. Warnings name what to do, in the user's words.
+16. **Check the contract, not the design.** When a mod writes what a device reads, test against what the device does
+    now ([contracts.md](contracts.md)); the two drift apart when one is redesigned.
 
 ## Device documents (`.bwdevice`)
 
@@ -281,7 +295,9 @@ has turned off, and may fail for unrelated reasons. A `DEEP_VERIFY_FAIL` here is
 
 `prepare-mod.sh` writes the runtime of the Patchbay folder it runs in, whatever mods folder you pass it. To check
 against the Launcher's install without touching it, copy the whole install into a temporary folder and run the
-command there.
+command there. **`sh tools/check-offline.sh <mod-id>` does all of this** (build, copy, prepare with the Launcher's
+selection, read the reports below) and ends in `CHECK_OFFLINE_OK`; `--install` then installs the build. On macOS,
+Bitwig's Java folder is `/Applications/Bitwig Studio.app/Contents/Java` (the one holding `bitwig.jar`).
 
 Also read the prepare reports in `loader/mod-runtime/`:
 

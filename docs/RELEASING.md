@@ -45,8 +45,10 @@ Launcher's [PUBLISHING.md](https://github.com/arius77R/patchbay-launcher/blob/ma
    the root `README.md` table.
 4. **Package:** `sh package-mod.sh <mod-id>` (EB Strip Console: `sh eb-strip-console/release.sh`). It builds,
    retargets and writes `releases/<mod-id>-<version>.zip`, removing the older ZIP. It must end in `PACKAGE_OK`.
-5. **Check offline:** Patchbay's preparation reports `PREPARE_OK` with no warnings, and
-   `python3 check-launcher.py <mod-id>` passes.
+5. **Check offline:** `sh tools/check-offline.sh <mod-id>` ends in `CHECK_OFFLINE_OK` (Patchbay's preparation with
+   the mods the Launcher enables, no warnings, every target `MAPPED`), and `python3 check-launcher.py <mod-id>` passes.
+   If the mod writes something a device reads (or the reverse), check [contracts.md](contracts.md) against the
+   device's current behaviour, not against what the mod was designed for.
 6. **Ask the user to test** the packaged mod in Bitwig, unless they already did for this exact build.
 7. **Commit, push, open a PR** to `main`, then **merge** it. Check the PR is still open before pushing a release commit
    to it.
@@ -63,8 +65,13 @@ Launcher's [PUBLISHING.md](https://github.com/arius77R/patchbay-launcher/blob/ma
 
 9. **Check online:** `python3 check-launcher.py <mod-id> --github` passes. (Without a mod id it checks every mod: the
    ZIPs released before 2026-12-04 still say `Scott` as author and are reported until each mod's next version.)
+   Tell the user when to expect it in the Launcher: only after
+   [arius77R/bitwig-mods-list](https://github.com/arius77R/bitwig-mods-list) rebuilds `catalog.json` (in practice
+   every 8–17 hours), then a Refresh or Launcher restart. Until then, restarting the Launcher puts back the version it
+   has selected, over anything installed by hand.
 10. **Discord post:** write `<mod-id>/releases/discord-post-<version>.md` (format below) and give the text to the
     user to paste.
+11. **Lessons:** [below](#lessons).
 
 ## Releasing a device
 
@@ -98,6 +105,11 @@ Run these in the Patchbay-devices checkout (EB BlackStrip's units: build them in
 9. **Ask the user to test** the build in Bitwig (inserted fresh: saved projects keep the old copy).
 10. **Commit, push, PR, merge.** Merging publishes it: the Launcher reads `main`.
 11. **Discord post:** `<Device Name>/releases/discord-post-<version>.md`, and give the text to the user.
+12. **Lessons:** [below](#lessons).
+
+Before step 9, if the device reads something a mod writes (WigTable's tables, a companion mod's fields), update
+[contracts.md](contracts.md) to what the device does now, and if the mod no longer matches, say so to the user before
+releasing.
 
 ## Discord post
 
@@ -117,8 +129,25 @@ Where it was tested (and what wasn't: Windows, other Bitwig builds).
 A line asking for feedback 🙏
 ```
 
+Only promise what a user can get today: a feature that needs an unreleased mod, a fix not yet published upstream, or a
+device that isn't out yet goes in as "coming", or not at all (EB WaveFilter's F1 help needs a Framework Device Help
+build that runs on 6.1.10, which isn't released).
+
 Mods link the GitHub release (`https://github.com/redtile21/patchbay-mods/releases/tag/<tag>`); devices link
 `https://github.com/redtile21/Patchbay-devices/tree/main/releases`. Suggest attaching the panel screenshot.
+
+## Lessons
+
+The last step of every release, while it's fresh: what did this release teach that another project could hit? Put
+each lesson where the next project will find it ([docs/README.md](README.md#keeping-it-useful) says where):
+
+- a problem solved, or a pattern copied from someone else → [solved-problems.md](solved-problems.md);
+- a Bitwig or Patchbay gotcha → [the field notes](building-bitwig-devices-and-mods.md);
+- a UI lesson → [bitwig-ui-cheatsheet.md](bitwig-ui-cheatsheet.md);
+- a convention two projects share → [contracts.md](contracts.md);
+- a release step that was missing or wrong → this file.
+
+List them in a short "Lessons" note to the user, and commit them with the release or in a follow-up docs PR.
 
 ## After a release
 

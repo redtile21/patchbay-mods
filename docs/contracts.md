@@ -1,0 +1,56 @@
+# Contracts between projects
+
+Conventions that two projects must agree on. **Change both sides together**: when a device changes how it reads
+something a mod writes (or the reverse), update this file in the same pull request and open an issue or a task for the
+other side. Each contract names its owner, the side whose behaviour defines it.
+
+## WigTable ↔ EB WaveFilter: filter tables
+
+**Owner:** EB WaveFilter (`Patchbay-devices/EB WaveFilter`). Verified against 0.9.0 (rev 11, 2026-12-14);
+details in its `DESIGN.md` ("The filter, from the frame") and `README.md`.
+
+How EB WaveFilter reads a frame:
+
+- **Levels relative to a sawtooth.** The response at harmonic *h* is |X_h| · *h*: a band-limited sawtooth frame is
+  flat, a saw played through a lowpass is that lowpass. (This is how oscillator filter tables, like those in
+  `~/dev/WT Wavetables/Filters`, are made.)
+- **Harmonics 1 to 1023** of a 2048-sample frame; above that the last 32 harmonics' slope continues.
+- **Relative level.** The loudest point is 0 dB, the floor is −110 dB. The frame's own level doesn't matter.
+- **Pitch.** Harmonic 20 sits at **Cutoff** (20 Hz to 20 kHz, default 1 kHz), so harmonic *h* plays at
+  *h*/20 × Cutoff: at the default, harmonic 1 is 50 Hz and harmonic 400 is 20 kHz.
+- **Phase.** Min Phase (the default) ignores the frame's phases; Table Phase uses them.
+- **Position** morphs through the frames.
+
+**What WigTable 0.5.0 assumes instead (wrong since EB WaveFilter's rev 2):** 64 bands at *k* × Frequency
+(110 Hz), levels read directly (a flat spectrum is flat), nothing played above band 64. So in WigTable 0.5.0:
+
+- Source *Flat* frames sound 6 dB per octave brighter in EB WaveFilter than drawn. Source *Saw* is the one that
+  matches.
+- Flat frames stop at harmonic 64, which EB WaveFilter hears as a steep cut at 64/20 × Cutoff (3.2 kHz by default).
+- The filter view's 64 bands, its "65+" column and warning, and its Hz labels (110 Hz per harmonic) don't match the
+  device.
+
+To be fixed in WigTable 0.5.1: show and write |X_h| · *h* over harmonics 1–1023, label pitch as *h*/20 × Cutoff,
+make Saw the default (or the only) source, and drop the 64-band limit.
+
+## WigTable ↔ a wavetable shaper (WigTableShaper, planned)
+
+**Owner:** WigTable until the device exists; then the device.
+
+- **Transfer curve.** Sample *i* of *n* is the output for the input −1 + 2*i*/(*n* − 1): the first sample is input
+  −1, the last +1, both included, no wrap. Frame sizes are powers of two, so input 0 falls between the two middle
+  samples.
+- **Clean line.** Frame 0 of WigTable's shaper presets is the identity (output = input); Sweep starts there.
+- **Levels.** Output −1 to +1 (WigTable clamps), stored as 32-bit float.
+- A device that reads the frame another way (for example without the end sample) makes the clean line unclean.
+
+## WigTable ↔ any device with a wavetable
+
+**Owner:** Bitwig.
+
+- WigTable finds wavetable atoms by walking a device's owner chain and loads tables the way Bitwig's own browser does
+  (`wigtable/src/dev/redtile21/wigtable/bitwig/DeviceWavetables.java`).
+- Bitwig's engine caches a table by file name: each Apply writes a new file name
+  (`wigtable/src/dev/redtile21/wigtable/core/AppliedCopies.java`).
+- A device whose place name contains "WaveFilter" opens tables as Filter tables, "Shaper" as Shaper tables
+  (`EditorSession.modeFor`). Renaming a device changes this.
