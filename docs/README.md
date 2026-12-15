@@ -19,7 +19,7 @@ someone else's repository, and copying the proven way is faster than inventing a
 
 | You are about to… | Read |
 |---|---|
-| Start a new mod or device | [kb/01 Approaches](kb/01-approaches-and-architecture.md), [kb/02 Project setup](kb/02-project-setup-and-structure.md), [NEW-PROJECT-PROMPT.md](NEW-PROJECT-PROMPT.md), [contracts.md](contracts.md) if it works with an existing mod or device |
+| Start a new mod or device | The `new-patchbay-project` skill ("let's make a new Patchbay device that …"), which follows [new-project.md](new-project.md); [contracts.md](contracts.md) if it works with an existing mod or device |
 | Build a mod's panel, window or Inspector UI | [bitwig-ui-cheatsheet.md](bitwig-ui-cheatsheet.md) (with the **size budget**), [kb/03 Interface design](kb/03-interface-design-and-ui.md) |
 | Hook Bitwig (Java) | [field notes: The mod](building-bitwig-devices-and-mods.md#the-mod-java-hooks), [kb/05 Mod hooks](kb/05-mod-hooks-and-internals.md) |
 | Change a device's document graph, FX slots, latency, parameters or panel | [solved-problems.md](solved-problems.md) first, then [field notes: Device documents](building-bitwig-devices-and-mods.md#device-documents-bwdevice) and [kb/04 Nitro & DSP](kb/04-nitro-and-dsp.md) |
@@ -41,7 +41,7 @@ someone else's repository, and copying the proven way is faster than inventing a
 | [RELEASING.md](RELEASING.md) | The release procedure. | Yes. |
 | [kb/](kb/README.md) | A structured summary of the field notes and the official guides, written 2026-12-08. | No: a snapshot. Where it and the field notes disagree, the field notes win. |
 | [sources.json](sources.json), [example mods and devices.MD](example%20mods%20and%20devices.MD) | Other people's repositories to learn from. | Add good finds. |
-| [NEW-PROJECT-PROMPT.md](NEW-PROJECT-PROMPT.md) | A starter prompt for a new project. | |
+| [new-project.md](new-project.md) | The checklist for a new mod or device; the `new-patchbay-project` skill follows it. | Yes. |
 | [briefs/](briefs/) | The original design briefs (Clip Panel, WigTable). | No: history. |
 | [archive/](archive/) | Finished one-off documents (the 2026-12-09 audit). | No: history. |
 
