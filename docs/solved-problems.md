@@ -58,6 +58,10 @@ See [bitwig-ui-cheatsheet.md](bitwig-ui-cheatsheet.md) for the building blocks a
 | A wavetable inside a device | `Patchbay-devices/EB WaveFilter` (`wavetable_lfo_atom`, read one point per sample) | |
 | A container device driving its units | `channel-strip/` (EB BlackStrip), see [channel-strip/DESIGN.md](../channel-strip/DESIGN.md) | |
 | F1 help callouts | [field notes](building-bitwig-devices-and-mods.md) (F1 help); EB WaveFilter's sections | A callout shows only inside a group with a help ID below the root. |
+| Following the project's tempo and position (transport) | polarity's Halftime ([polarity/bitwig-devices](https://github.com/polarity/bitwig-devices) `devices/halftime`, README and `build.py`) | Transport outputs 0 Playing, 1 Beat Time, 2 Beats per Frame, 9 Bar Length; Beat Time and Bar Length as double-precision inputs. Verified there on 6.1.3, not by us. |
+| A delay line / ring buffer in Nitro | polarity's Stutter and Halftime (`devices/stutter/stutter.nitro`), Spurlauf (`devices/spurlauf`, a 16 s stereo buffer) | Not by us yet. Spurlauf's README: Nitro has no file or bulk-memory interface, so a buffer can't be saved or loaded. |
+| An envelope follower (peak or RMS detector) | `channel-strip/devices/eb-compressor/compressor.nitro` (detector path) | |
+| Ducking triggered by notes or another track's audio | SenPi's Duckman ([fchorney/sp-bitwig-devices](https://github.com/fchorney/sp-bitwig-devices), `Bitwig-6.1.7/Duckman.bwdevice`) | A published device only; read its document with the blueprint's tools. |
 | Everything else about document graphs, Nitro and shaders | [field notes](building-bitwig-devices-and-mods.md) and the blueprint's `docs/AUTHORING.md` | |
 
 ## Presets, defaults and help
