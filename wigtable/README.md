@@ -1,14 +1,15 @@
 # Devices: WigTable
 
-Version 0.5.1-dev.4 (not released). Filter tables now match how EB WaveFilter 0.9.0 reads them: the Filter view
-shows and edits each harmonic's level × *h* (a saw is flat) over harmonics 1 to 1023, labelled with their pitch at
-WaveFilter's Cutoff, and the filter responses write a saw through the filter.
+Version 0.5.1. Filter tables now match how EB WaveFilter 0.9.0 reads them: the Filter view shows and edits each
+harmonic's level × *h* (a saw is flat) over harmonics 1 to 1023, labelled with their pitch at WaveFilter's Cutoff,
+and the filter responses write a saw through the filter. The panel fits a laptop with the browser open and opens at
+a usable height.
 
 0.5.0: **Filter** and **Shaper** tables, beside Audio and LFO: filter responses for EB WaveFilter
 (Low Pass, High Pass, Band Pass, Notch, Comb, Formant, Tilt) and transfer curves for wavetable shapers (Soft Clip,
 Hard Clip, Fold, Quantize and eight more), each with guides drawn on the editor; a **Smooth Levels** modifier; and a
 layout that fits a laptop screen. 0.4.0 added opening files from the browser's folder view and by drag and drop.
-Tested live on macOS with Bitwig 6.1.10 (0.5.0, 0.4.0) and on Windows with Bitwig 6.1.7 (0.3.0).
+Tested live on macOS with Bitwig 6.1.10 (0.5.1, 0.5.0, 0.4.0) and on Windows with Bitwig 6.1.7 (0.3.0).
 
 Edit Bitwig's own wavetables inside Bitwig. Right-click a **Wavetable** oscillator (Polymer), a Grid **Wavetable**
 module or a **Wavetable LFO** and choose **Edit Wavetable…** or **New Wavetable…**. The editor opens as a docked

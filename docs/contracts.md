@@ -21,7 +21,7 @@ How EB WaveFilter reads a frame:
 - **Phase.** Min Phase (the default) ignores the frame's phases; Table Phase uses them.
 - **Position** morphs through the frames.
 
-**WigTable 0.5.1 matches this** (0.5.1-dev.4, 2026-12-14; built, not yet live-tested): the Filter view shows and
+**WigTable 0.5.1 matches this** (released 2026-12-14; live-tested on macOS 6.1.10): the Filter view shows and
 edits |X_h| · *h* over harmonics 1–1023 (`wigtable/src/dev/redtile21/wigtable/core/FilterGuides.java`), labels pitch
 as *h*/20 × Cutoff, and every filter response writes a saw through the filter (`core/FilterShape.java`, no Source
 choice). Filter tables are stored as 32-bit float. `wigtable/tools/py/crosscheck.py` reads WigTable's filter frames
