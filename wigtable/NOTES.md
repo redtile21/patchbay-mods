@@ -332,7 +332,7 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
     replaces `lfo()` where shapes are rendered. Shaper: crossfade morph, float32, resize by `FrameOps.resampleCurve`
     (straight lines, ends fixed), Normalize to 1.0. Filter: spectral morph, opens the Harmonics tab.
   - Presets: `core/FilterShape` (Low Pass, High Pass, Band Pass, Notch, Comb, Formant, Tilt; last amount Source
-    Flat/Saw) and `core/ShaperShape` (Linear, Soft Clip, Hard Clip, Asym Saturate, Fold, Sine Fold, Wrap, Quantize,
+    Flat/Saw, removed in 0.5.1) and `core/ShaperShape` (Linear, Soft Clip, Hard Clip, Asym Saturate, Fold, Sine Fold, Wrap, Quantize,
     Rectify, Dead Zone, Curve, Chebyshev; last amount Mix). Each mode's own Shape dropdown (three dropdowns, one
     shown). `Transform.sweepStart/sweepEnd`: opening a preset sets the "to" amounts; choosing Sweep before touching an
     amount sets the start too (a shaper starts at the clean line).
@@ -377,6 +377,51 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
   margins for its dB labels (left, `gutterLeft`) and band labels (below, `gutterBottom`); `levelAt` and `barAt`
   use the bars' area.
 - **2026-12-14, 0.5.0 released** (tag `mods-2026-12-14`, PR #31): the dev.3 build, live-tested on a laptop.
+- **2026-12-14, Filter tables match EB WaveFilter 0.9.0 (0.5.1-dev.1, branch `wigtable-0.5.1`; built, installed,
+  not live-tested).** 0.5.0 was designed against WaveFilter's rev 1 (64 bands at k × 110 Hz, levels read directly);
+  the device has read |X_h| · h over harmonics 1-1023 since rev 2 (`docs/contracts.md`, "WigTable ↔ EB WaveFilter";
+  the device's model is `Patchbay-devices/EB WaveFilter/source/ref.py`, `curve_db`).
+  - `core/FilterGuides`: the response is `curve(amp, top)` = |X_h| · h, `top(frameSize)` = min(1023, n/2 − 1);
+    pitch `hz(h)` = h/20 × Cutoff (1 kHz default); view floor −72 dB (device −110); `harmonicsIn(u0, u1)` gives
+    the harmonics under one pixel (several in the top octaves); the readout flags frames under 2048 points (they stop
+    below h1023, which WaveFilter hears as a cut). The 64-band limit, `beyond`, the "65+" column and its warning are
+    gone.
+  - `core/FilterShape`: no Source amount; every frame is a saw through the response (g/h, saw phases, to n/2 − 1).
+    Cutoff/Centre are 1024^a (a = 0.5 is h 32, 1.6 kHz at Cutoff 1 kHz), labelled "h 32 · 1.6 kHz". Formant's Pitch
+    became Cutoff (f = h/20 × Cutoff, 250 Hz-4 kHz, default 1 kHz); Comb Spacing goes to 32. Defaults: LP h 64,
+    HP h 16; sweeps LP to h 4, HP/BP/Notch to h 362.
+  - `bitwig/WaveCanvas` filter view: one bar per harmonic where it is 3 px wide or more, else the loudest per pixel
+    column; octave lines and labels h1 … h512 with pitch; a blue line at h20 (Cutoff). A drag sets every harmonic it
+    passes, in one resynthesis (`Harmonics.setHarmonics`, `EditorModel.setHarmonics`): dragging over hundreds of
+    harmonics one FFT each was too slow.
+  - Filter tables are stored as float32 (as LFO and Shaper): a saw-relative cut near h1000 sits ~60 dB under the
+    fundamental, where 16-bit was measured 2-3 dB off on the presets. A 0.5.0 table saved as 16-bit stays 16-bit
+    under Save format "As opened".
+  - Tests: the filter cases are now 2048-point frames (`filters-2048`); `crosscheck.py` reads them with a copy of
+    WaveFilter's `curve_db` and, when `~/dev/Patchbay-devices` is on the machine (or `WAVEFILTER_REF` points at
+    `ref.py`), checks the copy against the device's own `ref.py` (imported read-only) and that it reads a saw as flat.
+- **2026-12-14, first look at dev.1 (screenshot, a 128-frame Formant AEIOU table): the view works; 0.5.1-dev.2.**
+  Harmonic 1's bar spanned ½ … 1½ (1.6 octaves, an eighth of the view) with a wide gap before h2, and the status
+  line still said "read as its harmonic levels". The axis now centres harmonic h on log h with edges at √(h(h ± 1))
+  (`FilterGuides.lowEdge/highEdge`; h1 is one octave, 1/√2 … √2), and the status line describes saw-relative frames.
+- **2026-12-14, laptop width with the browser open, and the opening height (0.5.1-dev.3; built, installed, not
+  live-tested).** A dev.2 screenshot with the browser open (about 1,170 layout units of panel, at 1.4 px per unit)
+  clipped every row at the right: the Generate / Grid / Process row measured about 1,250 units (Generate ~424,
+  Grid ~377, Process ~420) and the other rows stretch to match. Fix: that row's cards have no headings now (~170
+  units), the shape/modifier dropdowns are 132 wide (were 150), Grid X/Y 76 (84), Width 80 (88): an estimated
+  ~1,020 units. The panel also always had to be dragged taller: `bitwig/PanelHeight` grows the part holding the view
+  to at least 600 units (or a 0.6 share with a proportional divider) when it is shown, from `PanelShow.show` and a
+  250 ms shown-watch in `EditorSession.addView`; it never shrinks a taller panel and leaves a height dragged while
+  shown alone. It logs "panel height: …" when it moves the divider, and says so when the divider sets the other
+  side's size (then it can't tell the panel's height and does nothing).
+- **2026-12-14, dev.3 screenshot (Audio table, browser open): 0.5.1-dev.4.** Row 2 fits now. The panel opened
+  at 0.6 of the split (log: lower part, `SPLITTER_SETS_SECOND_PROPORTION`, 0.333 → 0.6), about 500 units on the
+  laptop; the user drags it to about 0.75, so `MIN_SHARE` is 0.75. Still clipped by ~40 units: the dock was the
+  widest row (Morph ~489 + Save ~705 with Apply at 260 units, ~1,216 in all, matching the screenshot). The dock's
+  cards lost their headings, Apply is 180 units (its text is cut to fit), the name field 140: ~1,010.
+- **2026-12-14, dev.4 live-tested** (macOS 6.1.10, laptop, browser open): every row fits, the panel opens at about
+  0.75 of the split. The filter view was checked on dev.2 (a Formant AEIOU table and an LP-BP-HP table linked to
+  EB WaveFilter). Old, not fixed: the Draw view's y labels (+0.25, 0) sit over the wave at its left edge.
 
 ## UI layer (Windows 6.1.7 names)
 

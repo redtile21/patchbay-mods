@@ -7,7 +7,9 @@ Nyquist of the frame, no DC, peak 0.98, and every frame in between is a straight
 
 Usage: crosscheck.py <folder with sine-to-saw-2048x64.wt>
 """
+import importlib.util
 import json
+import os
 import struct
 import sys
 from pathlib import Path
@@ -311,10 +313,40 @@ FORMANTS = {  # Csound's bass-voice formant table: (Hz, dB, bandwidth Hz) per vo
 }
 
 
+# How EB WaveFilter 0.9.0 reads a frame (docs/contracts.md, "WigTable <-> EB WaveFilter"; a copy of curve_db() in
+# Patchbay-devices/EB WaveFilter/source/ref.py, checked against it below when that repository is on this machine):
+# the response at harmonic h is |X_h| * h over h = 1..1023 of a 2048-point frame, in dB with the loudest at 0, floored
+# 110 dB under it; harmonic h plays at h / 20 * Cutoff.
+WF_NPT = 2048
+WF_NH = WF_NPT // 2 - 1
+WF_RANGE_DB = 110.0
+WF_REF = Path(os.environ.get("WAVEFILTER_REF", Path.home() / "dev/Patchbay-devices/EB WaveFilter/source/ref.py"))
+
+
+def wavefilter_curve_db(frame):
+    """dB of |X_h| h for h = 1..1023, the loudest at 0, floored at -110 (None for a silent frame)."""
+    if np.abs(frame).max() < 1e-4:
+        return None
+    X = np.fft.rfft(frame) * (2.0 / WF_NPT)
+    h = np.arange(1, WF_NH + 1)
+    db = 20 * np.log10(np.maximum(np.abs(X[1:WF_NH + 1] * h), 1e-30))
+    return np.maximum(db - db.max(), -WF_RANGE_DB)
+
+
+def wavefilter_ref():
+    """EB WaveFilter's own Python reference (read only), or None when that repository isn't here."""
+    if not WF_REF.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("wavefilter_ref", WF_REF)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def filter_response(name, h, a):
-    """g(h) for harmonics h (array), before scaling to the loudest."""
+    """g(h) for harmonics h (array), before scaling to the loudest. Cutoffs: harmonic 1024^a."""
     if name in ("LOW_PASS", "HIGH_PASS"):
-        c = 64.0 ** a[0]
+        c = 1024.0 ** a[0]
         w = h / c if name == "LOW_PASS" else c / h
         order = 2 * int(round(a[2]))
         # Butterworth of that order: |H|^2 = 1/(1 + w^(2N)), except the resonance changes the sharpest section's Q
@@ -326,7 +358,7 @@ def filter_response(name, h, a):
             g /= np.sqrt((1 - w ** 2) ** 2 + (w / q) ** 2)
         return g
     if name in ("BAND_PASS", "NOTCH"):
-        w = h / 64.0 ** a[0]
+        w = h / 1024.0 ** a[0]
         r = 2.0 ** a[1]
         q = np.sqrt(r) / (r - 1)
         den = np.sqrt((1 - w ** 2) ** 2 + (w / q) ** 2)
@@ -337,7 +369,7 @@ def filter_response(name, h, a):
         peak = ((1 + np.cos(2 * np.pi * (h / a[0] - a[1]))) / 2) ** (1 + 15 * a[2])
         return 1 - a[3] * (1 - peak)
     if name == "FORMANT":
-        f = h * a[3]
+        f = h / 20.0 * a[3]  # where WaveFilter plays harmonic h, with Cutoff a[3]
         v0 = int(min(3, max(0, np.floor(a[0]))))
         t = min(1.0, max(0.0, a[0] - v0))
         sh = 2.0 ** a[1]
@@ -494,21 +526,40 @@ def main():
         worst.append((dev, name))
         check(dev < 2e-5, f"modifier {name} {amounts} matches the NumPy model (max dev {dev:.1e})")
 
-    # Filter shapes (float32): each frame's harmonic levels against the NumPy response (Flat) or response/h (Saw),
-    # peak 0.98, no DC.
-    _, _, _, flt = read_wt(folder / "filters-1024.wt")
-    cases = [l.split() for l in (folder / "filters-1024.txt").read_text().splitlines() if l.strip()]
-    n = flt.shape[1]
-    h = np.arange(1, n // 2)
+    # Filter shapes (float32, 2048 points): read the way EB WaveFilter reads them, each frame's response is the NumPy
+    # response (a saw through it: harmonic levels g/h, saw phases), to h1023, peak 0.98, no DC.
+    _, _, _, flt = read_wt(folder / "filters-2048.wt")
+    cases = [l.split() for l in (folder / "filters-2048.txt").read_text().splitlines() if l.strip()]
+    check(flt.shape[1] == WF_NPT, f"filter frames are {WF_NPT} points, as EB WaveFilter reads them")
+    ref = wavefilter_ref()
+    h = np.arange(1, WF_NH + 1).astype(np.float64)
     for k, c in enumerate(cases):
         name, a = c[0], [float(v) for v in c[1:]]
-        g = filter_response(name, h.astype(np.float64), a)
-        g = g / g.max()
-        want = g / h if a[-1] >= 0.5 else np.where(h <= 64, g, 0.0)  # Flat frames stop at WaveFilter's band 64
-        got = np.abs(np.fft.rfft(flt[k].astype(np.float64)))[1:n // 2]
-        dev = np.abs(got / got.max() - want / want.max()).max()
-        check(dev < 1e-4, f"filter {name} {a}: harmonic levels match the NumPy response (max dev {dev:.1e})")
+        g = filter_response(name, h, a)
+        want = np.maximum(20 * np.log10(np.maximum(g / g.max(), 1e-30)), -WF_RANGE_DB)
+        got = wavefilter_curve_db(flt[k].astype(np.float64))
+        # float32 storage limits the depth (noise near -150 dB): compare where the stored level g/h is within
+        # 120 dB of the loudest stored harmonic and the response within 90 dB of its loudest
+        stored = g / h
+        live = (want > -90) & (stored > 1e-6 * stored.max())
+        dev = np.abs(got[live] - want[live]).max()
+        check(dev < 0.05, f"filter {name} {a}: WaveFilter's reading matches the NumPy response to h{WF_NH} "
+                          f"(max dev {dev:.3f} dB)")
+        X = np.fft.rfft(flt[k].astype(np.float64))[1:WF_NH + 1]
+        big = np.abs(X) > 1e-6 * np.abs(X).max()
+        check(np.abs(np.angle(X[big]) + np.pi / 2).max() < 1e-3, f"filter {name}: the saw's phases (-90 degrees)")
         check(abs(np.abs(flt[k]).max() - 0.98) < 1e-6 and abs(flt[k].mean()) < 1e-6, f"filter {name}: peak 0.98, no DC")
+        if ref is not None:
+            rdb, _ = ref.curve_db(flt[k].astype(np.float64))
+            check(np.abs(rdb - got).max() < 1e-9, f"filter {name}: the copy of curve_db matches EB WaveFilter's ref.py")
+    if ref is None:
+        print(f"note: {WF_REF} not found; the filter frames were checked against the copy of its curve_db only")
+    else:
+        check(ref.NPT == WF_NPT and ref.NH == WF_NH and ref.RANGE_DB == WF_RANGE_DB,
+              f"EB WaveFilter's ref.py still reads {ref.NPT} points, harmonics 1-{ref.NH}, floor -{ref.RANGE_DB} dB")
+        saw = np.array([sum(np.sin(2 * np.pi * j * np.arange(WF_NPT) / WF_NPT) / j for j in range(1, WF_NH + 1))])[0]
+        sdb, _ = ref.curve_db(saw)
+        check(np.abs(sdb).max() < 1e-6, "EB WaveFilter's ref.py reads a band-limited saw as flat")
     # Shaper curves (float32): sample i is the curve at -1 + 2i/(n-1), blended from the test frame by Mix.
     _, _, _, shp = read_wt(folder / "shapers-512.wt")
     cases = [l.split() for l in (folder / "shapers-512.txt").read_text().splitlines() if l.strip()]

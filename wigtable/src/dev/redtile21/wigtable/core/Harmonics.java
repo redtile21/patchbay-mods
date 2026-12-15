@@ -71,4 +71,20 @@ public final class Harmonics {
         float[] out = synthesize(s, frame.length);
         System.arraycopy(out, 0, frame, 0, frame.length);
     }
+
+    /**
+     * Sets harmonics {@code lo} … {@code lo + amplitudes.length − 1} to these amplitudes in one pass (one analysis, one
+     * synthesis), phases kept; a harmonic that was silent takes the saw's phase. Harmonics past the frame are skipped.
+     */
+    public static void setHarmonics(float[] frame, int lo, double[] amplitudes) {
+        Spectrum s = analyze(frame);
+        for (int i = 0; i < amplitudes.length; i++) {
+            int h = lo + i;
+            if (h < 1 || h >= s.size()) continue;
+            if (s.amp()[h] < 1e-6) s.phase()[h] = -Math.PI / 2;
+            s.amp()[h] = Math.max(0, amplitudes[i]);
+        }
+        float[] out = synthesize(s, frame.length);
+        System.arraycopy(out, 0, frame, 0, frame.length);
+    }
 }

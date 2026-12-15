@@ -33,7 +33,8 @@ import dev.redtile21.wigtable.core.Steps;
  *
  * <p>In the Harmonics display the frame shows as bars, one per harmonic (1 to {@link #BARS}); dragging across them
  * sets their levels and keeps their phases. Bar height is the square root of the level, so quiet upper harmonics stay
- * visible and drawable.
+ * visible and drawable. A Filter table shows instead the response EB WaveFilter reads, |X_h| · h over harmonics 1 to
+ * 1023, in dB on an octave axis ({@link #paintResponse}).
  *
  * <p>In the Steps display the frame is N equal steps: a press or drag sets the levels of the steps under the pointer
  * (with Snap, on the grid's rows), Alt-click turns a step's glide off or on. A frame that isn't steps yet becomes
@@ -433,14 +434,10 @@ final class WaveCanvas extends dXX {
         for (int i = 1; i < gridY; i++) rect(g, pad, Math.floor(pad + ih * i / gridY), iw, 1, GRID); // the rows Snap uses
     }
 
-    /** The bar (0 = harmonic 1) under {@code px}. */
+    /** The bar (0 = harmonic 1) under {@code px} (not in a Filter table: see {@link #filterHarmonicsAt}). */
     private int barAt(double px) {
         double pad = pad();
         int n = bars();
-        if (mode == EditorModel.TableMode.FILTER) {
-            double bw = bandsWidth(Math.max(1, vN() - 2 * pad - gutterLeft()));
-            return FilterGuides.bandAt((px - pad - gutterLeft()) / Math.max(1, bw), n) - 1;
-        }
         return (int) Math.max(0, Math.min(n - 1, Math.floor((px - pad) / Math.max(1, vN() - 2 * pad) * n)));
     }
 
@@ -453,6 +450,7 @@ final class WaveCanvas extends dXX {
         double v = Math.max(0, Math.min(1, 1 - (py - pad) / Math.max(1, COd() - 2 * pad)));
         if (mode == EditorModel.TableMode.FILTER) {
             v = Math.max(0, Math.min(1, 1 - (py - pad) / Math.max(1, COd() - 2 * pad - gutterBottom())));
+            // the response |X_h| · h, in dB below the loudest as the drag began
             double db = (v - 1) * FilterGuides.FLOOR_DB;
             if (snap) db = Math.rint(db / 6) * 6;
             return db <= -FilterGuides.FLOOR_DB + 0.01 ? 0 : dbRef * Math.pow(10, db / 20);
@@ -461,26 +459,34 @@ final class WaveCanvas extends dXX {
         return v * v;
     }
 
-    /** A Filter table's 0 dB, as the drag began: the loudest band's level (or a level for a silent frame). */
+    /** A Filter table's 0 dB, as the drag began: the loudest response |X_h| · h (or a level for a silent frame). */
     private double dbRef = 0.5;
 
-    // ----- Filter tables: the response, in dB, with WaveFilter's bands -----
+    // ----- Filter tables: the response EB WaveFilter reads, |X_h| · h over harmonics 1..1023, in dB -----
+
+    /** The last harmonic a Filter view shows: 1023, fewer for frames under 2048 points. */
+    private int filterTop() {
+        return FilterGuides.top(model.table().frameSize());
+    }
+
+    /** The response of the selected frame, r[h] = |X_h| · h. */
+    private double[] filterCurve() {
+        return FilterGuides.curve(Harmonics.analyze(model.selectedFrame()).amp(), filterTop());
+    }
+
+    /** The harmonics (first, last) under the pixel at {@code px}: several where one pixel holds many. */
+    private int[] filterHarmonicsAt(double px) {
+        double pad = pad();
+        double bw = Math.max(1, vN() - 2 * pad - gutterLeft());
+        double x = Math.floor(px) - pad - gutterLeft();
+        return FilterGuides.harmonicsIn(x / bw, (x + 1) / bw, filterTop());
+    }
 
     private static final iK RESPONSE = new iK(0.40f, 0.86f, 0.70f);
-    private static final iK BEYOND = new iK(0.80f, 0.45f, 0.20f);
+    private static final iK CUTOFF = new iK(0.36f, 0.50f, 0.62f);
 
     private static final iK SPIKE = new iK(0.95f, 0.75f, 0.30f);
     private static final iK GHOST = new iK(0.60f, 0.60f, 0.66f);
-
-    /** The width of the column at the right of a Filter view that shows what is above band 64. */
-    private double beyondWidth(double iw) {
-        return Math.max(Cwy(22L), Math.floor(iw * 0.045));
-    }
-
-    /** The width the 64 bands take in a Filter view (the rest is the gap and the column above band 64). */
-    private double bandsWidth(double iw) {
-        return iw - beyondWidth(iw) - Cwy(4L);
-    }
 
     /** A Filter view's margin on the left, for the dB labels (the bars start after it). */
     private double gutterLeft() {
@@ -493,43 +499,47 @@ final class WaveCanvas extends dXX {
     }
 
     /**
-     * The frame as a filter response: bar k is EB WaveFilter's band k (k × its Frequency), on an octave axis (each
-     * octave the same width, as an EQ draws it), its height the level in dB below the loudest band (−60 dB at the
-     * bottom). Guides: rows at 0, −6, −12, −24, −36 and −48 dB, labelled in a margin on the left; octave lines,
-     * labelled in a margin below with the band and its pitch at the device's default Frequency; the previous frame's
-     * response as a thin line; bands that spike away from their neighbours in amber; a column at the right for the
-     * level above band 64 (not played). No text sits over the bars: the readout is in the Harmonics card.
+     * The frame as EB WaveFilter reads it: harmonic h's response |X_h| · h (a saw is flat), harmonics 1 to 1023, on an
+     * octave axis (each octave the same width, as an EQ draws it; each harmonic centred on its own pitch), its height in dB below the loudest (−72 dB at the
+     * bottom). Where a harmonic is at least 3 pixels wide it is a bar of its own; further up, where a pixel holds
+     * several, each pixel column shows the loudest of them. Guides: dB rows labelled in a margin on the left; octave
+     * lines, labelled in a margin below with the harmonic and its pitch at WaveFilter's default Cutoff (h/20 × 1 kHz);
+     * a brighter line at harmonic 20, where Cutoff sits; the previous frame's response as a thin line; harmonics that
+     * spike away from their neighbours in amber. No text sits over the bars: the readout is in the Harmonics card.
      */
     private void paintResponse(mew g, double pad, double iw0, double ih0) {
-        double[] amp = Harmonics.analyze(model.selectedFrame()).amp();
-        int n = bars();
-        double ref = FilterGuides.loudest(amp, n);
-        boolean[] spikes = FilterGuides.spikes(amp, n);
+        int n = filterTop();
+        double[] r = filterCurve();
+        double ref = FilterGuides.loudest(r, n);
+        boolean[] spikes = FilterGuides.spikes(r, n);
         double x0v = pad + gutterLeft(); // the bars' area
-        double iw = Math.max(1, iw0 - gutterLeft());
+        double bw = Math.max(1, iw0 - gutterLeft());
         double ih = Math.max(1, ih0 - gutterBottom());
-        double bw = bandsWidth(iw);
+        rect(g, x0v, pad, bw, ih, BAR_BG);
+        int cols = (int) Math.ceil(bw) + 1;
+        double[] colMax = new double[cols]; // narrow harmonics: the loudest per pixel column
+        boolean[] colSpike = new boolean[cols];
         for (int h = 1; h <= n; h++) {
-            double x0 = Math.floor(x0v + bw * FilterGuides.x(h - 0.5, n));
-            double x1 = Math.floor(x0v + bw * FilterGuides.x(h + 0.5, n));
-            double gap = x1 - x0 >= 5 ? Math.max(1, Math.floor((x1 - x0) * 0.15)) : 0;
-            double bwi = Math.max(1, x1 - x0 - gap);
-            rect(g, x0, pad, bwi, ih, BAR_BG);
-            double a = h < amp.length ? amp[h] : 0;
-            double bh = Math.floor(FilterGuides.height(a, ref) * ih);
-            rect(g, x0, pad + ih - bh, bwi, bh, spikes[h] ? SPIKE : RESPONSE);
+            double x0 = Math.floor(x0v + bw * FilterGuides.x(FilterGuides.lowEdge(h), n));
+            double x1 = Math.floor(x0v + bw * FilterGuides.x(FilterGuides.highEdge(h), n));
+            double bh = Math.floor(FilterGuides.height(r[h], ref) * ih);
+            if (x1 - x0 >= 3) {
+                double gap = x1 - x0 >= 5 ? Math.max(1, Math.floor((x1 - x0) * 0.15)) : 1;
+                double bwi = Math.max(1, x1 - x0 - gap);
+                rect(g, x0, pad + ih - bh, bwi, bh, spikes[h] ? SPIKE : RESPONSE);
+            } else {
+                int c = (int) Math.max(0, Math.min(cols - 1, x0 - x0v));
+                colMax[c] = Math.max(colMax[c], bh);
+                colSpike[c] |= spikes[h];
+            }
         }
-        // Above band 64: not played by WaveFilter.
-        double cw = beyondWidth(iw);
-        double cx = x0v + iw - cw;
-        double over = FilterGuides.beyond(amp, n);
-        rect(g, cx, pad, cw, ih, BAR_BG);
-        double oh = Math.floor(FilterGuides.height(over, ref > 0 ? ref : over) * ih);
-        rect(g, cx, pad + ih - oh, cw, oh, BEYOND);
+        for (int c = 0; c < cols; c++) {
+            if (colMax[c] > 0) rect(g, x0v + c, pad + ih - colMax[c], 1, colMax[c], colSpike[c] ? SPIKE : RESPONSE);
+        }
         // The previous frame, for continuity across the table.
         int sel = model.selected();
         if (sel > 0 && !model.hasRange()) {
-            double[] prev = Harmonics.analyze(model.table().frame(sel - 1)).amp();
+            double[] prev = FilterGuides.curve(Harmonics.analyze(model.table().frame(sel - 1)).amp(), n);
             double pref = FilterGuides.loudest(prev, n);
             if (pref > 0) {
                 g.Dmn();
@@ -537,11 +547,14 @@ final class WaveCanvas extends dXX {
                     g.oUy(GHOST);
                     g.FUU(Math.max(1.0, Cwy(1L)));
                     g.Ac();
+                    double lastX = Double.NEGATIVE_INFINITY;
                     for (int h = 1; h <= n; h++) {
-                        double x = x0v + bw * (FilterGuides.x(h - 0.5, n) + FilterGuides.x(h + 0.5, n)) / 2;
-                        double y = pad + ih - FilterGuides.height(h < prev.length ? prev[h] : 0, pref) * ih;
+                        double x = x0v + bw * FilterGuides.x(h, n);
+                        if (h > 1 && h < n && x - lastX < 1) continue; // one point per pixel is enough
+                        double y = pad + ih - FilterGuides.height(prev[h], pref) * ih;
                         if (h == 1) g.PDZ(x, y);
                         else g.sxw(x, y);
+                        lastX = x;
                     }
                     g.dKC();
                 } finally {
@@ -554,9 +567,10 @@ final class WaveCanvas extends dXX {
             rect(g, x0v, y, bw, 1, db == 0 ? AXIS : db == -6 ? MAJOR : GRID);
         }
         for (int h = 2; h <= n; h *= 2) {
-            double x = Math.floor(x0v + bw * (FilterGuides.x(h - 0.5, n) + FilterGuides.x(h + 0.5, n)) / 2);
+            double x = Math.floor(x0v + bw * FilterGuides.x(h, n));
             rect(g, x, pad, 1, ih, MAJOR);
         }
+        rect(g, Math.floor(x0v + bw * FilterGuides.x(FilterGuides.CUTOFF_HARMONIC, n)), pad, 1, ih, CUTOFF);
         OMF font = Ink.font(this);
         if (font == null) return;
         double ascent = Ink.ascent(font);
@@ -570,19 +584,21 @@ final class WaveCanvas extends dXX {
             Ink.text(g, font, x0v - gapT - Ink.width(font, t), base, t, db == -6 ? NAME : LABEL);
             lastLabel = base;
         }
-        double octave = bw * FilterGuides.x(2, n) - bw * FilterGuides.x(1, n);
-        boolean withHz = octave > Ink.width(font, "h16 1.8 kHz") + 3 * gapT;
+        double octave = bw * (FilterGuides.x(2, n) - FilterGuides.x(1, n));
+        boolean withHz = octave > Ink.width(font, "h16 800 Hz") + 3 * gapT;
+        int every = 1; // octaves between labels, when even "h512" doesn't fit
+        while (every < 8 && octave * every < Ink.width(font, "h512") + 3 * gapT) every *= 2;
         double below = pad + ih + ascent + Cwy(3L);
-        for (int h = 1; h <= n; h *= 2) { // in the bottom margin
-            double x = Math.floor(x0v + bw * (FilterGuides.x(h - 0.5, n) + FilterGuides.x(h + 0.5, n)) / 2);
-            String label = "h" + h + (withHz ? " " + FilterGuides.freq(h * FilterGuides.DEVICE_HZ) : "");
+        double right = x0v + bw;
+        int k = 0;
+        for (int h = 1; h <= n; h *= 2, k++) { // in the bottom margin
+            if (k % every != 0) continue;
+            double x = Math.floor(x0v + bw * FilterGuides.x(h, n));
+            String label = "h" + h + (withHz ? " " + FilterGuides.freq(FilterGuides.hz(h)) : "");
             double tx = h == 1 ? x0v : x - Ink.width(font, label) / 2;
-            if (tx + Ink.width(font, label) > cx - gapT) continue;
+            if (tx + Ink.width(font, label) > right) continue;
             Ink.text(g, font, tx, below, label, LABEL);
         }
-        String col = (n + 1) + "+";
-        Ink.text(g, font, cx + (cw - Ink.width(font, col)) / 2, below, col,
-                over > 0 && FilterGuides.db(over, ref) > -24 ? BEYOND : LABEL);
     }
 
     // ----- Shaper tables: the transfer curve's guides -----
@@ -911,6 +927,8 @@ final class WaveCanvas extends dXX {
         private double lastY;
         private boolean active;
         private int lastBar;
+        /** A Filter drag's last harmonics (first, last) under the pointer. */
+        private int[] lastRange = {1, 1};
         private double lastLevel;
         private int lastStep;
         /** In the Curve display: what the drag does, and the curve as it was at the press. */
@@ -957,8 +975,12 @@ final class WaveCanvas extends dXX {
                     model.setDrawn(steps().withLevel(lastStep, lastLevel));
                 } else if (display == Display.HARMONICS) {
                     if (mode == EditorModel.TableMode.FILTER) {
-                        double ref = FilterGuides.loudest(Harmonics.analyze(model.selectedFrame()).amp(), bars());
-                        dbRef = ref > 1e-9 ? ref : 0.05;
+                        double ref = FilterGuides.loudest(filterCurve(), filterTop());
+                        dbRef = ref > 1e-9 ? ref : 0.5;
+                        lastRange = filterHarmonicsAt(pressX);
+                        lastLevel = levelAt(pressY);
+                        setResponse(lastRange[0], lastRange[1], lastRange, lastLevel, lastRange, lastLevel);
+                        return;
                     }
                     lastBar = barAt(pressX);
                     lastLevel = levelAt(pressY);
@@ -985,7 +1007,8 @@ final class WaveCanvas extends dXX {
                             + " -> local " + px + "," + py + " of " + vN() + "x" + COd());
                 }
                 if (display == Display.HARMONICS) {
-                    dragBars(barAt(px), levelAt(py));
+                    if (mode == EditorModel.TableMode.FILTER) dragResponse(filterHarmonicsAt(px), levelAt(py));
+                    else dragBars(barAt(px), levelAt(py));
                     return;
                 }
                 if (display == Display.STEPS) {
@@ -1178,6 +1201,32 @@ final class WaveCanvas extends dXX {
             if (mode != EditorModel.TableMode.FILTER) return from + (to - from) * t;
             double h = FilterGuides.height(from, dbRef) + (FilterGuides.height(to, dbRef) - FilterGuides.height(from, dbRef)) * t;
             return h <= 0 ? 0 : dbRef * Math.pow(10, (h - 1) * FilterGuides.FLOOR_DB / 20);
+        }
+
+        /**
+         * A Filter drag from the last pointer position to this one: every harmonic between them (and under either) is
+         * set, the response in a straight line in dB along the octave axis, so none are skipped however fast it moves.
+         */
+        private void dragResponse(int[] range, double level) {
+            int lo = Math.min(lastRange[0], range[0]);
+            int hi = Math.max(lastRange[1], range[1]);
+            setResponse(lo, hi, lastRange, lastLevel, range, level);
+            lastRange = range;
+            lastLevel = level;
+        }
+
+        /** Sets the response of harmonics lo..hi, from {@code l0} at range {@code r0} to {@code l1} at range {@code r1}. */
+        private void setResponse(int lo, int hi, int[] r0, double l0, int[] r1, double l1) {
+            double c0 = Math.log(Math.sqrt((double) r0[0] * r0[1]));
+            double c1 = Math.log(Math.sqrt((double) r1[0] * r1[1]));
+            double[] amps = new double[hi - lo + 1];
+            for (int h = lo; h <= hi; h++) {
+                double t = Math.abs(c1 - c0) < 1e-12 ? 1 : Math.max(0, Math.min(1, (Math.log(h) - c0) / (c1 - c0)));
+                boolean inNew = h >= r1[0] && h <= r1[1];
+                double v = inNew ? l1 : between(l0, l1, t);
+                amps[h - lo] = FilterGuides.levelFor(h, v);
+            }
+            model.setHarmonics(lo, amps);
         }
 
         private void dragBars(int bar, double level) {

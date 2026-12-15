@@ -60,7 +60,7 @@ final class ApplyButton extends dXX {
 
     @Override
     public Gvk nj_() {
-        return new Gvk(Cwy(260L), Cwy(48L));
+        return new Gvk(Cwy(180L), Cwy(48L)); // its text is cut to fit (fit)
     }
 
     @Override

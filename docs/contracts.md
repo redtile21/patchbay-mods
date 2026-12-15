@@ -21,17 +21,15 @@ How EB WaveFilter reads a frame:
 - **Phase.** Min Phase (the default) ignores the frame's phases; Table Phase uses them.
 - **Position** morphs through the frames.
 
-**What WigTable 0.5.0 assumes instead (wrong since EB WaveFilter's rev 2):** 64 bands at *k* × Frequency
-(110 Hz), levels read directly (a flat spectrum is flat), nothing played above band 64. So in WigTable 0.5.0:
+**WigTable 0.5.1 matches this** (0.5.1-dev.4, 2026-12-14; built, not yet live-tested): the Filter view shows and
+edits |X_h| · *h* over harmonics 1–1023 (`wigtable/src/dev/redtile21/wigtable/core/FilterGuides.java`), labels pitch
+as *h*/20 × Cutoff, and every filter response writes a saw through the filter (`core/FilterShape.java`, no Source
+choice). Filter tables are stored as 32-bit float. `wigtable/tools/py/crosscheck.py` reads WigTable's filter frames
+with a copy of `curve_db` from EB WaveFilter's `source/ref.py` and checks the copy against that file when it is on
+the machine: if EB WaveFilter changes how it reads a frame, that check fails.
 
-- Source *Flat* frames sound 6 dB per octave brighter in EB WaveFilter than drawn. Source *Saw* is the one that
-  matches.
-- Flat frames stop at harmonic 64, which EB WaveFilter hears as a steep cut at 64/20 × Cutoff (3.2 kHz by default).
-- The filter view's 64 bands, its "65+" column and warning, and its Hz labels (110 Hz per harmonic) don't match the
-  device.
-
-To be fixed in WigTable 0.5.1: show and write |X_h| · *h* over harmonics 1–1023, label pitch as *h*/20 × Cutoff,
-make Saw the default (or the only) source, and drop the 64-band limit.
+WigTable 0.5.0 (released) assumed instead 64 bands at *k* × Frequency (110 Hz), levels read directly: its Flat
+frames sound 6 dB per octave brighter in EB WaveFilter than drawn and stop at harmonic 64; its Saw frames match.
 
 ## WigTable ↔ a wavetable shaper (WigTableShaper, planned)
 

@@ -1119,7 +1119,7 @@ public final class CoreTests {
     }
 
     private static void filterShapes(Path out) throws IOException {
-        int n = 1024;
+        int n = 2048; // EB WaveFilter reads 2048-point frames
         int top = n / 2 - 1;
         float[] x = testFrame(n);
         boolean finite = true;
@@ -1129,8 +1129,9 @@ public final class CoreTests {
         StringBuilder bad = new StringBuilder();
         for (FilterShape fs : FilterShape.values()) {
             Transform.Param[] ps = fs.params();
-            check(ps[ps.length - 1].name().equals("Source") && ps[ps.length - 1].reset() == 0,
-                    fs + ": last amount is Source, Flat");
+            boolean noSource = true;
+            for (Transform.Param q : ps) noSource &= !q.name().equals("Source");
+            check(noSource, fs + ": no Source amount (every frame is saw-relative)");
             for (int k = 0; k < ps.length; k++) {
                 for (double v : new double[] {ps[k].min(), ps[k].reset(), ps[k].max()}) {
                     double[] a = fs.defaults();
@@ -1144,15 +1145,12 @@ public final class CoreTests {
                     double mean = 0;
                     for (float s : f) mean += s;
                     noDc &= Math.abs(mean / n) < 1e-5;
-                    // The frame's harmonic levels are the response (Flat) or the response on a saw (Saw).
+                    // WaveFilter reads |X_h| · h: that is the response (the frame is a saw through it).
                     double[] g = fs.response(top, a);
-                    boolean saw = a[ps.length - 1] >= 0.5;
-                    double[] want = new double[top + 1];
-                    double wm = 0;
-                    for (int h = 1; h <= top; h++) wm = Math.max(wm, want[h] = saw ? g[h] / h : h > FilterShape.BANDS ? 0 : g[h]);
-                    double[] got = levels(f, top);
+                    double[] got = FilterGuides.curve(levels(f, top), top);
+                    double gm = FilterGuides.loudest(got, top);
                     for (int h = 1; h <= top; h++) {
-                        if (Math.abs(got[h] - want[h] / wm) > 1e-4) {
+                        if (Math.abs(got[h] / gm - g[h]) > 1e-4) {
                             matches = false;
                             bad.append(fs).append(" h").append(h).append(' ');
                             break;
@@ -1166,35 +1164,38 @@ public final class CoreTests {
         check(noDc, "filter shapes have no DC");
         check(matches, "filter frames' harmonic levels are their responses (" + bad + ")");
 
+        // Cutoff amounts: 1024^a, so 0.5 is h 32 (1.6 kHz at WaveFilter's default Cutoff, h/20 × 1 kHz).
+        check(Math.abs(FilterShape.harmonicOf(0.5) - 32) < 1e-9 && FilterShape.harmonic(0.5).equals("h 32 · 1.6 kHz"),
+                "filter cutoff 0.5 is h 32 at 1.6 kHz: " + FilterShape.harmonic(0.5));
         // Low-pass at h 16, 24 dB/oct, no resonance: flat below, -3 dB at the cutoff, about -48 dB two octaves up.
-        double c = Math.log(16) / Math.log(64);
-        double[] lp = FilterShape.LOW_PASS.response(top, c, 0, 2, 0);
+        double c = Math.log(16) / Math.log(1024);
+        double[] lp = FilterShape.LOW_PASS.response(top, c, 0, 2);
         check(db(lp[2]) > -0.1 && Math.abs(db(lp[16]) + 3.01) < 0.05 && Math.abs(db(lp[64]) + 48.2) < 0.5,
                 String.format("low-pass h16 24 dB/oct: h2 %.2f, h16 %.2f, h64 %.2f dB", db(lp[2]), db(lp[16]), db(lp[64])));
-        double[] res = FilterShape.LOW_PASS.response(top, c, 0.8, 2, 0);
+        double[] res = FilterShape.LOW_PASS.response(top, c, 0.8, 2);
         int peak = 1;
         for (int h = 1; h <= 64; h++) if (res[h] > res[peak]) peak = h;
         check(peak >= 14 && peak <= 16 && db(res[2]) < -12, "resonant low-pass peaks at the cutoff (h" + peak
                 + "), the passband " + String.format("%.1f", db(res[2])) + " dB below it");
-        double[] hp = FilterShape.HIGH_PASS.response(top, c, 0, 2, 0);
+        double[] hp = FilterShape.HIGH_PASS.response(top, c, 0, 2);
         check(Math.abs(db(hp[16]) + 3.01) < 0.05 && db(hp[4]) < -47 && db(hp[256]) > -0.1, "high-pass mirrors it");
-        double[] bp = FilterShape.BAND_PASS.response(top, Math.log(32) / Math.log(64), 1, 1, 0);
+        double[] bp = FilterShape.BAND_PASS.response(top, 0.5, 1, 1);
         check(bp[32] == 1 && Math.abs(db(bp[(int) Math.round(32 * Math.sqrt(2))]) + 3) < 1.5,
                 "band-pass: 0 dB at its centre, about -3 dB half an octave out (1 octave wide)");
-        double[] nt = FilterShape.NOTCH.response(top, Math.log(20) / Math.log(64), 1, 1, 0);
+        double[] nt = FilterShape.NOTCH.response(top, Math.log(20) / Math.log(1024), 1, 1);
         check(nt[20] < 1e-9 && nt[1] > 0.99 && nt[200] > 0.99, "notch: silent at its centre, open far from it");
-        double[] cb = FilterShape.COMB.response(top, 4, 0, 1, 1, 0);
+        double[] cb = FilterShape.COMB.response(top, 4, 0, 1, 1);
         check(cb[4] == 1 && cb[8] == 1 && cb[2] < 1e-6 && cb[6] < 1e-6, "comb every 4: peaks on 4, 8, nulls between");
-        double[] cbo = FilterShape.COMB.response(top, 4, 0.5, 1, 1, 0);
+        double[] cbo = FilterShape.COMB.response(top, 4, 0.5, 1, 1);
         check(cbo[2] == 1 && cbo[6] == 1 && cbo[4] < 1e-6, "comb offset 50%: the peaks move half a spacing");
-        double[] fa = FilterShape.FORMANT.response(top, 0, 0, 1, 100, 0);
+        double[] fa = FilterShape.FORMANT.response(top, 0, 0, 1, 1000);
         int fpeak = 1;
-        for (int h = 2; h <= 9; h++) if (fa[h] > fa[fpeak]) fpeak = h;
-        check(fpeak == 6, "formant A at 100 Hz: its first formant (600 Hz) is on harmonic 6 (h" + fpeak + ")");
-        double[] tl = FilterShape.TILT.response(top, -6, 0);
+        for (int h = 2; h <= 16; h++) if (fa[h] > fa[fpeak]) fpeak = h;
+        check(fpeak == 12, "formant A at Cutoff 1 kHz: its first formant (600 Hz) is on harmonic 12 (h" + fpeak + ")");
+        double[] tl = FilterShape.TILT.response(top, -6);
         check(Math.abs(db(tl[2]) - db(tl[1]) + 6) < 0.01 && Math.abs(db(tl[64]) - db(tl[32]) + 6) < 0.01,
                 "tilt -6 dB/oct: each octave 6 dB lower");
-        float[] silent = FilterShape.NOTCH.render(n, 0, 0.1, 1, 0); // h 1: only a harmonic-1 notch, the rest passes
+        float[] silent = FilterShape.NOTCH.render(n, 0, 0.1, 1); // h 1: only a harmonic-1 notch, the rest passes
         check(FrameOps.peak(silent) > 0.97, "a notch on harmonic 1 still leaves a frame");
 
         // Sweep ends: a low-pass closing across the table.
@@ -1203,13 +1204,13 @@ public final class CoreTests {
 
         // Fixed cases for the NumPy model: frame k is case k (listed in the .txt), float32.
         Object[][] cases = {
-                {FilterShape.LOW_PASS, 0.5, 0.0, 2.0, 0.0}, {FilterShape.LOW_PASS, 0.4, 0.7, 3.0, 1.0},
-                {FilterShape.HIGH_PASS, 0.45, 0.3, 1.0, 0.0}, {FilterShape.BAND_PASS, 0.55, 0.8, 2.0, 0.0},
-                {FilterShape.NOTCH, 0.5, 1.2, 0.9, 0.0}, {FilterShape.COMB, 3.5, 0.25, 0.4, 0.8, 0.0},
-                {FilterShape.FORMANT, 1.4, 0.3, 1.5, 130.0, 0.0}, {FilterShape.FORMANT, 3.0, -0.4, 0.8, 90.0, 1.0},
-                {FilterShape.TILT, -4.5, 0.0}, {FilterShape.TILT, 3.0, 1.0},
+                {FilterShape.LOW_PASS, 0.5, 0.0, 2.0}, {FilterShape.LOW_PASS, 0.4, 0.7, 3.0},
+                {FilterShape.HIGH_PASS, 0.45, 0.3, 1.0}, {FilterShape.BAND_PASS, 0.55, 0.8, 2.0},
+                {FilterShape.NOTCH, 0.5, 1.2, 0.9}, {FilterShape.COMB, 3.5, 0.25, 0.4, 0.8},
+                {FilterShape.FORMANT, 1.4, 0.3, 1.5, 1300.0}, {FilterShape.FORMANT, 3.0, -0.4, 0.8, 900.0},
+                {FilterShape.TILT, -4.5}, {FilterShape.TILT, 3.0},
         };
-        writeCases(out, "filters-1024", n, cases);
+        writeCases(out, "filters-2048", n, cases);
     }
 
     private static void writeCases(Path out, String name, int n, Object[][] cases) throws IOException {
@@ -1298,40 +1299,74 @@ public final class CoreTests {
         for (int i = 0; i < n; i++) dc[i] = dc[i] * 0.5f + 0.25f;
         check(ShaperGuides.readout(dc).startsWith("! in 0 → out +0.25"), "guides: an offset curve is flagged");
 
-        // Filter guides.
-        check(FilterGuides.height(0.5, 0.5) == 1 && FilterGuides.height(0.0005, 0.5) == 0
-                && Math.abs(FilterGuides.height(0.25, 0.5) - (1 - 6.0206 / 60)) < 1e-4, "filter guides: dB heights");
-        float[] flat = FilterShape.TILT.render(2048, 0, 0);
+        // Filter guides: what EB WaveFilter 0.9.0 reads (docs/contracts.md): |X_h| · h over h 1..1023, h20 at Cutoff.
+        check(FilterGuides.height(0.5, 0.5) == 1 && FilterGuides.height(0.5e-4, 0.5) == 0
+                && Math.abs(FilterGuides.height(0.25, 0.5) - (1 - 6.0206 / 72)) < 1e-4, "filter guides: dB heights");
+        check(FilterGuides.top(2048) == 1023 && FilterGuides.top(4096) == 1023 && FilterGuides.top(1024) == 511,
+                "filter guides: harmonics 1-1023 (n/2 - 1 for shorter frames)");
+        check(FilterGuides.hz(20) == 1000 && FilterGuides.hz(1) == 50 && FilterGuides.hz(400) == 20000
+                && FilterGuides.hz(40, 500) == 1000, "filter guides: harmonic h plays at h/20 × Cutoff");
+        float[] flat = FilterShape.TILT.render(2048, 0);
         double[] fa = Harmonics.analyze(flat).amp();
-        java.util.List<String> fr = FilterGuides.readout(fa, 64);
-        check(fr.size() == 1 && fr.get(0).startsWith("Flat: every band") && FilterGuides.beyond(fa, 64) < 1e-6,
-                "filter guides: a new (flat) filter frame stops at band 64 and isn't flagged " + fr);
-        float[] closed = FilterShape.LOW_PASS.render(2048, Math.log(8) / Math.log(64), 0, 3, 0);
-        fr = FilterGuides.readout(Harmonics.analyze(closed).amp(), 64);
-        check(fr.size() == 1 && fr.get(0).startsWith("Low-pass: bands 1-8 within 6 dB of the loudest (110 Hz-880 Hz"),
+        double[] fc = FilterGuides.curve(fa, 1023);
+        double fmin = 1e9, fmax = 0;
+        for (int h = 1; h <= 1023; h++) {
+            fmin = Math.min(fmin, fc[h]);
+            fmax = Math.max(fmax, fc[h]);
+        }
+        check(fmax / fmin < 1.0001 && Math.abs(fa[1] / fa[2] - 2) < 1e-4,
+                "filter guides: a new filter frame is a saw (levels 1/h), and its response is flat to h1023");
+        java.util.List<String> fr = FilterGuides.readout(fa, 2048);
+        check(fr.size() == 1 && fr.get(0).startsWith("Flat (a plain saw)"), "filter guides: a saw reads as flat " + fr);
+        float[] closed = FilterShape.LOW_PASS.render(2048, Math.log(8) / Math.log(1024), 0, 3);
+        fr = FilterGuides.readout(Harmonics.analyze(closed).amp(), 2048);
+        check(fr.size() == 1 && fr.get(0).startsWith("Low-pass: h1-8 within 6 dB (50 Hz-400 Hz at Cutoff 1 kHz)"),
                 "filter guides: a low-pass at h8 reads as one " + fr);
-        fr = FilterGuides.readout(Harmonics.analyze(FilterShape.HIGH_PASS.render(2048, 0.5, 0, 2, 1)).amp(), 64);
-        check(fr.size() == 2 && fr.get(1).startsWith("! Level above band 64"),
-                "filter guides: a saw-source high-pass has level above band 64, flagged " + fr);
-        check(FilterGuides.readout(new double[100], 64).get(0).startsWith("! Silent"), "filter guides: a silent frame is flagged");
-        double[] spiky = new double[100];
-        for (int h = 1; h <= 64; h++) spiky[h] = h == 20 ? 1 : 0.1;
-        boolean[] sp = FilterGuides.spikes(spiky, 64);
+        fr = FilterGuides.readout(Harmonics.analyze(FilterShape.HIGH_PASS.render(2048, 0.5, 0, 2)).amp(), 2048);
+        check(fr.size() == 1 && fr.get(0).startsWith("High-pass: h") && fr.get(0).contains("-1023 within 6 dB"),
+                "filter guides: a high-pass keeps going to h1023, with no warning " + fr);
+        fr = FilterGuides.readout(Harmonics.analyze(FilterShape.TILT.render(1024, 0)).amp(), 1024);
+        check(fr.size() == 2 && fr.get(1).startsWith("! 1024-point frames stop at h511"),
+                "filter guides: a short frame is flagged " + fr);
+        check(FilterGuides.readout(new double[1100], 2048).get(0).startsWith("! Silent"), "filter guides: a silent frame is flagged");
+        double[] spiky = new double[1100];
+        for (int h = 1; h <= 1023; h++) spiky[h] = (h == 20 ? 1 : 0.1) / h; // a saw, harmonic 20 lifted 20 dB
+        boolean[] sp = FilterGuides.spikes(FilterGuides.curve(spiky, 1023), 1023);
         int count = 0;
         for (boolean b : sp) if (b) count++;
-        check(sp[20] && count == 1 && FilterGuides.readout(spiky, 64).get(1).startsWith("1 band marked"),
-                "filter guides: a lone band 20 dB up is the one spike");
-        double[] edge = new double[100];
-        for (int h = 1; h <= 64; h++) edge[h] = h == 1 ? 0.001 : 1;
+        check(sp[20] && count == 1 && FilterGuides.readout(spiky, 2048).get(1).startsWith("1 harmonic marked"),
+                "filter guides: a lone harmonic 20 dB up is the one spike");
+        double[] edge = new double[1100];
+        for (int h = 1; h <= 1023; h++) edge[h] = (h == 1 ? 0.001 : 1) / h;
         boolean none = true;
-        for (boolean b : FilterGuides.spikes(edge, 64)) none &= !b;
-        check(none, "filter guides: a cut band 1 (a high-pass edge) isn't marked");
-        boolean axis = FilterGuides.x(0.5, 64) == 0 && Math.abs(FilterGuides.x(64.5, 64) - 1) < 1e-12;
-        for (int h = 1; h <= 64; h++) {
-            double mid = (FilterGuides.x(h - 0.5, 64) + FilterGuides.x(h + 0.5, 64)) / 2;
-            axis &= FilterGuides.bandAt(mid, 64) == h;
+        for (boolean b : FilterGuides.spikes(FilterGuides.curve(edge, 1023), 1023)) none &= !b;
+        check(none, "filter guides: a cut harmonic 1 (a high-pass edge) isn't marked");
+        boolean axis = Math.abs(FilterGuides.x(FilterGuides.lowEdge(1), 1023)) < 1e-12
+                && Math.abs(FilterGuides.x(FilterGuides.highEdge(1023), 1023) - 1) < 1e-12
+                && Math.abs(FilterGuides.highEdge(1) / FilterGuides.lowEdge(1) - 2) < 1e-12; // harmonic 1: one octave
+        for (int h = 1; h <= 1023; h++) {
+            axis &= FilterGuides.harmonicAt(FilterGuides.x(h, 1023), 1023) == h
+                    && (h == 1023 || FilterGuides.highEdge(h) == FilterGuides.lowEdge(h + 1));
         }
-        check(axis, "filter guides: the octave axis maps every band's centre back to it");
+        check(axis, "filter guides: the octave axis maps every harmonic's centre back to it");
+        // A pixel's stretch of the axis: every harmonic is under some pixel of a 400-pixel view.
+        int next = 1;
+        boolean cover = true;
+        for (int px = 0; px < 400; px++) {
+            int[] r = FilterGuides.harmonicsIn(px / 400.0, (px + 1) / 400.0, 1023);
+            cover &= r[0] <= next && r[1] >= r[0];
+            next = Math.max(next, r[1] + 1);
+        }
+        check(cover && next == 1024, "filter guides: the view's pixels cover harmonics 1-1023 without gaps (to h" + (next - 1) + ")");
+        // Setting several harmonics at once matches setting them one by one.
+        float[] one = FilterShape.TILT.render(2048, 0);
+        float[] many = one.clone();
+        double[] set = {0.2, 0.0, 0.05};
+        for (int i = 0; i < set.length; i++) Harmonics.setHarmonic(one, 100 + i, set[i]);
+        Harmonics.setHarmonics(many, 100, set);
+        double mdev = 0;
+        for (int i = 0; i < one.length; i++) mdev = Math.max(mdev, Math.abs(one[i] - many[i]));
+        check(mdev < 1e-5, "harmonics: setting several at once matches one by one (" + mdev + ")");
         // Smooth: a jagged response becomes smooth, a smooth one stays close, and silent harmonics stay silent.
         double[] jag = new double[33];
         double[] jph = new double[33];
@@ -1377,7 +1412,8 @@ public final class CoreTests {
         model.normalizeTable();
         check(Math.abs(FrameOps.peak(model.table().frame(0)) - 1) < 1e-6, "Normalize brings a Shaper table to full scale");
         model.setTableMode(EditorModel.TableMode.FILTER);
-        check(!model.exact() && model.morphMode() == Morph.Mode.SPECTRAL, "Filter tables: band-limited, spectral morph");
+        check(!model.exact() && model.morphMode() == Morph.Mode.SPECTRAL
+                && model.table().format == Wavetable.SampleFormat.FLOAT32, "Filter tables: band-limited, spectral morph, float");
 
         EditorModel fresh = new EditorModel();
         fresh.newTable(FrameOps.Shape.SINE, 256, 2);

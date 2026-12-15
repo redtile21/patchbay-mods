@@ -262,8 +262,8 @@ final class EditorView {
         toolsCaption = Caption.create("DRAW TOOLS");
         toolbar.sxw(card(toolsCaption, options), 1.0f);
 
-        Amount gridX = Amount.choice("Grid X", Grid.X_DIVISIONS, Grid.DEFAULT_X).width(84L);
-        Amount gridY = Amount.choice("Grid Y", Grid.Y_DIVISIONS, Grid.DEFAULT_Y).width(84L);
+        Amount gridX = Amount.choice("Grid X", Grid.X_DIVISIONS, Grid.DEFAULT_X).width(76L);
+        Amount gridY = Amount.choice("Grid Y", Grid.Y_DIVISIONS, Grid.DEFAULT_Y).width(76L);
         waveChoice = dropdown(waveMenu, "Choose a shape");
         filterChoice = dropdown(filterMenu, "Choose a filter");
         shaperChoice = dropdown(shaperMenu, "Choose a curve");
@@ -277,12 +277,14 @@ final class EditorView {
         root.gs(doR.sxw(toolbar, 8, 8, 6, 0));
 
         // ----- second toolbar row: shapes and modifiers, grid and snap, processing -----
+        // No headings: the controls name themselves, and the row must fit a laptop with the browser open
+        // (about 1,000 layout units; with headings it took about 1,250).
         dXW toolbar2 = dXW.FUU(6); // row
-        toolbar2.gs(inlineCard(Caption.create("GENERATE"), row(shapes, modifierChoice.widget())));
-        toolbar2.gs(inlineCard(Caption.create("GRID"), row(dAK.sxw("Snap", snap), gridX, gridY,
+        toolbar2.gs(inlineCard(null, row(shapes, modifierChoice.widget())));
+        toolbar2.gs(inlineCard(null, row(dAK.sxw("Snap", snap), gridX, gridY,
                 dAK.sxw("3D", show3d))));
         Amount smoothWidth = Amount.range("Width", EditorSettings.SMOOTH_MIN, EditorSettings.SMOOTH_MAX,
-                EditorModel.SMOOTH_WIDTH).whole().width(88L)
+                EditorModel.SMOOTH_WIDTH).whole().width(80L)
                 .onChange(EditorSettings::setSmoothWidth);
         smoothWidth.set(EditorSettings.smoothWidth());
         String[] processLabels = {"Reverse", "Invert", "Normalize", "Remove DC", "Smooth (Width)"};
@@ -294,7 +296,7 @@ final class EditorView {
                 () -> model.process(EditorModel.Process.SMOOTH, allFrames.getBoolValue(), smoothWidth.value())};
         Dropdown processChoice = new Dropdown(processLabels, new boolean[processLabels.length], "Process…", 120L,
                 () -> -1, i -> processes[i].run());
-        toolbar2.sxw(inlineCard(Caption.create("PROCESS"), row(processChoice.widget(), smoothWidth,
+        toolbar2.sxw(inlineCard(null, row(processChoice.widget(), smoothWidth,
                 dAK.sxw("All Frames", allFrames))), 1.0f);
         root.gs(doR.sxw(toolbar2, 8, 8, 6, 0));
 
@@ -361,16 +363,18 @@ final class EditorView {
         root.gs(doR.sxw(card(null, timeline), 8, 8, 6, 0));
 
         // ----- dock: key frames and morphing, processing, saving and applying -----
+        // No headings, a narrower Apply and name field: with them the row took about 1,216 layout units, the widest
+        // row, and every row stretches to it (a laptop with the browser open shows about 1,170).
         dXW dock = dXW.FUU(6); // row
-        dock.sxw(inlineCard(Caption.create("MORPH"), row(button("Key Frame", this::toggleKeyframe),
+        dock.sxw(inlineCard(null, row(button("Key Frame", this::toggleKeyframe),
                 segment(toggle("Spectral", spectral), toggle("Crossfade", crossfade)),
                 button("Morph Between Keys", this::morph))), 1.0f);
         eef nameField = eef.sxw(new eeF(nameValue));
-        nameField.a_(new SAo(160L)); // width
+        nameField.a_(new SAo(140L)); // width
         nameField.PDZ(new SAo(18L)); // height: one line (the editor is multi-line and would take any height)
         applyButton = ApplyButton.create(session::apply, session::applySubtitle,
                 () -> session.link() == EditorSession.Link.LINKED);
-        dock.gs(inlineCard(Caption.create("SAVE"), row(dwm.nRx("Name:"), fieldBox(nameField),
+        dock.gs(inlineCard(null, row(dwm.nRx("Name:"), fieldBox(nameField),
                 button("Save", session::save), button("Save as New", session::saveAsNewName), applyButton)));
         root.gs(doR.sxw(dock, 8, 8, 6, 0));
 
@@ -441,6 +445,14 @@ final class EditorView {
         });
     }
 
+    /** Whether {@link EditorSession} last saw this view shown (it grows the panel when it opens). */
+    boolean wasShown;
+
+    /** The window's project view this view is in. */
+    Object window() {
+        return context.window();
+    }
+
     boolean shown() {
         try {
             return context.shown();
@@ -462,10 +474,10 @@ final class EditorView {
         wave.mode = model.tableMode();
         if (model.tableMode() == EditorModel.TableMode.FILTER) { // the readout lives here, not over the bars
             java.util.List<String> lines = FilterGuides.readout(Harmonics.analyze(model.selectedFrame()).amp(),
-                    FilterShape.BANDS);
+                    model.table().frameSize());
             harmonicsHint.beK(cut("Frame " + (model.selected() + 1) + ":  " + lines.get(0), 96));
             harmonicsNote.beK(cut(lines.size() > 1 ? lines.get(1)
-                    : "WaveFilter's 64 bands in dB. Drag across several bars; the grey line is the frame before.", 96));
+                    : "As WaveFilter hears it: a saw is flat; the blue line is h20, at Cutoff; grey: the frame before.", 96));
         } else {
             harmonicsHint.beK(model.tableMode() == EditorModel.TableMode.LFO
                     ? "For smooth LFO shapes; draw steps and corners in Steps or Draw."
@@ -559,7 +571,7 @@ final class EditorView {
 
     /** A dropdown of the menu; it shows the open shape or modifier when it is in the list, else {@code placeholder}. */
     private Dropdown dropdown(Menu menu, String placeholder) {
-        return new Dropdown(menu.labels(), menu.heading(), placeholder, 150L, () -> menu.items().indexOf(open),
+        return new Dropdown(menu.labels(), menu.heading(), placeholder, 132L, () -> menu.items().indexOf(open),
                 i -> openModifier(menu.items().get(i)));
     }
 
@@ -602,8 +614,8 @@ final class EditorView {
         if (m.showsAtOnce()) previewModifier();
         session.setStatus(m.label() + (m instanceof Waveform || m instanceof ShaperShape
                 ? " is on the frame; Mix blends from the frame to the shape."
-                : m instanceof FilterShape ? " is on the frame as a response; Source Saw makes it a filtered saw instead "
-                + "(for oscillators)." : ": set the amount and watch the frame.") + " Changes are kept as you go (Revert puts the table back"
+                : m instanceof FilterShape ? " is on the frame: a saw through the response, as WaveFilter reads it "
+                + "(and an oscillator plays it)." : ": set the amount and watch the frame.") + " Changes are kept as you go (Revert puts the table back"
                 + " as it was); Sweep moves the amounts from the first frame to the last.");
     }
 
@@ -975,9 +987,8 @@ final class EditorView {
                 case LFO -> "LFO table: the view runs 0..1 (bottom to top of the LFO's range), shapes are exact (sharp "
                         + "steps and corners), Size resamples in time, Normalize fills 0..1, Morph crossfades, and it "
                         + "saves as 32-bit float. The samples themselves are unchanged.";
-                case FILTER -> "Filter table: each frame is a filter response for EB WaveFilter, read as its harmonic "
-                        + "levels (shown in dB in Harmonics). Shapes offers Low Pass, High Pass, Band Pass, Notch, Comb, "
-                        + "Formant and Tilt; Sweep moves one across the table. Morph is spectral.";
+                case FILTER -> "Filter table: each frame is a saw through a filter, as EB WaveFilter reads it (a saw is "
+                        + "flat). Choose a filter, then Sweep moves it across the table. Morph is spectral.";
                 case SHAPER -> "Shaper table: each frame is a transfer curve, input -1 on the left to +1 on the right, "
                         + "output up and down; the dashed diagonal leaves the sound clean. Shapes offers clips, folds and "
                         + "more; Sweep grows one from clean. Exact, crossfade morph, 32-bit float.";
@@ -1132,11 +1143,11 @@ final class EditorView {
         return border;
     }
 
-    /** A card one line high: the heading beside its content rather than above it (saves height on a laptop). */
+    /** A card one line high: the heading (or none) beside its content rather than above it (saves height on a laptop). */
     private static dXW inlineCard(Caption caption, dws content) {
         dXW line = dXW.FUU(10);
         line.cyM(0.5f);
-        line.gs(caption);
+        if (caption != null) line.gs(caption);
         line.gs(content);
         dXW fill = dXW.FUU(0);
         fill.cyM(CARD_FILL); // background

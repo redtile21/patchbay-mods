@@ -95,8 +95,8 @@ From top to bottom:
      nowhere to go. **Next** appears in it when the device has several wavetables.
    - **Undo**, **Redo**, and the **Size** dropdown: samples per frame ([Frame count, size and level](#frame-count-size-and-level)).
 2. **Question bar** (only while a question is waiting): unsaved changes, overwrite, or a table too loud for 16-bit.
-3. **Toolbar**, two rows of cards (the second row's cards are one line high, their headings beside the controls:
-   *Generate*, *Grid*, *Process*):
+3. **Toolbar**, two rows of cards (the second row's cards are one line high and have no headings, so the row fits
+   a laptop with the browser open: the shape and modifier dropdowns, the grid, and processing):
    - **Edit Mode**: the four tabs, **Draw**, **Steps**, **Curve** and **Harmonics**.
    - **Draw Tools** / **Step Tools** / **Curve Tools** / **Harmonics**: the current tab's controls.
    - **Waveform Generator**: the **Shape** and **Modify** dropdowns ([section 10](#10-shapes-and-modifiers)). While one
@@ -111,7 +111,7 @@ From top to bottom:
    [frame commands](#frame-commands), **Frames** and **Stretch**.
    Below them, every frame as a numbered card: key frames have a blue ◆ KEY badge, the selected frame an orange
    outline, and a range is shaded.
-6. **Dock**, two one-line cards:
+6. **Dock**, two one-line cards without headings:
    - **Morph** (key frames and morphing): **Key Frame**, the morph mode (**Spectral** / **Crossfade**), **Morph Between Keys**.
    - **Save** (saving and applying): the **Name** field, **Save**, **Save as New**, and the orange **APPLY TO DEVICE**
      button with the device's name under it (dimmed when there is no device).
@@ -138,53 +138,58 @@ and treats the samples, not the samples themselves.
 | Saved as | 16-bit or 32-bit float | 32-bit float | 16-bit or 32-bit float | 32-bit float |
 
 Tables made with WigTable remember their type in their sidecar file. New tables start as the type set in Settings
-(**New tables are for**): a new Filter table starts flat (every band passes), a new Shaper table as the clean line
+(**New tables are for**): a new Filter table starts flat (a saw: every harmonic passes), a new Shaper table as the clean line
 on every frame. A table opened from **EB WaveFilter** starts as a Filter table, and one opened from a device
 with *Shaper* in its name as a Shaper table, unless the table was saved with a type of its own.
 
 ### Filter tables
 
-EB WaveFilter reads each frame as a list of harmonic levels: harmonic *k*'s level is the gain of its band *k*, which
-sits at *k* × the device's **Frequency**. Only the levels count, relative to the frame's loudest harmonic; their
-phases, and so the wave's look, don't matter. So a frame whose harmonics are all equal passes everything, and a
-missing harmonic is a cut.
+EB WaveFilter (0.9.0) reads each frame as a sawtooth played through a filter, the way oscillator filter tables are
+made. The response at harmonic *h* is the harmonic's level × *h*, so a plain saw (levels 1/*h*) is flat and passes
+everything, and a saw through a low-pass is that low-pass. It reads harmonics 1 to 1023 of a 2048-point frame,
+relative to the loudest (0 dB, down to −110 dB). Harmonic 20 sits at the device's **Cutoff**, so harmonic *h* plays
+at *h*/20 × Cutoff: at the default 1 kHz, harmonic 1 is 50 Hz and harmonic 400 is 20 kHz. With the default **Min
+Phase** only the levels count; **Table Phase** also uses the frame's phases.
 
 Switching to Filter opens the [Harmonics tab](#9-harmonics-tab), drawn for filters:
 
-- **The 64 bars are WaveFilter's 64 bands**, all of them, spaced by octaves as an EQ draws them: band 1 is wide, and
-  bands 33–64 share the last octave. Each bar's height is its level in dB below the loudest band, from 0 dB at the
-  top to −60 dB at the bottom. A drag across bars draws a straight line in dB; with Snap it lands on 6 dB steps;
-  dragging to the bottom cuts the band.
-- **Octave lines** at bands 2, 4 … 64, labelled with the band and its pitch at WaveFilter's default Frequency
-  (110 Hz: *h8 880 Hz*). Turning Frequency moves every band with it.
-- **Guide rows** at 0, −6, −12, −24, −36 and −48 dB. The −6 dB row is brighter: bands above it are what the
+- **The response, as WaveFilter reads it**: harmonics 1 to 1023, spaced by octaves as an EQ draws them, each
+  centred on its own pitch (harmonic 1 is one octave wide). Low
+  harmonics are wide bars; higher up, where one pixel holds several harmonics, each pixel shows the loudest of them.
+  The height is the response in dB below the loudest, from 0 dB at the top to −72 dB at the bottom.
+- **Drawing**: a drag sets every harmonic it passes over, in a straight line in dB; with Snap it lands on 6 dB
+  steps; dragging to the bottom cuts. WigTable writes the saw-relative level for you (the response ÷ *h*), so what
+  you draw is what WaveFilter hears.
+- **Octave lines** at harmonics 2, 4 … 512, labelled with the harmonic and its pitch at WaveFilter's default Cutoff
+  (*h16 800 Hz*). Turning Cutoff moves every harmonic with it. **The blue line** is harmonic 20, where Cutoff sits.
+- **Guide rows** at 0, −6, −12, −24, −36, −48 and −60 dB. The −6 dB row is brighter: harmonics above it are what the
   frame passes.
-- **The 65+ column** at the right is everything above band 64, which WaveFilter doesn't play. Its label turns orange
-  when it is within 24 dB of the loudest band.
-- **Amber bars** stand more than 12 dB above or below both neighbours. Single spikes and holes ring like a comb
+- **Amber** marks harmonics more than 12 dB above or below both neighbours. Single spikes and holes ring like a comb
   instead of filtering; **Modify → Smooth Levels** evens them out.
 - **A thin grey line** is the previous frame's response, so each frame can follow on from the last: big jumps from
   frame to frame make Position jump too.
 - **The readout** is in the Harmonics card above the view, so no text covers the bars: what the frame passes (the
-  bands within 6 dB of the loudest, as low-, high- or band-pass, with their pitch at 110 Hz), and on a second line
-  what needs attention. The dB labels sit in a margin on the left and the band labels in a margin below.
+  harmonics within 6 dB of the loudest, as low-, high- or band-pass, with their pitch at Cutoff 1 kHz), and on a
+  second line what needs attention, such as a frame shorter than 2048 points (it stops below harmonic 1023, which
+  WaveFilter hears as a cut).
 
-**Making usable filter tables.** A filter that sounds like a filter has a smooth response: a few dB per band at
-most, with slopes rather than steps. The reliable way to get one:
+Filter tables are saved as 32-bit float (unless Settings ask for 16-bit), so deep cuts at the top harmonics, whose
+levels are about 60 dB under the fundamental's, stay exact.
+
+**Making usable filter tables.** A filter that sounds like a filter has a smooth response: a few dB per harmonic
+at most, with slopes rather than steps. The reliable way to get one:
 
 1. Start from a [filter response](#filter-responses) (Low Pass, Band Pass …) and **Sweep** it across the table.
    The first and last frames are the filter's two ends; Position moves between them.
-2. Adjust single frames in the Harmonics tab by dragging across several bars at once, not by clicking single bars.
+2. Adjust single frames in the Harmonics tab by dragging across many harmonics at once, not by clicking single bars.
 3. Run **Modify → Smooth Levels** (Width 0.3–0.6 oct) over hand-drawn frames to take out spikes.
 4. Make the key frames and let **Morph** (spectral) fill in between, so neighbouring frames stay close (watch the
    grey line).
 
 Sweeps to start from: a low-pass closing, a band-pass moving up, a comb drifting like a phaser, or vowels in turn.
 
-Filter tables made for oscillators are often a saw played through a filter, so their levels also fall by 6 dB per
-octave. Played in WaveFilter that slope makes them darker than they look. Use **Modify → Tilt** at +100 % (+6 dB per
-octave) on every frame to take it out, or build such tables with **Source: Saw** when they are meant for an
-oscillator.
+Filter tables from other places (such as Bitwig's and other oscillators' filter tables) are made the same way, so
+they open in the Filter view as they sound in WaveFilter, and the tables WigTable makes also work in an oscillator.
 
 ### Shaper tables
 
@@ -337,7 +342,8 @@ Shows the selected frame's harmonics as bars, each bar's height the square root 
 On an LFO table, use this tab for smooth shapes only. Steps and sharp corners need hundreds of harmonics, so draw
 them in Draw or Steps.
 
-On a Filter table the bars show dB below the loudest band, with filter guides; see
+On a Filter table the view shows the response EB WaveFilter reads (each harmonic's level × *h*, in dB below the
+loudest, harmonics 1 to 1023), with filter guides; see
 [Filter tables](#filter-tables).
 
 ## 10. Shapes and modifiers
@@ -399,9 +405,9 @@ closing, a clip growing from clean), ready to keep with Done or adjust.
 
 ### Filter responses
 
-For [Filter tables](#filter-tables). Each replaces the frame with a response; Cutoff and Centre are in harmonics,
-*h 1* to *h 64* (WaveFilter's bands). Every response ends with **Source**: *Flat* (the response itself, for
-WaveFilter: bands 1–64 only) or *Saw* (a saw played through it, for an oscillator, with harmonics above 64 too).
+For [Filter tables](#filter-tables). Each replaces the frame with a saw played through the response: what WaveFilter
+reads as that response, and what an oscillator plays as a filtered saw. Cutoff and Centre are harmonics on an octave
+scale, *h 1* to *h 1024*, shown with their pitch at WaveFilter's default Cutoff (*h 32 · 1.6 kHz*: *h*/20 × 1 kHz).
 
 | Response | Amounts | Notes |
 |---|---|---|
@@ -409,9 +415,9 @@ WaveFilter: bands 1–64 only) or *Saw* (a saw played through it, for an oscilla
 | High Pass | Cutoff, Resonance, Slope | The mirror image. Sweep: rises. |
 | Band Pass | Centre, Width 0.1–4 oct, Slope | 0 dB at the centre. Sweep: moves up. |
 | Notch | Centre, Width, Depth | A cut at the centre; Depth below 100 % makes it shallower. Sweep: moves up. |
-| Comb | Spacing, Offset, Sharpness, Depth | Peaks every *Spacing* harmonics (4: on 4, 8, 12 …); Offset moves them by part of a spacing; Sharpness narrows them. Sweep: Offset through a full spacing, like a phaser. |
-| Formant | Vowel A–E–I–O–U, Shift ±1 oct, Width, Pitch | Five formants of a sung vowel; Vowel blends between neighbours. Pitch is what harmonic 1 stands for: set it near the Frequency you will play WaveFilter at. Sweep: A to U. |
-| Tilt | Slope −12 … +12 dB/oct | A straight slope through harmonic 1. |
+| Comb | Spacing 1–32, Offset, Sharpness, Depth | Peaks every *Spacing* harmonics (4: on 4, 8, 12 …, 200 Hz apart at Cutoff 1 kHz); Offset moves them by part of a spacing; Sharpness narrows them. Sweep: Offset through a full spacing, like a phaser. |
+| Formant | Vowel A–E–I–O–U, Shift ±1 oct, Width, Cutoff 250 Hz–4 kHz | Five formants of a sung vowel; Vowel blends between neighbours. Cutoff is the WaveFilter Cutoff the vowels are placed for (harmonic *h* at *h*/20 × Cutoff). Sweep: A to U. |
+| Tilt | Slope −12 … +12 dB/oct | A straight slope through harmonic 1; 0 is a plain saw (flat). |
 
 ### Shaper curves
 
