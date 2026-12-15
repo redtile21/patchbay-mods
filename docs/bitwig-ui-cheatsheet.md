@@ -15,6 +15,8 @@ rework. Design for the laptop from the start.
 - **Width: at most about 1,000 layout units** for the widest row. A MacBook's Bitwig window leaves about 1,100 for a
   lower panel with the browser or Inspector open (measured from a screenshot: about 1.6 screen pixels per unit).
   Nothing in a row may need more than that; Bitwig clips what doesn't fit, it doesn't wrap.
+  Every row is stretched to the widest one, so a single over-wide row clips **all** rows at the right: when the
+  right edge is cut everywhere, add up each row from the code to find the one (WigTable 0.5.1: the dock, ~1,216).
 - **Height: keep the fixed rows to about 300 units** so the main view keeps at least 200 on a laptop. A card with a
   heading over its controls costs about 55 units; a one-line card (heading beside the controls) about 30.
 - **Estimate before building.** A button or toggle we size is `max(48, 7 × characters + 24)` units (`EditorView.width`),
@@ -40,6 +42,7 @@ rework. Design for the laptop from the start.
 | Padding | `doR.sxw(widget, a, b, c, d)`: four sides in layout units | WigTable's rows use `8, 8, 6, 0` (8 each side, 6 above). |
 | Background colour | `container.cyM(egT)`; `egT.sxw("name", new iK(r, g, b))` | |
 | Fixed width / height | `widget.a_(new SAo(units))` / text field `PDZ(new SAo(units))` | Buttons in a row share out the whole width unless they get a width. |
+| A panel's opening height | `wigtable/.../bitwig/PanelHeight.java` | The lower panel's height is the saved position of the top/bottom splitter above it (`aly`, `sxw(viewSettings)` → `umn`), read by its mode `BEU()` (`dXp`): `sxw`/`PDZ` = first/second side's size in layout units, `oUy`/`upb` = first/second side's share. Seen live (macOS 6.1.10, Single Large Monitor, 2026-12-14): the lower panel's divider is `upb` (SECOND_PROPORTION), 0.333 by default. |
 
 ## Controls
 

@@ -39,6 +39,7 @@ final class PanelShow {
                 String name = node.xbu(); // the node's tab name
                 if (group.Rik() && name.equals(choice.getValue())) return true; // already shown
                 choice.setValue(name);
+                PanelHeight.ensure(view); // opens at a usable height
                 return true;
             }
             return false;

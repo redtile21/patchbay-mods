@@ -18,6 +18,7 @@ internal names change with every build: the files below always hold the current 
 | A block in the Inspector / Project Panel | `arrangements/src/dev/local/arrangements/ArrangementBlock.java` | `inspector-composition-framework` (`BlockContext`, `Rows`). |
 | A docked panel (lower-panel tab with a bottom-bar button) | `wigtable/src/dev/redtile21/wigtable/bitwig/WavetablePanels.java` | `panel-management-framework` (`PanelProvider`). |
 | Showing that panel from code | `wigtable/src/dev/redtile21/wigtable/bitwig/PanelShow.java` | Public `Views.nodes`, no reflection. |
+| A panel that opens at a usable height | `wigtable/src/dev/redtile21/wigtable/bitwig/PanelHeight.java` | Grows the divider above the view's node when it is shown. A splitter's saved position is the kept side's size in layout units (size modes) or its share (proportion modes), per its `dXp` mode; read from Bitwig 6.1.10's splitter widget, as Framework: Panels' `Stack.equalise` uses it. Seen working live, 2026-12-14 (the lower panel: a share). |
 | A Bitwig dialog showing devices' own chain widgets | `eb-strip-console/src/dev/local/ebstrip/StripView.java` | |
 | Run a Bitwig command, then act on its result | `default-tracks/src/dev/local/defaulttracks/BounceToDefault.java` | |
 | Data saved in the project without a document field | `arrangements/src/dev/local/arrangements/Fields.java` | Hidden text fields on tracks. |

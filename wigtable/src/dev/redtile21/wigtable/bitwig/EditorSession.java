@@ -131,6 +131,27 @@ public final class EditorSession {
 
     void addView(EditorView v) {
         views.add(v);
+        if (!watchingShown) {
+            watchingShown = true;
+            LATER.scheduleWithFixedDelay(this::watchShown, 250, 250, java.util.concurrent.TimeUnit.MILLISECONDS);
+        }
+    }
+
+    private boolean watchingShown;
+
+    /** A view that has just been shown opens at a usable height ({@link PanelHeight}). */
+    private void watchShown() {
+        try {
+            bitwig.obf.dqY.qXe().asyncExec(() -> {
+                for (EditorView v : new ArrayList<>(views)) {
+                    boolean now = v.shown();
+                    if (now && !v.wasShown) PanelHeight.ensure(v.window());
+                    v.wasShown = now;
+                }
+            });
+        } catch (Throwable t) {
+            WigTableMod.log("watching the panel failed", t);
+        }
     }
 
     /** Number keys: the tool tab (0 Draw, 1 Steps, 2 Curve, 3 Harmonics) in every view. */
@@ -313,7 +334,7 @@ public final class EditorSession {
 
     /**
      * A new table as Settings say, for {@code device}'s kind when given (EB WaveFilter: Filter). Filter tables start
-     * flat (every band passes) and Shaper tables as the clean line; the others from Settings' start shape.
+     * flat (a saw: every harmonic passes) and Shaper tables as the clean line; the others from Settings' start shape.
      */
     private EditorModel.TableMode startNew(EditorModel.TableMode device) {
         int size = EditorSettings.newFrameSize();

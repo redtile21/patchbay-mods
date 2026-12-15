@@ -52,8 +52,8 @@ public final class EditorModel {
     /**
      * What a table is for. The samples are the same in every mode; the mode changes how they are shown and edited.
      * LFO: shown 0..1 (sample = 2·value − 1, as the Wavetable LFO reads them), exact shapes, resizing in time, Normalize
-     * fitting the table to 0..1. Filter: each frame is a filter response (its harmonic levels, as EB WaveFilter reads
-     * them), edited mostly as harmonics. Shaper: each frame is a transfer curve, input −1..+1 across the frame
+     * fitting the table to 0..1. Filter: each frame is a filter response, a saw through the filter (EB WaveFilter reads
+     * |X_h| · h, see {@link FilterGuides}), edited mostly as harmonics. Shaper: each frame is a transfer curve, input −1..+1 across the frame
      * ({@link ShaperShape}), exact shapes, resizing along the curve, Normalize to full scale. Saved in the sidecar.
      */
     public enum TableMode {
@@ -720,6 +720,9 @@ public final class EditorModel {
             table.format = Wavetable.SampleFormat.FLOAT32;
         } else if (mode == TableMode.FILTER) { // responses blend level by level
             morphMode = Morph.Mode.SPECTRAL;
+            // EB WaveFilter reads |X_h| · h: a cut near harmonic 1000 is a level ~60 dB under a saw's, where 16-bit
+            // storage is 2-3 dB off (measured on the filter presets), so Filter tables are stored as float too.
+            table.format = Wavetable.SampleFormat.FLOAT32;
         }
         dirty = true;
         changed();
@@ -747,6 +750,13 @@ public final class EditorModel {
     /** Sets one harmonic of the selected frame (part of a stroke started with {@link #beginEdit}). */
     public void setHarmonic(int h, double amplitude) {
         Harmonics.setHarmonic(selectedFrame(), h, amplitude);
+        dirty = true;
+        changed();
+    }
+
+    /** Sets harmonics {@code lo} … {@code lo + amplitudes.length − 1} of the selected frame at once (no Undo step). */
+    public void setHarmonics(int lo, double[] amplitudes) {
+        Harmonics.setHarmonics(selectedFrame(), lo, amplitudes);
         dirty = true;
         changed();
     }
