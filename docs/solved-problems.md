@@ -57,6 +57,7 @@ See [bitwig-ui-cheatsheet.md](bitwig-ui-cheatsheet.md) for the building blocks a
 | A panel that looks like Bitwig's own devices | atek303's native panel; `Patchbay-devices/EB WaveFilter/source` (`native_panel`) | Framed sections, titled knobs. |
 | A wavetable view that follows Position in 3D | `Patchbay-devices/EB WaveFilter` | Bitwig redraws the table view only when something under it repaints: keep a continuously drawn backdrop behind it. |
 | A wavetable inside a device | `Patchbay-devices/EB WaveFilter` (`wavetable_lfo_atom`, read one point per sample) | |
+| Reading a frame end to end without wrapping (a curve, not a cycle) | `Patchbay-devices/EB TableShaper/source/scan.nitro` | WaveFilter's scan wraps point 2047 → 0; if the LFO answers a sample late, point 0 gets point 2047's value. TableShaper's window holds its ends instead. |
 | A container device driving its units | `channel-strip/` (EB BlackStrip), see [channel-strip/DESIGN.md](../channel-strip/DESIGN.md) | |
 | F1 help callouts | [field notes](building-bitwig-devices-and-mods.md) (F1 help); EB WaveFilter's sections | A callout shows only inside a group with a help ID below the root. |
 | Following the project's tempo and position (transport) | polarity's Halftime ([polarity/bitwig-devices](https://github.com/polarity/bitwig-devices) `devices/halftime`, README and `build.py`) | Transport outputs 0 Playing, 1 Beat Time, 2 Beats per Frame, 9 Bar Length; Beat Time and Bar Length as double-precision inputs. Verified there on 6.1.3, not by us. |
@@ -86,6 +87,7 @@ All verified on macOS 6.1.10 with EB WaveFilter (2026-12-14); details in `Patchb
 | WAV wavetables (Serum/Vital `clm ` chunk, any format) | `wigtable/src/dev/redtile21/wigtable/core/WavImport.java` |
 | Harmonics, band-limited resampling, morphing | `wigtable/src/dev/redtile21/wigtable/core/` (`Harmonics`, `FrameOps`, `Morph`) |
 | Filter tables for EB WaveFilter, shaper tables | `wigtable/src/dev/redtile21/wigtable/core/FilterShape.java`, `.../ShaperShape.java`; the conventions are in [contracts.md](contracts.md) |
+| Playing a wavetable frame as a waveshaper's curve, in a device | `Patchbay-devices/EB TableShaper` (EB WaveFilter's scan and cache, then a curve lookup; model in `source/ref.py`) |
 
 ## Testing and checking
 
@@ -96,4 +98,9 @@ All verified on macOS 6.1.10 with EB WaveFilter (2026-12-14); details in `Patchb
 | Checking a release against the Launcher's rules | `python3 check-launcher.py [<mod-id>] [--github]` |
 | Pure-Java tests with an independent NumPy model | `wigtable/run-tests.sh`, `wigtable/test/`, `wigtable/tools/py/crosscheck.py` |
 | A DSP model before the Nitro | `Patchbay-devices/EB WaveFilter/source/ref.py` and `test_dsp.py` |
+| Half-band oversampling (2x/4x/8x) and a tilt with its exact inverse, in NumPy | `Patchbay-devices/EB TableShaper/source/ref.py` (`up`, `down`, `tilt`, `untilt`, `group_delay`) |
+| Anti-aliasing a table-driven waveshaper (second-order ADAA on a piecewise-linear curve), with the dry path matched | `Patchbay-devices/EB TableShaper` (`ref.py` `integral2`, `prims`, `shape_adaa2`, `fit_eq`; `gen.py` `prim`, `ad2`, `average_seq`). A saw folded at +24 dB: oversampling alone −40…−46 dB (heard as crackle), first-order ADAA −61/−75/−78, ADAA2 −74/−96/−101 dB at 2x/4x/8x. Store only the second integral, in f64 (2 MB for 128×2048), and take the first from its differences. On a straight line ADAA2 is the 3-point mean (u0+u1+u2)/3, so give the dry path the same mean and flatten both with a short least-squares FIR per oversampling factor. |
+| Zipper noise from stepped automation into a nonlinearity | Bitwig sends parameter values in steps of 128–512 samples. Smooth every control that feeds a curve (Drive, Bias, Tone), not just the obvious ones: on a hard fold a Drive sweep's steps alone were at −51 dB, one 10 ms one-pole left −68 dB, three 7 ms one-poles −84 dB (a smooth ramp's level). `Patchbay-devices/EB TableShaper` (`ref.smooth`). |
+| Oversampling input that reaches nearly Nyquist (synth saws have harmonics to 23 kHz) | The first half-band must be steep: HIIR's `design(8, 0.04)` is flat only to ~21 kHz, so images of 21–24 kHz content survive and a nonlinearity mixes them down (a C7 saw stayed at −57 dB even at 8x). `Patchbay-devices/EB TableShaper/source/halfband.py` has HIIR's designer in Python (`design`) and uses `design(16, 0.01)` for stage 0 only. Test with a saw whose harmonics reach 23.9 kHz, not 20 kHz. |
+| A safety limiter that aliases | A tanh knee at the base rate bends every overshoot past it; after oversampling filters a fold on a high note overshoots to ~1.5, and a 0 dBFS knee turned −83 dB of aliasing into −48 dB. Put the knee well above normal peaks (TableShaper: +6 dBFS) or run it oversampled. |
 | Porting the sources to a new Bitwig build | `tools/port-bitwig-names/`, [field notes: Porting](building-bitwig-devices-and-mods.md#porting-the-sources-to-a-new-bitwig-build) |
