@@ -80,7 +80,7 @@ All verified on macOS 6.1.10 with EB WaveFilter (2026-12-14); details in `Patchb
 |---|---|
 | A preset that carries its own files (wavetables) | Append a ZIP after the document (the header's resources offset points at it) holding `wavetables/<file>.wt`; the file reference names that entry (`#3386`) with an empty package path (`#3284`). **Bitwig unpacks it only when the preset body's two flags (`#5155`, `#5386`) are true.** See `Patchbay-devices/EB WaveFilter/presets/make_presets.py`. |
 | A device file that carries its own wavetable | Not possible: Bitwig ignores files packed into a `.bwdevice` (no log line). Use a factory table as the device's default and ship presets. |
-| A device that opens on a given preset | Bitwig loads `<user library>/.settings/devices/<device UUID>/Default.bwpreset` (the user's "Save as Default Preset"). There is no factory default we can ship; tell users to load Init and save it as the default. |
+| A device that opens on a given preset | Bitwig loads `<user library>/.settings/devices/<device UUID>/Default.bwpreset` (the user's "Save as Default Preset"). There is no factory default we can ship; tell users to load Init and save it as the default. Without one, a fresh wavetable device opens on Bitwig's *Standard Four*, whatever table the device document names (EB TableShaper's names *Saw Softening*): write that name in the README. |
 | Presets made from a template | Save a template preset from Bitwig after every change to the controls or panel, then generate the others from it (`make_presets.py`). A template without packed files has the two flags off: set them. |
 
 ## Wavetables
