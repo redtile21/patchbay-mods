@@ -45,7 +45,13 @@ file format, latency, presets), find the closest existing solution:
 - in our projects (grep `~/dev/patchbay-mods` and `~/dev/Patchbay-devices`);
 - in the repositories of `docs/sources.json` and the Launcher's catalog (`gh api`, or a shallow clone into
   `~/dev/_scratch/`). Also check whether someone already published this idea.
-- Bitwig's own devices: what does Bitwig call these controls?
+- Bitwig's own devices: what does Bitwig call these controls, and how are they laid out?
+- Bitwig's own DSP, for every DSP part of a device (filter, saturation, envelope, dynamics, delay, oscillator): read
+  the native module that does the same thing with bitwig-nitro-tools (field notes, "Reading Bitwig's own DSP"):
+  in `~/dev/_scratch/nitro-corpus-<bitwig version>/`, read `src/<category>/<Module>.nitro` and grep `src/` and
+  `atlas/` to find modules by function, port or parameter name. If that folder is missing for the installed Bitwig,
+  run `tools/nitro-corpus.py` as the field notes say (it reads only this Mac's own install). Write down the technique (with the module's name) and anything it shows about what Nitro accepts; never
+  copy the decompiled text into our files.
 
 Use a subagent (Explore) for wide searches across other people's repositories, so their code doesn't fill this
 conversation (if you are a subagent yourself, search directly). Anything genuinely new (no existing solution found)
@@ -68,8 +74,8 @@ Write the design doc in the project's folder (create the folder only; no other f
 - mod: `~/dev/patchbay-mods/<mod-id>/NOTES.md`; device: `~/dev/Patchbay-devices/EB <Name>/DESIGN.md`.
 
 It holds: what it does (for the user), the features of 0.1.0 and later, the controls or UI (panels within the size
-budget), how it works, **for each part the pattern it copies and where from** (a path or a URL), the risks (what is
-new, untested), contracts with other projects, and milestones (the smallest thing that loads in Bitwig first; one live
+budget), how it works, **for each part the pattern it copies and where from** (a path, a URL, or the Bitwig module
+whose technique it follows), the risks (what is new, untested), contracts with other projects, and milestones (the smallest thing that loads in Bitwig first; one live
 test each, with what to try and what to screenshot; probes for the risks first).
 
 Show the user a short summary with the doc's path and ask for approval. **Stop here until they approve.**
@@ -95,5 +101,7 @@ branch and say so.
 
 - Invent a pattern when the research found a working one. If you deviate from a found pattern, say why in the design.
 - Write Nitro before the DSP works in `ref.py`, or ask for a Bitwig test before the offline checks pass.
+- Design DSP without first reading how Bitwig's own module (and the repositories of `docs/sources.json`) do it.
+- Put keys, a decrypted corpus or decompiled Bitwig code in a repository, a release or a post.
 - Put a new device in `channel-strip/devices`, or build devices inside the blueprint checkout.
 - Commit, push or publish without the user asking.

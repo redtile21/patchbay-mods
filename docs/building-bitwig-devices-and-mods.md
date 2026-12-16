@@ -168,6 +168,51 @@ Write a Python model of every non-trivial DSP change (NumPy is enough) and check
 extreme settings, frequency response, aliasing, and the dry/wet phase. A Bitwig round trip finds a wrong constant
 (a shelf of +0.75 dB instead of +1.5 dB) much later than a ten-line script.
 
+**Reading Bitwig's own DSP (bitwig-nitro-tools)**
+
+Every native Bitwig device and Grid module is Nitro code, shipped encrypted in
+`Bitwig Studio.app/Contents/Resources/Library/nitro-image`.
+[blakebratcher/bitwig-nitro-tools](https://github.com/blakebratcher/bitwig-nitro-tools) decrypts it with keys from
+your own install and decompiles each module to readable Nitro: its ports, state, parameters and the `process` block.
+Before you design a filter, saturator, envelope, dynamics or delay, read how Bitwig's own one does it (GrandLPF is a
+4-pole ladder with ADAA soft clip in the feedback; Sallen-Key has `tanhApprox7` and `clipClassA` curves). It also
+shows which Nitro constructs Bitwig's own compiler accepts, which settles many "does Nitro allow X?" questions
+without a live test.
+
+What we already use from it: `bitwig-devices-blueprint/tools/nitro_ast` is a byte-identical copy of its AST
+library (`nitrobin_decompiler`, `nitrobin_writer`, `nitro_builder`, `nitro_pretty` and the grammar tables), which
+the blueprint's preflights import. The decrypt, key and CLI parts are not in the blueprint.
+
+Setup, once per Mac (done on this Mac for Bitwig 6.1.10, 2026-12-16: 517/517 modules):
+
+```sh
+git clone git@github.com:blakebratcher/bitwig-nitro-tools.git ~/dev/bitwig-nitro-tools
+uv tool install -e ~/dev/bitwig-nitro-tools          # nitro-decompile, nitro-build-atlas, ...
+cd ~/dev/bitwig-nitro-tools && uv sync               # its .venv, for the helper below
+~/dev/bitwig-nitro-tools/.venv/bin/python -I ~/dev/patchbay-mods/tools/nitro-corpus.py   # → NITRO_CORPUS_OK
+```
+
+`tools/nitro-corpus.py` reads the nitro-image key out of `bitwig.jar` (no Bitwig controller needed), checks it,
+writes `~/.config/bitwig-nitro/keys.json`, and fills `~/dev/_scratch/nitro-corpus-<Bitwig version>/` with
+`corpus/` (decrypted modules), `src/` (decompiled `.nitro` text) and `atlas/` (one JSON per module). Re-run it after
+each Bitwig update. We use it instead of `nitro-decrypt-corpus` because since 6.1.7 every decrypted member is also
+raw-DEFLATE compressed, which nitro-tools 0.2.0 doesn't expect (its own extractor reports the image key as
+"unidentified", and decompiling straight from the image fails with "Expected leading bool flag").
+
+Use: `grep -rl tanhApprox7 src/` or `grep -l` over `atlas/` finds modules by function, port or parameter; read
+`src/filter/GrandLPF.nitro`, or run `nitro-decompile filter/GrandLPF` **inside the corpus folder** (elsewhere it
+reads the image and hits the DEFLATE problem). Bitwig's devices are documents that wire these modules together, so
+read the module of the device you are imitating (`filter/`, `distortion/`, `dynamics/`, `grid/...`), and the
+shared ones it imports (`math/`, `common`).
+
+Rules:
+- **Local only.** Keys, `corpus/`, `atlas/` and any decompiled text never go into our repositories, a release, an
+  issue or a Discord post. Keep them under `~/dev/_scratch/`.
+- **Learn the technique, write our own code.** Cite the technique in the design ("ladder with per-stage ADAA, as
+  Bitwig's GrandLPF"), model it in `ref.py`, then write our Nitro. Don't paste Bitwig's code into a device.
+- Decompiled Nitro is pseudo-source: it shows what compiles, but our devices still go through the blueprint's
+  preflight and the traps above.
+
 ## SkSL display shaders
 
 - A display shader reads the three audio outputs of its Nitro unit (`audioLow`, `audioMedium`, `audioHigh`) and

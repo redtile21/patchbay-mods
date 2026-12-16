@@ -8,7 +8,7 @@ A structured reference for designing, building, testing, and publishing native B
 Synthesized from:
 - Local field notes: [building-bitwig-devices-and-mods.md](../building-bitwig-devices-and-mods.md)
 - Patchbay (BML) official SDK (`docs/sdk/`)
-- [bitwig-devices-blueprint](https://github.com/polarity/bitwig-devices-blueprint) & [bitwig-nitro-tools](https://github.com/blakebratcher/bitwig-nitro-tools)
+- [bitwig-devices-blueprint](https://github.com/polarity/bitwig-devices-blueprint) & [bitwig-nitro-tools](https://github.com/blakebratcher/bitwig-nitro-tools) (Nitro decrypt/decompile toolkit; the blueprint copies its AST library)
 - [Patchbay Launcher PUBLISHING.md](https://github.com/arius77R/patchbay-launcher/blob/main/docs/PUBLISHING.md)
 - Community repositories cataloged in [sources.json](../sources.json)
 
