@@ -76,5 +76,5 @@ If you develop on a newer build (e.g., macOS 6.1.10), you don't need to keep a W
 - **Bitwig 6.1.3 – 6.1.4 vs. 6.1.7+:** Starting in Bitwig 6.1.7, precompiled Nitro payloads require **raw DEFLATE compression** on Windows, macOS, and Linux. Uncompressed 6.1.3/6.1.4 builds will not load in 6.1.7, and compressed 6.1.7 builds will not load in 6.1.4.
 - **Two Solutions:**
   1. **Versioned folders (recommended with `bitwig-devices-blueprint`):** Ship `Bitwig-6.1.3-6.1.4/` and `Bitwig-6.1.7/` on your default branch with the same UUIDs and filenames; Patchbay Launcher automatically selects the right folder for the user's Bitwig version.
-  2. **Source-embedded Nitro (`bitwig-nitro-tools`):** Embed plain Nitro source so Bitwig compiles on load across both 6.1.4 and 6.1.7 (tradeoff: no offline semantic/LLVM preflight).
+  2. **Source-embedded Nitro (as `bo3k/bo-bitwig` does, with `tools/device-gen/nitro_text.py`):** Embed plain Nitro source so Bitwig compiles on load across both 6.1.4 and 6.1.7 (tradeoff: no offline semantic/LLVM preflight).
 - **Platform Independence:** A `.bwdevice` built for Bitwig 6.1.7 on one OS uses the same document and Nitro format on other OSes running 6.1.7, though live testing on both macOS and Windows is still recommended.

@@ -24,7 +24,7 @@ A `.bwdevice` file is a serialized graph of typed objects with class IDs and `na
 |---|---|---|
 | **6.1.3 – 6.1.4** | Uncompressed Nitro payload | Build with the 6.1.3/6.1.4 profile. |
 | **6.1.7+** | Raw DEFLATE compressed Nitro payload | Required on Windows, macOS, and Linux. Analyze the unpacked AST, then embed the compiler's raw-DEFLATE output. |
-| **Source-embedded** (`bitwig-nitro-tools`) | Plain Nitro source text | Bitwig compiles on load; one file loads on both 6.1.4 and 6.1.7, at the cost of no offline semantic/LLVM check. |
+| **Source-embedded** (`bo3k/bo-bitwig`, `is_code_storage_binary_ast = false`) | Plain Nitro source text | Bitwig compiles on load; one file loads on both 6.1.4 and 6.1.7, at the cost of no offline semantic/LLVM check. |
 
 ---
 

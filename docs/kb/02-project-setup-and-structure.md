@@ -83,10 +83,13 @@ There are two proven Python toolchains for authoring `.bwdevice` files:
 1. **[polarity/bitwig-devices-blueprint](https://github.com/polarity/bitwig-devices-blueprint)** (recommended for full preflight & 6.1.7 support):
    - Uses Python scripts to build the serialized document JSON, Rust `bwmodule-parser` (`tools/document_codec`) to serialize/deserialize `.bwdevice`, Bitwig's own compiler bridge to precompile Nitro (uncompressed for 6.1.3–6.1.4, raw DEFLATE for 6.1.7+), and `skia-python` to validate SkSL shaders.
    - Includes `scripts/device_preflight.py` and `scripts/modulator_preflight.py` which catch ABI, Nitro, and panel mismatches offline.
-2. **[blakebratcher/bitwig-nitro-tools](https://github.com/blakebratcher/bitwig-nitro-tools)** (used by `bo3k/bo-bitwig`):
-   - Embeds Nitro **source text** directly in the device instead of precompiled bytecode; Bitwig compiles the Nitro source on load.
+2. **[bo3k/bo-bitwig](https://github.com/bo3k/bo-bitwig) `tools/device-gen`** (source-embedded Nitro):
+   - Embeds Nitro **source text** in the device instead of a precompiled AST (`is_code_storage_binary_ast = false`); Bitwig compiles the Nitro source on load. `nitro_text.py` converts its `.nitro` files to the syntax Bitwig's parser wants (`component` not `struct`, `audio_inport f32<2> in;`, initial values on `value_outport`, no exponent literals).
+   - Builds on the AST library of [blakebratcher/bitwig-nitro-tools](https://github.com/blakebratcher/bitwig-nitro-tools) (`serialize_nitrobin`, `nitroc.py`).
    - **Advantage:** A single `.bwdevice` with embedded Nitro source loads on both 6.1.4 and 6.1.7 without needing separate version folders.
    - **Tradeoff:** No offline semantic/LLVM preflight gate against Bitwig's compiler unless you add one; errors only appear in `BitwigStudio.log` on load.
+
+> **What bitwig-nitro-tools is:** not a device builder but an offline reverse-engineering toolkit for Nitro: it decrypts Bitwig's `nitro-image` with keys from your own install, decompiles every native device and Grid module to readable Nitro, and parses and writes `.nitrobin`. The blueprint's `tools/nitro_ast` is a copy of its AST library (byte-identical except `paths.py`, checked 2026-12-16). Use the full toolkit to read Bitwig's own DSP before designing ours: see the field notes, [Reading Bitwig's own DSP](../building-bitwig-devices-and-mods.md#nitro-dsp).
 
 ## 3. Required Toolchains
 

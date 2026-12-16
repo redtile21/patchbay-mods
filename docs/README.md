@@ -23,7 +23,7 @@ someone else's repository, and copying the proven way is faster than inventing a
 | Build a mod's panel, window or Inspector UI | [bitwig-ui-cheatsheet.md](bitwig-ui-cheatsheet.md) (with the **size budget**), [kb/03 Interface design](kb/03-interface-design-and-ui.md) |
 | Hook Bitwig (Java) | [field notes: The mod](building-bitwig-devices-and-mods.md#the-mod-java-hooks), [kb/05 Mod hooks](kb/05-mod-hooks-and-internals.md) |
 | Change a device's document graph, FX slots, latency, parameters or panel | [solved-problems.md](solved-problems.md) first, then [field notes: Device documents](building-bitwig-devices-and-mods.md#device-documents-bwdevice) and [kb/04 Nitro & DSP](kb/04-nitro-and-dsp.md) |
-| Write Nitro DSP or a display shader | [field notes: Nitro DSP](building-bitwig-devices-and-mods.md#nitro-dsp), [SkSL](building-bitwig-devices-and-mods.md#sksl-display-shaders); model the DSP in Python first |
+| Write Nitro DSP or a display shader | [field notes: Nitro DSP](building-bitwig-devices-and-mods.md#nitro-dsp), [SkSL](building-bitwig-devices-and-mods.md#sksl-display-shaders); read how Bitwig's own module does it (bitwig-nitro-tools, same section); model the DSP in Python first |
 | Make presets, default presets, embedded files, F1 help | [solved-problems.md: Presets and help](solved-problems.md#presets-defaults-and-help) |
 | Exchange data between a mod and a device (wavetables, conventions) | [contracts.md](contracts.md) |
 | Check a build before asking for a Bitwig test | `sh tools/check-offline.sh <mod-id>` (`--install` to install it); [field notes: Rules for the agent](building-bitwig-devices-and-mods.md#rules-for-the-agent), [kb/06 Testing](kb/06-testing-and-verification.md) |

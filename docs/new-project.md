@@ -27,7 +27,10 @@ can't process audio.
      (quote the URL: zsh reads `?` as a glob);
    - a file: `gh api 'repos/<owner>/<repo>/contents/<path>' -q .content | base64 -d`;
    - its device list and descriptions: most device repositories have a README table, like ours.
-4. Bitwig's own devices: what does Bitwig already offer, and how does it name and lay out the same controls?
+4. Bitwig's own devices: what does Bitwig already offer, and how does it name and lay out the same controls? For
+   DSP, read how Bitwig's own module does it with bitwig-nitro-tools (`~/dev/_scratch/nitro-corpus-<version>/src/filter/GrandLPF.nitro`; set-up and
+   rules in [field notes: Reading Bitwig's own DSP](building-bitwig-devices-and-mods.md#nitro-dsp)): note the
+   technique and cite it, and keep the decompiled text out of our repositories.
 
 Write what you found into the design doc ([step 5](#5-before-writing-code)): for each part, the pattern copied
 and where from. Add every useful find to [solved-problems.md](solved-problems.md), so the next project doesn't search
