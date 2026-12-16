@@ -31,9 +31,10 @@ the machine: if EB WaveFilter changes how it reads a frame, that check fails.
 WigTable 0.5.0 (released) assumed instead 64 bands at *k* × Frequency (110 Hz), levels read directly: its Flat
 frames sound 6 dB per octave brighter in EB WaveFilter than drawn and stop at harmonic 64; its Saw frames match.
 
-## WigTable ↔ a wavetable shaper (WigTableShaper, planned)
+## WigTable ↔ EB TableShaper: shaper tables
 
-**Owner:** WigTable until the device exists; then the device.
+**Owner:** EB TableShaper (`Patchbay-devices/EB TableShaper`, in development since 2026-12-14; its `source/ref.py`
+is the reference). Until 2026-12-14 this was "WigTable ↔ a wavetable shaper (WigTableShaper, planned)".
 
 - **Transfer curve.** Sample *i* of *n* is the output for the input −1 + 2*i*/(*n* − 1): the first sample is input
   −1, the last +1, both included, no wrap. Frame sizes are powers of two, so input 0 falls between the two middle
@@ -41,6 +42,9 @@ frames sound 6 dB per octave brighter in EB WaveFilter than drawn and stop at ha
 - **Clean line.** Frame 0 of WigTable's shaper presets is the identity (output = input); Sweep starts there.
 - **Levels.** Output −1 to +1 (WigTable clamps), stored as 32-bit float.
 - A device that reads the frame another way (for example without the end sample) makes the clean line unclean.
+- **What EB TableShaper adds:** input beyond ±1 holds the end values (a fold that ends at 0 stays at 0); linear
+  between points; DC is removed after the curve (8 Hz), so a curve with an offset at input 0 is fine. Third-party
+  shaper tables (the 54 in `~/dev/WT Wavetables/Waveshaping`, 2048 × 256) follow the same convention.
 
 ## WigTable ↔ any device with a wavetable
 

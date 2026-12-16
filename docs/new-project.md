@@ -104,7 +104,16 @@ Then:
    at `~/dev/bitwig-devices-blueprint` with its `.venv` and `local/host-tools/macos-arm64-bitwig-6.1.10/`; the EB
    unit framework in it (`sh patchbay-mods/channel-strip/build-devices.sh` once).
 2. The DSP in `ref.py` first, tested by `test_dsp.py` (levels, response, aliasing, extremes), before any Nitro.
-3. `sh "EB <Name>/build.sh"` must end in `BUILD_OK`, and the blueprint's preflight must PASS.
+3. `sh "EB <Name>/build.sh"` must end in `BUILD_OK`, and the blueprint's preflight must PASS. A device built from
+   EB WaveFilter selects the `source-document` profile, so its preflight is `modulator_preflight.py`, run in the
+   blueprint checkout on the staged copy:
+   `.venv/bin/python scripts/modulator_preflight.py devices/<short-name> --project-file devices/<short-name>/bitwig-project.json --compiler-inputs local/host-tools/macos-arm64-bitwig-6.1.10/compiler-inputs.json`
+   (`device_preflight.py` refuses that profile).
+   Expect one advisory warning, NITRO007, for any Nitro with state arrays: this script reads the `recallSafety`
+   contract only for `grid-module` projects, so a device's contract is never seen (EB WaveFilter and EB TableShaper
+   both show it). Guard the arrays with the canary anyway.
+   - **Copying EB WaveFilter's safety saturator:** its knee is −6 dBFS, right for a filter's resonance, wrong for
+     anything whose clean signal runs to 0 dBFS (a shaper): EB TableShaper moves the knee to 0 dBFS.
 4. `sh "EB <Name>/build.sh" --install` puts it in `~/dev/_scratch/eb-test-devices` (a folder in Patchbay's Device
    Folders) for live tests; insert a fresh copy each time (saved projects keep the old one).
 5. Branch `eb-<name>` in Patchbay-devices; commit only when the user asks.
