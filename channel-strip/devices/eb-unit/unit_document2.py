@@ -381,8 +381,20 @@ def document(spec, project, binary, shader):
                                             spec.get("native_y", (-42.0 - SPECTRUM_LIFT_DB, 18.0 - SPECTRUM_LIFT_DB)))
     in_vu = vu_meter([wire(compensation)]) if spec["meters"].get("in") else None
     out_vu = vu_meter([wire(dsp, 0)]) if spec["meters"].get("out") else None
+    # A unit that delays its audio declares it with one latency marker after the DSP, as EB TableShaper and polarity's
+    # Multiband FX-4 do (docs/solved-problems.md). spec["latency"] = (delay, unit), unit 0 (samples). Unit 1
+    # (placeholder_delay_unit SAMPLES_AT_44KHZ) doesn't help: Bitwig compensated its raw number at 48 kHz (EB Limiter
+    # null test, macOS 6.1.10, 2026-12-16), so a reported latency is a fixed number of samples at every rate.
+    latency = None
+    if spec.get("latency"):
+        delay, unit = spec["latency"]
+        latency = obj(1437, "processing_delay_placeholder_component", {
+            "settings#6194": settings([wire(dsp, 0), connection()]),
+            "delay_in_samples#5331": v("Int32", delay), "placeholder_delay_unit#5333": v("Byte", unit),
+            "include_input_latency#6435": v("Bool", False), "include_output_latency#5334": v("Bool", False),
+            "include_block_size#7158": v("Bool", False)})
     output_proxy = proxy(output=True)
-    output_proxy["fields"]["settings#6194"] = settings([wire(dsp, 0)])
+    output_proxy["fields"]["settings#6194"] = settings([wire(latency if latency else dsp, 0)])
     disp_h = spec.get("display_h", PANEL_HEIGHT - 2 * TOP)
     frames = [(g["disp_x"] - .3, TOP - .3, g["disp_x"] + g["dw"] + .3, TOP + disp_h + .3)]
     if spec.get("layout") == "bar":
@@ -406,7 +418,7 @@ def document(spec, project, binary, shader):
     panel = main_panel(spec, g, [ref(p) for p in decs], [ref(c) for c in chs], ref(drawing) if drawing else None,
                        ref(in_vu) if in_vu else None, ref(out_vu) if out_vu else None, display_item, expressions, ref(backdrop), overlay, [ref(t) for t in tgs])
     identity = project["identity"]
-    children = [backdrop, audio_source, compensation, *decs, *chs, *tgs, dsp] + ([drawing] if drawing else []) + ([analyser] if analyser else []) + [m for m in (in_vu, out_vu) if m]
+    children = [backdrop, audio_source, compensation, *decs, *chs, *tgs, dsp] + ([latency] if latency else []) + ([drawing] if drawing else []) + ([analyser] if analyser else []) + [m for m in (in_vu, out_vu) if m]
     body = obj(151, "device_contents", {
         "child_components#173": v("ObjectList", owned(*children)),
         "panels#6213": v("ObjectList", owned(panel)),

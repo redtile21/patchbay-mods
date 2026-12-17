@@ -104,8 +104,11 @@ HELP = {
     "eb.limiter.input_gain": "Gain into the limiter, in dB: raise it to make the signal louder against the ceiling.",
     "eb.limiter.ceiling": "The highest level the output reaches, in dBFS.",
     "eb.limiter.release": "How fast the limiter recovers after a peak, in ms.",
-    "eb.limiter.lookahead": "How far ahead the limiter looks, in ms, so it can turn down before a peak arrives. "
-                            "Adds the same latency.",
+    "eb.limiter.lookahead": "How far ahead the limiter looks, in ms: how early the gain starts to turn down before a "
+                            "peak arrives. Longer is smoother, shorter keeps more punch. The limiter always delays the "
+                            "audio by 320 samples (6.7 ms at 48 kHz), whatever Lookahead is, and Bitwig compensates "
+                            "for it. At 96 kHz and above Lookahead reaches as far as that delay allows (3.3 ms at 96 "
+                            "kHz).",
     "eb.limiter.stereo_link": "How much the two channels share the same gain reduction: 100 % keeps the stereo image "
                               "steady.",
     "eb.limiter.mode": "Transparent limits cleanly. Punchy soft-clips the peaks first, so more of the punch survives. "

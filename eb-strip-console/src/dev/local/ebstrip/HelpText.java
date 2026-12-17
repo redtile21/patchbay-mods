@@ -89,7 +89,7 @@ final class HelpText {
         TEXT.put("eb.limiter.auto_release.desc", "Program-dependent release: short peaks recover fast, while sustained limiting recovers slowly, to avoid pumping.");
         TEXT.put("eb.limiter.ceiling.desc", "The highest level the output reaches, in dBFS.");
         TEXT.put("eb.limiter.input_gain.desc", "Gain into the limiter, in dB: raise it to make the signal louder against the ceiling.");
-        TEXT.put("eb.limiter.lookahead.desc", "How far ahead the limiter looks, in ms, so it can turn down before a peak arrives. Adds the same latency.");
+        TEXT.put("eb.limiter.lookahead.desc", "How far ahead the limiter looks, in ms: how early the gain starts to turn down before a peak arrives. Longer is smoother, shorter keeps more punch. The limiter always delays the audio by 6.7 ms, whatever Lookahead is, and Bitwig compensates for it.");
         TEXT.put("eb.limiter.mode.desc", "Transparent limits cleanly. Punchy soft-clips the peaks first, so more of the punch survives. Loud clips harder and releases faster.");
         TEXT.put("eb.limiter.panel_drawing.desc", "The left meter is the input and the right meter the output, each with a five-second peak hold and its peak in dB above it; numbers turn orange above 0 dB. The curve shows input against output, flattening at the ceiling (CEIL). The orange bar is the gain reduction (GR), with its held value above it.");
         TEXT.put("eb.limiter.panel_drawing.title", "Transfer curve and meters");

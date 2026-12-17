@@ -184,7 +184,7 @@ def slot(index, connections):
         "has_volume_and_pan#2079": v("Bool", False), "#2077": v("Bool", False),
         "has_solo#2220": v("Bool", False), "has_note_led#9926": v("Bool", False),
         "should_devices_in_slot_determine_device_type#5361": v("Bool", False),
-        "handle_pdc_separately#13583": v("Bool", False),
+        "handle_pdc_separately#13583": v("Bool", True),   # needed for slots in series: see stage()
     })
 
 
@@ -345,13 +345,25 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
     meter_in = meter_atom(meter_binary, [wire(compensation), wire(lufs_target), wire(lufs_reset)])
     in_drawing = drawing_atom(meter_in, "IN_METER", meter_shader)
     char_in = character_atom(char_in_binary, [wire(meter_in), wire(char_amount), wire(character), wire(char_input), wire(oversampling)], True)
+
+    # A branch that skips a slot and joins its output again goes through its own delay compensation atom, so Bitwig can
+    # pad it when the slot holds a latent device (EB Limiter 1.0: 320 samples). Polarity's Multiband FX-4 wiring, as
+    # EB WaveFilter (docs/solved-problems.md); without these a latent unit gave a PDC error in a new strip.
+    def dry_branch(source):
+        return obj(1371, "delay_compensation_atom", {
+            "settings#6194": settings([wire(source)]), "channel_count#607": v("Byte", 0), "oversampling#608": v("Byte", 0)})
     previous = char_in
     msources = []
-    placeholders, slots, taps, drawings = [], [], [], []
+    placeholders, slots, taps, drawings, drys = [], [], [], [], []
     for index in range(1, SLOTS + 1):
         ph = placeholder([wire(previous), connection()])
+        # The slots are in series, so a slot after a latent unit gets its audio late but its notes on time. With
+        # handle_pdc_separately off, Bitwig's delay compensation ran away ("A maximum of 2 seconds ... can be
+        # compensated", EB Limiter 1.0 in slot 5); with the note input unplugged instead, the audio stopped after a
+        # moment. handle_pdc_separately on (in slot()) fixed it (live, 2026-12-17).
         sl = slot(index, [wire(ph), wire(note_proxy)])
-        tp = tap(tap_binary, [wire(sl), wire(previous), *(wire(k) for k in knobs[index - 1]), wire(types[index - 1])])
+        dry = dry_branch(previous)
+        tp = tap(tap_binary, [wire(sl), wire(dry), *(wire(k) for k in knobs[index - 1]), wire(types[index - 1])])
         ms = modsrc(modsrc_binary, [wire(k) for k in knobs[index - 1]] + [wire(a) for a in anchors[index - 1]])
         msources.append(ms)
         msources += [mod_source(f"Slot {index} Knob {k}", f"SLOT{index}_M{k}", [wire(ms, k - 1)]) for k in (1, 2, 3)]
@@ -361,12 +373,14 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
             "prevent_parent_from_sleeping#11002": v("Bool", False),
             "preset_identifier#701": v("String", f"SLOT{index}_DRAWING"), "#16316": v("WideString", shader)})
         placeholders.append(ph)
+        drys.append(dry)
         slots.append(sl)
         taps.append(tp)
         drawings.append(drawing)
         previous = tp
     char_out = character_atom(char_out_binary, [wire(previous), wire(char_amount), wire(character), wire(oversampling)], False)
-    stage_out = stage(binary, [wire(char_out), wire(meter_in), wire(out_gain), wire(match)])
+    match_ref = dry_branch(meter_in)
+    stage_out = stage(binary, [wire(char_out), wire(match_ref), wire(out_gain), wire(match)])
 
     output_proxy = proxy(output=True)
     meter_out = meter_atom(meter_binary, [wire(stage_out), wire(lufs_target), wire(lufs_reset)])
@@ -387,10 +401,10 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
     })
     identity = project["identity"]
     children = [backdrop, audio_source, compensation, out_gain, match, character, char_amount, char_input, *types, *[k for row in knobs for k in row], *[a for row in anchors for a in row], *moves, ab, lufs_target, lufs_reset, oversampling, meter_in, in_drawing, char_in]
-    for ph, sl, tp, dr in zip(placeholders, slots, taps, drawings):
-        children += [ph, sl, tp, dr]
+    for ph, sl, dy, tp, dr in zip(placeholders, slots, drys, taps, drawings):
+        children += [ph, sl, dy, tp, dr]
     children += msources
-    children += [char_out, stage_out, meter_out, out_drawing]
+    children += [char_out, match_ref, stage_out, meter_out, out_drawing]
     # Field order matters: the loader resolves references as it reads, so the
     # proxies must be owned (and read) before any component that points at them.
     body = obj(151, "device_contents", {
@@ -417,7 +431,7 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
     object_ids = {id(item): index for index, item in enumerate(iter_owned_objects(body), 1)}
     for wrapper, key, target in bindings:
         wrapper[key] = object_ids[id(target)]
-    revision = hashlib.sha1(f"{identity['uuid']}/v58".encode("utf-8")).hexdigest()
+    revision = hashlib.sha1(f"{identity['uuid']}/v61".encode("utf-8")).hexdigest()
     meta = metadata({**project, "presentation": project["presentation"]}, revision)
     from devices.common import help_ids
     return help_ids.apply({

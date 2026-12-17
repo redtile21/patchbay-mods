@@ -124,6 +124,23 @@ static initializer lists the value names in order (`NONE, LEFT, RIGHT, TOP, BOTT
      directly in the root group, either nest them in a group or have a mod add the root as a section.
   On a device with many repeated controls (six identical slots, four identical EQ bands), describe one and say so in
   its text. Sixty callouts are unreadable.
+- **A latency marker reports a fixed number of samples.** The `processing_delay_placeholder_component`'s
+  `placeholder_delay_unit` has a second value, SAMPLES_AT_44KHZ (1), but Bitwig compensated the raw number anyway: EB
+  Limiter declared 294 "samples at 44.1 kHz", delayed 320 at 48 kHz, and a null test against a polarity-inverted copy
+  left the two 26 samples apart (macOS 6.1.10, 2026-12-16). Use unit 0 and make the device's real delay that same
+  number of samples at every rate (EB Limiter 1.0: 320). Bitwig's own Nitro modules report a changing latency with a
+  `value_outport processing_latency` (decompiled `dynamics/compressor`, `dynamics/clipper`); how a device document
+  wires that is untested.
+- **Device slots in series need `handle_pdc_separately` on.** EB BlackStrip chains six `nested_device_chain_slot`s,
+  each fed by the slot before it, and each takes the strip's note input. Once a unit reported latency (EB Limiter 1.0,
+  320 samples), the slots after it got their audio late and their notes on time. Bitwig's delay compensation then ran
+  away to 22 s: "A maximum of 2 seconds of device/plug-in latency can be compensated"
+  (`notification.pdc_limit_exceeded`). Unplugging the slots' note input stopped the overflow, but the audio stopped
+  after under a second. `handle_pdc_separately#13583` = true on every slot fixed it: 6.8 ms, audio keeps playing (live,
+  macOS 6.1.10, 2026-12-17). A single slot, as in Multiband FX-4 or EB TableShaper, works with it off. What didn't
+  help: a `delay_compensation` atom on each dry branch that joins a slot's output (kept anyway, as Multiband FX-4 does)
+  and removing the knob modulation sources. For a latent device, the overflow message means the latency count kept
+  growing, not that the device is slow; the Mixer's Device section shows each track's latency.
 - **Display items that work in a Patchbay device**: the native spectrum analyser item, and the scope observer
   item fed by a scope observer component (a scrolling time plot over about six seconds). In tests, the sonogram and
   the lightweight oscilloscope stayed blank.

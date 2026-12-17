@@ -6,13 +6,13 @@ SPEC = {
         ("Input Gain", "INPUT_GAIN", 0.0, 24.0, 0.0, 1, "Input gain in dB", "input_gain"),
         ("Ceiling", "CEILING", -12.0, 0.0, -1.0, 1, "Output ceiling in dBFS", "ceiling"),
         ("Release", "RELEASE", 1.0, 1000.0, 100.0, 0, "Release time in ms", "release"),
-        ("Lookahead", "LOOKAHEAD", 0.0, 5.0, 2.0, 1, "Lookahead in ms (adds latency)", "lookahead"),
+        ("Lookahead", "LOOKAHEAD", 0.0, 5.0, 2.0, 1, "How early the gain starts to move before a peak, in ms, up to 5 (the limiter always delays the audio by 320 samples: 6.7 ms at 48 kHz)", "lookahead"),
         ("Stereo Link", "STEREO_LINK", 0.0, 100.0, 100.0, 0, "Detector stereo link in percent", "stereo_link"),
     ],
     "cols": 2, "display_w": 56,
     "titles": {"STEREO_LINK": "Link", "INPUT_GAIN": "Input"},
     "knob_pos": [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1)],
-    "knob_size": 1, "knob_w": 15, "knob_h": 12, "pitch_x": 16, "pitch_y": 12, "row0": 0, "chooser_style": 0, "revision": 32,
+    "knob_size": 1, "knob_w": 15, "knob_h": 12, "pitch_x": 16, "pitch_y": 12, "row0": 0, "chooser_style": 0, "revision": 34,
     # Option cells (shared frame): (column, row, title, controls[, width])
     "cells": [(1, 2, 'MODE', ['MODE']), (0, 3, 'AUTO REL', ['AUTO_RELEASE']), (1, 3, 'TRUE PEAK', ['TRUE_PEAK'])],
     "meters": {}, "vectors": 2, "display_h": 51,
@@ -25,5 +25,8 @@ SPEC = {
         ("Auto Rel", "AUTO_RELEASE", False, "Program-dependent release: short peaks recover fast, sustained limiting recovers slowly", "auto_release", None, "time_seconds.svg"),
         ("True Peak", "TRUE_PEAK", True, "Limit inter-sample (true) peaks as well as sample peaks", "true_peak", None, "center-peak.svg"),
     ],
+    # The audio is always delayed by ref.LATENCY = 320 samples, declared to Bitwig in plain samples (unit 0: Bitwig
+    # compensated the raw number of a unit-1 "samples at 44.1 kHz" marker, see ref.py).
+    "latency": (320, 0),
     "preflight_extra": {"recallSafety": {"canary": "runtime_magic", "arrays": []}},
 }
