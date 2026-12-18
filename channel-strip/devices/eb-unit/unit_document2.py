@@ -309,7 +309,8 @@ def spectrum_display(analyser_ref, x_range, y_range):
                "top_margin_visible#10291": v("Bool", False), "bottom_margin_visible#10292": v("Bool", False)})
 
 
-def document(spec, project, binary, shader):
+def document(spec, project, binary, shader, history=None):
+    """history: the compiled history split unit when spec["history"] is set (common/history.py)."""
     bindings = []
 
     def ref(target, *, list_entry=False):
@@ -358,7 +359,11 @@ def document(spec, project, binary, shader):
         "nitro_outputs#15757": v("ObjectList", owned(*outputs))})
     native_eq = spec.get("native_display") == "eq"
     native = spec.get("native_display") in ("eq", "spectrum")
-    drawing_inputs = [wire(dsp, 1 + i) for i in range(vectors)] + [connection() for _ in range(9 - vectors)]
+    hist = spec.get("history")
+    # with a history, its vector feeds the history's split unit, not the main drawing
+    # (with "feeds", the history reads display vectors the main drawing also uses)
+    main_vectors = [i for i in range(vectors) if not hist or "feeds" in hist or i + 1 != hist["vector"]]
+    drawing_inputs = [wire(dsp, 1 + i) for i in main_vectors] + [connection() for _ in range(9 - len(main_vectors))]
     drawing = obj(5512, "", {
         "settings#6194": settings(drawing_inputs),
         "channel_count#607": v("Byte", 0), "name#374": v("String", ""),
@@ -415,10 +420,49 @@ def document(spec, project, binary, shader):
             exprs += [obj(1728, "panel_expression", {"expression#6274": v("String", e), "panel_item#6275": ref(t),
                        "attribute_id#6316": v("Int16", 6309)}) for e, t in rules]
         return items, exprs
+    hist_atoms, hist_display = [], None
+    if hist:
+        # Bitwig's scope observer, as EB Visualizer's level history (common/history.py): a split unit puts input level,
+        # output level and reduction on their own outputs; a scope observer records each; one display draws the three.
+        split = obj(1721, "nitro_atom", {
+            "settings#6194": settings([wire(dsp, f) for f in hist.get("feeds", [hist.get("vector")])]),
+            "channel_count#607": v("Byte", 0), "oversampling#608": v("Byte", 0),
+            "fft_order#6567": v("Byte", 0), "code_storage#10421": v("ByteArray", [0, *history]),
+            "is_code_storage_binary_ast#14616": v("Bool", True),
+            "use_code_path#11360": v("Bool", False), "code_path#11357": v("String", ""),
+            "nitro_inputs#15756": v("ObjectList", owned(*([nitro_port(f"feed{i}", i, 4, output=False) for i in range(len(hist["feeds"]))]
+                                                       if "feeds" in hist else [nitro_port("feed", 0, 4, output=False)]))),
+            "nitro_outputs#15757": v("ObjectList", owned(*[nitro_port(n, i, 2, output=True) for i, n in enumerate(("lv_in", "lv_out", "gr"))]))})
+        scopes = [obj(1996, "scope_observer_component", {
+            "settings#6194": settings([wire(split, i)]), "channel_count#607": v("Byte", 0), "name#374": v("String", n),
+            "prevent_parent_from_sleeping#11002": v("Bool", False), "samples#7108": v("Int32", 1024)})
+            for i, n in enumerate(("Input", "Output", "Reduction"))]
+        hist_atoms = [split, *scopes]
+        plots = [obj(1997, "display_scope_observer_panel_item", {
+            # a fixed grid filling the display (the preflight's height check wants one; EB Visualizer used a stack layout)
+            "layout_settings#6226": v("Object", grid_layout(0, 0, hist["w"], hist["h"])), "is_visible#6309": v("Bool", True), "is_enabled#6310": v("Bool", True),
+            "tooltip_text#6867": v("String", tip), "is_interactive#6499": v("Bool", False),
+            "limit_to_display_range#11117": v("Bool", False), "color#6518": v("Byte", col), "label#7100": v("String", ""),
+            "component#7101": ref(sc), "numeric_domain_x#7102": v("Byte", 0), "numeric_domain_y#7103": v("Byte", 0),
+            "numeric_domain_z#7104": v("Byte", 0), "draw_x_line#7105": v("Bool", False), "draw_y_line#7106": v("Bool", False),
+            "dot_size#7107": v("Double", 1.0)})
+            for sc, col, tip in zip(scopes, hist.get("colors", (4, 0, 1)),
+                                    ("Input level", "Output level", "Gain reduction, hanging from the top"))]
+        hist_display = obj(1804, "display_panel_item", {
+            "layout_settings#6226": v("Object", grid_layout(g["disp_x"] + hist["x"], TOP + hist["y"], hist["w"], hist["h"])),
+            "is_visible#6309": v("Bool", True), "is_enabled#6310": v("Bool", True),
+            "help_id#10543": v("String", hist.get("help", "")), "help_location#10546": v("Byte", 0),
+            "items#6221": v("ObjectList", owned(*plots)), "brightness#6245": v("Byte", 3),
+            "x_min#6504": v("Double", 0.0), "x_max#6505": v("Double", 1.0), "x_domain#6506": v("Byte", 0), "x_unit#6507": v("Byte", 0),
+            "y_min#6508": v("Double", 0.0), "y_max#6509": v("Double", 1.0), "y_domain#6510": v("Byte", 0), "y_unit#6511": v("Byte", 0),
+            "left_margin_visible#10289": v("Bool", False), "right_margin_visible#10290": v("Bool", False),
+            "top_margin_visible#10291": v("Bool", False), "bottom_margin_visible#10292": v("Bool", False)})
     panel = main_panel(spec, g, [ref(p) for p in decs], [ref(c) for c in chs], ref(drawing) if drawing else None,
                        ref(in_vu) if in_vu else None, ref(out_vu) if out_vu else None, display_item, expressions, ref(backdrop), overlay, [ref(t) for t in tgs])
+    if hist_display is not None:
+        panel["fields"]["root_item#6212"]["value"]["fields"]["items#6221"]["value"].append({"Object": hist_display})
     identity = project["identity"]
-    children = [backdrop, audio_source, compensation, *decs, *chs, *tgs, dsp] + ([latency] if latency else []) + ([drawing] if drawing else []) + ([analyser] if analyser else []) + [m for m in (in_vu, out_vu) if m]
+    children = [backdrop, audio_source, compensation, *decs, *chs, *tgs, dsp] + ([latency] if latency else []) + ([drawing] if drawing else []) + ([analyser] if analyser else []) + [m for m in (in_vu, out_vu) if m] + hist_atoms
     body = obj(151, "device_contents", {
         "child_components#173": v("ObjectList", owned(*children)),
         "panels#6213": v("ObjectList", owned(panel)),

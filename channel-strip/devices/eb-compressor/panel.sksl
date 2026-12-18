@@ -1,7 +1,10 @@
-// audioLow:    threshold (0..1 = -60..0 dB), ratio step and knee packed, makeup (0..1 = 0..24 dB), input level (-60..0 dB)
-// audioMedium: gain reduction (0..1 = 0..24 dB), output level (-60..0 dB), input peak hold, output peak hold
+// EB Compressor 1.0 (gen.py packs these): audioLow, four floats of 24 bits over 2^25 (each under 0.5):
+//   x: threshold 12 bits (-60..0 dB) | makeup in all 12 (0..60 dB)
+//   y: ratio 7 (1..20) | knee 7 (0..24 dB) | Mode 2 | reduction held 8 (0..24 dB)
+//   z: input level 8 | output level 8 (-60..0 dB) | reduction 8 (0..24 dB)
+//   w: input peak 12 | output peak 12 (-60..0 dB)
+// The history (right half of the plot) is the tiles' drawings over this one (common/history.py).
 uniform float4 audioLow;
-uniform float4 audioMedium;
 
 // Monoline sans-serif digit in a 1 x 2 box; d < 0 draws nothing.
 float digit(float2 q, float d) {
@@ -119,16 +122,40 @@ float number(float2 p, float2 o, float h, float val) {
     return lit;
 }
 
-float curve(float x, float t, float r, float w) {
+// Whole number (|val| < 100), top-left at o, digit height h: the plot's dB labels.
+float intnum(float2 p, float2 o, float h, float val) {
+    float w = h * .5;
+    float adv = w * 1.45;
+    float2 s = p - o;
+    float a = floor(abs(val) + .5);
+    float tens = floor(a / 10.);
+    float lit = 0.;
+    if (val < -.5) lit = 1. - smoothstep(.09, .16, sdseg(s / w, float2(.1, 1.), float2(.8, 1.)));
+    lit = max(lit, digit((s - float2(adv, 0.)) / w, tens > .5 ? tens : -1.));
+    lit = max(lit, digit((s - float2(2. * adv, 0.)) / w, mod(a, 10.)));
+    return lit;
+}
+
+// ref.gain_computer: the output level for input x, the Mode's knee (and Vari-Mu's rising ratio) included
+float curve(float x, float t, float r, float w, float md) {
+    if (md > .5 && md < 1.5) w = max(w, 12.);
+    if (md > 1.5 && md < 2.5) w = w * .25;
     float over = x - t;
+    if (md > 2.5) {
+        w = max(w, 18.);
+        r = 1. + (r - 1.) * clamp(.2 + over / 15., .2, 1.);
+    }
     float y = x;
     if (2. * over > w) {
-        y = t + over / r;
+        y = x + (1. / r - 1.) * over;
     } else if (2. * over > -w) {
         float k = over + w * .5;
         y = x + (1. / r - 1.) * k * k / (2. * max(w, .0001));
     }
     return y;
+}
+float field(float v, float div, float n) {
+    return mod(floor(v / div), n);
 }
 
 
@@ -165,22 +192,27 @@ half4 main(float2 fragCoord) {
     float3 red = float3(.98, .52, .14);
     float3 txt = float3(.80, .82, .84);
 
-    float thr = -60. + audioLow.x * 60.;
-    float rk = audioLow.y * 32.;
-    float ratio = 1. + floor(rk + .001) / 31. * 19.;
-    float knee = fract(rk + .001) / .99 * 24.;
-    float makeup = audioLow.z * 24.;
-    float gcode = audioMedium.x * 65536.;
-    float gri = floor(gcode / 256. + .0001);
-    float ghi = gcode - gri * 256.;
-    float grbar = gri / 240.;
-    float gr = ghi / 10.;
-    float grlive = gri / 10.;
-    float inlv = audioLow.w;
+    float f0 = floor(audioLow.x * 33554432. + .5);
+    float f1 = floor(audioLow.y * 33554432. + .5);
+    float f2 = floor(audioLow.z * 33554432. + .5);
+    float f3 = floor(audioLow.w * 33554432. + .5);
+    float thn = field(f0, 4096., 4096.) / 4095.;
+    float thr = -60. + thn * 60.;
+    float makeup = field(f0, 1., 4096.) / 4095. * 60.;
+    float ratio = 1. + field(f1, 131072., 128.) / 127. * 19.;
+    float knee = field(f1, 1024., 128.) / 127. * 24.;
+    float md = field(f1, 256., 4.);
+    float gr = field(f1, 1., 256.) / 255. * 24.;
+    float inlv = field(f2, 65536., 256.) / 255.;
+    float outlv = field(f2, 256., 256.) / 255.;
+    float grbar = field(f2, 1., 256.) / 255.;
+    float grlive = grbar * 24.;
+    float inpkn = field(f3, 4096., 4096.) / 4095.;
+    float outpkn = field(f3, 1., 4096.) / 4095.;
 
     // Meters: input (left, threshold line) and output (right).
-    color = meterpx(p, color, 6., 30., inlv, audioMedium.z, audioLow.x);
-    color = meterpx(p, color, 290., 314., audioMedium.y, audioMedium.w, -1.);
+    color = meterpx(p, color, 6., 30., inlv, inpkn, thn);
+    color = meterpx(p, color, 290., 314., outlv, outpkn, -1.);
 
     // Gain reduction bar, growing downward from the top.
     if (p.x >= 266. && p.x < 278. && p.y >= MT && p.y <= MB) {
@@ -189,31 +221,39 @@ half4 main(float2 fragCoord) {
         if (lv < grbar) color = red;
     }
 
-    // Transfer curve: x = input -60..0 dB, y = output -60..+12 dB.
+    // Transfer curve across the whole plot (36..260), under the history's scope lines (spec history, same rectangle):
+    // x = input -60..0 dB, y = output -60..+12 dB, which the history's levels share.
     if (p.x >= 36. && p.x <= 260. && p.y >= MT && p.y <= MB) {
         color = float3(.038, .046, .056);
         float gx = (p.x - 36.) / 224.;
         float gy = (MB - p.y) / MH;
         for (int i = 1; i < 6; i++) {
-            if (abs(gx - float(i) / 6.) < .002) color = grid;
+            if (abs(gx - float(i) / 6.) < .001) color = grid;
         }
         for (int j = 1; j < 6; j++) {
             if (abs(gy - float(j) / 6.) < .004) color = grid;
         }
+        // dB labels on the output axis, which the history's levels share: -48 to 0, just above each grid line
+        if (p.x < 54.) {
+            for (int j = 1; j < 6; j++) {
+                float gl = MB - float(j) / 6. * MH;
+                if (p.y > gl - 9. && p.y < gl - 1. && intnum(p, float2(39., gl - 8.5), 7., -60. + 12. * float(j)) > .5) color = txt * .75;
+            }
+        }
         float xdb = -60. + gx * 60.;
-        float yc = (curve(xdb, thr, ratio, knee) + makeup + 60.) / 72.;
-        if (abs(gx - audioLow.x) < .0022) color = blue * .55;
+        float yc = (curve(xdb, thr, ratio, knee, md) + makeup + 60.) / 72.;
+        if (abs(gx - thn) < .0022) color = blue * .55;
         if (gy < yc) color = color * .65 + float3(.05, .10, .16) * .55;
         if (abs(gy - yc) < .01) color = float3(.50, .76, 1.);
         float inx = inlv;
-        float iny = (curve(-60. + inx * 60., thr, ratio, knee) + makeup + 60.) / 72.;
+        float iny = (curve(-60. + inx * 60., thr, ratio, knee, md) + makeup + 60.) / 72.;
         float2 d = float2((gx - inx) * 224., (gy - iny) * MH);
         if (length(d) < 3.2) color = grlive > .4 ? red : float3(.95, .96, .98);
     }
 
     // Numeric readouts: input peak, gain reduction, output peak.
-    float inpk = audioMedium.z * 60. - 60.;
-    float outpk = audioMedium.w * 60. - 60.;
+    float inpk = inpkn * 60. - 60.;
+    float outpk = outpkn * 60. - 60.;
     if (number(p, float2(8., 6.), 10., inpk) > .5) color = numcol(inpk, -.1);
     if (number(p, float2(292., 6.), 10., outpk) > .5) color = numcol(outpk, -.1);
     if (number(p, float2(250., 6.), 10., -gr) > .5) color = gr > .05 ? red : txt;

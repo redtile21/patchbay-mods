@@ -17,7 +17,10 @@ SPEC = {
     "knob_size": 1, "knob_w": 15, "knob_h": 12, "pitch_x": 16, "pitch_y": 12, "row0": 0, "chooser_style": 0, "revision": 11,
     # Option cells (shared frame): (column, row, title, controls[, width])
     "cells": [(1, 2, 'MODE', ['MODE'])],
-    "meters": {}, "vectors": 2, "display_h": 51,
+    "meters": {},
+    # the history (common/history.py map_nitro), over the transfer curve: read from display vectors [1, 2]
+    "history": {"feeds": [1, 2], "x": 9, "y": 6, "w": 56, "h": 40, "help": "eb.gate.history",
+                "map": ('s0[3]', 's1[1]', '1.0 - floor(s1[0] * 256.0) / 240.0')}, "vectors": 2, "display_h": 51,
     "choices": [
         ("Mode", "MODE", ("Gate", "Expander"), 0, "Gate: closes by the range below the threshold. Expander: 1:2 below the threshold, at most the range", "mode"),
     ],

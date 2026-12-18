@@ -18,7 +18,8 @@
   },
   "sources": {
     "nitro": [
-      "clipper.nitro"
+      "clipper.nitro",
+      "history.nitro"
     ],
     "sksl": [
       "panel.sksl"

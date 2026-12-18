@@ -55,26 +55,37 @@ HELP = {
     "eb.eq.panel_drawing.desc": "The EQ's overall response, drawn over the output spectrum.",
 
     # ---------------- EB Compressor ----------------
+    "eb.compressor.input_gain": "Gain into the compressor, in dB: it drives the detector harder and moves both sides of "
+                                "Mix, so it sets how hard the compressor works without moving the threshold.",
     "eb.compressor.threshold": "Level above which compression starts, in dB.",
     "eb.compressor.ratio": "How strongly the level above the threshold is reduced: at 4:1, 4 dB over the threshold comes "
                            "out as 1 dB over.",
     "eb.compressor.attack": "How fast the compressor reacts once the level goes over the threshold, in ms. Slower lets "
                             "more of each transient through.",
     "eb.compressor.release": "How fast the compressor lets go once the level falls, in ms.",
-    "eb.compressor.makeup": "Gain added after compression, to make up for the level it takes away.",
+    "eb.compressor.makeup": "Gain added after compression, to make up for the level it takes away. With Auto Makeup on, "
+                            "it adds to the automatic amount.",
+    "eb.compressor.auto_makeup": "Adds makeup gain worked out from the settings: half the reduction the curve gives at "
+                                 "0 dBFS, for the Threshold, Ratio, Knee and Mode. It changes only when a control does, so it "
+                                 "never pumps against the compression.",
     "eb.compressor.knee": "Width of the soft knee in dB: compression eases in over this range around the threshold. "
                           "0 is a hard knee.",
     "eb.compressor.mix": "Dry/wet mix in percent. Below 100 % blends in the uncompressed signal (parallel compression).",
-    "eb.compressor.sc_hpf": "High-pass filter on the detector only, in Hz, so the low end doesn't drive the compressor. "
-                            "Below 20 Hz it is off.",
+    "eb.compressor.sc_hpf": "High-pass filter on the detector only, in Hz (12 dB per octave), so the low end doesn't drive "
+                            "the compressor. Below 20 Hz it is off.",
     "eb.compressor.stereo_link": "How much the two channels share the same gain reduction: 100 % keeps the stereo image "
                                  "steady, 0 % compresses each side on its own.",
-    "eb.compressor.detector": "Peak follows every peak; RMS follows the average level for smoother compression. "
-                              "Opto and Vari-Mu always use RMS.",
+    "eb.compressor.detector": "Peak follows every peak; RMS follows the average level for smoother compression, over "
+                              "10 ms or a steadier 50 ms. Opto and Vari-Mu always use RMS (10 ms when Peak is chosen).",
     "eb.compressor.mode": "Character of the compressor. VCA: clean and fast with a hard knee. Opto: smooth, with a "
                           "two-stage, program-dependent release. FET: very fast and gritty. Vari-Mu: gentle, with a soft "
                           "knee and a ratio that rises with level.",
     "eb.compressor.panel_drawing.title": "Transfer curve and meters",
+    "eb.compressor.history.title": "History",
+    "eb.compressor.history.desc": DISPLAY_UNIT + "About the last six seconds, drawn over the curve, newest at the right. "
+                                  "Blue: the input level. Red: the output level. Both use the curve's output scale, labelled "
+                                  "in dB at the left. Orange, like the GR meter: the gain reduction, hanging from the top on "
+                                  "the same dB scale, so 12 dB of reduction reaches the 0 dB line.",
     "eb.compressor.panel_drawing.desc": DISPLAY_UNIT + "The curve shows input level against output level, with the threshold "
                                         "as a line and a dot for the current level (orange while compressing). The orange bar "
                                         "hanging from the top is the gain reduction (GR), with its held value above it; THR "
@@ -119,6 +130,10 @@ HELP = {
     "eb.limiter.true_peak": "Also limits the peaks between samples (true peak), which can otherwise go over the ceiling "
                             "after conversion or encoding.",
     "eb.limiter.panel_drawing.title": "Transfer curve and meters",
+    "eb.limiter.history.title": "History",
+    "eb.limiter.history.desc": DISPLAY_UNIT + "About the last six seconds, drawn over the curve, newest at the right. Blue: "
+                           "the input level. Red: the output level. Orange: gain reduction hanging from the top on the same dB scale. Blue and red use "
+                           "the curve's output scale (-30 to +6 dB, labelled at the left).",
     "eb.limiter.panel_drawing.desc": DISPLAY_UNIT + "The curve shows input against output, flattening at the ceiling "
                                      "(CEIL). The orange bar is the gain reduction (GR), with its held value above it.",
 
@@ -135,6 +150,10 @@ HELP = {
     "eb.gate.mode": "Gate: turns the signal down by the full range below the threshold. Expander: turns it down "
                     "gradually (1:2 below the threshold), at most by the range.",
     "eb.gate.panel_drawing.title": "Transfer curve and meters",
+    "eb.gate.history.title": "History",
+    "eb.gate.history.desc": DISPLAY_UNIT + "About the last six seconds, drawn over the curve, newest at the right. Blue: "
+                           "the input level. Red: the output level. Orange: gain reduction hanging from the top on the same dB scale. Blue and red use "
+                           "the curve's output scale (-80 to 0 dB, labelled at the left).",
     "eb.gate.panel_drawing.desc": DISPLAY_UNIT + "The curve shows input against output, dropping below the threshold "
                                   "(THR). The orange bar is how far the gate is turning down (GR).",
 
@@ -179,6 +198,10 @@ HELP = {
                                "CPU. The unit always delays the audio by 8 samples and Bitwig compensates for it. The "
                                "strip's QUALITY switch sets it for every unit.",
     "eb.clipper.panel_drawing.title": "Transfer curve and meters",
+    "eb.clipper.history.title": "History",
+    "eb.clipper.history.desc": DISPLAY_UNIT + "About the last six seconds, drawn over the curve, newest at the right. Blue: "
+                           "the input level. Red: the output level. Orange: clip amount hanging from the top on the same dB scale. Blue and red use "
+                           "the curve's output scale (-30 to +6 dB, labelled at the left).",
     "eb.clipper.panel_drawing.desc": DISPLAY_UNIT + "The curve shows input against output, rounding into the ceiling (CEIL). "
                                      "The orange bar (CLIP) is how much is being clipped.",
 

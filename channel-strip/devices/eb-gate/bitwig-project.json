@@ -18,7 +18,8 @@
   },
   "sources": {
     "nitro": [
-      "gate.nitro"
+      "gate.nitro",
+      "history.nitro"
     ],
     "sksl": [
       "panel.sksl"

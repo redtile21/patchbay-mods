@@ -5,6 +5,13 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from spec import SPEC
 import meta
+sys.path.insert(0, str(HERE.parent / "common"))
+import history as hi
+HISTORY = []
+if SPEC.get("history"):   # the history unit, mapped from the display vectors (common/history.py map_nitro)
+    (HERE / "history.nitro").write_text(hi.map_nitro("eb_" + HERE.name[3:],
+                                                     len(SPEC["history"]["feeds"]), *SPEC["history"]["map"]))
+    HISTORY = ["history.nitro"]
 controls = []
 for d in SPEC["decimals"]:
     controls.append({"parameter": d[1], "widgetClass": 1687, "drawOwners": ["native"], "inputOwner": "native",
@@ -19,7 +26,7 @@ project = {
     "target": {"bitwigVersion": "6.1.3", "platform": "windows-x86_64"},
     "identity": {"uuid": meta.UUID, "creator": "Elodea Blackstar", "category": "Audio FX"},
     "presentation": {"type": "audio-fx", "description": meta.DESCRIPTION},
-    "sources": {"nitro": [meta.NITRO], "sksl": ["panel.sksl"]},
+    "sources": {"nitro": [meta.NITRO] + HISTORY, "sksl": ["panel.sksl"]},
     "adapter": {"type": "external-builder", "argv": ["python", "{workspace}/build.py", "--out", "{output}"]},
     "output": {"path": f"build/windows-6.1.3/{meta.NAME}.bwdevice", "libraryPath": f"{meta.NAME}.bwdevice"},
     "preflight": {"profile": "bitwig-6.1.3-hybrid", "expectedNitroInputs": 1 + len(SPEC["decimals"]) + len(SPEC["choices"]) + len(SPEC.get("toggles", [])),

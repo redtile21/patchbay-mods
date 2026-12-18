@@ -123,6 +123,20 @@ float number(float2 p, float2 o, float h, float val) {
 const float MT = 22.;
 const float MB = 186.;
 const float MH = 164.;
+// Whole number (|val| < 100), top-left at o, digit height h: the plot's dB labels.
+float intnum(float2 p, float2 o, float h, float val) {
+    float w = h * .5;
+    float adv = w * 1.45;
+    float2 s = p - o;
+    float a = floor(abs(val) + .5);
+    float tens = floor(a / 10.);
+    float lit = 0.;
+    if (val < -.5) lit = 1. - smoothstep(.09, .16, sdseg(s / w, float2(.1, 1.), float2(.8, 1.)));
+    lit = max(lit, digit((s - float2(adv, 0.)) / w, tens > .5 ? tens : -1.));
+    lit = max(lit, digit((s - float2(2. * adv, 0.)) / w, mod(a, 10.)));
+    return lit;
+}
+
 // Meter fill shared with the EB BlackStrip meters: blue, light blue, amber near the top, red at the very top.
 float3 ramp(float t) {
     float3 c = mix(float3(.22, .52, .82), float3(.42, .74, .95), smoothstep(0., .75, t));
@@ -177,6 +191,13 @@ half4 main(float2 fragCoord) {
         for (int i = 1; i < 6; i++) {
             if (abs(gx - float(i) / 6.) < .0025) color = grid;
             if (abs(gy - float(i) / 6.) < .004) color = grid;
+        }
+        // dB labels on the output axis, which the history's levels share, just above each grid line
+        if (p.x < 54.) {
+            for (int j = 1; j < 6; j++) {
+                float gl = MB - float(j) / 6. * MH;
+                if (p.y > gl - 9. && p.y < gl - 1. && intnum(p, float2(39., gl - 8.5), 7., -30.0 + 6.0 * float(j)) > .5) color = txt * .75;
+            }
         }
         float yc = min(gx, c);
         if (abs(gx - c) < .0025) color = blue * .55;

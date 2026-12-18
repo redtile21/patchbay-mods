@@ -26,15 +26,20 @@ def main() -> int:
     codec, _ = compiler_profiles.document_parser(inputs, profile)
     output = (args.out or HERE / project["output"]["path"]).resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
-    nitro, = project["sources"]["nitro"]
+    nitro, *extra = project["sources"]["nitro"]     # the unit, then the history unit (common/history.py)
     sksl, = project["sources"]["sksl"]
     with TemporaryDirectory(prefix="eb-unit-", dir=output.parent) as temporary:
         staging = Path(temporary)
         compiled = staging / "unit.nitrobin"
         compiler_profiles.compile_source(HERE / nitro, compiled, args.compiler_inputs)
+        history = None
+        if extra:
+            out = staging / "history.nitrobin"
+            compiler_profiles.compile_source(HERE / extra[0], out, args.compiler_inputs)
+            history = out.read_bytes()
         source = staging / "device.json"
         source.write_text(json.dumps(document(SPEC, project, compiled.read_bytes(),
-                          (HERE / sksl).read_text(encoding="utf-8")), ensure_ascii=False), encoding="utf-8")
+                          (HERE / sksl).read_text(encoding="utf-8"), history), ensure_ascii=False), encoding="utf-8")
         candidate = staging / output.name
         run([str(codec), "from-json", str(source), str(candidate)])
         candidate.replace(output)
