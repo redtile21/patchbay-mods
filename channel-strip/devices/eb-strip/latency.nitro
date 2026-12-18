@@ -2,7 +2,7 @@
 // marker at the strip's output. The slots have handle_pdc_separately on (slots in series overflowed Bitwig's delay
 // compensation without it), and with it on Bitwig doesn't count the units' own latency: the strip reports it instead.
 // Slot kinds are strip_document.KINDS; the samples are the units' fixed latencies (EB Saturation 1.0 and EB Clipper
-// 1.0: 8 at both Qualities; EB Limiter 1.0: 320 at every rate). Keep this table in step with the units' spec.py "latency".
+// 1.0: 8 at both Qualities; EB Limiter 1.0: 320 at every rate; EB Gate 1.0: 96 at every rate). Keep this table in step with the units' spec.py "latency".
 component eb_strip_latency
 {
     audio_inport in;
@@ -28,6 +28,10 @@ component eb_strip_latency
         if (kind == 5)
         {
             n = 320;
+        }
+        if (kind == 6)
+        {
+            n = 96;
         }
         if (kind == 9)
         {

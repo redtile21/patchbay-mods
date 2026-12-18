@@ -145,10 +145,13 @@ HELP = {
     "eb.gate.attack": "How fast the gate opens, in ms.",
     "eb.gate.hold": "How long the gate stays open after the signal falls below the threshold, in ms.",
     "eb.gate.release": "How fast the gate closes, in ms.",
-    "eb.gate.sc_hpf": "High-pass filter on the detector only, in Hz, so low rumble doesn't open the gate. Below 20 Hz "
-                      "it is off.",
+    "eb.gate.sc_hz": "High-pass filter on the detector only, in Hz, so low rumble doesn't open the gate. Turns evenly "
+                     "by octave; off at 10 Hz.",
+    "eb.gate.ratio": "Expander mode only: below the threshold, each dB the input falls takes the output down by this "
+                     "many dB (1:2 turns 6 dB below into 12 dB below), at most by the range.",
     "eb.gate.mode": "Gate: turns the signal down by the full range below the threshold. Expander: turns it down "
-                    "gradually (1:2 below the threshold), at most by the range.",
+                    "gradually (by the Ratio below the threshold), at most by the range. The gate looks 2 ms ahead, so it "
+                    "is open when a hit arrives: the device adds 96 samples of latency, which Bitwig compensates.",
     "eb.gate.panel_drawing.title": "Transfer curve and meters",
     "eb.gate.history.title": "History",
     "eb.gate.history.desc": DISPLAY_UNIT + "About the last six seconds, drawn over the curve, newest at the right. Blue: "

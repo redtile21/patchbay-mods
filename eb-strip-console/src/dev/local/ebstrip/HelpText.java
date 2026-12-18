@@ -86,12 +86,13 @@ final class HelpText {
         TEXT.put("eb.gate.history.title", "History");
         TEXT.put("eb.gate.hold.desc", "How long the gate stays open after the signal falls below the threshold, in ms.");
         TEXT.put("eb.gate.hysteresis.desc", "The gate closes this many dB below the threshold, so it doesn't chatter on signals hovering around it.");
-        TEXT.put("eb.gate.mode.desc", "Gate: turns the signal down by the full range below the threshold. Expander: turns it down gradually (1:2 below the threshold), at most by the range.");
+        TEXT.put("eb.gate.mode.desc", "Gate: turns the signal down by the full range below the threshold. Expander: turns it down gradually (by the Ratio below the threshold), at most by the range. The gate looks 2 ms ahead, so it is open when a hit arrives: the device adds 96 samples of latency, which Bitwig compensates.");
         TEXT.put("eb.gate.panel_drawing.desc", "The left meter is the input and the right meter the output, each with a five-second peak hold and its peak in dB above it; numbers turn orange above 0 dB. The curve shows input against output, dropping below the threshold (THR). The orange bar is how far the gate is turning down (GR).");
         TEXT.put("eb.gate.panel_drawing.title", "Transfer curve and meters");
         TEXT.put("eb.gate.range.desc", "How far the gate turns the signal down when closed, in dB.");
+        TEXT.put("eb.gate.ratio.desc", "Expander mode only: below the threshold, each dB the input falls takes the output down by this many dB (1:2 turns 6 dB below into 12 dB below), at most by the range.");
         TEXT.put("eb.gate.release.desc", "How fast the gate closes, in ms.");
-        TEXT.put("eb.gate.sc_hpf.desc", "High-pass filter on the detector only, in Hz, so low rumble doesn't open the gate. Below 20 Hz it is off.");
+        TEXT.put("eb.gate.sc_hz.desc", "High-pass filter on the detector only, in Hz, so low rumble doesn't open the gate. Turns evenly by octave; off at 10 Hz.");
         TEXT.put("eb.gate.threshold.desc", "Level below which the gate closes, in dB.");
         TEXT.put("eb.gate.title", "EB Gate");
         TEXT.put("eb.limiter.auto_release.desc", "Program-dependent release: short peaks recover fast, while sustained limiting recovers slowly, to avoid pumping.");

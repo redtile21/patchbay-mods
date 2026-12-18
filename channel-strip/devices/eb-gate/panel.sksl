@@ -1,4 +1,4 @@
-// audioLow:    threshold (0..1 = -80..0 dB), range (0..1 = 0..80 dB), mode (0 gate, 1 expander), input level (-80..0 dB)
+// audioLow:    threshold (0..1 = -80..0 dB), range (0..1 = 0..80 dB), mode (0 gate, else the expander ratio 1.5..8), input level (-80..0 dB)
 // audioMedium: gain reduction (bar now / number held, 0..80 dB), output level, input peak hold, output peak hold (-80..0 dB)
 uniform float4 audioLow;
 uniform float4 audioMedium;
@@ -172,7 +172,7 @@ float3 grbarpx(float2 p, float3 color, float x0, float x1, float lvl, float pk, 
 
 float gcurve(float x, float t, float r, float m) {
     if (x >= t) return x;
-    if (m > .5) return max(t + (x - t) * 2., x - r);
+    if (m > .5) return max(t + (x - t) * m, x - r);
     return x - r;
 }
 

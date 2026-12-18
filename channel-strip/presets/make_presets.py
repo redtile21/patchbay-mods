@@ -48,8 +48,9 @@ ENHANCE_DB = 6.0
 
 
 # EB EQ 1.0 renamed its frequency knobs (stored as ln(Hz)); templates saved with 0.9 carry the old names.
-RENAMED = {"HPF": "HP_HZ", "LPF": "LP_HZ", "LOW_FREQ": "LOW_HZ", "LM_FREQ": "LM_HZ", "HM_FREQ": "HM_HZ",
-           "HIGH_FREQ": "HIGH_HZ"}
+RENAMED = {"EQ": {"HPF": "HP_HZ", "LPF": "LP_HZ", "LOW_FREQ": "LOW_HZ", "LM_FREQ": "LM_HZ", "HM_FREQ": "HM_HZ",
+                  "HIGH_FREQ": "HIGH_HZ"},
+           "Gate": {"SC_HPF": "SC_HZ"}}
 
 
 def spec(unit):
@@ -183,8 +184,8 @@ def build_unit(template, unit, values):
     if unknown:
         raise KeyError(f"{unit}: no parameter {sorted(unknown)}")
     for cp in children(fields(u)):
-        if unit == "EQ" and ident(cp) in RENAMED:
-            fields(cp)["identifier#697"]["value"] = RENAMED[ident(cp)]
+        if ident(cp) in RENAMED.get(unit, {}):
+            fields(cp)["identifier#697"]["value"] = RENAMED[unit][ident(cp)]
         i = ident(cp)
         if i in defaults:
             set_value(cp, values.get(i, defaults[i]), choices.get(i))
