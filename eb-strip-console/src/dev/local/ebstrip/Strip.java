@@ -325,7 +325,7 @@ final class Strip {
 
     private static final String[][] KNOB_PARAMS = {
         {"GAIN", "PAN", "WIDTH"},                       // Gain
-        {"LPF", "HPF", "ENHANCE"},                      // EQ
+        {"LP_HZ", "HP_HZ", "ENHANCE"},                  // EQ (1.0 names: knobs in ln(Hz))
         {"THRESHOLD", "RATIO", "MAKEUP"},               // Compressor
         {"DRIVE", "TONE", "MIX"},                       // Saturation
         {"INPUT_GAIN", "CEILING", "RELEASE"},           // Limiter
@@ -1067,8 +1067,8 @@ final class Strip {
 
     private static final Map<String, Set<String>> UNIT_PARAMS = Map.of(
         "eb gain", Set.of("GAIN", "PAN", "WIDTH", "INVERT_L", "INVERT_R", "MONO"),
-        "eb eq", Set.of("HPF", "LOW_GAIN", "LOW_FREQ", "LOW_Q", "LM_GAIN", "LM_FREQ", "LM_Q", "HM_GAIN", "HM_FREQ", "HM_Q",
-                        "HIGH_GAIN", "HIGH_FREQ", "HIGH_Q", "LPF", "LOW_SHAPE", "HIGH_SHAPE", "HP_SLOPE", "LP_SLOPE", "MODE", "AIR"),
+        "eb eq", Set.of("HP_HZ", "LOW_GAIN", "LOW_HZ", "LOW_Q", "LM_GAIN", "LM_HZ", "LM_Q", "HM_GAIN", "HM_HZ", "HM_Q",
+                        "HIGH_GAIN", "HIGH_HZ", "HIGH_Q", "LP_HZ", "LOW_SHAPE", "HIGH_SHAPE", "HP_SLOPE", "LP_SLOPE", "MODE", "AIR"),
         "eb compressor", Set.of("INPUT_GAIN", "THRESHOLD", "RATIO", "ATTACK", "RELEASE", "MAKEUP", "KNEE", "MIX", "SC_HPF",
                                 "STEREO_LINK", "DETECTOR", "MODE", "AUTO_MAKEUP"),
         "eb saturation", Set.of("DRIVE", "BIAS", "TONE", "MIX", "OUTPUT", "TYPE", "AUTO_GAIN", "OVERSAMPLING"),

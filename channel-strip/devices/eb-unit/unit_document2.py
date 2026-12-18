@@ -338,8 +338,13 @@ def document(spec, project, binary, shader, history=None):
         "settings#6194": settings([wire(input_proxy)]), "channel_count#607": v("Byte", 0), "oversampling#608": v("Byte", 0)})
     decs = [parameter(d[0], d[1], d[2], d[3], d[4], d[5]) for d in spec["decimals"]]
     for d, atom in zip(spec["decimals"], decs):
-        if d[1] in spec.get("log_params", ()):
-            atom["fields"]["value_type#702"]["value"]["fields"]["domain#294"] = v("Byte", spec.get("log_domain", 1))
+        vt = atom["fields"]["value_type#702"]["value"]["fields"]
+        if d[1] in spec.get("log_params", ()):   # as EB WaveFilter: stored as ln(value)
+            vt["domain#294"] = v("Byte", spec.get("log_domain", 1))
+            if "log_engine_domain" in spec:
+                vt["engine_domain#295"] = v("Byte", spec["log_engine_domain"])
+        if d[1] in spec.get("units", {}):
+            vt["unit#296"] = v("Byte", spec["units"][d[1]])
     chs = [indexed_parameter(c[0], c[1], c[2], c[3]) for c in spec["choices"]]
     tgs = [boolean_parameter(t[0], t[1], t[2]) for t in spec.get("toggles", [])]
     n_dec = len(decs)

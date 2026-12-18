@@ -31,7 +31,7 @@ KINDS = ("Bypass", "Gain", "EQ", "Compressor", "Saturation", "Limiter", "Gate", 
 SHORT = {"Gain": "Gain", "EQ": "EQ", "Compressor": "Comp", "Saturation": "Sat", "Limiter": "Lim", "Gate": "Gate",
          "De-esser": "DeEss", "Transient": "Trans", "Clipper": "Clip"}
 KNOBS = {   # unit -> (param of knob 1, 2, 3), "ENHANCE" is the EQ's low and high gain together (0..6 dB)
-    "Gain": ("GAIN", "PAN", "WIDTH"), "EQ": ("LPF", "HPF", "ENHANCE"), "Compressor": ("THRESHOLD", "RATIO", "MAKEUP"),
+    "Gain": ("GAIN", "PAN", "WIDTH"), "EQ": ("LP_HZ", "HP_HZ", "ENHANCE"), "Compressor": ("THRESHOLD", "RATIO", "MAKEUP"),
     "Saturation": ("DRIVE", "TONE", "MIX"), "Limiter": ("INPUT_GAIN", "CEILING", "RELEASE"),
     "Gate": ("THRESHOLD", "RANGE", "RELEASE"), "De-esser": ("FREQ", "THRESHOLD", "RANGE"),
     "Transient": ("ATTACK", "SUSTAIN", "OUTPUT"), "Clipper": ("INPUT_GAIN", "CEILING", "SOFTNESS"),
@@ -40,16 +40,16 @@ RANK = {    # unit -> knob numbers (1..3) from most to least useful
     "Gain": (1, 3, 2), "EQ": (2, 3, 1), "Compressor": (1, 2, 3), "Saturation": (1, 3, 2), "Limiter": (1, 2, 3),
     "Gate": (1, 2, 3), "De-esser": (2, 1, 3), "Transient": (1, 2, 3), "Clipper": (1, 2, 3),
 }
-LABEL = {"GAIN": "Gain", "PAN": "Pan", "WIDTH": "Width", "LPF": "LPF", "HPF": "HPF", "ENHANCE": "Enhance",
+LABEL = {"GAIN": "Gain", "PAN": "Pan", "WIDTH": "Width", "LP_HZ": "LPF", "HP_HZ": "HPF", "ENHANCE": "Enhance",
          "THRESHOLD": "Thresh", "RATIO": "Ratio", "MAKEUP": "Makeup", "DRIVE": "Drive", "TONE": "Tone", "MIX": "Mix",
          "INPUT_GAIN": "Input", "CEILING": "Ceiling", "RELEASE": "Release", "RANGE": "Range", "FREQ": "Freq",
          "ATTACK": "Attack", "SUSTAIN": "Sustain", "OUTPUT": "Output", "SOFTNESS": "Soft"}
 ENHANCE_DB = 6.0
 
 
-def hpf(hz):
-    """EQ high/low-pass knob position (0..100, log 20 Hz .. 20 kHz) for a frequency."""
-    return round(math.log(hz / 20.0) / 0.06907755, 2)
+# EB EQ 1.0 renamed its frequency knobs (stored as ln(Hz)); templates saved with 0.9 carry the old names.
+RENAMED = {"HPF": "HP_HZ", "LPF": "LP_HZ", "LOW_FREQ": "LOW_HZ", "LM_FREQ": "LM_HZ", "HM_FREQ": "HM_HZ",
+           "HIGH_FREQ": "HIGH_HZ"}
 
 
 def spec(unit):
@@ -66,8 +66,8 @@ PRESETS = {
     "Vocal": {
         "slots": [
             ("Gain", {}),
-            ("EQ", {"HPF": hpf(80), "HP_SLOPE": "12 dB", "LOW_SHAPE": "Bell", "LOW_GAIN": -2.5, "LOW_FREQ": 280,
-                    "LOW_Q": 1.2, "HM_GAIN": 2.0, "HM_FREQ": 3200, "HM_Q": 0.9, "HIGH_GAIN": 1.5, "HIGH_FREQ": 10000,
+            ("EQ", {"HP_HZ": 80, "HP_SLOPE": "12 dB", "LOW_SHAPE": "Bell", "LOW_GAIN": -2.5, "LOW_HZ": 280,
+                    "LOW_Q": 1.2, "HM_GAIN": 2.0, "HM_HZ": 3200, "HM_Q": 0.9, "HIGH_GAIN": 1.5, "HIGH_HZ": 10000,
                     "MODE": "Console", "AIR": "Air +2"}),
             ("Compressor", {"MODE": "Opto", "THRESHOLD": -22, "RATIO": 3, "ATTACK": 10, "RELEASE": 120, "MAKEUP": 4}),
             ("De-esser", {"FREQ": 6500, "THRESHOLD": -30, "RANGE": 6, "RELEASE": 60}),
@@ -78,8 +78,8 @@ PRESETS = {
     "Drum Bus": {
         "slots": [
             ("Transient", {"ATTACK": 25, "SUSTAIN": -10}),
-            ("EQ", {"HPF": hpf(25), "LOW_GAIN": 2, "LOW_FREQ": 60, "LM_GAIN": -1.5, "LM_FREQ": 400,
-                    "HIGH_GAIN": 2, "HIGH_FREQ": 10000}),
+            ("EQ", {"HP_HZ": 25, "LOW_GAIN": 2, "LOW_HZ": 60, "LM_GAIN": -1.5, "LM_HZ": 400,
+                    "HIGH_GAIN": 2, "HIGH_HZ": 10000}),
             ("Compressor", {"MODE": "VCA", "THRESHOLD": -18, "RATIO": 4, "ATTACK": 30, "RELEASE": 100, "MAKEUP": 3,
                             "MIX": 60, "SC_HPF": 80}),
             ("Saturation", {"TYPE": "Tape", "DRIVE": 8, "MIX": 50, "AUTO_GAIN": True}),
@@ -90,8 +90,8 @@ PRESETS = {
     "Bass": {
         "slots": [
             ("Gain", {}),
-            ("EQ", {"HPF": hpf(30), "LOW_GAIN": 2, "LOW_FREQ": 80, "LM_GAIN": -3, "LM_FREQ": 250, "LM_Q": 1.2,
-                    "HM_GAIN": 2, "HM_FREQ": 900}),
+            ("EQ", {"HP_HZ": 30, "LOW_GAIN": 2, "LOW_HZ": 80, "LM_GAIN": -3, "LM_HZ": 250, "LM_Q": 1.2,
+                    "HM_GAIN": 2, "HM_HZ": 900}),
             ("Compressor", {"MODE": "Opto", "THRESHOLD": -20, "RATIO": 4, "ATTACK": 20, "RELEASE": 150, "MAKEUP": 4}),
             ("Saturation", {"TYPE": "Transformer", "DRIVE": 8, "MIX": 60, "AUTO_GAIN": True}),
             ("Clipper", {"CEILING": -1, "SOFTNESS": 50}),
@@ -100,8 +100,8 @@ PRESETS = {
     },
     "Acoustic": {
         "slots": [
-            ("EQ", {"HPF": hpf(70), "LOW_SHAPE": "Bell", "LOW_GAIN": -3, "LOW_FREQ": 220, "LOW_Q": 1.2,
-                    "HM_GAIN": 1.5, "HM_FREQ": 4000, "HIGH_GAIN": 2, "HIGH_FREQ": 12000}),
+            ("EQ", {"HP_HZ": 70, "LOW_SHAPE": "Bell", "LOW_GAIN": -3, "LOW_HZ": 220, "LOW_Q": 1.2,
+                    "HM_GAIN": 1.5, "HM_HZ": 4000, "HIGH_GAIN": 2, "HIGH_HZ": 12000}),
             ("Compressor", {"MODE": "Opto", "THRESHOLD": -20, "RATIO": 2.5, "ATTACK": 15, "RELEASE": 150, "MAKEUP": 2}),
             ("Saturation", {"TYPE": "Tape", "DRIVE": 3, "MIX": 30, "AUTO_GAIN": True}),
             None, None, None,
@@ -109,7 +109,7 @@ PRESETS = {
     },
     "Mix Bus": {
         "slots": [
-            ("EQ", {"MODE": "Console", "LOW_GAIN": 1, "LOW_FREQ": 60, "HIGH_GAIN": 1, "HIGH_FREQ": 12000, "AIR": "Air +2"}),
+            ("EQ", {"MODE": "Console", "LOW_GAIN": 1, "LOW_HZ": 60, "HIGH_GAIN": 1, "HIGH_HZ": 12000, "AIR": "Air +2"}),
             ("Compressor", {"MODE": "VCA", "THRESHOLD": -12, "RATIO": 2, "ATTACK": 30, "RELEASE": 100, "MAKEUP": 1.5,
                             "SC_HPF": 60}),
             ("Saturation", {"TYPE": "Console", "DRIVE": 3, "AUTO_GAIN": True}),
@@ -119,7 +119,7 @@ PRESETS = {
     },
     "Master": {
         "slots": [
-            ("EQ", {"HPF": hpf(22), "HP_SLOPE": "12 dB"}),
+            ("EQ", {"HP_HZ": 22, "HP_SLOPE": "12 dB"}),
             ("Compressor", {"MODE": "VCA", "THRESHOLD": -8, "RATIO": 1.5, "ATTACK": 30, "RELEASE": 200, "KNEE": 12,
                             "MAKEUP": 1, "SC_HPF": 60}),
             ("Saturation", {"TYPE": "Tape", "DRIVE": 2, "MIX": 30, "AUTO_GAIN": True}),
@@ -177,10 +177,14 @@ def build_unit(template, unit, values):
     defaults.update({c[1]: c[2][c[3]] for c in sp["choices"]})
     defaults.update({t[1]: t[2] for t in sp.get("toggles", [])})
     choices = {c[1]: c[2] for c in sp["choices"]}
+    # frequencies are written in Hz here; log-domain knobs store ln(Hz)
+    values = {k: (math.log(v) if k in sp.get("log_params", ()) else v) for k, v in values.items()}
     unknown = set(values) - set(defaults)
     if unknown:
         raise KeyError(f"{unit}: no parameter {sorted(unknown)}")
     for cp in children(fields(u)):
+        if unit == "EQ" and ident(cp) in RENAMED:
+            fields(cp)["identifier#697"]["value"] = RENAMED[ident(cp)]
         i = ident(cp)
         if i in defaults:
             set_value(cp, values.get(i, defaults[i]), choices.get(i))

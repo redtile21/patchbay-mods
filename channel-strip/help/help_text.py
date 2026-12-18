@@ -23,26 +23,26 @@ HELP = {
                                   "position (marker, centre tick) and the width (bar, with a tick at 100 %).",
 
     # ---------------- EB EQ ----------------
-    "eb.eq.hpf": "High-pass filter position, on a log scale from 20 Hz to 20 kHz. At 0 the filter is off. Low-Pass below it in "
-                 "the same column is the low-pass filter, off at 100.",
-    "eb.eq.lpf": "Low-pass filter position, on a log scale from 20 Hz to 20 kHz. At 100 the filter is off.",
+    "eb.eq.hp_hz": "High-pass filter frequency, 10 Hz to 20 kHz, evenly by octave. At 10 Hz the filter is off. Low-Pass "
+                   "below it in the same column is the low-pass filter, off at 20 kHz.",
+    "eb.eq.lp_hz": "Low-pass filter frequency, 20 Hz to 20 kHz, evenly by octave. At 20 kHz the filter is off.",
     "eb.eq.hp_slope": "Filter slope: 6, 12 or 24 dB per octave. The upper chooser sets the high-pass, the lower one the "
                       "low-pass.",
     "eb.eq.lp_slope": "Low-pass slope: 6, 12 or 24 dB per octave.",
     "eb.eq.low_gain": "Boost or cut of the band, in dB. The four bands (LOW, LOW-MID, HIGH-MID, HIGH) each have Gain, "
                       "Freq and Q in their own column; the LOW column is described here.",
-    "eb.eq.low_freq": "Frequency of the band: the corner of a shelf or the centre of a bell.",
+    "eb.eq.low_hz": "Frequency of the band: the corner of a shelf or the centre of a bell. The frequency knobs turn evenly by octave.",
     "eb.eq.low_q": "Width of a bell (higher is narrower), or the slope of a shelf.",
     "eb.eq.low_shape": "The LOW and HIGH bands can be a shelf (everything below or above the frequency) or a bell "
                        "(around it), each with the chooser under its column; the two mid bands are always bells.",
     "eb.eq.lm_gain": "Boost or cut of the low-mid bell, in dB.",
-    "eb.eq.lm_freq": "Centre frequency of the low-mid bell.",
+    "eb.eq.lm_hz": "Centre frequency of the low-mid bell.",
     "eb.eq.lm_q": "Width of the low-mid bell: higher is narrower.",
     "eb.eq.hm_gain": "Boost or cut of the high-mid bell, in dB.",
-    "eb.eq.hm_freq": "Centre frequency of the high-mid bell.",
+    "eb.eq.hm_hz": "Centre frequency of the high-mid bell.",
     "eb.eq.hm_q": "Width of the high-mid bell: higher is narrower.",
     "eb.eq.high_gain": "Boost or cut of the high band, in dB.",
-    "eb.eq.high_freq": "Frequency of the high band.",
+    "eb.eq.high_hz": "Frequency of the high band.",
     "eb.eq.high_q": "Slope of the high shelf, or width of the high bell (higher is narrower).",
     "eb.eq.high_shape": "High band as a shelf (everything above the frequency) or a bell (around it).",
     "eb.eq.mode": "Clean: exact curves. Console: bells narrow as you boost or cut, and shelves get a small bump. "
