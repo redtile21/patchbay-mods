@@ -26,7 +26,7 @@ project = {
                   "expectedSkSLShaders": 2,  # BACKDROP (texture) and PANEL_DRAWING (display)
                   "expectedNitroOutputs": 1 + SPEC.get("vectors", 1), "maxDrawingVectors": SPEC.get("vectors", 1), "requiredAudioInputSourceClassId": 1371,
                   "requiredDelayCompensationInputSourceClassId": 154, "requiredProxyInputCount": 2,
-                  "requireSkiaCompiler": True,
+                  "requireSkiaCompiler": True, **SPEC.get("preflight_extra", {}),
                   "controlContract": {"schema": 1, "shaderRole": "non-interactive-display", "controls": controls}},
 }
 if SPEC.get("gate") == "source-document":

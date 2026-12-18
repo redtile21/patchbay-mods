@@ -89,7 +89,7 @@ final class HelpText {
         TEXT.put("eb.limiter.auto_release.desc", "Program-dependent release: short peaks recover fast, while sustained limiting recovers slowly, to avoid pumping.");
         TEXT.put("eb.limiter.ceiling.desc", "The highest level the output reaches, in dBFS.");
         TEXT.put("eb.limiter.input_gain.desc", "Gain into the limiter, in dB: raise it to make the signal louder against the ceiling.");
-        TEXT.put("eb.limiter.lookahead.desc", "How far ahead the limiter looks, in ms: how early the gain starts to turn down before a peak arrives. Longer is smoother, shorter keeps more punch. The limiter always delays the audio by 6.7 ms, whatever Lookahead is, and Bitwig compensates for it.");
+        TEXT.put("eb.limiter.lookahead.desc", "How far ahead the limiter looks, in ms: how early the gain starts to turn down before a peak arrives. Longer is smoother, shorter keeps more punch. The limiter always delays the audio by 320 samples (6.7 ms at 48 kHz), whatever Lookahead is, and Bitwig compensates for it. At 96 kHz and above Lookahead reaches as far as that delay allows (3.3 ms at 96 kHz).");
         TEXT.put("eb.limiter.mode.desc", "Transparent limits cleanly. Punchy soft-clips the peaks first, so more of the punch survives. Loud clips harder and releases faster.");
         TEXT.put("eb.limiter.panel_drawing.desc", "The left meter is the input and the right meter the output, each with a five-second peak hold and its peak in dB above it; numbers turn orange above 0 dB. The curve shows input against output, flattening at the ceiling (CEIL). The orange bar is the gain reduction (GR), with its held value above it.");
         TEXT.put("eb.limiter.panel_drawing.title", "Transfer curve and meters");
@@ -97,12 +97,12 @@ final class HelpText {
         TEXT.put("eb.limiter.stereo_link.desc", "How much the two channels share the same gain reduction: 100 % keeps the stereo image steady.");
         TEXT.put("eb.limiter.title", "EB Limiter");
         TEXT.put("eb.limiter.true_peak.desc", "Also limits the peaks between samples (true peak), which can otherwise go over the ceiling after conversion or encoding.");
-        TEXT.put("eb.saturation.auto_gain.desc", "Turns the output down as the drive goes up, so the level stays about the same and you hear the change in tone rather than in loudness.");
+        TEXT.put("eb.saturation.auto_gain.desc", "Keeps the output at the input's level (measured over about 0.3 s), whatever the drive and type, so you hear the change in tone rather than in loudness.");
         TEXT.put("eb.saturation.bias.desc", "Makes the curve asymmetric, which adds even harmonics (a warmer, thicker sound).");
         TEXT.put("eb.saturation.drive.desc", "How hard the signal is pushed into the curve, in dB. More drive gives more harmonics and more compression of the peaks.");
         TEXT.put("eb.saturation.mix.desc", "Dry/wet mix in percent. Below 100 % blends in the clean signal.");
         TEXT.put("eb.saturation.output.desc", "Output level in dB.");
-        TEXT.put("eb.saturation.oversampling.desc", "2x oversampling: the curve runs at twice the sample rate, which removes most of the aliasing (harsh, unrelated tones) when driven hard. Adds a few samples of delay. The strip's QUALITY switch sets it for every unit.");
+        TEXT.put("eb.saturation.oversampling.desc", "Quality: on runs the curve at 4x the sample rate, off at 2x. Both are anti-aliased (no harsh, unrelated tones when driven hard); 4x is cleaner still on bright sounds and costs more CPU. The unit always delays the audio by 8 samples and Bitwig compensates for it. The strip's QUALITY switch sets it for every unit.");
         TEXT.put("eb.saturation.panel_drawing.desc", "The left meter is the input and the right meter the output, each with a five-second peak hold and its peak in dB above it; numbers turn orange above 0 dB. The curve shows how input maps to output with the current type, drive and bias, and the dot marks the current level.");
         TEXT.put("eb.saturation.panel_drawing.title", "Curve and meters");
         TEXT.put("eb.saturation.title", "EB Saturation");

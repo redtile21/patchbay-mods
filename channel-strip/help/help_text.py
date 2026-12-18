@@ -91,11 +91,12 @@ HELP = {
                           "it. Tube: even harmonics that grow with the level. Soft Clip and Hard Clip: plain curves. "
                           "Transformer: the lows hit the core harder. Console: a gentle, forward knee. Exciter: adds "
                           "harmonics to the highs only. Diode Si: clean, then a hard knee. Diode Ge: soft, early and dark.",
-    "eb.saturation.auto_gain": "Turns the output down as the drive goes up, so the level stays about the same and you "
-                               "hear the change in tone rather than in loudness.",
-    "eb.saturation.oversampling": "2x oversampling: the curve runs at twice the sample rate, which removes most of the "
-                                  "aliasing (harsh, unrelated tones) when driven hard. Adds a few samples of delay. The "
-                                  "strip's QUALITY switch sets it for every unit.",
+    "eb.saturation.auto_gain": "Keeps the output at the input's level (measured over about 0.3 s), whatever the drive "
+                               "and type, so you hear the change in tone rather than in loudness.",
+    "eb.saturation.oversampling": "Quality: on runs the curve at 4x the sample rate, off at 2x. Both are anti-aliased "
+                                  "(no harsh, unrelated tones when driven hard); 4x is cleaner still on bright sounds "
+                                  "and costs more CPU. The unit always delays the audio by 8 samples and Bitwig "
+                                  "compensates for it. The strip's QUALITY switch sets it for every unit.",
     "eb.saturation.panel_drawing.title": "Curve and meters",
     "eb.saturation.panel_drawing.desc": DISPLAY_UNIT + "The curve shows how input maps to output with the current type, "
                                         "drive and bias, and the dot marks the current level.",

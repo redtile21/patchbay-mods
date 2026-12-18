@@ -1,0 +1,57 @@
+// EB BlackStrip's latency: the total of the units in its six slots, reported to Bitwig through the dynamic latency
+// marker at the strip's output. The slots have handle_pdc_separately on (slots in series overflowed Bitwig's delay
+// compensation without it), and with it on Bitwig doesn't count the units' own latency: the strip reports it instead.
+// Slot kinds are strip_document.KINDS; the samples are the units' fixed latencies (EB Saturation 1.0: 8 at both
+// Qualities; EB Limiter 1.0: 320 at every rate). Keep this table in step with the units' spec.py "latency".
+component eb_strip_latency
+{
+    audio_inport in;
+    value_inport i32 s1;
+    value_inport i32 s2;
+    value_inport i32 s3;
+    value_inport i32 s4;
+    value_inport i32 s5;
+    value_inport i32 s6;
+
+    audio_outport out;
+    value_outport i32 processing_latency = 0;
+
+    i32 sent = -1;
+
+    i32 unit_latency(i32 kind)
+    {
+        i32 n = 0;
+        if (kind == 4)
+        {
+            n = 8;
+        }
+        if (kind == 5)
+        {
+            n = 320;
+        }
+        return n;
+    }
+
+    reset
+    {
+        sent = -1;
+    }
+
+    process
+    {
+        f32<> x = in;
+        out = x;
+        i32 a1 = s1;
+        i32 a2 = s2;
+        i32 a3 = s3;
+        i32 a4 = s4;
+        i32 a5 = s5;
+        i32 a6 = s6;
+        i32 total = unit_latency(a1) + unit_latency(a2) + unit_latency(a3) + unit_latency(a4) + unit_latency(a5) + unit_latency(a6);
+        if (total != sent)
+        {
+            send processing_latency total;
+            sent = total;
+        }
+    }
+}

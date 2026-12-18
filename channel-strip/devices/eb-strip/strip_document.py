@@ -243,6 +243,41 @@ def tap(binary, connections):
     })
 
 
+def latency_atom(binary, connections):
+    """Totals the slots' unit latencies (latency.nitro) and sends it on its value output, for the dynamic marker."""
+    inputs = [nitro_port("in", 0, 2, output=False)] + [value_port(f"s{i}", i, boolean=False) for i in range(1, SLOTS + 1)]
+    lat = obj(2428, "nitro_port_info", {
+        "name#8557": v("String", "processing_latency"), "desc#8558": v("String", ""),
+        "channel_count#8559": v("Byte", 0), "index#8560": v("Byte", 1),
+        "kind#8561": v("Byte", 3), "is_input#8562": v("Bool", False),
+        "is_double_precision#10071": v("Bool", False), "is_compressed_mask#8563": v("Int32", 16777215),
+        "is_compressable#8564": v("Bool", False), "event_size#8565": v("Byte", 4),
+        "event_type#8566": v("String", "i32"),
+    })
+    outputs = [nitro_port("out", 0, 2, output=True), lat]
+    return obj(1721, "nitro_atom", {
+        "settings#6194": settings(connections),
+        "channel_count#607": v("Byte", 0), "oversampling#608": v("Byte", 0),
+        "fft_order#6567": v("Byte", 0), "code_storage#10421": v("ByteArray", [0, *binary]),
+        "is_code_storage_binary_ast#14616": v("Bool", True),
+        "use_code_path#11360": v("Bool", False), "code_path#11357": v("String", ""),
+        "nitro_inputs#15756": v("ObjectList", owned(*inputs)),
+        "nitro_outputs#15757": v("ObjectList", owned(*outputs)),
+    })
+
+
+def dynamic_latency(connections):
+    """A latency marker whose delay comes from its second input (polarity's Multiband FX-4 latency_marker(dynamic=True))."""
+    return obj(1438, "", {
+        "settings#6194": settings(connections),
+        "delay_in_samples#5331": v("Int32", 0), "placeholder_delay_unit#5333": v("Byte", 0),
+        "include_input_latency#6435": v("Bool", False), "include_output_latency#5334": v("Bool", False),
+        "include_block_size#7158": v("Bool", False),
+        "min_delay_in_samples#5335": v("Int32", 0), "max_delay_in_samples#5332": v("Int32", 8192),
+        "delay_label#5336": v("String", "Slot Latency"), "preset_identifier#5337": v("String", "SLOT_LATENCY"),
+    })
+
+
 def modsrc(binary, connections):
     """The slot's knobs minus their anchors, -1 to 1, for its three modulation sources."""
     inputs = [nitro_port(f"k{i}", i - 1, 1, output=False) for i in (1, 2, 3)]
@@ -282,7 +317,7 @@ def meter_atom(binary, connections):
     })
 
 
-def document(project, binary, tap_binary, meter_binary, shader, meter_shader, backdrop_shader, char_binaries=None, modsrc_binary=None):
+def document(project, binary, tap_binary, meter_binary, shader, meter_shader, backdrop_shader, char_binaries=None, modsrc_binary=None, latency_binary=None):
     char_in_binary, char_out_binary = char_binaries
     bindings = []
 
@@ -360,7 +395,8 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
         # The slots are in series, so a slot after a latent unit gets its audio late but its notes on time. With
         # handle_pdc_separately off, Bitwig's delay compensation ran away ("A maximum of 2 seconds ... can be
         # compensated", EB Limiter 1.0 in slot 5); with the note input unplugged instead, the audio stopped after a
-        # moment. handle_pdc_separately on (in slot()) fixed it (live, 2026-12-17).
+        # moment. handle_pdc_separately on (in slot()) stops that, but then Bitwig ignores the slots' latency: the strip
+        # reports it itself (latency_atom and dynamic_latency at the output, latency.nitro; live 2026-12-17).
         sl = slot(index, [wire(ph), wire(note_proxy)])
         dry = dry_branch(previous)
         tp = tap(tap_binary, [wire(sl), wire(dry), *(wire(k) for k in knobs[index - 1]), wire(types[index - 1])])
@@ -385,7 +421,10 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
     output_proxy = proxy(output=True)
     meter_out = meter_atom(meter_binary, [wire(stage_out), wire(lufs_target), wire(lufs_reset)])
     out_drawing = drawing_atom(meter_out, "OUT_METER", meter_shader, [wire(stage_out, 1)])   # audioHigh: Match state and gain
-    output_proxy["fields"]["settings#6194"] = settings([wire(meter_out, 0)])
+    # The units' latency, totalled by the strip and reported once at its output (see latency.nitro)
+    latency_sum = latency_atom(latency_binary, [wire(meter_out, 0)] + [wire(t) for t in types])
+    latency_marker = dynamic_latency([wire(latency_sum, 0), wire(latency_sum, 1)])
+    output_proxy["fields"]["settings#6194"] = settings([wire(latency_marker, 0)])
     panel = main_panel([ref(d) for d in drawings], ref(out_gain), [ref(t) for t in types],
                        ref(in_drawing), ref(out_drawing), [[ref(k) for k in row] for row in knobs], ref(backdrop), ref,
                        ref(match), ref(character), ref(char_amount), ref(char_input), [ref(m) for m in moves], ref(ab), ref(lufs_target), ref(lufs_reset), ref(oversampling))
@@ -404,7 +443,7 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
     for ph, sl, dy, tp, dr in zip(placeholders, slots, drys, taps, drawings):
         children += [ph, sl, dy, tp, dr]
     children += msources
-    children += [char_out, match_ref, stage_out, meter_out, out_drawing]
+    children += [char_out, match_ref, stage_out, meter_out, out_drawing, latency_sum, latency_marker]
     # Field order matters: the loader resolves references as it reads, so the
     # proxies must be owned (and read) before any component that points at them.
     body = obj(151, "device_contents", {
@@ -431,7 +470,7 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
     object_ids = {id(item): index for index, item in enumerate(iter_owned_objects(body), 1)}
     for wrapper, key, target in bindings:
         wrapper[key] = object_ids[id(target)]
-    revision = hashlib.sha1(f"{identity['uuid']}/v61".encode("utf-8")).hexdigest()
+    revision = hashlib.sha1(f"{identity['uuid']}/v62".encode("utf-8")).hexdigest()
     meta = metadata({**project, "presentation": project["presentation"]}, revision)
     from devices.common import help_ids
     return help_ids.apply({

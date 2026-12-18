@@ -48,8 +48,10 @@ def main() -> int:
             char_bins.append((staging / f"{name}.nitrobin").read_bytes())
         modsrc_compiled = staging / "modsrc.nitrobin"
         compiler_profiles.compile_source(HERE / "modsrc.nitro", modsrc_compiled, args.compiler_inputs)
+        latency_compiled = staging / "latency.nitrobin"
+        compiler_profiles.compile_source(HERE / "latency.nitro", latency_compiled, args.compiler_inputs)
         source = staging / "device.json"
-        source.write_text(json.dumps(document(project, compiled.read_bytes(), tap_compiled.read_bytes(), meter_compiled.read_bytes(), shader, meter_shader, backdrop_shader, char_bins, modsrc_compiled.read_bytes()), ensure_ascii=False), encoding="utf-8")
+        source.write_text(json.dumps(document(project, compiled.read_bytes(), tap_compiled.read_bytes(), meter_compiled.read_bytes(), shader, meter_shader, backdrop_shader, char_bins, modsrc_compiled.read_bytes(), latency_compiled.read_bytes()), ensure_ascii=False), encoding="utf-8")
         candidate = staging / output.name
         run([str(codec), "from-json", str(source), str(candidate)])
         candidate.replace(output)
