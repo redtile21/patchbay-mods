@@ -219,7 +219,7 @@ component eb_limiter
         }
 
         // Input Gain and Ceiling, smoothed (three one-poles on the dB value), from their values on the first sample.
-        f32 tin = bound(input_gain, 0.0, 24.0);
+        f32 tin = bound(input_gain, -24.0, 24.0);
         f32 tce = bound(ceiling, -12.0, 0.0);
         if (first_run == 1)
         {

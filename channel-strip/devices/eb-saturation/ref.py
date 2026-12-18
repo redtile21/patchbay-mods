@@ -14,7 +14,7 @@ What changed from 0.9 (the curves, the Types' filters and Tone are 0.9's):
 - **Fixed latency**: both Qualities come to about LATENCY samples, wet and dry alike, declared to Bitwig, so switching
   Quality never changes the delay compensation.
 - **Smoothing**: Drive, Bias, Tone (dB), Mix and Output (dB) go through three 7 ms one-poles (EB TableShaper's).
-- **Auto Gain** matches the input level, as EB TableShaper's: 0.3 s RMS followers (0.9: -0.6 dB per dB of Drive).
+- **Auto Gain** matches the input level (boost capped at +24 dB over any Drive cut), as EB TableShaper's: 0.3 s RMS followers (0.9: -0.6 dB per dB of Drive).
 - **Type and Quality changes crossfade** over XF samples: the new setting starts with cleared filters beside the old
   one (gen.py: engines A and B).
 - **Safety** as EB TableShaper's: untouched to +6 dBFS, then tanh towards +12.
@@ -323,7 +323,7 @@ def process(x, sr=48000.0, **params):
     p = {**DEFAULTS, **params}
     n = len(x)
     x = np.where(np.isfinite(x) & (np.abs(x) < 1e6), x, 0.0)
-    drive_db = smooth(np.clip(p["drive"], 0.0, 36.0), n, sr)
+    drive_db = smooth(np.clip(p["drive"], -36.0, 36.0), n, sr)
     bias_v = 0.5 * smooth(np.clip(p["bias"], -1.0, 1.0), n, sr)
     tone = smooth(np.clip(p["tone"], -6.0, 6.0), n, sr)
     m = 0.01 * smooth(np.clip(p["mix"], 0.0, 100.0), n, sr)
@@ -342,7 +342,8 @@ def process(x, sr=48000.0, **params):
         a = 1.0 - math.exp(-1.0 / (AG_TIME * sr))
         pin = lp(0.5 * (x ** 2).sum(axis=1), a)
         pout = lp(0.5 * (wet ** 2).sum(axis=1), a)
-        wet = wet * np.minimum(AG_TOP, np.sqrt(pin / np.maximum(pout, 1e-12)))[:, None]
+        top = AG_TOP / np.minimum(g, 1.0)   # the cap grows by however far Drive is below 0 dB
+        wet = wet * np.minimum(top, np.sqrt(pin / np.maximum(pout, 1e-12)))[:, None]
     wet = safety(wet)
     out = ((1 - m)[:, None] * dry + m[:, None] * wet) * out_lin[:, None]
     return out, wet, dry

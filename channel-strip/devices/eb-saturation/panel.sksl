@@ -1,4 +1,4 @@
-// audioLow:    drive (0..1 = 0..36 dB), bias (0..1 = -1..1), type + mix packed ((type + mix * .99) / 16), input level (-60..+6 dB)
+// audioLow:    drive (0..1 = -36..+36 dB), bias (0..1 = -1..1), type + mix packed ((type + mix * .99) / 16), input level (-60..+6 dB)
 // audioMedium: output level, input peak hold, output peak hold (-60..+6 dB), reserved
 uniform float4 audioLow;
 uniform float4 audioMedium;
@@ -174,7 +174,7 @@ half4 main(float2 fragCoord) {
     // 56 x 51 grid units -> 224 x 204 design units.
     float2 p = fragCoord / iResolution.xy * float2(224., 204.);
     float3 color = float3(.060, .064, .072);
-    float drive = pow(10., audioLow.x * 36. / 20.);
+    float drive = pow(10., (audioLow.x * 72. - 36.) / 20.);
     float bias = (audioLow.y * 2. - 1.) * .5;
     float tm = audioLow.z * 16.;
     float kind = floor(tm + .001);

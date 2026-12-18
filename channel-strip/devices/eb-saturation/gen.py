@@ -341,6 +341,7 @@ component eb_saturation
     f32 c_tone = -1000.0;
     f32 c_out = -1000.0;
     f32 dgain = 1.0;
+    f32 ag_top = 1.0;
     f32 hf_a = 0.0;
     f32 tone_lo = 1.0;
     f32 tone_hi = 1.0;
@@ -590,7 +591,7 @@ component eb_saturation
         {{
             rq = 1;
         }}
-        f32 dr_in = fmax(0.0, fmin(36.0, p_drive));
+        f32 dr_in = fmax(-36.0, fmin(36.0, p_drive));
         f32 bi_in = fmax(-1.0, fmin(1.0, p_bias));
         f32 to_in = fmax(-6.0, fmin(6.0, p_tone));
         f32 mi_in = fmax(0.0, fmin(100.0, p_mix));
@@ -650,6 +651,7 @@ component eb_saturation
         {{
             c_drive = sd3;
             dgain = exp(sd3 * 0.11512925464970229);
+            ag_top = {fx(ref.AG_TOP)} / fmin(dgain, 1.0);   // the boost cap grows by however far Drive is below 0 dB
             hf_a = 1.0 - exp(-6.283185307179586 * fmin(20000.0 * exp(-0.0192540644 * sd3), 0.45 * sr) / sr);
         }}
         if (st3 != c_tone)
@@ -730,12 +732,12 @@ component eb_saturation
         lp_r = lp_r + tone_a * (wet_r - lp_r);
         f32 tw_l = lp_l * tone_lo + (wet_l - lp_l) * tone_hi;
         f32 tw_r = lp_r * tone_lo + (wet_r - lp_r) * tone_hi;
-        // Auto Gain: the wet level matched to the input's ({fx(ref.AG_TIME)} s RMS followers, at most +24 dB)
+        // Auto Gain: the wet level matched to the input's ({fx(ref.AG_TIME)} s RMS followers, at most +24 dB over the Drive's cut)
         ag_in = ag_in + ag_a * (0.5 * (x0 * x0 + x1 * x1) - ag_in);
         ag_out = ag_out + ag_a * (0.5 * (tw_l * tw_l + tw_r * tw_r) - ag_out);
         if (p_ag)
         {{
-            f32 agg = fmin({fx(ref.AG_TOP)}, sqrt(ag_in / fmax(ag_out, 0.000000000001)));
+            f32 agg = fmin(ag_top, sqrt(ag_in / fmax(ag_out, 0.000000000001)));
             tw_l = tw_l * agg;
             tw_r = tw_r * agg;
         }}
@@ -813,7 +815,7 @@ component eb_saturation
         }}
         // Type and mix share a lane: floor(lane * 16) = type, fract(lane * 16) = mix.
         f32 tm = (cast(rtype, f32) + mi_in * 0.01 * 0.99) / 16.0;
-        display = <dr_in / 36.0, (bi_in + 1.0) * 0.5, tm, ine>;
+        display = <(dr_in + 36.0) / 72.0, (bi_in + 1.0) * 0.5, tm, ine>;
         display2 = <oute, inp, outp, 0.0>;
     }}
 }}

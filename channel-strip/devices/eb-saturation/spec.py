@@ -3,7 +3,7 @@ SPEC = {
     "shared_frame": True,  # eb-unit/frame.sksl is prepended to panel.sksl
     "keywords": "elodea blackstar EB saturation distortion clip drive",
     "decimals": [
-        ("Drive", "DRIVE", 0.0, 36.0, 0.0, 1, "Drive in dB", "drive"),
+        ("Drive", "DRIVE", -36.0, 36.0, 0.0, 1, "Drive in dB: below 0 drives the curve less", "drive"),
         ("Bias", "BIAS", -1.0, 1.0, 0.0, 2, "Asymmetry, adds even harmonics", "bias"),
         ("Tone", "TONE", -6.0, 6.0, 0.0, 1, "Tilt: negative darker, positive brighter, in dB", "tone"),
         ("Mix", "MIX", 0.0, 100.0, 100.0, 0, "Dry/wet mix in percent", "mix"),
@@ -11,7 +11,7 @@ SPEC = {
     ],
     "cols": 2, "display_w": 56,
     "knob_pos": [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1)],
-    "knob_size": 1, "knob_w": 15, "knob_h": 12, "pitch_x": 16, "pitch_y": 12, "row0": 0, "chooser_style": 0, "revision": 33,
+    "knob_size": 1, "knob_w": 15, "knob_h": 12, "pitch_x": 16, "pitch_y": 12, "row0": 0, "chooser_style": 0, "revision": 34,
     "extra_w": 4,   # room for the wider TYPE cell ("Transformer", "Diode Ge" were cut off)
     # Option cells (shared frame): (column, row, title, controls[, width])
     "cells": [(1, 2, 'TYPE', ['TYPE'], 19), (0, 3, 'AUTO GAIN', ['AUTO_GAIN']), (1, 3, 'QUALITY', ['OVERSAMPLING'])],

@@ -1,4 +1,4 @@
-// audioLow:    input gain (0..1 = 0..24 dB), ceiling (0..1 = -12..0 dB), softness (0..1), input level after gain (-30..+6 dB)
+// audioLow:    input gain (0..1 = -24..+24 dB), ceiling (0..1 = -12..0 dB), softness (0..1), input level after gain (-30..+6 dB)
 // audioMedium: clip amount (bar now / number held, 0..12 dB), output level, input peak hold, output peak hold (-30..+6 dB)
 uniform float4 audioLow;
 uniform float4 audioMedium;

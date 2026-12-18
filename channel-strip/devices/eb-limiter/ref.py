@@ -125,7 +125,7 @@ class Limiter:
         true_peak. Returns the stereo output sample."""
         sr = self.sr
         ksm = 1.0 - math.exp(-1.0 / (SMOOTH_MS * 0.001 * sr))
-        tin = bound(p["input_gain"], 0.0, 24.0)
+        tin = bound(p["input_gain"], -24.0, 24.0)
         tce = bound(p["ceiling"], -12.0, 0.0)
         if self.first:
             self.first = False

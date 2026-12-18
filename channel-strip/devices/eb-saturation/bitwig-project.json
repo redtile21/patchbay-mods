@@ -80,7 +80,7 @@
             "drag",
             "reset"
           ],
-          "defaultNormalized": 0.0
+          "defaultNormalized": 0.5
         },
         {
           "parameter": "BIAS",

@@ -8,10 +8,10 @@ final class HelpText {
     private static final Map<String, String> TEXT = new HashMap<>();
     static {
         TEXT.put("eb.clipper.auto_gain.desc", "Turns the output down by the input gain, so pushing into the clipper keeps the level matched.");
-        TEXT.put("eb.clipper.ceiling.desc", "The level the clipper won't let the signal pass, in dBFS.");
+        TEXT.put("eb.clipper.ceiling.desc", "The level the clipper clips at, in dBFS. It isn't a true ceiling: the anti-aliasing filters smooth each clipped peak, which can lift it a few dB over (most on bright sounds driven hard), and undoing the Tilt lifts the band that was clipped. For a true ceiling, follow it with EB Limiter.");
         TEXT.put("eb.clipper.delta.desc", "Listen to only what the clipper removes, to hear exactly what it does.");
         TEXT.put("eb.clipper.input_gain.desc", "Gain into the clipper, in dB.");
-        TEXT.put("eb.clipper.oversampling.desc", "2x oversampling: the clipper runs at twice the sample rate, which removes most of the aliasing from hard clipping. Adds a few samples of delay. The strip's QUALITY switch sets it.");
+        TEXT.put("eb.clipper.oversampling.desc", "Quality: on clips at 4x the sample rate, off at 2x. Both are anti-aliased (no harsh, unrelated tones when driven hard); 4x is cleaner still on bright sounds and costs more CPU. The unit always delays the audio by 8 samples and Bitwig compensates for it. The strip's QUALITY switch sets it for every unit.");
         TEXT.put("eb.clipper.panel_drawing.desc", "The left meter is the input and the right meter the output, each with a five-second peak hold and its peak in dB above it; numbers turn orange above 0 dB. The curve shows input against output, rounding into the ceiling (CEIL). The orange bar (CLIP) is how much is being clipped.");
         TEXT.put("eb.clipper.panel_drawing.title", "Transfer curve and meters");
         TEXT.put("eb.clipper.softness.desc", "0 is a hard clip; higher values start rounding the peaks earlier, for a softer sound.");
