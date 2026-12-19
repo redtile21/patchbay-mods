@@ -141,10 +141,13 @@ final class HelpText {
         TEXT.put("eb.strip.slot_type.desc", "The unit in this slot: Gain, EQ, Compressor, Saturation, Limiter, Gate, De-esser, Transient, Clipper or Visualizer, or Bypass for an empty slot. Choosing one loads that unit (with the EB Strip Console mod); each slot remembers its last settings per unit type for the session.");
         TEXT.put("eb.strip.title", "EB BlackStrip");
         TEXT.put("eb.transient.attack.desc", "More (positive) or less (negative) attack on each hit, in percent.");
+        TEXT.put("eb.transient.ceiling.desc", "Holds back the boost from Attack and Sustain so it doesn't push the output over this level, in dB. It never turns the original signal down, so a hit that is already louder, or an Output above 0 dB, can still pass it. Off at 6 dB.");
+        TEXT.put("eb.transient.history.desc", "The left meter is the input and the right meter the output, each with a five-second peak hold and its peak in dB above it; numbers turn orange above 0 dB. About the last six seconds, newest at the right. Blue: the input level. Red: the output level. Both use the scale at the left (-60 to 0 dB). Orange: the gain change, above the middle line for more and below it for less, on the scale at the right (-18 to +18 dB).");
+        TEXT.put("eb.transient.history.title", "History");
         TEXT.put("eb.transient.mix.desc", "Dry/wet mix in percent.");
         TEXT.put("eb.transient.output.desc", "Output level in dB.");
-        TEXT.put("eb.transient.panel_drawing.desc", "The left meter is the input and the right meter the output, each with a five-second peak hold and its peak in dB above it; numbers turn orange above 0 dB. The curve shows a hit before (grey) and after (blue) shaping. The bar (GAIN) shows the gain change right now: up for more, down for less.");
-        TEXT.put("eb.transient.panel_drawing.title", "Envelope and meters");
+        TEXT.put("eb.transient.panel_drawing.desc", "The left meter is the input and the right meter the output, each with a five-second peak hold and its peak in dB above it; numbers turn orange above 0 dB. Input and output levels with their peaks. The bar (GAIN) shows the gain change right now: up for more, down for less. The number above it is the largest change of the last second, and the level numbers hold peaks for five seconds. The line on the output meter is the Ceiling. The device looks 96 samples ahead (2 ms at 48 kHz) to catch the front of each hit, and Bitwig compensates that latency.");
+        TEXT.put("eb.transient.panel_drawing.title", "History and meters");
         TEXT.put("eb.transient.speed.desc", "How long a transient lasts: Fast for clicks and hats, Medium for most drums, Slow for toms and bass.");
         TEXT.put("eb.transient.sustain.desc", "More (positive) or less (negative) sustain after each hit, in percent.");
         TEXT.put("eb.transient.title", "EB Transient");

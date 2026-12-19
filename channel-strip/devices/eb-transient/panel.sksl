@@ -1,5 +1,5 @@
-// audioLow:    attack (0..1 = -100..100 %), sustain (0..1 = -100..100 %), live gain change (0..1 = -18..+18 dB), input level (-60..0 dB)
-// audioMedium: input peak hold, output level, output peak hold (-60..0 dB), reserved
+// audioLow:    ceiling (0..1 = -60..0 dB, -1 off), largest gain change of the last second (as the next), live gain change (0..1 = -18..+18 dB), input level (-60..0 dB)
+// audioMedium: input peak hold (0..1.6 = -60..+36 dB), output level (-60..0 dB), output peak hold (as the input's), reserved
 uniform float4 audioLow;
 uniform float4 audioMedium;
 
@@ -144,21 +144,18 @@ float3 meterpx(float2 p, float3 color, float x0, float x1, float lvl, float pk, 
     return color;
 }
 
-float dbg(float d) { return pow(10., d / 20.); }
-float todb(float v) { return 20. * log(max(v, .000001)) / log(10.); }
-float3 grbarpx(float2 p, float3 color, float x0, float x1, float lvl, float pk, float3 red) {
-    if (p.x >= x0 && p.x < x1 && p.y >= MT && p.y <= MB) {
-        float lv = (p.y - MT) / MH;
-        color = float3(.040, .042, .048);
-        if (lv < lvl) color = red;
-        if (abs(lv - pk) < .008 && pk > .01) color = float3(1., .80, .50);
-    }
-    return color;
-}
-
-// A drum hit's envelope over 0..1 of the window: a short rise, then an exponential tail.
-float hit(float t) {
-    return t < .05 ? t / .05 : exp(-(t - .05) * 3.6);
+// Whole number (|val| < 100), top-left at o, digit height h: the plot's dB labels.
+float intnum(float2 p, float2 o, float h, float val) {
+    float w = h * .5;
+    float adv = w * 1.45;
+    float2 s = p - o;
+    float a = floor(abs(val) + .5);
+    float tens = floor(a / 10.);
+    float lit = 0.;
+    if (val < -.5) lit = 1. - smoothstep(.09, .16, sdseg(s / w, float2(.1, 1.), float2(.8, 1.)));
+    lit = max(lit, digit((s - float2(adv, 0.)) / w, tens > .5 ? tens : -1.));
+    lit = max(lit, digit((s - float2(2. * adv, 0.)) / w, mod(a, 10.)));
+    return lit;
 }
 
 half4 main(float2 fragCoord) {
@@ -170,12 +167,11 @@ half4 main(float2 fragCoord) {
     float3 red = float3(.98, .52, .14);
     float3 txt = float3(.80, .82, .84);
 
-    float av = audioLow.x * 2. - 1.;
-    float sv = audioLow.y * 2. - 1.;
     float gnow = audioLow.z * 36. - 18.;
+    float gnum = audioLow.y * 36. - 18.;
 
-    color = meterpx(p, color, 6., 30., audioLow.w, audioMedium.x, -1.);
-    color = meterpx(p, color, 194., 218., audioMedium.y, audioMedium.z, -1.);
+    color = meterpx(p, color, 6., 30., audioLow.w, min(audioMedium.x, 1.), -1.);
+    color = meterpx(p, color, 194., 218., audioMedium.y, min(audioMedium.z, 1.), audioLow.x > 1. ? -1. : audioLow.x);
 
     // Live gain change, from the centre: up (blue) for more, down (amber) for less.
     if (p.x >= 172. && p.x < 184. && p.y >= MT && p.y <= MB) {
@@ -187,32 +183,26 @@ half4 main(float2 fragCoord) {
         if (abs(lv) < .012) color = grid * 1.6;
     }
 
-    // A hit before (grey) and after (blue) shaping.
-    if (p.x >= 36. && p.x <= 166. && p.y >= MT && p.y <= MB) {
+    // Behind the history: levels -60..0 dB (labelled left), gain change -18..+18 dB (labelled right, 0 in the middle).
+    if (p.x >= 36. && p.x <= 164. && p.y >= MT && p.y <= MB) {
         color = float3(.038, .046, .056);
-        float t = (p.x - 36.) / 130.;
         float gy = (MB - p.y) / MH;
-        for (int i = 1; i < 5; i++) {
-            if (abs(gy - float(i) / 5.) < .004) color = grid;
+        for (int i = 1; i < 6; i++) {
+            float gl = MB - float(i) / 6. * MH;
+            if (abs(gy - float(i) / 6.) < .004) color = i == 3 ? grid * 1.5 : grid;
+            if (p.y > gl - 9. && p.y < gl - 1.) {
+                if (p.x < 54. && intnum(p, float2(39., gl - 8.5), 7., -60. + 10. * float(i)) > .5) color = txt * .75;
+                if (p.x > 146. && (i == 1 || i == 3 || i == 5)
+                    && intnum(p, float2(147., gl - 8.5), 7., -18. + 6. * float(i)) > .5) color = red * .85;
+            }
         }
-        float e = hit(t);
-        float wa = 1. - smoothstep(.04, .20, t);
-        float ws = smoothstep(.10, .45, t);
-        float gdb = av * 9. * wa + sv * 9. * ws;
-        float es = e * dbg(gdb);
-        float y0 = e / 1.9;
-        float y1 = min(es / 1.9, .99);
-        if (gy < y0) color = color * .6 + float3(.10, .11, .12) * .7;
-        if (gy < y1) color = color * .65 + float3(.05, .10, .16) * .55;
-        if (abs(gy - y0) < .006) color = float3(.36, .38, .41);
-        if (abs(gy - y1) < .011) color = float3(.50, .76, 1.);
     }
 
     float ipk = audioMedium.x * 60. - 60.;
     float opk = audioMedium.z * 60. - 60.;
     if (number(p, float2(8., 6.), 10., ipk) > .5) color = numcol(ipk, -.1);
     if (number(p, float2(196., 6.), 10., opk) > .5) color = numcol(opk, -.1);
-    if (number(p, float2(158., 6.), 10., gnow) > .5) color = gnow < -.05 ? red : (gnow > .05 ? blue : txt);
+    if (number(p, float2(158., 6.), 10., gnum) > .5) color = gnum < -.05 ? red : (gnum > .05 ? blue : txt);
     // Captions (shared frame): meters and bars in the bottom row, the header readout's name beside it.
     color = caption(p, color, 18., 9., 14., 0., 0., 0.);
     color = caption(p, color, 178., 7., 1., 9., 14., 0.);
