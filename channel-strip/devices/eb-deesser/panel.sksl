@@ -1,5 +1,5 @@
 // audioLow:    frequency (0..1 = 2..12 kHz), threshold (0..1 = -60..0 dB), range (0..1 = 0..24 dB), sibilance level (-60..0 dB)
-// audioMedium: gain reduction (bar now / number held, 0..24 dB), output level, mode (0 split, 1 wide), output peak hold
+// audioMedium: gain reduction (bar now / number held, 0..24 dB), output level, mode (0 split, 1 wide), output peak hold (-60..+36 dB as 0..1.6)
 uniform float4 audioLow;
 uniform float4 audioMedium;
 
@@ -203,7 +203,7 @@ half4 main(float2 fragCoord) {
     }
 
     color = meterpx(p, color, 6., 30., audioLow.w, -1., audioLow.y);
-    color = meterpx(p, color, 194., 218., audioMedium.y, audioMedium.w, -1.);
+    color = meterpx(p, color, 194., 218., audioMedium.y, min(audioMedium.w, 1.), -1.);
     color = grbarpx(p, color, 172., 184., grbar, grpk, red);
 
     float opk = audioMedium.w * 60. - 60.;

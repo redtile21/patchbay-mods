@@ -5527,7 +5527,7 @@ component eb_clipper
             t_in = t_in + 1.0;
             if (t_in > hold_len)
             {
-                in_pk = pin;
+                in_pk = in_env;
                 t_in = 0.0;
             }
         }
@@ -5541,7 +5541,7 @@ component eb_clipper
             t_out = t_out + 1.0;
             if (t_out > hold_len)
             {
-                out_pk = pout;
+                out_pk = out_env;
                 t_out = 0.0;
             }
         }
@@ -5588,8 +5588,8 @@ component eb_clipper
             }
             ine = bound((todb(in_env) + 30.0) / 36.0, 0.0, 1.0);
             oute = bound((todb(out_env) + 30.0) / 36.0, 0.0, 1.0);
-            inp = bound((todb(in_pk) + 30.0) / 36.0, 0.0, 1.0);
-            outp = bound((todb(out_pk) + 30.0) / 36.0, 0.0, 1.0);
+            inp = bound((todb(in_pk) + 30.0) / 36.0, 0.0, 1.84);
+            outp = bound((todb(out_pk) + 30.0) / 36.0, 0.0, 1.84);
         }
         f32 gr_i = floor(bound(gr_now / 12.0, 0.0, 1.0) * 240.0 + 0.5);
         f32 gh_i = floor(bound(disp_gr / 12.0, 0.0, 1.0) * 240.0 + 0.5);

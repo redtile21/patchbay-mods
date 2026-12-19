@@ -1,5 +1,5 @@
 // audioLow:    drive (0..1 = -36..+36 dB), bias (0..1 = -1..1), type + mix packed ((type + mix * .99) / 16), input level (-60..+6 dB)
-// audioMedium: output level, input peak hold, output peak hold (-60..+6 dB), reserved
+// audioMedium: output level, input peak hold, output peak hold (-60..+6 dB, the peaks to +36), reserved
 uniform float4 audioLow;
 uniform float4 audioMedium;
 
@@ -181,8 +181,8 @@ half4 main(float2 fragCoord) {
     float mixv = fract(tm + .001) / .99;
     float inlv = audioLow.w;
 
-    color = meterpx(p, color, 6., 30., inlv, audioMedium.y);
-    color = meterpx(p, color, 194., 218., audioMedium.x, audioMedium.z);
+    color = meterpx(p, color, 6., 30., inlv, min(audioMedium.y, 1.));
+    color = meterpx(p, color, 194., 218., audioMedium.x, min(audioMedium.z, 1.));
 
     // Transfer curve: x = input -1..1, y = output -1..1 after drive, bias and mix.
     if (p.x >= 36. && p.x <= 188. && p.y >= MT && p.y <= MB) {

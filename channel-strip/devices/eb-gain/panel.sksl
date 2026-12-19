@@ -1,4 +1,4 @@
-// audioLow:    left level, right level, left peak hold, right peak hold (0..1 = -60..+6 dB)
+// audioLow:    left level, right level, left peak hold, right peak hold (0..1 = -60..+6 dB, the peaks to +36)
 // audioMedium: gain ((g+24)/48), pan ((p+100)/200), width (0..1 = 0..200 percent), reserved
 uniform float4 audioLow;
 uniform float4 audioMedium;
@@ -154,8 +154,8 @@ half4 main(float2 fragCoord) {
     float3 blue = float3(.30, .68, .92);
     float pan = audioMedium.y * 200. - 100.;
 
-    color = meterpx(p, color, 6., 30., audioLow.x, audioLow.z);
-    color = meterpx(p, color, 34., 58., audioLow.y, audioLow.w);
+    color = meterpx(p, color, 6., 30., audioLow.x, min(audioLow.z, 1.));
+    color = meterpx(p, color, 34., 58., audioLow.y, min(audioLow.w, 1.));
     float lpk = audioLow.z * 66. - 60.;
     float rpk = audioLow.w * 66. - 60.;
     if (number(p, float2(5., 7.), 9., lpk) > .5) color = numcol(lpk, .05);

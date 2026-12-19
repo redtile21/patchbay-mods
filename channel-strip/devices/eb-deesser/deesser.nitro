@@ -154,7 +154,7 @@ component eb_deesser
             t_in = t_in + 1.0;
             if (t_in > hold_len)
             {
-                in_pk = pin;
+                in_pk = in_env;
                 t_in = 0.0;
             }
         }
@@ -168,7 +168,7 @@ component eb_deesser
             t_out = t_out + 1.0;
             if (t_out > hold_len)
             {
-                out_pk = pout;
+                out_pk = out_env;
                 t_out = 0.0;
             }
         }
@@ -198,7 +198,7 @@ component eb_deesser
 
         f32 sib = bound((todb(sib_env) + 60.0) / 60.0, 0.0, 1.0);
         f32 oute = bound((todb(out_env) + 60.0) / 60.0, 0.0, 1.0);
-        f32 outp = bound((todb(out_pk) + 60.0) / 60.0, 0.0, 1.0);
+        f32 outp = bound((todb(out_pk) + 60.0) / 60.0, 0.0, 1.6);
         display = <(f - 2000.0) / 10000.0, (thr + 60.0) / 60.0, rng / 24.0, sib>;
         display2 = <gr_code, oute, cast(mode, f32), outp>;
     }

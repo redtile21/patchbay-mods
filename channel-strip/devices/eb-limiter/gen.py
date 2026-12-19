@@ -387,7 +387,7 @@ component eb_limiter
             t_in = t_in + 1.0;
             if (t_in > hold_len)
             {{
-                in_pk = peak;
+                in_pk = in_hold;
                 t_in = 0.0;
             }}
         }}
@@ -401,7 +401,7 @@ component eb_limiter
             t_out = t_out + 1.0;
             if (t_out > hold_len)
             {{
-                out_pk = omax;
+                out_pk = fmax(meter_l, meter_r);
                 t_out = 0.0;
             }}
         }}
@@ -431,7 +431,7 @@ component eb_limiter
         f32 ipk_db = 20.0 * log10(fmax(0.000001, in_pk));
         f32 opk_db = 20.0 * log10(fmax(0.000001, out_pk));
         display = <bound((sc2 + 30.0) / 36.0, 0.0, 1.0), bound((in_db + 30.0) / 36.0, 0.0, 1.0), bound((out_db + 30.0) / 36.0, 0.0, 1.0), bound(gr_db / 12.0, 0.0, 1.0)>;
-        display2 = <bound((ipk_db + 30.0) / 36.0, 0.0, 1.0), bound((opk_db + 30.0) / 36.0, 0.0, 1.0), bound(disp_gr / 12.0, 0.0, 1.0), 0.0>;
+        display2 = <bound((ipk_db + 30.0) / 36.0, 0.0, 1.84), bound((opk_db + 30.0) / 36.0, 0.0, 1.84), bound(disp_gr / 12.0, 0.0, 1.0), 0.0>;
     }}
 }}
 """

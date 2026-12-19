@@ -6197,7 +6197,7 @@ component eb_saturation
             t_in = t_in + 1.0;
             if (t_in > hold_len)
             {
-                in_pk = pin;
+                in_pk = in_env;
                 t_in = 0.0;
             }
         }
@@ -6211,7 +6211,7 @@ component eb_saturation
             t_out = t_out + 1.0;
             if (t_out > hold_len)
             {
-                out_pk = pout;
+                out_pk = fmax(meter_l, meter_r);
                 t_out = 0.0;
             }
         }
@@ -6221,8 +6221,8 @@ component eb_saturation
             disp_n = 0;
             ine = fmax(0.0, fmin(1.0, (20.0 * log10(fmax(0.000001, in_env)) + 60.0) / 66.0));
             oute = fmax(0.0, fmin(1.0, (20.0 * log10(fmax(0.000001, fmax(meter_l, meter_r))) + 60.0) / 66.0));
-            inp = fmax(0.0, fmin(1.0, (20.0 * log10(fmax(0.000001, in_pk)) + 60.0) / 66.0));
-            outp = fmax(0.0, fmin(1.0, (20.0 * log10(fmax(0.000001, out_pk)) + 60.0) / 66.0));
+            inp = fmax(0.0, fmin(1.46, (20.0 * log10(fmax(0.000001, in_pk)) + 60.0) / 66.0));
+            outp = fmax(0.0, fmin(1.46, (20.0 * log10(fmax(0.000001, out_pk)) + 60.0) / 66.0));
         }
         // Type and mix share a lane: floor(lane * 16) = type, fract(lane * 16) = mix.
         f32 tm = (cast(rtype, f32) + mi_in * 0.01 * 0.99) / 16.0;

@@ -254,7 +254,7 @@ component eb_gate
             t_in = t_in + 1.0;
             if (t_in > hold_len)
             {
-                in_pk = pin;
+                in_pk = in_env;
                 t_in = 0.0;
             }
         }
@@ -268,7 +268,7 @@ component eb_gate
             t_out = t_out + 1.0;
             if (t_out > hold_len)
             {
-                out_pk = pout;
+                out_pk = out_env;
                 t_out = 0.0;
             }
         }
@@ -298,8 +298,8 @@ component eb_gate
 
         f32 ine = bound((todb(in_env) + 80.0) / 80.0, 0.0, 1.0);
         f32 oute = bound((todb(out_env) + 80.0) / 80.0, 0.0, 1.0);
-        f32 inp = bound((todb(in_pk) + 80.0) / 80.0, 0.0, 1.0);
-        f32 outp = bound((todb(out_pk) + 80.0) / 80.0, 0.0, 1.0);
+        f32 inp = bound((todb(in_pk) + 80.0) / 80.0, 0.0, 1.45);
+        f32 outp = bound((todb(out_pk) + 80.0) / 80.0, 0.0, 1.45);
         f32 md = 0.0;
         if (mode == 1)
         {

@@ -1,5 +1,5 @@
 // audioLow:    input gain (0..1 = -24..+24 dB), ceiling (0..1 = -12..0 dB), softness (0..1), input level after gain (-30..+6 dB)
-// audioMedium: clip amount (bar now / number held, 0..12 dB), output level, input peak hold, output peak hold (-30..+6 dB)
+// audioMedium: clip amount (bar now / number held, 0..12 dB), output level, input peak hold, output peak hold (-30..+6 dB, the peaks to +36)
 uniform float4 audioLow;
 uniform float4 audioMedium;
 
@@ -198,8 +198,8 @@ half4 main(float2 fragCoord) {
     float gr = ghi / 240. * 12.0;
     float grlive = gri / 240. * 12.0;
 
-    color = meterpx(p, color, 6., 30., audioLow.w, audioMedium.z, -1.);
-    color = meterpx(p, color, 194., 218., audioMedium.y, audioMedium.w, cn);
+    color = meterpx(p, color, 6., 30., audioLow.w, min(audioMedium.z, 1.), -1.);
+    color = meterpx(p, color, 194., 218., audioMedium.y, min(audioMedium.w, 1.), cn);
     color = grbarpx(p, color, 172., 184., grbar, grpk, red);
 
     // Transfer curve: input -30..+6 dB against output, rounding into the ceiling.

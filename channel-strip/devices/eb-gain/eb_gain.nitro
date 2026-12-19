@@ -85,7 +85,7 @@ component eb_gain
             t_l = t_l + 1.0;
             if (t_l > hold_len)
             {
-                pk_l = al;
+                pk_l = env_l;
                 t_l = 0.0;
             }
         }
@@ -99,14 +99,14 @@ component eb_gain
             t_r = t_r + 1.0;
             if (t_r > hold_len)
             {
-                pk_r = ar;
+                pk_r = env_r;
                 t_r = 0.0;
             }
         }
         f32 le = fmin(1.0, fmax(0.0, (20.0 * log10(fmax(0.000001, env_l)) + 60.0) / 66.0));
         f32 re = fmin(1.0, fmax(0.0, (20.0 * log10(fmax(0.000001, env_r)) + 60.0) / 66.0));
-        f32 lp = fmin(1.0, fmax(0.0, (20.0 * log10(fmax(0.000001, pk_l)) + 60.0) / 66.0));
-        f32 rp = fmin(1.0, fmax(0.0, (20.0 * log10(fmax(0.000001, pk_r)) + 60.0) / 66.0));
+        f32 lp = fmin(1.46, fmax(0.0, (20.0 * log10(fmax(0.000001, pk_l)) + 60.0) / 66.0));
+        f32 rp = fmin(1.46, fmax(0.0, (20.0 * log10(fmax(0.000001, pk_r)) + 60.0) / 66.0));
         display = <le, re, lp, rp>;
         display2 = <(g + 24.0) * 0.0208333333, (p + 100.0) * 0.005, wd * 0.5, 0.0>;
     }

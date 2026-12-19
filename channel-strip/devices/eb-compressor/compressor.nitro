@@ -109,6 +109,11 @@ component eb_compressor
     {
         return bound((20.0 * log10(fmax(0.000001, v)) + 60.0) / 60.0, 0.0, 1.0);
     }
+    // Peak numbers: -60..+36 dB (the meters stop at 0)
+    f32 pk01(f32 v)
+    {
+        return bound((20.0 * log10(fmax(0.000001, v)) + 60.0) / 96.0, 0.0, 1.0);
+    }
     // ref.gain_computer: the static curve's reduction (<= 0 dB) for the Mode (md as a float)
     f32 gcomp(f32 xdb, f32 t0, f32 r0, f32 w0, f32 md)
     {
@@ -469,8 +474,8 @@ component eb_compressor
             f32 q_g = floor(bound(gr_now / 24.0, 0.0, 1.0) * 255.0 + 0.5);
             f32 q_ie = floor(lvl01(in_env) * 255.0 + 0.5);
             f32 q_oe = floor(lvl01(out_env) * 255.0 + 0.5);
-            f32 q_ip = floor(lvl01(in_pk) * 4095.0 + 0.5);
-            f32 q_op = floor(lvl01(out_pk) * 4095.0 + 0.5);
+            f32 q_ip = floor(pk01(in_pk) * 4095.0 + 0.5);
+            f32 q_op = floor(pk01(out_pk) * 4095.0 + 0.5);
             disp_v = <(q_t * 4096.0 + q_m) / 33554432.0, (((q_r * 128.0 + q_k) * 4.0 + md) * 256.0 + q_gh) / 33554432.0,
                       ((q_ie * 256.0 + q_oe) * 256.0 + q_g) / 33554432.0, (q_ip * 4096.0 + q_op) / 33554432.0>;
         }

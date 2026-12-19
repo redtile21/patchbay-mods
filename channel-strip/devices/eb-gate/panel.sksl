@@ -1,5 +1,5 @@
 // audioLow:    threshold (0..1 = -80..0 dB), range (0..1 = 0..80 dB), mode (0 gate, else the expander ratio 1.5..8), input level (-80..0 dB)
-// audioMedium: gain reduction (bar now / number held, 0..80 dB), output level, input peak hold, output peak hold (-80..0 dB)
+// audioMedium: gain reduction (bar now / number held, 0..80 dB), output level, input peak hold, output peak hold (-80..0 dB, the peaks to +36)
 uniform float4 audioLow;
 uniform float4 audioMedium;
 
@@ -197,8 +197,8 @@ half4 main(float2 fragCoord) {
     float gr = ghi / 240. * 80.0;
     float grlive = gri / 240. * 80.0;
 
-    color = meterpx(p, color, 6., 30., inlv, audioMedium.z, audioLow.x);
-    color = meterpx(p, color, 290., 314., audioMedium.y, audioMedium.w, -1.);
+    color = meterpx(p, color, 6., 30., inlv, min(audioMedium.z, 1.), audioLow.x);
+    color = meterpx(p, color, 290., 314., audioMedium.y, min(audioMedium.w, 1.), -1.);
     color = grbarpx(p, color, 266., 278., grbar, grpk, red);
 
     // Transfer curve: input -80..0 dB against output -80..0 dB.

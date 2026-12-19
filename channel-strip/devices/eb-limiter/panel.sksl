@@ -1,5 +1,5 @@
 // audioLow:    ceiling, input level, output level (all 0..1 = -30..+6 dB), gain reduction (0..1 = 0..12 dB)
-// audioMedium: input peak hold, output peak hold (-30..+6 dB), gain reduction peak hold (0..12 dB), reserved
+// audioMedium: input peak hold, output peak hold (to +36 dB), gain reduction peak hold (0..12 dB), reserved
 uniform float4 audioLow;
 uniform float4 audioMedium;
 
@@ -172,8 +172,8 @@ half4 main(float2 fragCoord) {
     float gr = audioMedium.z * 12.;
     float grlive = audioLow.w * 12.;
 
-    color = meterpx(p, color, 6., 30., audioLow.y, audioMedium.x, -1.);
-    color = meterpx(p, color, 194., 218., audioLow.z, audioMedium.y, c);
+    color = meterpx(p, color, 6., 30., audioLow.y, min(audioMedium.x, 1.), -1.);
+    color = meterpx(p, color, 194., 218., audioLow.z, min(audioMedium.y, 1.), c);
 
     // Gain reduction bar, growing downward from the top.
     if (p.x >= 172. && p.x < 184. && p.y >= MT && p.y <= MB) {

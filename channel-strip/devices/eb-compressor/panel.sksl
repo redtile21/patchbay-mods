@@ -2,7 +2,7 @@
 //   x: threshold 12 bits (-60..0 dB) | makeup in all 12 (0..60 dB)
 //   y: ratio 7 (1..20) | knee 7 (0..24 dB) | Mode 2 | reduction held 8 (0..24 dB)
 //   z: input level 8 | output level 8 (-60..0 dB) | reduction 8 (0..24 dB)
-//   w: input peak 12 | output peak 12 (-60..0 dB)
+//   w: input peak 12 | output peak 12 (-60..+36 dB)
 // The history (right half of the plot) is the tiles' drawings over this one (common/history.py).
 uniform float4 audioLow;
 
@@ -211,8 +211,8 @@ half4 main(float2 fragCoord) {
     float outpkn = field(f3, 1., 4096.) / 4095.;
 
     // Meters: input (left, threshold line) and output (right).
-    color = meterpx(p, color, 6., 30., inlv, inpkn, thn);
-    color = meterpx(p, color, 290., 314., outlv, outpkn, -1.);
+    color = meterpx(p, color, 6., 30., inlv, min((inpkn * 96.) / 60., 1.), thn);
+    color = meterpx(p, color, 290., 314., outlv, min((outpkn * 96.) / 60., 1.), -1.);
 
     // Gain reduction bar, growing downward from the top.
     if (p.x >= 266. && p.x < 278. && p.y >= MT && p.y <= MB) {
@@ -252,8 +252,8 @@ half4 main(float2 fragCoord) {
     }
 
     // Numeric readouts: input peak, gain reduction, output peak.
-    float inpk = inpkn * 60. - 60.;
-    float outpk = outpkn * 60. - 60.;
+    float inpk = inpkn * 96. - 60.;
+    float outpk = outpkn * 96. - 60.;
     if (number(p, float2(8., 6.), 10., inpk) > .5) color = numcol(inpk, -.1);
     if (number(p, float2(292., 6.), 10., outpk) > .5) color = numcol(outpk, -.1);
     if (number(p, float2(250., 6.), 10., -gr) > .5) color = gr > .05 ? red : txt;
