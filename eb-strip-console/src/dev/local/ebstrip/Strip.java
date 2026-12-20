@@ -779,7 +779,7 @@ final class Strip {
 
     // ---- A/B snapshots of the whole strip ----
 
-    private static final String[] STRIP_PARAMS = {"OUTPUT_GAIN", "MATCH", "CHARACTER", "CHARACTER_AMOUNT", "CHARACTER_INPUT", "OVERSAMPLING"};
+    private static final String[] STRIP_PARAMS = {"OUTPUT_GAIN", "CHARACTER", "CHARACTER_AMOUNT", "CHARACTER_INPUT", "OVERSAMPLING"};
 
     private record Snapshot(String[] types, List<Map<String, Object>> units, Map<String, Object> strip) {}
 

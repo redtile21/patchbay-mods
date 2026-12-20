@@ -12,6 +12,9 @@ component eb_strip_latency
     value_inport i32 s4;
     value_inport i32 s5;
     value_inport i32 s6;
+    value_inport i32 character;
+    value_inport bool char_input;
+    value_inport bool oversampling;
 
     audio_outport out;
     value_outport i32 processing_latency = 0;
@@ -60,6 +63,18 @@ component eb_strip_latency
         i32 a5 = s5;
         i32 a6 = s6;
         i32 total = unit_latency(a1) + unit_latency(a2) + unit_latency(a3) + unit_latency(a4) + unit_latency(a5) + unit_latency(a6);
+        // Character's 2x half-band filters: 3 samples a stage (3.07 at low frequencies; test_dsp.py checks it)
+        i32 ch = character;
+        i32 stage = 0;
+        if (ch > 0 && oversampling)
+        {
+            stage = 3;
+        }
+        total = total + stage;
+        if (char_input)
+        {
+            total = total + stage;
+        }
         if (total != sent)
         {
             send processing_latency total;

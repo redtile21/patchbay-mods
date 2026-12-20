@@ -250,7 +250,7 @@ HELP = {
                                  "much drive and colour.",
     "eb.strip.character_input": "Also adds the character on the way in, before the slots, like a console's input and "
                                 "output stages.",
-    "eb.strip.ab": "Flips between two complete versions of the strip (units, settings, Out, Match and Character). The "
+    "eb.strip.ab": "Flips between two complete versions of the strip (units, settings, Out and Character). The "
                    "first flip makes B a copy of A. Kept for the session.",
     "eb.strip.oversampling": "2x oversampling for the whole strip: the Character stage, and the Saturation and Clipper "
                              "units in the slots, which follow this switch.",
@@ -259,12 +259,13 @@ HELP = {
     "eb.strip.out_meter.title": "Output meter",
     "eb.strip.out_meter.desc": "The output level with peak hold, and readouts: short-term loudness (LUFS), integrated "
                                "loudness (INT: green within 1 LU of the target, orange above, blue below), true peak, the "
-                               "applied match gain (MATCH, while Match is on) and the stereo correlation bar (CORR, red "
+                               "gain being learned (MATCH, while L is lit) and the stereo correlation bar (CORR, red "
                                "below zero).",
-    "eb.strip.output_gain": "Output level of the strip, in dB. With Match on, it trims on top of the matched level.",
-    "eb.strip.match": "Auto gain match: keeps the output as loud as the input (by K-weighted short-term loudness), so "
-                      "you can judge the processing without being fooled by a level change.",
-    "eb.strip.lufs_target": "Loudness target for the INT readout: -14 (streaming), -16 or -23 LUFS (broadcast), or Off.",
+    "eb.strip.output_gain": "Output level of the strip, in dB. Learn (L) sets it for you; you can still turn it.",
+    "eb.strip.learn": "Learn Output Gain: click L while the music plays. It measures about five seconds of sound, then sets Out "
+                      "so the output is as loud as the input, and a level change doesn't fool you. L is orange while it "
+                      "learns, with the gain so far above. Click it again to cancel. After changing settings, learn again.",
+    "eb.strip.lufs_target": "Loudness target for the INT readout: -6, -8 or -10 LUFS (loud masters), -14 (streaming) or -16.",
     "eb.strip.lufs_reset": "Restarts the integrated loudness measurement.",
 
     # ---------------- EB Visualizer ----------------

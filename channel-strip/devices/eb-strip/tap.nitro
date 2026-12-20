@@ -13,6 +13,9 @@ component eb_tap
 
     f32 in_env = 0.0;
     f32 out_env = 0.0;
+    i32 disp_n = 0;
+    f32<4> disp_a = 0.0;
+    f32<4> disp_b = 0.0;
 
     process
     {
@@ -23,11 +26,21 @@ component eb_tap
         f32 pout = fmax(fabs(y[0]), fabs(y[1]));
         in_env = fmax(pin, in_env * 0.9995);
         out_env = fmax(pout, out_env * 0.9995);
-        f32 ine = fmax(0.0, fmin(1.0, (20.0 * log10(fmax(0.000001, in_env)) + 60.0) / 66.0));
-        f32 oute = fmax(0.0, fmin(1.0, (20.0 * log10(fmax(0.000001, out_env)) + 60.0) / 66.0));
-        f32 gr = fmax(0.0, fmin(1.0, 20.0 * log10(fmax(0.000001, in_env) / fmax(0.000001, out_env)) / 24.0));
         f32 kd = cast(kind, f32);
-        display = <kd * 0.0625, ine, oute, gr>;
-        display2 = <k1 * 0.01, k2 * 0.01, k3 * 0.01, 0.0>;
+        f32 v1 = k1;
+        f32 v2 = k2;
+        f32 v3 = k3;
+        // The display values, every 32 samples (the logs are the expensive part).
+        disp_n = disp_n - 1;
+        if (disp_n <= 0 || disp_n > 32)
+        {
+            disp_n = 32;
+            f32 in_db = 20.0 * log10(fmax(0.000001, in_env));
+            f32 out_db = 20.0 * log10(fmax(0.000001, out_env));
+            disp_a = <kd * 0.0625, fmax(0.0, fmin(1.0, (in_db + 60.0) / 66.0)), fmax(0.0, fmin(1.0, (out_db + 60.0) / 66.0)), fmax(0.0, fmin(1.0, (in_db - out_db) / 24.0))>;
+            disp_b = <v1 * 0.01, v2 * 0.01, v3 * 0.01, 0.0>;
+        }
+        display = disp_a;
+        display2 = disp_b;
     }
 }

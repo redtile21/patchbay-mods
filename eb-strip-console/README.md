@@ -34,10 +34,12 @@ reduction on dynamics units, and three macro knobs linked to the unit's main con
   adds it before the slots as well, like a console's input and output stages.
 - **A/B**: two complete versions of the strip. The first flip makes B a copy of A.
 - **2x**: oversampling for the Character stage and every Saturation and Clipper unit in the strip.
-- **Out** and **Match** (right column): Match keeps the output as loud as the input (K-weighted short-term
-  loudness), so you hear the processing, not a level change. Out trims on top.
-- **Output meter**: peak, short-term loudness (LUFS), integrated loudness (INT, against a target of -14, -16 or
-  -23 LUFS, with a reset button), true peak, match gain and stereo correlation.
+- **Out** and **L** (Learn, right column): click **L** while the music plays. It measures about five seconds of sound, then
+  sets Out so the output is as loud as the input, and you hear the processing, not a level change. L is orange while it
+  learns; click it again to cancel. The gain is an ordinary Out setting, saved with the project. After changing
+  settings, learn again.
+- **Output meter**: peak, short-term loudness (LUFS), integrated loudness (INT, against a target of -6, -8, -10,
+  -14 or -16 LUFS, with a reset button), true peak, match gain and stereo correlation.
 - **Expanded view**: the window icon in the device header opens all six units side by side, at full size.
 
 ![The expanded view](images/expanded.png)
@@ -112,8 +114,7 @@ contents, and restart Bitwig.
   session, so switching Compressor → Limiter → Compressor brings your compressor settings back.
 - Turn the slot's three knobs, or open the unit itself (click the slot in the device chain, or use the expanded view)
   for all its controls.
-- Use **Match** while you work so louder doesn't sound better, then turn it off and set **Out** for the level you
-  want.
+- Click **L** (Learn) after a change so louder doesn't sound better, then set **Out** for the level you want.
 - Put a **Visualizer** in the last slot to watch the strip's output, or on its own on a bus.
 - Right-click a track: **EB Strip: Open Expanded View** opens the selected track's strip in the expanded view.
 

@@ -74,7 +74,7 @@ def icon_toggle(ref, x, y, w, h, icon, title, tip):
 
 
 def main_panel(drawing_refs, out_ref, type_refs, in_meter_ref, out_meter_ref, knob_refs, backdrop_ref, ref=None,
-               match_ref=None, character_ref=None, amount_ref=None, char_input_ref=None, move_refs=(), ab_ref=None, target_ref=None, reset_ref=None, os_ref=None):
+               learn_ref=None, character_ref=None, amount_ref=None, char_input_ref=None, move_refs=(), ab_ref=None, target_ref=None, reset_ref=None, os_ref=None):
     items = [drawing_item(backdrop_ref, 0, 0, PANEL_WIDTH, PANEL_HEIGHT)]
     items.append(drawing_item(in_meter_ref, IN_X, METER_Y, IN_W, METER_H))
     if os_ref is not None:
@@ -110,17 +110,19 @@ def main_panel(drawing_refs, out_ref, type_refs, in_meter_ref, out_meter_ref, kn
                                  "Reset the integrated loudness (INT) and start measuring again"))
     if target_ref is not None:
         items.append(chooser("Loudness target in LUFS: INT turns green within 1 LU of it, orange above", target_ref, RIGHT_X + 7, 31, RIGHT_W - 7))
-    if match_ref is not None:
+    if learn_ref is not None:
         items.append(obj(1683, "label_panel_item", {
             "layout_settings#6226": v("Object", grid_layout(RIGHT_X + 10, METER_Y + METER_H + 1, RIGHT_W - 10, 4)),
             "text#6219": v("String", "MATCH"), "color#6520": v("Int16", 1),
             "horizontal_alignment#6400": v("Byte", 1), "vertical_alignment#6401": v("Byte", 1)}))
-        items.append(obj(1702, "toggle_button_panel_item", {
+        # L, Bitwig's own Learn button (Compressor+, Chain). The DSP can't switch a toggle off, so it is a trigger; the
+        # meter's drawing covers it and paints the L, lit while learning (clicks pass through: polarity's Step Sequencer).
+        items.append(obj(1880, "trigger_panel_item", {
             "layout_settings#6226": v("Object", grid_layout(RIGHT_X + 10, METER_Y + METER_H + 5, RIGHT_W - 10, 5)),
             "is_visible#6309": v("Bool", True), "is_enabled#6310": v("Bool", True),
-            "tooltip_text#6867": v("String", "Auto gain match: keep the output as loud as the input, for honest A/B (Out trims on top)"),
-            "data_model#6220": match_ref, "title#6241": v("String", "Match"), "icon_name#6239": v("String", "equals.svg"),
-            "style#6240": v("Byte", 2), "label_style#6267": v("Byte", 1), "color#7527": v("Int16", 1)}))
+            "tooltip_text#6867": v("String", "Learn Output Gain: measures about 5 seconds of sound, then sets Out so the output is as loud as the input. Click again to cancel"),
+            "data_model#6220": learn_ref, "title#6241": v("String", ""), "style#6694": v("Int32", 0)}))
+        items.append(drawing_item(out_meter_ref, RIGHT_X + 10, METER_Y + METER_H + 5, RIGHT_W - 10, 5))
     if character_ref is not None:
         items.append(obj(1683, "label_panel_item", {
             "layout_settings#6226": v("Object", grid_layout(CHAR_X, 1, CHAR_W, 4)),
@@ -144,7 +146,7 @@ def main_panel(drawing_refs, out_ref, type_refs, in_meter_ref, out_meter_ref, kn
             "horizontal_alignment#6400": v("Byte", 1), "vertical_alignment#6401": v("Byte", 1)}))
         items.append(icon_toggle(ab_ref, CHAR_X, 36, CHAR_W, 5, "crossfade_ab.svg", "A/B",
                                  "A/B snapshots of the whole strip: grey is A, orange is B. Flipping saves the side you leave "
-                                 "(units, settings, Out, Match, Character) and loads the other; B starts as a copy of A"))
+                                 "(units, settings, Out, Character) and loads the other; B starts as a copy of A"))
     exprs = []
     caps = [(sx0 + 5, KNOB_Y + 12 * k, f"SLOT{i + 1}_K{k + 1}", 0.0, 100.0)
             for i in range(SLOTS) for k in range(3) for sx0 in (X0 + i * (SLOT_W + GAP),)]
@@ -205,10 +207,35 @@ def stage(binary, connections):
         "is_code_storage_binary_ast#14616": v("Bool", True),
         "use_code_path#11360": v("Bool", False), "code_path#11357": v("String", ""),
         "nitro_inputs#15756": v("ObjectList", owned(
-            nitro_port("in", 0, 2, output=False), nitro_port("ref", 1, 2, output=False),
-            nitro_port("gain_db", 2, 1, output=False), value_port("match", 3, boolean=True))),
-        "nitro_outputs#15757": v("ObjectList", owned(nitro_port("out", 0, 2, output=True), nitro_port("display", 1, 4, output=True))),
+            nitro_port("in", 0, 2, output=False), nitro_port("gain_db", 1, 1, output=False))),
+        "nitro_outputs#15757": v("ObjectList", owned(nitro_port("out", 0, 2, output=True))),
     })
+
+
+def nitro(binary, connections, inputs, outputs):
+    return obj(1721, "nitro_atom", {
+        "settings#6194": settings(connections),
+        "channel_count#607": v("Byte", 0), "oversampling#608": v("Byte", 0),
+        "fft_order#6567": v("Byte", 0), "code_storage#10421": v("ByteArray", [0, *binary]),
+        "is_code_storage_binary_ast#14616": v("Bool", True),
+        "use_code_path#11360": v("Bool", False), "code_path#11357": v("String", ""),
+        "nitro_inputs#15756": v("ObjectList", owned(*inputs)),
+        "nitro_outputs#15757": v("ObjectList", owned(*outputs)),
+    })
+
+
+def event_port(name, index, event_type, *, output):
+    """kind 2: a void event in (a trigger) or an f32 event out (one write to a settable parameter)."""
+    port = nitro_port(name, index, 1, output=output)
+    port["fields"].update({"kind#8561": v("Byte", 2), "event_type#8566": v("String", event_type),
+                           "event_size#8565": v("Byte", 4 if event_type == "f32" else 0)})
+    return port
+
+
+def value_out(name, index):
+    port = value_port(name, index, boolean=False)
+    port["fields"]["is_input#8562"] = v("Bool", False)
+    return port
 
 
 def character_atom(binary, connections, switchable):
@@ -245,7 +272,8 @@ def tap(binary, connections):
 
 def latency_atom(binary, connections):
     """Totals the slots' unit latencies (latency.nitro) and sends it on its value output, for the dynamic marker."""
-    inputs = [nitro_port("in", 0, 2, output=False)] + [value_port(f"s{i}", i, boolean=False) for i in range(1, SLOTS + 1)]
+    inputs = [nitro_port("in", 0, 2, output=False)] + [value_port(f"s{i}", i, boolean=False) for i in range(1, SLOTS + 1)] + [
+        value_port("character", 7, boolean=False), value_port("char_input", 8, boolean=True), value_port("oversampling", 9, boolean=True)]
     lat = obj(2428, "nitro_port_info", {
         "name#8557": v("String", "processing_latency"), "desc#8558": v("String", ""),
         "channel_count#8559": v("Byte", 0), "index#8560": v("Byte", 1),
@@ -317,7 +345,7 @@ def meter_atom(binary, connections):
     })
 
 
-def document(project, binary, tap_binary, meter_binary, shader, meter_shader, backdrop_shader, char_binaries=None, modsrc_binary=None, latency_binary=None):
+def document(project, binary, tap_binary, meter_binary, shader, meter_shader, backdrop_shader, char_binaries=None, modsrc_binary=None, latency_binary=None, meter_in_binary=None, learn_binary=None, press_binary=None):
     char_in_binary, char_out_binary = char_binaries
     bindings = []
 
@@ -345,12 +373,17 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
         "oversampling#608": v("Byte", 0),
     })
     out_gain = parameter("Output Gain", "OUTPUT_GAIN", -24.0, 24.0, 0.0, 1)
-    match = boolean_parameter("Match", "MATCH", False)
+    # A settable parameter: learn.nitro writes the learned gain into it (polarity's Normalizer and Step Sequencer)
+    out_gain.update(class_id=2037, class_name="settable_decimal_value_atom")
+    learn_button = obj(239, "trigger_value_atom", {
+        "settings#6194": settings([]), "channel_count#607": v("Byte", 0), "oversampling#608": v("Byte", 0),
+        "preset_identifier#701": v("String", "LEARN"),
+        "name#374": v("String", "Learn Output Gain"), "short_name#821": v("String", "Learn")})
     character = indexed_parameter("Character", "CHARACTER", ("Clean", "Analog", "Tube", "Tape"), 0)
     char_amount = parameter("Character Amount", "CHARACTER_AMOUNT", 0.0, 100.0, 50.0, 0)
     char_input = boolean_parameter("Character Input", "CHARACTER_INPUT", False)
     ab = boolean_parameter("A/B", "AB", False)
-    lufs_target = indexed_parameter("Loudness Target", "LUFS_TARGET", ("Off", "-14", "-16", "-23"), 1)
+    lufs_target = indexed_parameter("Loudness Target", "LUFS_TARGET", ("-6", "-8", "-10", "-14", "-16"), 3)   # meter.sksl turns the index into LUFS
     lufs_reset = boolean_parameter("Reset Integrated Loudness", "LUFS_RESET", False)
     oversampling = boolean_parameter("2x Oversampling", "OVERSAMPLING", False)
     moves = [boolean_parameter(f"Swap Slots {n}-{n + 1}", f"MOVE_{n}", False) for n in range(1, SLOTS)]
@@ -377,7 +410,7 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
         "channel_count#607": v("Byte", 0), "name#374": v("String", ""),
         "prevent_parent_from_sleeping#11002": v("Bool", False),
         "preset_identifier#701": v("String", "BACKDROP"), "#16316": v("WideString", backdrop_shader)})
-    meter_in = meter_atom(meter_binary, [wire(compensation), wire(lufs_target), wire(lufs_reset)])
+    meter_in = meter_atom(meter_in_binary, [wire(compensation), wire(lufs_target), wire(lufs_reset)])
     in_drawing = drawing_atom(meter_in, "IN_METER", meter_shader)
     char_in = character_atom(char_in_binary, [wire(meter_in), wire(char_amount), wire(character), wire(char_input), wire(oversampling)], True)
 
@@ -415,19 +448,25 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
         drawings.append(drawing)
         previous = tp
     char_out = character_atom(char_out_binary, [wire(previous), wire(char_amount), wire(character), wire(oversampling)], False)
-    match_ref = dry_branch(meter_in)
-    stage_out = stage(binary, [wire(char_out), wire(match_ref), wire(out_gain), wire(match)])
+    learn_dry = dry_branch(meter_in)
+    press = nitro(press_binary, [wire(learn_button)], [event_port("press", 0, "void", output=False)], [value_out("presses", 0)])
+    learn = nitro(learn_binary, [wire(char_out), wire(learn_dry), wire(press), wire(ab)],
+                  [nitro_port("in", 0, 2, output=False), nitro_port("ref", 1, 2, output=False),
+                   value_port("presses", 2, boolean=False), value_port("ab", 3, boolean=True)],
+                  [nitro_port("display", 0, 4, output=True), event_port("learned", 1, "f32", output=True)])
+    out_gain["fields"]["settings#6194"] = settings([wire(learn, 1)])
+    stage_out = stage(binary, [wire(char_out), wire(out_gain)])
 
     output_proxy = proxy(output=True)
     meter_out = meter_atom(meter_binary, [wire(stage_out), wire(lufs_target), wire(lufs_reset)])
-    out_drawing = drawing_atom(meter_out, "OUT_METER", meter_shader, [wire(stage_out, 1)])   # audioHigh: Match state and gain
+    out_drawing = drawing_atom(meter_out, "OUT_METER", meter_shader, [wire(learn, 0)])   # audioHigh: learning, its gain, progress
     # The units' latency, totalled by the strip and reported once at its output (see latency.nitro)
-    latency_sum = latency_atom(latency_binary, [wire(meter_out, 0)] + [wire(t) for t in types])
+    latency_sum = latency_atom(latency_binary, [wire(meter_out, 0)] + [wire(t) for t in types] + [wire(character), wire(char_input), wire(oversampling)])
     latency_marker = dynamic_latency([wire(latency_sum, 0), wire(latency_sum, 1)])
     output_proxy["fields"]["settings#6194"] = settings([wire(latency_marker, 0)])
     panel = main_panel([ref(d) for d in drawings], ref(out_gain), [ref(t) for t in types],
                        ref(in_drawing), ref(out_drawing), [[ref(k) for k in row] for row in knobs], ref(backdrop), ref,
-                       ref(match), ref(character), ref(char_amount), ref(char_input), [ref(m) for m in moves], ref(ab), ref(lufs_target), ref(lufs_reset), ref(oversampling))
+                       ref(learn_button), ref(character), ref(char_amount), ref(char_input), [ref(m) for m in moves], ref(ab), ref(lufs_target), ref(lufs_reset), ref(oversampling))
     window = obj(1680, "panel", {
         "name#6211": v("String", "Expanded"),
         "root_item#6212": v("Object", obj(1681, "grid_panel_item", {
@@ -439,11 +478,11 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
         "expressions#6277": v("ObjectList", owned()),
     })
     identity = project["identity"]
-    children = [backdrop, audio_source, compensation, out_gain, match, character, char_amount, char_input, *types, *[k for row in knobs for k in row], *[a for row in anchors for a in row], *moves, ab, lufs_target, lufs_reset, oversampling, meter_in, in_drawing, char_in]
+    children = [backdrop, audio_source, compensation, learn_button, character, char_amount, char_input, *types, *[k for row in knobs for k in row], *[a for row in anchors for a in row], *moves, ab, lufs_target, lufs_reset, oversampling, meter_in, in_drawing, char_in]
     for ph, sl, dy, tp, dr in zip(placeholders, slots, drys, taps, drawings):
         children += [ph, sl, dy, tp, dr]
     children += msources
-    children += [char_out, match_ref, stage_out, meter_out, out_drawing, latency_sum, latency_marker]
+    children += [char_out, learn_dry, press, learn, out_gain, stage_out, meter_out, out_drawing, latency_sum, latency_marker]
     # Field order matters: the loader resolves references as it reads, so the
     # proxies must be owned (and read) before any component that points at them.
     body = obj(151, "device_contents", {
@@ -470,7 +509,7 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
     object_ids = {id(item): index for index, item in enumerate(iter_owned_objects(body), 1)}
     for wrapper, key, target in bindings:
         wrapper[key] = object_ids[id(target)]
-    revision = hashlib.sha1(f"{identity['uuid']}/v63".encode("utf-8")).hexdigest()
+    revision = hashlib.sha1(f"{identity['uuid']}/v68".encode("utf-8")).hexdigest()
     meta = metadata({**project, "presentation": project["presentation"]}, revision)
     from devices.common import help_ids
     return help_ids.apply({

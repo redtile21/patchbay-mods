@@ -1,13 +1,14 @@
 # Channel Strip: design
 
-Status (2026-11-23): **working in Bitwig 6.1.7 on macOS.** Five unit devices, the strip container with its face and
-macro knobs, and the companion mod (unit swapping, expanded view, knob sync) are built and live-tested. Product:
-**Elodea Blackstar Channel Strip**, by Elodea Blackstar. Everything here is for Bitwig Studio 6.1.7 on macOS, loaded
-through Patchbay.
+Status (2026-12-19): **working in Bitwig 6.1.10 on macOS.** Ten unit devices, the strip container with its face and
+macro knobs, and the companion mod (unit swapping, expanded view, knob sync). Product: **Elodea Blackstar Channel
+Strip**, by Elodea Blackstar, loaded through Patchbay. The units are being reworked one by one to 1.0; each unit's
+`spec.py`, `ref.py` (model and constants) and `test_dsp.py` are the source of truth for its controls and sound.
 
 ## 1. What it is
 
-- **6 slots** in series. Each slot holds one **unit**: Gain, EQ, Compressor, Saturation or Limiter, or nothing (Bypass).
+- **6 slots** in series. Each slot holds one **unit**: Gain, EQ, Compressor, Saturation, Limiter, Gate, De-esser,
+  Transient, Clipper or Visualizer, or nothing (Bypass).
   Any unit in any slot, repeats allowed.
 - The **strip face** (the device in the chain) shows, per slot: a unit dropdown, a signal-flow box, and three **macro
   knobs** for the unit's three most useful parameters, with their live values drawn under them. Left and right are an
@@ -17,7 +18,7 @@ through Patchbay.
   "Slot N" header. It follows the dropdowns, remembers its place and size, and closes if the strip is deleted.
 - **Native parameter names:** each unit is a real device, so automation and modulation show `EB Compressor > Threshold`.
 - **Units do not remember settings** when swapped out; a new unit starts at its defaults.
-- Version 1 is about working, not character. Non-goals: sidechain, mid/side per unit, gate, hardware emulation.
+- Non-goals: sidechain input, mid/side per unit, emulating particular hardware.
 
 ## 2. Architecture
 
@@ -35,20 +36,22 @@ EB BlackStrip (container .bwdevice)
 
 - Six `nested_device_chain_slot`s in series (identifiers `SLOTn_CHAIN`), each preceded by a delay-compensation
   placeholder so the strip reports latency correctly.
+- The chain slot structure was learned from polarity's Multiband FX-4: a `nested_device_chain_slot` (class 587) takes
+  audio from a `processing_delay_placeholder_component` (1437) and the note proxy; its audio output feeds the next one.
 - A **tap** (Nitro, `tap.nitro`) after each slot passes audio through and reports input level, output level, gain
   reduction and the unit kind, plus the three macro knob values, to that slot's drawing.
 - A **scaler** (Nitro, `modsrc.nitro`) per slot sends each macro knob minus its hidden anchor (`SLOTn_A1..3`, not
   automatable) to the slot's three modulation sources (`SLOTn_M1..3`, Bitwig's `modulation_source_atom`). The mod
   maps each source onto the unit parameter the knob drives (amount = the parameter's span, in its own units) and keeps
   each anchor equal to its knob, so the signal is zero unless the knob is automated or modulated (0.9.2).
-- The dropdown `SLOTn_TYPE` (Bypass, Gain, EQ, Compressor, Saturation, Limiter) chooses the unit. The strip itself
+- The dropdown `SLOTn_TYPE` (`KINDS` in `strip_document.py`) chooses the unit. The strip itself
   cannot insert devices; the **companion mod** does (§2.3).
 - The container device keeps UUID `4f1e9a37…`/`5d0c6a52…` (see `STRIP_UUIDS` in the mod). The old
   first-plan strip UUID is also recognised.
 
 ### 2.2 Devices
 
-All device sources are in `devices/` (§4 builds them). Built files go to `built/Bitwig-6.1.7/`.
+All device sources are in `devices/` (§4 builds them). Built files go to `built/Bitwig-6.1.10/`.
 
 | Folder | Device | Notes |
 |---|---|---|
@@ -61,7 +64,6 @@ All device sources are in `devices/` (§4 builds them). Built files go to `built
 | `devices/eb-limiter/` | EB Limiter | lookahead limiter, true peak |
 | `devices/eb-gate/`, `eb-deesser/`, `eb-transient/`, `eb-clipper/` | EB Gate, De-esser, Transient, Clipper | scaffolded by `common/new_units.py` |
 | `devices/eb-visualizer/` | EB Visualizer | spectrum, scope observer, level history, stereo field |
-| `devices/eb-blackstar-strip/` | older strip spike (Spike B) | not built; its README records what decoding a chain slot taught |
 | `devices/common/` | (shared) | glyphs, metal knobs, help IDs, half-band filter and unit scaffold generators |
 
 Shared look: `PALETTE.md` (units, strip face and meters use one palette).
@@ -102,12 +104,28 @@ How it works:
 Panel is 53 grid units high (the standard device height). Per slot column (19 wide): dropdown, signal-flow box
 (`flow.sksl`), three macro knobs (9 x 9, no title). One drawing atom per slot feeds two panel items: the wide box and a
 tall item under it carrying the knob names and live values (the shader picks the mode from the aspect ratio). The
-meters (`meter.nitro`, `meter.sksl`) are tall drawings with peak bars, peak-hold dB number (3 s hold) and, on the
-output, K-weighted short-term LUFS (ITU-R BS.1770 filters, about 3 s smoothing).
+meters (`meter.nitro`, `meter.sksl`) are tall drawings with peak bars, peak-hold dB number (5 s hold) and, on the
+output, the loudness readouts (§2.5).
+
+### 2.5 The strip's own processing
+
+`character.nitro`, `meter.nitro` and `learn.nitro` are written by `gen.py` from the `.tmpl` files with `ref.py`'s
+constants. After a change run `gen.py`, then `test_dsp.py` (must end in `TESTS_OK`).
+
+- **Character:** one stage after the slots and, with Input on, one before them. Changes crossfade (5 ms). The stage sleeps
+  while Clean, at 0 % or off, and restarts with clean filters that run 64 samples before they are heard. With 2x on, each
+  active stage delays by 3 samples, which `latency.nitro` reports.
+- **Loudness:** 25 ms blocks; momentary is the last 16 (400 ms), short-term the last 120 (3 s), integrated is gated per
+  BS.1770. True peak: 4x, 12-tap interpolator. The input meter is the same source built without the loudness work.
+- **Learn** (the L button, like Compressor+'s Learn Make-up Gain): `learn.nitro` averages the K-weighted power in and out
+  over 50 blocks of 100 ms in which both sides are above about -60 LUFS, then writes the difference to `OUTPUT_GAIN` once.
+  `OUTPUT_GAIN` is a `settable_decimal_value_atom` (2037) fed by an *event* output, so loading a project can't overwrite
+  it, and `learn.nitro` never reads it (the graph would loop). The button is a trigger (`LEARN`) counted by `press.nitro`;
+  the meter's drawing covers it and paints the L. A second press or an A/B flip cancels.
 
 ## 3. Units and parameters
 
-Parameter identifiers are fixed (see each unit's `spec.py`). Ranges as built:
+Parameter identifiers are fixed. The table is an overview; each unit's `spec.py` has the full, current list:
 
 | Unit | Parameters (range) |
 |---|---|
@@ -133,9 +151,9 @@ sh channel-strip/build-devices.sh eq strip     # just these
 ```
 
 It copies `devices/eb-*` and `devices/common/*` into the checkout, builds, and writes the `.bwdevice` files to
-`built/Bitwig-6.1.7/` (committed). Edit sources here, never in the checkout: if the checkout's copy differs, the script
+`built/Bitwig-6.1.10/` (committed). Edit sources here, never in the checkout: if the checkout's copy differs, the script
 stops and lists the files (`--pull` takes the checkout's version into the project, `--push` overwrites the checkout).
-For testing in Bitwig, add `built/Bitwig-6.1.7` in Patchbay's Device Folders. `eb-strip-console/release.sh` takes the
+For testing in Bitwig, add `built/Bitwig-6.1.10` in Patchbay's Device Folders. `eb-strip-console/release.sh` takes the
 devices from there too.
 
 Mod: `eb-strip-console/build.sh` (needs JDK 25 and the Patchbay folder), then copy `out/eb-strip-console` to
@@ -157,7 +175,3 @@ Mod: `eb-strip-console/build.sh` (needs JDK 25 and the Patchbay folder), then co
 ## 6. Open items
 
 - Docking the expanded view in Bitwig's detail panel (needs an anchor in a device header; not a priority).
-- Container icon, presets and a release zip. The older "EB Blackstar Strip" device (first plan) can be deleted from the Patchbay device folder.
-- A scrolling level and gain-reduction history graph like TDR's (needs a packed history in the drawing data).
-- Version 2 ideas: character modes (console EQ, VCA/opto/FET compression), more saturation models, curated strip presets.
-- Remove the small build digit some unit displays draw in a corner before release.

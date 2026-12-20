@@ -215,7 +215,7 @@ def remote_pages(meta, slots):
         f["#6792"]["value"] = index
         f["#6779"]["value"] = label
         return s
-    extras = [[("OUTPUT_GAIN", "Out", "OUTPUT_GAIN"), ("MATCH", "Match", "AB")],
+    extras = [[("OUTPUT_GAIN", "Out", "OUTPUT_GAIN")],
               [("CHARACTER_AMOUNT", "Char Amount", "SLOT1_K1"), ("CHARACTER", "Character", "CHARACTER")],
               [("CHARACTER_INPUT", "Char Input", "AB"), ("AB", "A/B", "AB")]]
     new = []
@@ -243,7 +243,7 @@ def build(name, recipe, base, units):
     meta = doc["body"]["fields"]["#5153"]["value"]["fields"]
     meta["preset_name#4830"]["value"] = name
     slots = recipe["slots"]
-    strip_vals = {"OUTPUT_GAIN": 0.0, "MATCH": False, "CHARACTER": "Clean", "CHARACTER_AMOUNT": 50.0,
+    strip_vals = {"OUTPUT_GAIN": 0.0, "LUFS_TARGET": 3, "CHARACTER": "Clean", "CHARACTER_AMOUNT": 50.0,
                   "CHARACTER_INPUT": False, "AB": False, **{f"MOVE_{n}": False for n in range(1, 6)}}
     strip_vals.update(recipe.get("strip", {}))
     knob_vals = {}
@@ -269,9 +269,9 @@ def build(name, recipe, base, units):
             n = int(i[4])
             lst = fields(cp)["#2273"]["value"]["fields"]["#841"]["value"]["fields"]["#135"]
             lst["value"] = [unit_objs[n]] if n in unit_objs else []
-    # The VIEW toggle is gone (the header window button opens the expanded view): drop its stored value.
+    # VIEW (the header window button opens the expanded view) and MATCH (now the Learn button) are gone: drop their values.
     kids = meta["#164"]["value"]["fields"]["child_presets#524"]
-    kids["value"] = [cp for cp in kids["value"] if ident(cp) != "VIEW"]
+    kids["value"] = [cp for cp in kids["value"] if ident(cp) not in ("VIEW", "MATCH")]
     remote_pages(meta, slots)
     refresh_shaders(meta, SHADERS.get("EB BlackStrip", {}))
     for obj in unit_objs.values():
