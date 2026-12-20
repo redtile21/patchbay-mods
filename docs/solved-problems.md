@@ -97,6 +97,7 @@ All verified on macOS 6.1.10 with EB WaveFilter (2026-12-14); details in `Patchb
 | A device file that carries its own wavetable | Not possible: Bitwig ignores files packed into a `.bwdevice` (no log line). Use a factory table as the device's default and ship presets. |
 | A device that opens on a given preset | Bitwig loads `<user library>/.settings/devices/<device UUID>/Default.bwpreset` (the user's "Save as Default Preset"). There is no factory default we can ship; tell users to load Init and save it as the default. Without one, a fresh wavetable device opens on Bitwig's *Standard Four*, whatever table the device document names (EB TableShaper's names *Saw Softening*): write that name in the README. |
 | Presets made from a template | Save a template preset from Bitwig after every change to the controls or panel, then generate the others from it (`make_presets.py`). A template without packed files has the two flags off: set them. |
+| A strip preset with units its template doesn't hold | `channel-strip/presets/make_presets.py` (`unit_state`) | A nested device's saved state is its parameters' values and its drawings' shader code, in the order of the device's components, so it can be made from the built `.bwdevice`. Prove it each run: the units that are in the template must come out exactly as Bitwig saved them. |
 
 ## Wavetables
 

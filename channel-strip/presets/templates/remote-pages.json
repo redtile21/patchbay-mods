@@ -1,0 +1,628 @@
+{
+ "type": "Object",
+ "value": {
+  "class_id": 1917,
+  "class_name": "",
+  "fields": {
+   "#6782": {
+    "type": "ObjectList",
+    "value": [
+     {
+      "Object": {
+       "class_id": 1915,
+       "class_name": "",
+       "fields": {
+        "#7017": {
+         "type": "String",
+         "value": ""
+        },
+        "#7033": {
+         "type": "String",
+         "value": ""
+        },
+        "#6778": {
+         "type": "ObjectList",
+         "value": [
+          {
+           "Object": {
+            "class_id": 1916,
+            "class_name": "",
+            "fields": {
+             "#6779": {
+              "type": "String",
+              "value": ""
+             },
+             "#6780": {
+              "type": "String",
+              "value": "CONTENTS/VIEW"
+             },
+             "#6781": {
+              "type": "Object",
+              "value": {
+               "class_id": 198,
+               "class_name": "boolean_value_type",
+               "fields": {
+                "icon_name#4755": {
+                 "type": "String",
+                 "value": ""
+                },
+                "default_value#6957": {
+                 "type": "Bool",
+                 "value": false
+                }
+               }
+              }
+             },
+             "#6792": {
+              "type": "Byte",
+              "value": 0
+             }
+            }
+           }
+          },
+          {
+           "Object": {
+            "class_id": 1916,
+            "class_name": "",
+            "fields": {
+             "#6779": {
+              "type": "String",
+              "value": ""
+             },
+             "#6780": {
+              "type": "String",
+              "value": "CONTENTS/SLOT1_K1"
+             },
+             "#6781": {
+              "type": "Object",
+              "value": {
+               "class_id": 123,
+               "class_name": "decimal_value_type",
+               "fields": {
+                "is_periodic#16666": {
+                 "type": "Bool",
+                 "value": false
+                },
+                "min#292": {
+                 "type": "Double",
+                 "value": 0.0
+                },
+                "max#293": {
+                 "type": "Double",
+                 "value": 100.0
+                },
+                "default_value#891": {
+                 "type": "Double",
+                 "value": 50.0
+                },
+                "domain#294": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "engine_domain#295": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "value_origin#3014": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "pixel_step_size#1988": {
+                 "type": "Double",
+                 "value": -1.0
+                },
+                "unit#296": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "parameter_smoothing#4433": {
+                 "type": "Bool",
+                 "value": true
+                },
+                "allow_automation_curves#4434": {
+                 "type": "Bool",
+                 "value": true
+                }
+               }
+              }
+             },
+             "#6792": {
+              "type": "Byte",
+              "value": 1
+             }
+            }
+           }
+          },
+          {
+           "Object": {
+            "class_id": 1916,
+            "class_name": "",
+            "fields": {
+             "#6779": {
+              "type": "String",
+              "value": ""
+             },
+             "#6780": {
+              "type": "String",
+              "value": "CONTENTS/SLOT2_K1"
+             },
+             "#6781": {
+              "type": "Object",
+              "value": {
+               "class_id": 123,
+               "class_name": "decimal_value_type",
+               "fields": {
+                "is_periodic#16666": {
+                 "type": "Bool",
+                 "value": false
+                },
+                "min#292": {
+                 "type": "Double",
+                 "value": 0.0
+                },
+                "max#293": {
+                 "type": "Double",
+                 "value": 100.0
+                },
+                "default_value#891": {
+                 "type": "Double",
+                 "value": 50.0
+                },
+                "domain#294": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "engine_domain#295": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "value_origin#3014": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "pixel_step_size#1988": {
+                 "type": "Double",
+                 "value": -1.0
+                },
+                "unit#296": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "parameter_smoothing#4433": {
+                 "type": "Bool",
+                 "value": true
+                },
+                "allow_automation_curves#4434": {
+                 "type": "Bool",
+                 "value": true
+                }
+               }
+              }
+             },
+             "#6792": {
+              "type": "Byte",
+              "value": 2
+             }
+            }
+           }
+          },
+          {
+           "Object": {
+            "class_id": 1916,
+            "class_name": "",
+            "fields": {
+             "#6779": {
+              "type": "String",
+              "value": ""
+             },
+             "#6780": {
+              "type": "String",
+              "value": "CONTENTS/SLOT4_K1"
+             },
+             "#6781": {
+              "type": "Object",
+              "value": {
+               "class_id": 123,
+               "class_name": "decimal_value_type",
+               "fields": {
+                "is_periodic#16666": {
+                 "type": "Bool",
+                 "value": false
+                },
+                "min#292": {
+                 "type": "Double",
+                 "value": 0.0
+                },
+                "max#293": {
+                 "type": "Double",
+                 "value": 100.0
+                },
+                "default_value#891": {
+                 "type": "Double",
+                 "value": 50.0
+                },
+                "domain#294": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "engine_domain#295": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "value_origin#3014": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "pixel_step_size#1988": {
+                 "type": "Double",
+                 "value": -1.0
+                },
+                "unit#296": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "parameter_smoothing#4433": {
+                 "type": "Bool",
+                 "value": true
+                },
+                "allow_automation_curves#4434": {
+                 "type": "Bool",
+                 "value": true
+                }
+               }
+              }
+             },
+             "#6792": {
+              "type": "Byte",
+              "value": 3
+             }
+            }
+           }
+          },
+          {
+           "Object": {
+            "class_id": 1916,
+            "class_name": "",
+            "fields": {
+             "#6779": {
+              "type": "String",
+              "value": ""
+             },
+             "#6780": {
+              "type": "String",
+              "value": "CONTENTS/SLOT5_K1"
+             },
+             "#6781": {
+              "type": "Object",
+              "value": {
+               "class_id": 123,
+               "class_name": "decimal_value_type",
+               "fields": {
+                "is_periodic#16666": {
+                 "type": "Bool",
+                 "value": false
+                },
+                "min#292": {
+                 "type": "Double",
+                 "value": 0.0
+                },
+                "max#293": {
+                 "type": "Double",
+                 "value": 100.0
+                },
+                "default_value#891": {
+                 "type": "Double",
+                 "value": 50.0
+                },
+                "domain#294": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "engine_domain#295": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "value_origin#3014": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "pixel_step_size#1988": {
+                 "type": "Double",
+                 "value": -1.0
+                },
+                "unit#296": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "parameter_smoothing#4433": {
+                 "type": "Bool",
+                 "value": true
+                },
+                "allow_automation_curves#4434": {
+                 "type": "Bool",
+                 "value": true
+                }
+               }
+              }
+             },
+             "#6792": {
+              "type": "Byte",
+              "value": 4
+             }
+            }
+           }
+          },
+          {
+           "Object": {
+            "class_id": 1916,
+            "class_name": "",
+            "fields": {
+             "#6779": {
+              "type": "String",
+              "value": ""
+             },
+             "#6780": {
+              "type": "String",
+              "value": "CONTENTS/OUTPUT_GAIN"
+             },
+             "#6781": {
+              "type": "Object",
+              "value": {
+               "class_id": 123,
+               "class_name": "decimal_value_type",
+               "fields": {
+                "is_periodic#16666": {
+                 "type": "Bool",
+                 "value": false
+                },
+                "min#292": {
+                 "type": "Double",
+                 "value": -24.0
+                },
+                "max#293": {
+                 "type": "Double",
+                 "value": 24.0
+                },
+                "default_value#891": {
+                 "type": "Double",
+                 "value": 0.0
+                },
+                "domain#294": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "engine_domain#295": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "value_origin#3014": {
+                 "type": "Byte",
+                 "value": 2
+                },
+                "pixel_step_size#1988": {
+                 "type": "Double",
+                 "value": -1.0
+                },
+                "unit#296": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "parameter_smoothing#4433": {
+                 "type": "Bool",
+                 "value": true
+                },
+                "allow_automation_curves#4434": {
+                 "type": "Bool",
+                 "value": true
+                }
+               }
+              }
+             },
+             "#6792": {
+              "type": "Byte",
+              "value": 5
+             }
+            }
+           }
+          },
+          {
+           "Object": {
+            "class_id": 1916,
+            "class_name": "",
+            "fields": {
+             "#6779": {
+              "type": "String",
+              "value": ""
+             },
+             "#6780": {
+              "type": "String",
+              "value": "CONTENTS/AB"
+             },
+             "#6781": {
+              "type": "Object",
+              "value": {
+               "class_id": 198,
+               "class_name": "boolean_value_type",
+               "fields": {
+                "icon_name#4755": {
+                 "type": "String",
+                 "value": ""
+                },
+                "default_value#6957": {
+                 "type": "Bool",
+                 "value": false
+                }
+               }
+              }
+             },
+             "#6792": {
+              "type": "Byte",
+              "value": 6
+             }
+            }
+           }
+          },
+          {
+           "Object": {
+            "class_id": 1916,
+            "class_name": "",
+            "fields": {
+             "#6779": {
+              "type": "String",
+              "value": ""
+             },
+             "#6780": {
+              "type": "String",
+              "value": "CONTENTS/CHARACTER"
+             },
+             "#6781": {
+              "type": "Object",
+              "value": {
+               "class_id": 155,
+               "class_name": "indexed_value_type",
+               "fields": {
+                "items#393": {
+                 "type": "ObjectList",
+                 "value": [
+                  {
+                   "Object": {
+                    "class_id": 258,
+                    "class_name": "indexed_value_item",
+                    "fields": {
+                     "id#650": {
+                      "type": "Byte",
+                      "value": 0
+                     },
+                     "name#651": {
+                      "type": "String",
+                      "value": "Clean"
+                     },
+                     "icon#9823": {
+                      "type": "String",
+                      "value": ""
+                     },
+                     "description#9824": {
+                      "type": "String",
+                      "value": ""
+                     },
+                     "deprecated#10795": {
+                      "type": "Bool",
+                      "value": false
+                     }
+                    }
+                   }
+                  },
+                  {
+                   "Object": {
+                    "class_id": 258,
+                    "class_name": "indexed_value_item",
+                    "fields": {
+                     "id#650": {
+                      "type": "Byte",
+                      "value": 1
+                     },
+                     "name#651": {
+                      "type": "String",
+                      "value": "Analog"
+                     },
+                     "icon#9823": {
+                      "type": "String",
+                      "value": ""
+                     },
+                     "description#9824": {
+                      "type": "String",
+                      "value": ""
+                     },
+                     "deprecated#10795": {
+                      "type": "Bool",
+                      "value": false
+                     }
+                    }
+                   }
+                  },
+                  {
+                   "Object": {
+                    "class_id": 258,
+                    "class_name": "indexed_value_item",
+                    "fields": {
+                     "id#650": {
+                      "type": "Byte",
+                      "value": 2
+                     },
+                     "name#651": {
+                      "type": "String",
+                      "value": "Tube"
+                     },
+                     "icon#9823": {
+                      "type": "String",
+                      "value": ""
+                     },
+                     "description#9824": {
+                      "type": "String",
+                      "value": ""
+                     },
+                     "deprecated#10795": {
+                      "type": "Bool",
+                      "value": false
+                     }
+                    }
+                   }
+                  },
+                  {
+                   "Object": {
+                    "class_id": 258,
+                    "class_name": "indexed_value_item",
+                    "fields": {
+                     "id#650": {
+                      "type": "Byte",
+                      "value": 3
+                     },
+                     "name#651": {
+                      "type": "String",
+                      "value": "Tape"
+                     },
+                     "icon#9823": {
+                      "type": "String",
+                      "value": ""
+                     },
+                     "description#9824": {
+                      "type": "String",
+                      "value": ""
+                     },
+                     "deprecated#10795": {
+                      "type": "Bool",
+                      "value": false
+                     }
+                    }
+                   }
+                  }
+                 ]
+                },
+                "default_value#6958": {
+                 "type": "Byte",
+                 "value": 0
+                },
+                "is_periodic#16667": {
+                 "type": "Bool",
+                 "value": false
+                }
+               }
+              }
+             },
+             "#6792": {
+              "type": "Byte",
+              "value": 7
+             }
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}
