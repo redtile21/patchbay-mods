@@ -1066,7 +1066,7 @@ final class Strip {
     // ---- remember each slot's settings per unit type, so swapping away and back keeps them ----
 
     private static final Map<String, Set<String>> UNIT_PARAMS = Map.of(
-        "eb gain", Set.of("GAIN", "PAN", "WIDTH", "INVERT_L", "INVERT_R", "MONO"),
+        "eb gain", Set.of("GAIN", "PAN", "WIDTH", "BASS_HZ", "INVERT_L", "INVERT_R", "MONO", "DC_FILTER"),
         "eb eq", Set.of("HP_HZ", "LOW_GAIN", "LOW_HZ", "LOW_Q", "LM_GAIN", "LM_HZ", "LM_Q", "HM_GAIN", "HM_HZ", "HM_Q",
                         "HIGH_GAIN", "HIGH_HZ", "HIGH_Q", "LP_HZ", "LOW_SHAPE", "HIGH_SHAPE", "HP_SLOPE", "LP_SLOPE", "MODE", "AIR"),
         "eb compressor", Set.of("INPUT_GAIN", "THRESHOLD", "RATIO", "ATTACK", "RELEASE", "MAKEUP", "KNEE", "MIX", "SC_HPF",

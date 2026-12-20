@@ -148,37 +148,37 @@ float3 meterpx(float2 p, float3 color, float x0, float x1, float lvl, float pk) 
 }
 
 half4 main(float2 fragCoord) {
-    // 16 x 51 grid units -> 64 x 204 design units: the two narrow meters side by side, pan and width bars under them.
-    float2 p = fragCoord / iResolution.xy * float2(64., 204.);
+    // 20 x 51 grid units -> 80 x 204 design units: the two narrow meters side by side, pan and width bars under them.
+    float2 p = fragCoord / iResolution.xy * float2(80., 204.);
     float3 color = float3(.060, .064, .072);
     float3 blue = float3(.30, .68, .92);
     float pan = audioMedium.y * 200. - 100.;
 
-    color = meterpx(p, color, 6., 30., audioLow.x, min(audioLow.z, 1.));
-    color = meterpx(p, color, 34., 58., audioLow.y, min(audioLow.w, 1.));
+    color = meterpx(p, color, 6., 36., audioLow.x, min(audioLow.z, 1.));
+    color = meterpx(p, color, 44., 74., audioLow.y, min(audioLow.w, 1.));
     float lpk = audioLow.z * 66. - 60.;
     float rpk = audioLow.w * 66. - 60.;
-    if (number(p, float2(5., 7.), 9., lpk) > .5) color = numcol(lpk, .05);
-    if (number(p, float2(34., 7.), 9., rpk) > .5) color = numcol(rpk, .05);
+    if (number(p, float2(6., 7.), 9., lpk) > .5) color = numcol(lpk, .05);
+    if (number(p, float2(44., 7.), 9., rpk) > .5) color = numcol(rpk, .05);
 
     // Pan: centre tick and marker.
-    if (p.x >= 6. && p.x <= 58. && p.y >= 152. && p.y <= 160.) {
+    if (p.x >= 6. && p.x <= 74. && p.y >= 152. && p.y <= 160.) {
         color = float3(.040, .042, .048);
-        float pos = (p.x - 6.) / 52.;
+        float pos = (p.x - 6.) / 68.;
         if (abs(pos - .5) < .012) color = float3(.2, .23, .26);
         if (abs(pos - (pan + 100.) / 200.) < .03) color = blue;
     }
     // Width: bar from the left, tick at 100 percent.
-    if (p.x >= 6. && p.x <= 58. && p.y >= 178. && p.y <= 186.) {
+    if (p.x >= 6. && p.x <= 74. && p.y >= 178. && p.y <= 186.) {
         color = float3(.040, .042, .048);
-        float pos = (p.x - 6.) / 52.;
+        float pos = (p.x - 6.) / 68.;
         if (pos < audioMedium.z) color = blue;
         if (abs(pos - .5) < .012) color = float3(.8, .85, .9);
     }
     // Captions (shared frame): L and R under the meters, PAN and WIDTH under their bars.
-    color = caption_at(p, color, 18., 146., 12., 0., 0., 0., 0.);
-    color = caption_at(p, color, 46., 146., 18., 0., 0., 0., 0.);
-    color = caption_at(p, color, 32., 172., 16., 1., 14., 0., 0.);
-    color = caption(p, color, 32., 23., 9., 4., 20., 8.);
+    color = caption_at(p, color, 21., 146., 12., 0., 0., 0., 0.);
+    color = caption_at(p, color, 59., 146., 18., 0., 0., 0., 0.);
+    color = caption_at(p, color, 40., 172., 16., 1., 14., 0., 0.);
+    color = caption(p, color, 40., 23., 9., 4., 20., 8.);
     return half4(half3(color), 1.);
 }

@@ -15,7 +15,12 @@ HELP = {
     "eb.gain.pan": "Constant-power pan: the centre keeps its level, and a hard pan sends everything to one side.",
     "eb.gain.width": "Stereo width: 0 % is mono, 100 % unchanged, 200 % twice the side signal for a wider image. "
                      "Width works on the mid and side signals, so the centre stays where it is.",
-    "eb.gain.invert_l": "Inverts the polarity of the left channel. Use it to fix a channel recorded out of polarity.",
+    "eb.gain.bass_hz": "Makes everything below this frequency mono, for a solid low end, by taking the lows out of the side "
+                       "signal (12 dB per octave). Turns evenly by octave; off at 20 Hz.",
+    "eb.gain.dc_filter": "Removes DC offset, a constant shift of the waveform that wastes headroom, with a gentle high-pass "
+                         "at 5 Hz.",
+    "eb.gain.invert_l": "Inverts the polarity of the left channel. Use it to fix a channel recorded out of polarity: it "
+                        "comes before Width and Bass Mono, so they work on the corrected signal.",
     "eb.gain.invert_r": "Inverts the polarity of the right channel.",
     "eb.gain.mono": "Sums left and right to mono, to check how a mix holds up in mono.",
     "eb.gain.panel_drawing.title": "Meters",

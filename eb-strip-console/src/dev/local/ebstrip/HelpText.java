@@ -74,8 +74,10 @@ final class HelpText {
         TEXT.put("eb.eq.spectrum.desc", "The output spectrum with the EQ's response curve on top: a yellow line for the filters and a coloured line and point for each band.");
         TEXT.put("eb.eq.spectrum.title", "Response and spectrum");
         TEXT.put("eb.eq.title", "EB EQ");
+        TEXT.put("eb.gain.bass_hz.desc", "Makes everything below this frequency mono, for a solid low end, by taking the lows out of the side signal (12 dB per octave). Turns evenly by octave; off at 20 Hz.");
+        TEXT.put("eb.gain.dc_filter.desc", "Removes DC offset, a constant shift of the waveform that wastes headroom, with a gentle high-pass at 5 Hz.");
         TEXT.put("eb.gain.gain.desc", "Output level of the unit, in dB. 0 dB leaves the level unchanged.");
-        TEXT.put("eb.gain.invert_l.desc", "Inverts the polarity of the left channel. Use it to fix a channel recorded out of polarity.");
+        TEXT.put("eb.gain.invert_l.desc", "Inverts the polarity of the left channel. Use it to fix a channel recorded out of polarity: it comes before Width and Bass Mono, so they work on the corrected signal.");
         TEXT.put("eb.gain.invert_r.desc", "Inverts the polarity of the right channel.");
         TEXT.put("eb.gain.mono.desc", "Sums left and right to mono, to check how a mix holds up in mono.");
         TEXT.put("eb.gain.pan.desc", "Constant-power pan: the centre keeps its level, and a hard pan sends everything to one side.");
