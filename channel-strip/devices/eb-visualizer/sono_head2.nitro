@@ -1,0 +1,67 @@
+// The newest spectrogram tile of band group 2: twelve bands by eight columns (gen_units.py). spectro.nitro sends a
+// packet a group, one after another: lane 0 +-(group + 1), lanes 1 and 2 six levels each in base 8.
+component eb_vis_sono_head2
+{
+    audio_inport f32<4> feed;
+
+    audio_outport f32<4> low;
+    audio_outport f32<4> mid;
+    audio_outport f32<4> high;
+
+    i32 magic = 0;
+    f32 seen = 0.0;
+    i32[12] word;
+    f32[12] shown;    // the words as floats, written only when a step arrives
+
+    process
+    {
+        f32<4> v = feed;
+        f32 key = seen;
+        if (v[0] == 0.0 || fabs(v[0]) == 3.0)
+        {
+            key = v[0];
+        }
+        f32 sgn = 0.0;
+        if (key > 0.0)
+        {
+            sgn = 1.0;
+        }
+        if (key < 0.0)
+        {
+            sgn = -1.0;
+        }
+        if (magic != 7305 || (sgn == 0.0 && seen != 0.0))
+        {
+            magic = 7305;
+            seen = 0.0;
+            for (i32 i = 0; i < 12; i++)
+            {
+                shown[i] = 0.0;
+            }
+            for (i32 j = 0; j < 12; j++)
+            {
+                word[j] = 0;
+            }
+        }
+        if (sgn != seen)
+        {
+            seen = sgn;
+            i32 first = cast(v[1], i32);
+            i32 second = cast(v[2], i32);
+            for (i32 b = 0; b < 12; b++)
+            {
+                i32 level = first % 8;
+                first = first / 8;
+                if (b == 5)
+                {
+                    first = second;
+                }
+                word[b] = (word[b] % 2097152) * 8 + level;
+                shown[b] = sgn * (cast(word[b], f32) + 1.0);
+            }
+        }
+        low = <shown[0], shown[1], shown[2], shown[3]>;
+        mid = <shown[4], shown[5], shown[6], shown[7]>;
+        high = <shown[8], shown[9], shown[10], shown[11]>;
+    }
+}

@@ -1,0 +1,50 @@
+// EB Visualizer goniometer: points 18-35 back from now (trail*.nitro) joined by lines, as a beam draws them: green
+// upright (mono), red flat (out of phase), fading with age, and thinner light where the beam moves fast.
+uniform float4 audioLow;
+uniform float4 audioMedium;
+uniform float4 audioHigh;
+float3 phase(float t) {
+    float3 c = mix(float3(.30, .82, .50), float3(.95, .80, .30), smoothstep(.12, .5, t));
+    return mix(c, float3(.96, .30, .20), smoothstep(.5, .85, t));
+}
+
+float2 point(float v) {
+    float y = floor(v / 256.);
+    return (float2(v - 256. * y, 256. - y) - 128.) / 127. * 78.0;
+}
+float3 three(int g) {
+    float2 w = g < 2 ? (g == 0 ? audioLow.xy : audioLow.zw) : (g < 4 ? (g == 2 ? audioMedium.xy : audioMedium.zw)
+                                                                     : (g == 4 ? audioHigh.xy : audioHigh.zw));
+    w = max(abs(w) - 1., float2(0.));
+    float b = floor(w.x / 65536.);
+    float c = floor(w.y / 256.);
+    return float3(w.x - 65536. * b, b + 256. * (w.y - 256. * c), c);
+}
+
+half4 main(float2 fragCoord) {
+    float2 p = fragCoord / iResolution.xy * float2(204., 184.) - float2(102., 84.);
+    if (audioLow.x == 0. || abs(p.x) + abs(p.y) > 1.08 * 78.0) return half4(0.);
+    float3 sum = float3(0.);
+    float cover = 0.;
+    float2 was = float2(0.);
+    for (int g = 0; g < 6; g++) {
+        float3 t = three(g);
+        for (int k = 0; k < 3; k++) {
+            float2 q = point(k == 0 ? t.x : (k == 1 ? t.y : t.z));
+            if (g + k == 0) was = q;
+            float2 go = was - q;
+            float run = dot(go, go);
+            float2 d = p - q - go * clamp(dot(p - q, go) / max(run, .0001), 0., 1.);
+            float away = length(d);
+            float fade = 1. - .9 * (18. + float(g * 3 + k)) / 108.;
+            float beam = 1. / (1. + sqrt(run) * .04);
+            float l = fade * fade * max(beam * (.9 * (1. - smoothstep(.35, 1.0, away)) + .16 * (1. - smoothstep(0., 4., away))),
+                                        .95 * (1. - smoothstep(.6, 1.4, length(p - q))));
+            float2 n = abs(p - d);
+            sum = max(sum, phase(n.x / max(n.x + n.y, 1.5)) * l);
+            cover = max(cover, l);
+            was = q;
+        }
+    }
+    return half4(half3(min(sum, float3(cover))), half(cover));
+}

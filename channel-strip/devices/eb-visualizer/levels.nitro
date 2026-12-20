@@ -1,31 +1,155 @@
+// EB Visualizer levels: momentary loudness (BS.1770 K-weighting, an exact 400 ms window of 16 blocks of 25 ms, as
+// EB BlackStrip's meter) and peak (instant rise, 20 dB/s fall), both -60..0 dB as 0..1 for the history lines, plus the
+// readouts: the loudness in LUFS and the highest peak of the last 5 s in dB.
 component eb_vis_levels
 {
     audio_inport in;
+    value_inport bool show = true;
 
     audio_outport out;
-    audio_outport f32<2> rms;
-    audio_outport f32<2> peak;
+    audio_outport f32<4> display;
 
-    f32 e2 = 0.0;
+    i32 magic = 0;
+    f32 p_sr = 0.0;
+    f32 b0 = 0.0;
+    f32 b1 = 0.0;
+    f32 b2 = 0.0;
+    f32 a1 = 0.0;
+    f32 a2 = 0.0;
+    f32 c1 = 0.0;
+    f32 c2 = 0.0;
+    f32 hop = 0.0;
+    f32 fall = 0.0;
+    f32[2] s1;
+    f32[2] s2;
+    f32[2] t1;
+    f32[2] t2;
+    f32[16] ring;
+    i32 ring_i = 0;
+    f32 acc = 0.0;
+    f32 acc_n = 0.0;
+    f32 lufs = -100.0;
     f32 pk = 0.0;
+    f32 hold = 0.0;
+    f32 hold_n = 0.0;
+    i32 disp_n = 0;
+    f32 d_l = 0.0;
+    f32 d_p = 0.0;
+    f32 d_h = -100.0;
+
+    f32 bound(f32 v)
+    {
+        return fmax(0.0, fmin(1.0, v));
+    }
 
     process
     {
-        f32<> x = in;
+        f32<2> x = in;
         out = x;
         f32 sr = EC.samplerate;
-        // RMS over about 300 ms; peak with an instant rise and a 20 dB per second fall. Both -60..0 dB as 0..1.
-        f32 a = 1.0 - exp(-1.0 / (0.3 * sr));
-        e2 = e2 + a * (0.5 * (x[0] * x[0] + x[1] * x[1]) - e2);
-        f32 p = fmax(fabs(x[0]), fabs(x[1]));
-        pk = pk * exp(-2.302585093 / sr);
-        if (p > pk)
+        if (magic != 7301 || sr != p_sr)
         {
-            pk = p;
+            magic = 7301;
+            p_sr = sr;
+            f32 w1 = 3.141592653589793 * 1681.9744509555319 / sr;
+            f32 k1 = sin(w1) / cos(w1);
+            f32 vh = 1.584864701130855;
+            f32 vb = 1.2587209302325581;
+            f32 q1 = 0.7071752369554196;
+            f32 n1 = 1.0 + k1 / q1 + k1 * k1;
+            b0 = (vh + vb * k1 / q1 + k1 * k1) / n1;
+            b1 = 2.0 * (k1 * k1 - vh) / n1;
+            b2 = (vh - vb * k1 / q1 + k1 * k1) / n1;
+            a1 = 2.0 * (k1 * k1 - 1.0) / n1;
+            a2 = (1.0 - k1 / q1 + k1 * k1) / n1;
+            f32 w2 = 3.141592653589793 * 38.13547087613982 / sr;
+            f32 k2 = sin(w2) / cos(w2);
+            f32 q2 = 0.5003270373253953;
+            f32 n2 = 1.0 + k2 / q2 + k2 * k2;
+            c1 = 2.0 * (k2 * k2 - 1.0) / n2;
+            c2 = (1.0 - k2 / q2 + k2 * k2) / n2;
+            hop = floor(0.025 * sr);
+            fall = exp(-2.302585093 / sr);
+            for (i32 c = 0; c < 2; c++)
+            {
+                s1[c] = 0.0;
+                s2[c] = 0.0;
+                t1[c] = 0.0;
+                t2[c] = 0.0;
+            }
+            for (i32 r = 0; r < 16; r++)
+            {
+                ring[r] = 0.0;
+            }
+            ring_i = 0;
+            acc = 0.0;
+            acc_n = 0.0;
+            lufs = -100.0;
+            pk = 0.0;
+            hold = 0.0;
+            hold_n = 0.0;
+            disp_n = 0;
         }
-        f32 r = fmax(0.0, fmin(1.0, (10.0 * log10(fmax(e2, 0.000000000001)) + 60.0) / 60.0));
-        f32 q = fmax(0.0, fmin(1.0, (20.0 * log10(fmax(pk, 0.000001)) + 60.0) / 60.0));
-        rms = <r, r>;
-        peak = <q, q>;
+        f32 l = x[0];
+        f32 r0 = x[1];
+        f32 ok = 0.0;
+        if (fabs(l) < 1000000.0 && fabs(r0) < 1000000.0)
+        {
+            ok = 1.0;
+        }
+        if (ok < 0.5)
+        {
+            l = 0.0;
+            r0 = 0.0;
+        }
+        if (show)
+        {
+            for (i32 ch = 0; ch < 2; ch++)
+            {
+                f32 v = l;
+                if (ch == 1)
+                {
+                    v = r0;
+                }
+                f32 y = b0 * v + s1[ch];
+                s1[ch] = b1 * v - a1 * y + s2[ch];
+                s2[ch] = b2 * v - a2 * y;
+                f32 z = y + t1[ch];
+                t1[ch] = -2.0 * y - c1 * z + t2[ch];
+                t2[ch] = y - c2 * z;
+                acc = acc + z * z;
+            }
+            acc_n = acc_n + 1.0;
+            if (acc_n >= hop)
+            {
+                ring[ring_i] = acc / acc_n;
+                ring_i = (ring_i + 1) % 16;
+                acc = 0.0;
+                acc_n = 0.0;
+                f32 total = 0.0;
+                for (i32 q = 0; q < 16; q++)
+                {
+                    total = total + ring[q];
+                }
+                lufs = -0.691 + 10.0 * log10(fmax(0.0000000001, total / 16.0));
+            }
+            f32 p = fmax(fabs(l), fabs(r0));
+            pk = fmax(p, pk * fall);
+            hold_n = hold_n - 1.0;
+            if (p >= hold || hold_n <= 0.0)
+            {
+                hold = fmax(p, pk);
+                hold_n = 5.0 * sr;
+            }
+            disp_n = disp_n - 1;
+            if (disp_n <= 0)
+            {
+                disp_n = 32;
+                d_l = bound((lufs + 60.0) / 60.0);
+                d_p = bound((20.0 * log10(fmax(pk, 0.000001)) + 60.0) / 60.0);
+                d_h = 20.0 * log10(fmax(hold, 0.00001));
+            }
+        }
+        display = <d_l, d_p, lufs, d_h>;
     }
 }

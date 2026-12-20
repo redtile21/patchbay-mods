@@ -1,0 +1,24 @@
+// One glyph of a frequency label: 0-9 digits, 10 a decimal point, 11 the letter K; returns its advance.
+float glyph(float2 p, float x, float y, float g, float h, inout float lit) {
+    float w = h * .5;
+    if (g < -.5) return 0.;
+    if (g > 10.5) { lit = max(lit, letter((p - float2(x, y)) / w, 11.)); return w * 1.35; }
+    if (g > 9.5) { if (length(p - float2(x + w * .3, y + h * .93)) < h * .1) lit = 1.; return w * .7; }
+    lit = max(lit, digit((p - float2(x, y)) / w, g));
+    return w * 1.35;
+}
+// A label of up to four glyphs, right-aligned at xr, glyph tops at y.
+float flabel(float2 p, float xr, float y, float a, float b, float c, float d) {
+    float h = 6.;
+    if (abs(p.y - y - h * .5) > h || p.x > xr + 2. || p.x < xr - 26.) return 0.;
+    float dummy = 0.;
+    float total = glyph(p, 0., -100., a, h, dummy) + glyph(p, 0., -100., b, h, dummy) + glyph(p, 0., -100., c, h, dummy) + glyph(p, 0., -100., d, h, dummy);
+    float x = xr - total;
+    float lit = 0.;
+    x += glyph(p, x, y, a, h, lit);
+    x += glyph(p, x, y, b, h, lit);
+    x += glyph(p, x, y, c, h, lit);
+    x += glyph(p, x, y, d, h, lit);
+    return lit;
+}
+

@@ -1,0 +1,89 @@
+// EB Visualizer goniometer: a point about 3,000 times a second (the interval varies by a sample or two, so a steady tone
+// doesn't lock to it), mid up and side across, left leaning left, scaled so the loudest of the last second or two fills
+// the diamond. feed lane 0: +-(x + 256 y + 1) with 8-bit x and y, the sign flipping with each point; 0 means off.
+// display: correlation over 300 ms, and the level in dB.
+component eb_vis_gonio
+{
+    audio_inport in;
+    value_inport bool show = true;
+
+    audio_outport f32<4> feed;
+    audio_outport f32<4> display;
+
+    i32 magic = 0;
+    f32 p_sr = 0.0;
+    f32 kc = 0.0;
+    f32 fall = 0.0;
+    f32 env = 0.0;
+    f32 e_lr = 0.0;
+    f32 e_ll = 0.0;
+    f32 e_rr = 0.0;
+    i32 wait = 0;
+    i32 phase = 0;
+    f32 sgn = 1.0;
+    f32 point = 0.0;
+    f32 corr = 0.0;
+    f32 level = -100.0;
+
+    f32 code(f32 v)
+    {
+        return floor(fmax(-1.0, fmin(1.0, v)) * 127.0 + 128.5);
+    }
+
+    process
+    {
+        f32<2> x = in;
+        f32 sr = EC.samplerate;
+        if (magic != 7306 || sr != p_sr)
+        {
+            magic = 7306;
+            p_sr = sr;
+            kc = 1.0 - exp(-1.0 / (0.3 * sr));
+            fall = exp(-1.0 / (1.5 * sr));
+            env = 0.0;
+            e_lr = 0.0;
+            e_ll = 0.0;
+            e_rr = 0.0;
+            wait = 0;
+            phase = 0;
+        }
+        f32 l = x[0];
+        f32 r = x[1];
+        f32 ok = 0.0;
+        if (fabs(l) < 1000000.0 && fabs(r) < 1000000.0)
+        {
+            ok = 1.0;
+        }
+        if (ok < 0.5)
+        {
+            l = 0.0;
+            r = 0.0;
+        }
+        f32 on = 0.0;
+        if (show)
+        {
+            on = 1.0;
+            env = fmax(fmax(fabs(l), fabs(r)), env * fall);
+            e_lr = e_lr + kc * (l * r - e_lr);
+            e_ll = e_ll + kc * (l * l - e_ll);
+            e_rr = e_rr + kc * (r * r - e_rr);
+            wait = wait - 1;
+            if (wait <= 0)
+            {
+                phase = (phase * 5 + 3) % 16;
+                wait = cast(sr / 3000.0, i32) - 2 + phase / 3;
+                f32 scale = 0.5 / fmax(env, 0.001);
+                sgn = 0.0 - sgn;
+                point = sgn * (code((r - l) * scale) + 256.0 * code((l + r) * scale) + 1.0);
+                corr = 0.0;
+                if (e_ll > 0.0000000001 && e_rr > 0.0000000001)
+                {
+                    corr = fmax(-1.0, fmin(1.0, e_lr / (sqrt(e_ll) * sqrt(e_rr))));
+                }
+                level = 20.0 * log10(fmax(env, 0.00001));
+            }
+        }
+        feed = <point * on, 0.0, 0.0, 0.0>;
+        display = <corr, level, 0.0, 0.0>;
+    }
+}

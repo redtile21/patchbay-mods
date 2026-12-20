@@ -14,17 +14,39 @@
   },
   "presentation": {
     "type": "audio-fx",
-    "description": "Elodea Blackstar visualizer: spectrum, sonogram, oscilloscope, stereo field and level history"
+    "description": "Elodea Blackstar visualizer: spectrum, spectrogram, waveform, level, goniometer and stereo bands, four at a time"
   },
   "sources": {
     "nitro": [
       "levels.nitro",
-      "mid.nitro",
-      "field.nitro"
+      "split.nitro",
+      "wave.nitro",
+      "field.nitro",
+      "spectro.nitro",
+      "sono_head0.nitro",
+      "sono_head1.nitro",
+      "sono_head2.nitro",
+      "sono_head3.nitro",
+      "sono_head4.nitro",
+      "sono_head5.nitro",
+      "sono.nitro",
+      "gonio.nitro",
+      "trail_head.nitro",
+      "trail.nitro"
     ],
     "sksl": [
+      "glow.sksl",
+      "axis.sksl",
+      "grid.sksl",
+      "scope.sksl",
       "field.sksl",
-      "grid.sksl"
+      "sono.sksl",
+      "trail0.sksl",
+      "trail1.sksl",
+      "trail2.sksl",
+      "trail3.sksl",
+      "trail4.sksl",
+      "trail5.sksl"
     ]
   },
   "adapter": {

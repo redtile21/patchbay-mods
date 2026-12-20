@@ -1,11 +1,8 @@
-// EB Visualizer stereo field: eight bands (60 Hz bottom .. 14 kHz top), each a dot placed by pan and sized and
-// coloured by level, over a bar showing its width (mono: no bar; uncorrelated: the full field; out of phase: red).
-// Frequency labels on the left, overall correlation bar at the bottom. 36 x 46 grid units -> 144 x 184 design units.
-// audioLow: bands 0-3, audioMedium: bands 4-7. Each lane: (((corr6 * 64 + level6) * 64 + pan6) * 64 + width6) / 2^24;
-// only band 0 carries the overall correlation.
+// EB Visualizer band view: eight bands (50 Hz bottom to 11 kHz top), each a dot placed by pan, sized and coloured by
+// level (heat), over a bar for its width (none for mono, the full field when the sides are unrelated) coloured by phase.
+// Overall correlation along the bottom. Lanes: (((corr6 * 64 + level6) * 64 + pan6) * 64 + width6) / 2^24.
 uniform float4 audioLow;
 uniform float4 audioMedium;
-
 
 // Monoline sans-serif digit in a 1 x 2 box; d < 0 draws nothing.
 float digit(float2 q, float d) {
@@ -104,22 +101,6 @@ float digit(float2 q, float d) {
     return 1. - smoothstep(.09, .16, m);
 }
 
-float3 ramp(float t) {
-    float3 c = mix(float3(.22, .52, .82), float3(.42, .74, .95), smoothstep(0., .75, t));
-    c = mix(c, float3(.98, .60, .16), smoothstep(.78, .88, t));
-    return t > .93 ? float3(.95, .32, .20) : c;
-}
-float lane(int i) {
-    if (i == 0) return audioLow.x;
-    if (i == 1) return audioLow.y;
-    if (i == 2) return audioLow.z;
-    if (i == 3) return audioLow.w;
-    if (i == 4) return audioMedium.x;
-    if (i == 5) return audioMedium.y;
-    if (i == 6) return audioMedium.z;
-    return audioMedium.w;
-}
-
 // One glyph of a frequency label: 0-9 digits, 10 a decimal point, 11 the letter K; returns its advance.
 float glyph(float2 p, float x, float y, float g, float h, inout float lit) {
     float w = h * .5;
@@ -144,67 +125,79 @@ float flabel(float2 p, float xr, float y, float a, float b, float c, float d) {
     return lit;
 }
 
+float3 heat(float t) {
+    float3 c = mix(float3(.060, .064, .085), float3(.16, .20, .46), smoothstep(0., .25, t));
+    c = mix(c, float3(.12, .56, .62), smoothstep(.22, .50, t));
+    c = mix(c, float3(.93, .79, .30), smoothstep(.47, .76, t));
+    return mix(c, float3(.98, .30, .18), smoothstep(.76, 1., t));
+}
+float3 phase(float t) {
+    float3 c = mix(float3(.30, .82, .50), float3(.95, .80, .30), smoothstep(.12, .5, t));
+    return mix(c, float3(.96, .30, .20), smoothstep(.5, .85, t));
+}
+
+float lane(int i) {
+    if (i == 0) return audioLow.x;
+    if (i == 1) return audioLow.y;
+    if (i == 2) return audioLow.z;
+    if (i == 3) return audioLow.w;
+    if (i == 4) return audioMedium.x;
+    if (i == 5) return audioMedium.y;
+    if (i == 6) return audioMedium.z;
+    return audioMedium.w;
+}
+
 half4 main(float2 fragCoord) {
-    float2 p = fragCoord / iResolution.xy * float2(144., 184.);
+    float2 p = fragCoord / iResolution.xy * float2(204., 184.);
     float3 color = float3(.060, .064, .072);
-    const float X0 = 30.;
-    const float X1 = 140.;
-    const float CX = 85.;
-    const float HW = 53.;
+    const float X0 = 32.;
+    const float X1 = 198.;
+    const float CX = 115.;
+    const float HW = 74.;
     const float T = 22.;
     const float RH = 18.;
-    // guides: centre, half left and half right
     if (p.y > T - 4. && p.y < T + 8. * RH + 4.) {
         if (abs(p.x - CX) < .5) color = float3(.20, .22, .25);
         if (abs(abs(p.x - CX) - HW * .5) < .4) color = float3(.12, .13, .15);
     }
-    float c0 = audioLow.x * 16777216.;
-    float corr = floor(c0 / 262144. + .0001) / 63. * 2. - 1.;
+    float corr = floor(audioLow.x * 64. + .0001) / 63. * 2. - 1.;
     for (int i = 0; i < 8; i++) {
         float c = lane(i) * 16777216.;
         if (i == 0) c -= floor(c / 262144. + .0001) * 262144.;
         float lq = floor(c / 4096. + .0001);
         float pq = floor((c - lq * 4096.) / 64. + .0001);
-        float wq = c - lq * 4096. - pq * 64.;
         float lv = lq / 63.;
-        float pan = pq / 63. * 2. - 1.;
-        float wd = wq / 63.;
-        float y = T + (7. - float(i)) * RH + RH * .5;
+        float wd = (c - lq * 4096. - pq * 64.) / 63.;
+        float y = T + (7.5 - float(i)) * RH;
         if (abs(p.y - y) < .4 && p.x > X0 && p.x < X1) color = max(color, float3(.10, .11, .13));
         if (lv > .02) {
-            float cx = CX + pan * HW;
-            // width bar: half-length grows to the whole field at uncorrelated; red as it goes out of phase
+            float cx = CX + (pq / 63. * 2. - 1.) * HW;
             float hl = min(wd * 2., 1.) * HW;
             float th = 1.2 + lv * 2.5;
             float bx = clamp(p.x, max(cx - hl, X0), min(cx + hl, X1));
             float bd = length(p - float2(bx, y));
-            float3 bc = mix(ramp(lv), float3(.95, .32, .20), clamp((wd - .5) * 2.5, 0., 1.));
-            if (hl > .5 && bd < th) color = mix(color, bc, .45 * (1. - smoothstep(th - 1., th, bd)));
+            if (hl > .5 && bd < th) color = mix(color, phase(wd), (.25 + .4 * lv) * (1. - smoothstep(th - 1., th, bd)));
             float r = 1.5 + lv * 7.;
             float d = length(p - float2(cx, y));
-            if (d < r) color = mix(color, ramp(lv), 1. - smoothstep(r - 1., r, d));
+            if (d < r) color = mix(color, heat(.25 + .75 * lv), 1. - smoothstep(r - 1., r, d));
         }
     }
-    // frequency labels, right-aligned left of the field
-    float fl = 0.;
-    float lx = 25.;
-    fl = max(fl, flabel(p, lx, T + 7. * RH + 6., 6., 0., -1., -1.));
-    fl = max(fl, flabel(p, lx, T + 6. * RH + 6., 1., 5., 0., -1.));
-    fl = max(fl, flabel(p, lx, T + 5. * RH + 6., 3., 5., 0., -1.));
-    fl = max(fl, flabel(p, lx, T + 4. * RH + 6., 8., 0., 0., -1.));
-    fl = max(fl, flabel(p, lx, T + 3. * RH + 6., 1., 10., 8., 11.));
-    fl = max(fl, flabel(p, lx, T + 2. * RH + 6., 4., 11., -1., -1.));
-    fl = max(fl, flabel(p, lx, T + 1. * RH + 6., 8., 11., -1., -1.));
-    fl = max(fl, flabel(p, lx, T + 6., 1., 4., 11., -1.));
+    float fl = flabel(p, 27., T + 7. * RH + 6., 5., 0., -1., -1.);
+    fl = max(fl, flabel(p, 27., T + 6. * RH + 6., 1., 1., 0., -1.));
+    fl = max(fl, flabel(p, 27., T + 5. * RH + 6., 2., 3., 0., -1.));
+    fl = max(fl, flabel(p, 27., T + 4. * RH + 6., 5., 0., 0., -1.));
+    fl = max(fl, flabel(p, 27., T + 3. * RH + 6., 1., 10., 1., 11.));
+    fl = max(fl, flabel(p, 27., T + 2. * RH + 6., 2., 10., 3., 11.));
+    fl = max(fl, flabel(p, 27., T + 1. * RH + 6., 5., 11., -1., -1.));
+    fl = max(fl, flabel(p, 27., T + 6., 1., 1., 11., -1.));
     if (fl > .5) color = float3(.50, .52, .56);
-    // correlation: -1 .. +1, red below zero, green above
-    if (p.y > 172. && p.y < 180. && p.x > X0 && p.x < X1) {
+    if (p.y > 172. && p.y < 180. && p.x > CX - HW && p.x < CX + HW) {
         color = float3(.040, .042, .048);
         float px = CX + corr * HW;
-        if ((p.x > CX && p.x < px) || (p.x < CX && p.x > px)) color = corr < 0. ? float3(.95, .32, .20) : float3(.35, .78, .45);
+        if ((p.x > CX && p.x < px) || (p.x < CX && p.x > px)) color = phase(.5 - .5 * corr);
         if (abs(p.x - CX) < .5) color = float3(.35, .37, .40);
     }
-    color = caption_at(p, color, X0 + 5., 15., 12., 0., 0., 0., 0.);
-    color = caption_at(p, color, X1 - 5., 15., 18., 0., 0., 0., 0.);
+    float t = max(letter((p - float2(X0 + 8., 8.)) / 5., 12.), letter((p - float2(X1 - 13., 8.)) / 5., 18.));
+    color = mix(color, float3(.55, .57, .61), t);
     return half4(half3(color), 1.);
 }

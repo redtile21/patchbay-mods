@@ -1,13 +1,7 @@
-// EB Visualizer level history grid, drawn transparently over the time plots: lines at -6, -12, -24 and -48 dB
-// (the plots run -60..0 dB bottom to top) with their numbers at the right. 48 x 46 grid units -> 192 x 184 design units.
-uniform float4 audioLow;
+// EB Visualizer level history: lines at -6, -12, -24 and -48 dB over the native plots (-60..0 dB) with their numbers,
+// and readouts: momentary loudness in its line's blue, the highest peak of the last 5 s in its orange, red from 0 dB.
+uniform float4 audioLow;   // levels.nitro's display: z the loudness in LUFS, w the peak in dB
 
-float sdseg(float2 p, float2 a, float2 b) {
-    float2 pa = p - a;
-    float2 ba = b - a;
-    float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.);
-    return length(pa - ba * h);
-}
 // Monoline sans-serif digit in a 1 x 2 box; d < 0 draws nothing.
 float digit(float2 q, float d) {
     if (d < 0.) return 0.;
@@ -105,27 +99,54 @@ float digit(float2 q, float d) {
     return 1. - smoothstep(.09, .16, m);
 }
 
-float lineAt(float2 p, float db) {
-    float y = (1. - (db + 60.) / 60.) * 184.;
-    return abs(p.y - y) < .45 ? 1. : 0.;
-}
-float label2(float2 p, float x, float db) {
-    float y = (1. - (db + 60.) / 60.) * 184. - 9.;
-    float a = abs(db);
-    float tens = floor(a / 10.);
-    float ones = a - tens * 10.;
-    float lit = 0.;
-    if (tens > .5) lit = max(lit, digit((p - float2(x, y)) / 3.5, tens));
-    lit = max(lit, digit((p - float2(x + 5.5, y)) / 3.5, ones));
+
+float row(float db) { return -db / 60. * 184.; }
+float number(float2 p, float x, float y, float s, float v) {
+    // one decimal, right-aligned at x, with a minus sign below zero
+    float t = floor(abs(v) * 10. + .5);
+    float lit = digit((p - float2(x - s, y)) / s, t - 10. * floor(t / 10.));
+    float2 dot_ = p - float2(x - 1.45 * s, y + 1.9 * s);
+    lit = max(lit, 1. - smoothstep(.12 * s, .22 * s, length(dot_)));
+    float u = floor(t / 10.);
+    float at = x - 2.9 * s;
+    for (int i = 0; i < 2; i++) {
+        lit = max(lit, digit((p - float2(at, y)) / s, u - 10. * floor(u / 10.)));
+        u = floor(u / 10.);
+        at -= 1.4 * s;
+        if (u < .5) break;
+    }
+    if (v < -.04) lit = max(lit, 1. - smoothstep(.09 * s, .18 * s, sdseg(p, float2(at + .4 * s, y + s), float2(at + s, y + s))));
     return lit;
 }
 
 half4 main(float2 fragCoord) {
-    float2 p = fragCoord / iResolution.xy * float2(192., 184.);
+    float2 p = fragCoord / iResolution.xy * float2(204., 184.);
     float a = 0.;
     float3 col = float3(.30, .32, .36);
-    a = max(a, .55 * max(max(lineAt(p, -6.), lineAt(p, -12.)), max(lineAt(p, -24.), lineAt(p, -48.))));
-    float t = max(max(label2(p, 178., -6.), label2(p, 172., -12.)), max(label2(p, 172., -24.), label2(p, 172., -48.)));
-    if (t > .5) { a = .8; col = float3(.50, .52, .56); }
+    for (int i = 0; i < 4; i++) {
+        float db = i == 0 ? 6. : (i == 1 ? 12. : (i == 2 ? 24. : 48.));
+        float y = row(-db);
+        a = max(a, .55 * step(abs(p.y - y), .45));
+        float2 q = (p - float2(190., y - 9.)) / 3.5;
+        float tens = floor(db / 10.);
+        float t = max(tens > .5 ? digit(q + float2(1.6, 0.), tens) : 0., digit(q, db - 10. * tens));
+        if (t > .5) { a = .8; col = float3(.50, .52, .56); }
+    }
+    if (audioLow.z > -59.5) {
+        float l = letter((p - float2(8., 158.)) / 4., 12.);
+        l = max(l, letter((p - float2(14., 158.)) / 4., 21.));
+        l = max(l, letter((p - float2(20., 158.)) / 4., 6.));
+        l = max(l, letter((p - float2(26., 158.)) / 4., 19.));
+        l = max(l, number(p, 66., 157., 5., audioLow.z));
+        if (l > .02) { a = max(a, l); col = mix(col, float3(.45, .68, .98), l); }
+    }
+    if (audioLow.w > -59.5) {
+        float k = letter((p - float2(8., 171.)) / 4., 16.);
+        k = max(k, letter((p - float2(14., 171.)) / 4., 5.));
+        k = max(k, letter((p - float2(20., 171.)) / 4., 1.));
+        k = max(k, letter((p - float2(26., 171.)) / 4., 11.));
+        k = max(k, number(p, 66., 170., 5., audioLow.w));
+        if (k > .02) { a = max(a, k); col = mix(col, audioLow.w > -.04 ? float3(.98, .30, .18) : float3(.98, .58, .20), k); }
+    }
     return half4(half3(col * a), half(a));
 }

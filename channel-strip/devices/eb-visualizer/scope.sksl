@@ -1,0 +1,32 @@
+// EB Visualizer goniometer, behind the points: the diamond where one side reaches full scale, its axes, and the
+// correlation bar (as the band view's). audioLow: correlation, level in dB (gonio.nitro).
+uniform float4 audioLow;
+
+float3 phase(float t) {
+    float3 c = mix(float3(.30, .82, .50), float3(.95, .80, .30), smoothstep(.12, .5, t));
+    return mix(c, float3(.96, .30, .20), smoothstep(.5, .85, t));
+}
+
+half4 main(float2 fragCoord) {
+    float2 p = fragCoord / iResolution.xy * float2(204., 184.);
+    float3 col = float3(.060, .064, .072);
+    float2 c = p - float2(102., 84.);
+    float edge = abs(c.x) + abs(c.y);
+    float tint = edge < 78.0 ? .05 + .05 * (1. - edge / 78.0) : 0.;
+    col += tint * phase(abs(c.x) / max(edge, .001));
+    if (edge < 78.0) {
+        if (abs(c.x) < .4 || abs(c.y) < .4) col = float3(.17, .18, .21);
+        if (abs(abs(c.x) - abs(c.y)) < .5) col = float3(.15, .16, .19);
+    }
+    col = mix(col, float3(.28, .30, .34), 1. - smoothstep(.4, 1.1, abs(edge - 78.0) * .7071));
+    float t = letter((p - float2(50., 34.)) / 5., 12.);
+    t = max(t, letter((p - float2(149., 34.)) / 5., 18.));
+    col = mix(col, float3(.55, .57, .61), t);
+    if (p.y > 172. && p.y < 180. && p.x > 22. && p.x < 182.) {
+        col = float3(.040, .042, .048);
+        float x = 102. + clamp(audioLow.x, -1., 1.) * 80.;
+        if ((p.x > 102. && p.x < x) || (p.x < 102. && p.x > x)) col = phase(.5 - .5 * audioLow.x);
+        if (abs(p.x - 102.) < .5) col = float3(.35, .37, .40);
+    }
+    return half4(half3(col), 1.);
+}

@@ -1,0 +1,15 @@
+// Puts the loudness and the peak on outputs of their own for the two scope observers (as common/history.py).
+component eb_vis_split
+{
+    audio_inport f32<4> feed;
+
+    audio_outport f32<2> loud;
+    audio_outport f32<2> peak;
+
+    process
+    {
+        f32<4> v = feed;
+        loud = <v[0], v[0]>;
+        peak = <v[1], v[1]>;
+    }
+}

@@ -24,6 +24,10 @@ def _key(ident):
 REPEATS = {
     "eq": {"PANEL_DRAWING", "LP_HZ", "LP_SLOPE", "LM_GAIN", "LM_HZ", "LM_Q", "HM_GAIN", "HM_HZ", "HM_Q",
            "HIGH_GAIN", "HIGH_HZ", "HIGH_Q", "HIGH_SHAPE"},
+    # Several drawings make up one display, each with a copy per place it can appear in; visualizer_document.py gives
+    # the help ID itself.
+    "visualizer": {"GLOW_DRAWING", "AXIS_DRAWING", "GRID_DRAWING", "SCOPE_DRAWING", "FIELD_DRAWING",
+                   *(f"SONO_{i}" for i in range(60)), *(f"TRAIL_{i}" for i in range(6))},
 }
 
 

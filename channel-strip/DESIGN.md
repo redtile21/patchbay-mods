@@ -63,7 +63,7 @@ All device sources are in `devices/` (§4 builds them). Built files go to `built
 | `devices/eb-saturation/` | EB Saturation | nine types, 2x oversampling |
 | `devices/eb-limiter/` | EB Limiter | lookahead limiter, true peak |
 | `devices/eb-gate/`, `eb-deesser/`, `eb-transient/`, `eb-clipper/` | EB Gate, De-esser, Transient, Clipper | scaffolded by `common/new_units.py` |
-| `devices/eb-visualizer/` | EB Visualizer | spectrum, scope observer, level history, stereo field |
+| `devices/eb-visualizer/` | EB Visualizer | six displays, four at a time: spectrum, spectrogram, waveform, level, goniometer, stereo bands |
 | `devices/common/` | (shared) | glyphs, metal knobs, help IDs, half-band filter and unit scaffold generators |
 
 Shared look: `PALETTE.md` (units, strip face and meters use one palette).

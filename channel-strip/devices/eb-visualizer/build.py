@@ -10,7 +10,7 @@ sys.path[:0] = [str(HERE), str(ROOT), str(ROOT / "scripts"), str(ROOT / "devices
 
 import compiler_profiles, project_contracts
 
-from visualizer_document import document
+from visualizer_document import UNITS, document, shader_sources
 from devices.common.document_graph import run
 
 
@@ -30,12 +30,11 @@ def main() -> int:
     with TemporaryDirectory(prefix="eb-unit-", dir=output.parent) as temporary:
         staging = Path(temporary)
         binaries = {}
-        for name in ("levels", "mid", "field"):
+        for name in UNITS:
             compiled = staging / f"{name}.nitrobin"
             compiler_profiles.compile_source(HERE / f"{name}.nitro", compiled, args.compiler_inputs)
             binaries[name] = compiled.read_bytes()
-        shaders = {"field": (HERE / "field.sksl").read_text(encoding="utf-8"), "grid": (HERE / "grid.sksl").read_text(encoding="utf-8"),
-                   "frame": (HERE.parent / "eb-unit" / "frame.sksl").read_text(encoding="utf-8")}
+        shaders = shader_sources(HERE)
         source = staging / "device.json"
         source.write_text(json.dumps(document(project, binaries, shaders), ensure_ascii=False), encoding="utf-8")
         candidate = staging / output.name

@@ -1,0 +1,61 @@
+// The goniometer's eighteen newest points (gen_units.py): three 16-bit points fill two words,
+// p0 + 65536 (p1 mod 256) and p1 / 256 + 256 p2. feed lane 0 is gonio.nitro's +-(x + 256 y + 1).
+component eb_vis_trail_head
+{
+    audio_inport f32<4> feed;
+
+    audio_outport f32<4> low;
+    audio_outport f32<4> mid;
+    audio_outport f32<4> high;
+
+    i32 magic = 0;
+    f32 seen = 0.0;
+    i32[18] point;
+    f32[12] shown;    // the words as floats, written only when a step arrives
+
+    process
+    {
+        f32<4> v = feed;
+        f32 key = v[0];
+        f32 sgn = 0.0;
+        if (key > 0.0)
+        {
+            sgn = 1.0;
+        }
+        if (key < 0.0)
+        {
+            sgn = -1.0;
+        }
+        if (magic != 7307 || (sgn == 0.0 && seen != 0.0))
+        {
+            magic = 7307;
+            seen = 0.0;
+            for (i32 i = 0; i < 12; i++)
+            {
+                shown[i] = 0.0;
+            }
+            for (i32 j = 0; j < 18; j++)
+            {
+                point[j] = 32896;
+            }
+        }
+        if (sgn != seen)
+        {
+            seen = sgn;
+            i32 fresh = cast(fabs(key), i32) - 1;
+            for (i32 k = 17; k > 0; k--)
+            {
+                point[k] = point[k - 1];
+            }
+            point[0] = fresh;
+            for (i32 g = 0; g < 6; g++)
+            {
+                shown[2 * g] = sgn * (cast(point[3 * g] + 65536 * (point[3 * g + 1] % 256), f32) + 1.0);
+                shown[2 * g + 1] = sgn * (cast(point[3 * g + 1] / 256 + 256 * point[3 * g + 2], f32) + 1.0);
+            }
+        }
+        low = <shown[0], shown[1], shown[2], shown[3]>;
+        mid = <shown[4], shown[5], shown[6], shown[7]>;
+        high = <shown[8], shown[9], shown[10], shown[11]>;
+    }
+}

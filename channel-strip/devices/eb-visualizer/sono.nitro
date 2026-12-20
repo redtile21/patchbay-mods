@@ -1,0 +1,83 @@
+// A further spectrogram tile, twelve bands by eight columns: it takes the oldest column of the tile before it (in), as
+// that one drops it (gen_units.py). All of these run this one program.
+component eb_vis_sono
+{
+    audio_inport f32<4> prev_low;
+    audio_inport f32<4> prev_mid;
+    audio_inport f32<4> prev_high;
+
+    audio_outport f32<4> low;
+    audio_outport f32<4> mid;
+    audio_outport f32<4> high;
+
+    i32 magic = 0;
+    f32 seen = 0.0;
+    i32[12] word;
+    f32[12] last;     // the tile before as it was, and as it is
+    f32[12] from;
+    f32[12] shown;    // the words as floats, written only when a step arrives
+
+    process
+    {
+        f32<4> l = prev_low;
+        f32<4> m = prev_mid;
+        f32<4> h = prev_high;
+        f32 key = l[0];
+        f32 sgn = 0.0;
+        if (key > 0.0)
+        {
+            sgn = 1.0;
+        }
+        if (key < 0.0)
+        {
+            sgn = -1.0;
+        }
+        if (magic != 7308 || (sgn == 0.0 && seen != 0.0))
+        {
+            magic = 7308;
+            seen = 0.0;
+            for (i32 i = 0; i < 12; i++)
+            {
+                shown[i] = 0.0;
+            }
+            for (i32 j = 0; j < 12; j++)
+            {
+                word[j] = 0;
+            }
+            for (i32 k = 0; k < 12; k++)
+            {
+                last[k] = 0.0;
+            }
+        }
+        if (sgn != seen)
+        {
+            seen = sgn;
+            from[0] = l[0];
+            from[1] = l[1];
+            from[2] = l[2];
+            from[3] = l[3];
+            from[4] = m[0];
+            from[5] = m[1];
+            from[6] = m[2];
+            from[7] = m[3];
+            from[8] = h[0];
+            from[9] = h[1];
+            from[10] = h[2];
+            from[11] = h[3];
+            for (i32 b = 0; b < 12; b++)
+            {
+                i32 dropped = 0;
+                if (last[b] != 0.0)
+                {
+                    dropped = (cast(fabs(last[b]), i32) - 1) / 2097152;
+                }
+                last[b] = from[b];
+                word[b] = (word[b] % 2097152) * 8 + dropped;
+                shown[b] = sgn * (cast(word[b], f32) + 1.0);
+            }
+        }
+        low = <shown[0], shown[1], shown[2], shown[3]>;
+        mid = <shown[4], shown[5], shown[6], shown[7]>;
+        high = <shown[8], shown[9], shown[10], shown[11]>;
+    }
+}

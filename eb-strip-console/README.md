@@ -60,8 +60,10 @@ reduction on dynamics units, and three macro knobs linked to the unit's main con
 
 ![The nine units](images/units.png)
 
-**EB Visualizer**: spectrum, scrolling waveform, level history (RMS and peak, about six seconds) and a stereo field
-of eight bands by pan, level and width, with a correlation bar. It can sit in a strip slot or on its own.
+**EB Visualizer**: six displays, four on screen at a time, chosen with the buttons on its left: spectrum (with the
+strongest tone's note), spectrogram, waveform, level history (momentary LUFS and peak), goniometer, and a stereo field in
+eight bands. Colour carries information: level runs from blue (quiet) to red (loud), the waveform is red, green or blue
+for low, mid or high pitch, and the stereo displays go from green (mono) to red (out of phase).
 
 ![EB Visualizer](images/visualizer.png)
 

@@ -155,16 +155,30 @@ final class HelpText {
         TEXT.put("eb.transient.speed.desc", "How long a transient lasts: Fast for clicks and hats, Medium for most drums, Slow for toms and bass.");
         TEXT.put("eb.transient.sustain.desc", "More (positive) or less (negative) sustain after each hit, in percent.");
         TEXT.put("eb.transient.title", "EB Transient");
-        TEXT.put("eb.visualizer.field_drawing.desc", "Eight frequency bands from 60 Hz (bottom) to 14 kHz (top). Each dot's position is the band's pan, its size and colour its level. The bar behind it is the band's width: none for mono, the whole field when the sides are unrelated, and red when the band goes out of phase (it will thin out in mono). The bar along the bottom is the overall correlation, red below zero.");
-        TEXT.put("eb.visualizer.field_drawing.title", "Stereo field");
-        TEXT.put("eb.visualizer.grid_drawing.desc", "RMS (blue) and peak (orange) level over about the last six seconds, from -60 dB at the bottom to 0 dB at the top, with lines at -6, -12, -24 and -48 dB.");
-        TEXT.put("eb.visualizer.grid_drawing.title", "Level history");
-        TEXT.put("eb.visualizer.level.desc", "RMS (blue) and peak (orange) level over about the last six seconds, from -60 dB at the bottom to 0 dB at the top, with lines at -6, -12, -24 and -48 dB.");
+        TEXT.put("eb.visualizer.bands.desc", "Eight frequency bands from 50 Hz (bottom) to 11 kHz (top). Each dot's position is the band's pan, its size and colour its level (blue quiet, red loud). The bar behind it is the band's width: none for mono, the whole field when the sides are unrelated. Its colour runs from green (in phase) to red (out of phase). The bar along the bottom is the overall correlation.");
+        TEXT.put("eb.visualizer.bands.title", "Stereo bands");
+        TEXT.put("eb.visualizer.goniometer.desc", "The stereo image drawn as by a beam, newest brightest. Upright and green is mono, leaning to L or R is panned, and flat and red is out of phase (it will thin out in mono). It scales itself, so quiet sound fills it too. The bar along the bottom is the correlation: right is in phase, left and red is out of phase.");
+        TEXT.put("eb.visualizer.goniometer.title", "Goniometer");
+        TEXT.put("eb.visualizer.level.desc", "Momentary loudness in LUFS (blue, over 400 ms) and peak level (orange) over about the last six seconds, from -60 dB at the bottom to 0 dB at the top. The numbers are the loudness now and the highest peak of the last five seconds, red when it reaches 0 dB.");
         TEXT.put("eb.visualizer.level.title", "Level history");
-        TEXT.put("eb.visualizer.spectrum.desc", "The live spectrum of the signal, with a frequency axis.");
+        TEXT.put("eb.visualizer.show_bands.desc", "Shows the stereo field in eight bands.");
+        TEXT.put("eb.visualizer.show_bands.title", "Bands button");
+        TEXT.put("eb.visualizer.show_goniometer.desc", "Shows the goniometer.");
+        TEXT.put("eb.visualizer.show_goniometer.title", "Goniometer button");
+        TEXT.put("eb.visualizer.show_level.desc", "Shows the level history.");
+        TEXT.put("eb.visualizer.show_level.title", "Level button");
+        TEXT.put("eb.visualizer.show_spectrogram.desc", "Shows the spectrogram.");
+        TEXT.put("eb.visualizer.show_spectrogram.title", "Spectrogram button");
+        TEXT.put("eb.visualizer.show_spectrum.desc", "Shows the spectrum. Four displays can be on at once, in this order from left to right: with four on, the other buttons give way to plain names until you turn one off. A display that is off does no analysis.");
+        TEXT.put("eb.visualizer.show_spectrum.title", "Spectrum button");
+        TEXT.put("eb.visualizer.show_waveform.desc", "Shows the waveform.");
+        TEXT.put("eb.visualizer.show_waveform.title", "Waveform button");
+        TEXT.put("eb.visualizer.spectrogram.desc", "The last four seconds, newest at the right, with low frequencies at the bottom and high at the top: 72 bands, seven to an octave, so single harmonics show as lines. Colour is level, as in the spectrum: blue is quiet, then teal and yellow, red is loud. High frequencies are lifted 3 dB an octave so they show.");
+        TEXT.put("eb.visualizer.spectrogram.title", "Spectrogram");
+        TEXT.put("eb.visualizer.spectrum.desc", "The live spectrum (white). The colour rising behind it is each frequency's level: blue is quiet, then teal and yellow, red is loud. The white mark at the bottom is the strongest tone from 40 Hz to 5 kHz; its note (C3 is middle C) and frequency in Hz are at the top right.");
         TEXT.put("eb.visualizer.spectrum.title", "Spectrum");
         TEXT.put("eb.visualizer.title", "EB Visualizer");
-        TEXT.put("eb.visualizer.waveform.desc", "The mid (mono sum) signal, scrolling over about the last six seconds.");
+        TEXT.put("eb.visualizer.waveform.desc", "The mono sum over about the last six seconds, coloured by pitch: red is low (below 200 Hz), green is mid, blue is high (above 2 kHz).");
         TEXT.put("eb.visualizer.waveform.title", "Waveform");
     }
 

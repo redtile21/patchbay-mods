@@ -1,0 +1,285 @@
+import "fft/stfft";
+import "window/window";
+
+// EB Visualizer spectral analysis (STFFT use, its scaling and the 3-bit tiles: polarity's Filar and Sonogram).
+// An 8192-point FFT of each side every 2048 samples, over 10 octaves (19.4 Hz to 19.9 kHz, the native spectrum's axis):
+// each band takes its highest bin of either side, tilted 3 dB an octave around 1 kHz, -66..-6 dB as 0..1. A band
+// narrower than a bin reads between the two nearest.
+//   feed:       a new spectrogram column of 72 bands every 50 ms (the highest level since the last), as six packets, a
+//               sample each, for the sono_head units: lane 0 +-(group + 1), the sign flipping with each column, 0 when
+//               off; lanes 1 and 2 six 3-bit levels each
+//   glow, glow2: 32 bands now (instant rise, 30 dB/s fall) for the spectrum's colour, four 5-bit levels a lane;
+//               lanes 0-3 of glow also carry a nibble each (x 2^20) of the strongest tone's note, in cents (0 none)
+component eb_vis_spectro
+{
+    const i32 HALF = 4096;
+
+    audio_inport in;
+    value_inport bool spectrum = true;
+    value_inport bool spectrogram = true;
+
+    audio_outport f32<4> feed;
+    audio_outport f32<4> glow;
+    audio_outport f32<4> glow2;
+
+    STFFT!<8192, 6144> an_l;
+    STFFT!<8192, 6144> an_r;
+    f32[4096] power;
+    i32[32] first;
+    i32[32] last;
+    f32[32] tilt;
+    i32[72] from;
+    i32[72] upto;
+    f32[72] part;
+    f32[72] lift;
+    f32[72] col;
+    f32[32] now;
+    f32[12] pack;
+    i32 send_n = 6;
+    f32[8] word;
+    i32 magic = 0;
+    f32 p_sr = 0.0;
+    i32 lim_lo = 1;
+    i32 lim_hi = 2;
+    f32 clock = 0.0;
+    f32 sgn = 1.0;
+    i32 note_n = 0;
+    f32 note = 0.0;
+
+    f32 bound(f32 v)
+    {
+        return fmax(0.0, fmin(1.0, v));
+    }
+
+    f32 decibels(f32 p)
+    {
+        return 10.0 * log10(fmax(0.000000000001, p * 9.8696044));
+    }
+
+    void analyse(f32 sr)
+    {
+        f32[8192]& bins_l = an_l.pull_input_fft();
+        for (i32 k = 1; k < 4096; k++)
+        {
+            power[k] = bins_l[2 * k] * bins_l[2 * k] + bins_l[2 * k + 1] * bins_l[2 * k + 1];
+        }
+        f32[8192]& bins_r = an_r.pull_input_fft();
+        for (i32 m = 1; m < 4096; m++)
+        {
+            power[m] = fmax(power[m], bins_r[2 * m] * bins_r[2 * m] + bins_r[2 * m + 1] * bins_r[2 * m + 1]);
+        }
+        for (i32 b = 0; b < 32; b++)
+        {
+            f32 top = 0.0;
+            for (i32 j = first[b]; j < last[b]; j++)
+            {
+                top = fmax(top, power[j]);
+            }
+            f32 level = bound((decibels(top) + tilt[b] + 66.0) / 60.0);
+            now[b] = fmax(level, now[b] - 1024.0 / sr);
+        }
+        for (i32 c = 0; c < 72; c++)
+        {
+            f32 db = 0.0;
+            if (upto[c] > from[c])
+            {
+                f32 most = 0.0;
+                for (i32 i = from[c]; i < upto[c]; i++)
+                {
+                    most = fmax(most, power[i]);
+                }
+                db = decibels(most);
+            }
+            else
+            {
+                db = decibels(power[from[c]]) * (1.0 - part[c]) + decibels(power[from[c] + 1]) * part[c];
+            }
+            col[c] = fmax(col[c], bound((db + lift[c] + 66.0) / 60.0));
+        }
+        note_n = note_n + 1;
+        if (note_n >= 4)
+        {
+            // The strongest tone from 40 Hz to 5 kHz, its frequency from a parabola through the three bins' levels.
+            note_n = 0;
+            i32 best = lim_lo;
+            for (i32 q = lim_lo; q < lim_hi; q++)
+            {
+                if (power[q] > power[best])
+                {
+                    best = q;
+                }
+            }
+            note = 0.0;
+            f32 mid = decibels(power[best]);
+            if (mid > -60.0)
+            {
+                f32 lo = decibels(power[best - 1]);
+                f32 hi = decibels(power[best + 1]);
+                f32 off = fmax(-0.5, fmin(0.5, 0.5 * (lo - hi) / fmin(-0.001, lo - 2.0 * mid + hi)));
+                f32 hz = (cast(best, f32) + off) * sr / 8192.0;
+                note = floor(6900.0 + 3986.3137138648355 * log10(hz / 440.0) + 0.5);
+            }
+        }
+        f32 rest = note;
+        for (i32 w = 0; w < 8; w++)
+        {
+            f32 sum = 0.0;
+            for (i32 d = 3; d >= 0; d--)
+            {
+                sum = sum * 32.0 + floor(now[4 * w + d] * 31.0 + 0.5);
+            }
+            if (w < 4)
+            {
+                f32 up = floor(rest / 16.0);
+                sum = sum + (rest - 16.0 * up) * 1048576.0;
+                rest = up;
+            }
+            word[w] = sum / 16777216.0;
+        }
+    }
+
+    void column()
+    {
+        sgn = 0.0 - sgn;
+        for (i32 w = 0; w < 12; w++)
+        {
+            f32 sum = 0.0;
+            for (i32 d = 5; d >= 0; d--)
+            {
+                sum = sum * 8.0 + floor(col[6 * w + d] * 7.0 + 0.5);
+                col[6 * w + d] = 0.0;
+            }
+            pack[w] = sum;
+        }
+        send_n = 0;
+    }
+
+    process
+    {
+        f32<2> x = in;
+        f32 sr = EC.samplerate;
+        if (magic != 7304 || sr != p_sr)
+        {
+            magic = 7304;
+            p_sr = sr;
+            an_l.initialize(WindowType.HANNING);
+            an_r.initialize(WindowType.HANNING);
+            f32 per = 8192.0 / sr;
+            for (i32 b = 0; b < 32; b++)
+            {
+                // band edges 3.75 semitones apart from note 15
+                f32 lo = 440.0 * exp(0.05776226504666211 * (3.75 * cast(b, f32) - 54.0));
+                f32 hi = lo * 1.2418578120734840;
+                f32 mid = lo * 1.1143867425958924;
+                i32 f = cast(ceil(lo * per), i32);
+                i32 t = cast(ceil(hi * per), i32);
+                if (t <= f)
+                {
+                    // narrower than a bin: take the nearest one
+                    f = cast(floor(mid * per + 0.5), i32);
+                    t = f + 1;
+                }
+                if (f < 1)
+                {
+                    f = 1;
+                    t = 2;
+                }
+                if (t > HALF)
+                {
+                    t = HALF;
+                }
+                first[b] = f;
+                last[b] = t;
+                tilt[b] = 9.965784284662087 * log10(mid / 1000.0);
+                now[b] = 0.0;
+            }
+            for (i32 c = 0; c < 72; c++)
+            {
+                // a band every 5/3 semitones
+                f32 lo2 = 440.0 * exp(0.05776226504666211 * (1.6666666666666667 * cast(c, f32) - 54.0));
+                f32 mid2 = lo2 * 1.0493125346878989;
+                f32 at = fmin(mid2 * per, 4090.0);
+                i32 f2 = cast(ceil(lo2 * per), i32);
+                i32 t2 = cast(ceil(lo2 * 1.1010567954531432 * per), i32);
+                if (t2 > HALF)
+                {
+                    t2 = HALF;
+                }
+                part[c] = 0.0;
+                if (t2 - f2 < 2)
+                {
+                    f2 = cast(floor(at), i32);
+                    if (f2 < 1)
+                    {
+                        f2 = 1;
+                    }
+                    t2 = f2;
+                    part[c] = bound(at - cast(f2, f32));
+                }
+                from[c] = f2;
+                upto[c] = t2;
+                lift[c] = 9.965784284662087 * log10(mid2 / 1000.0);
+                col[c] = 0.0;
+            }
+            lim_lo = cast(fmax(2.0, ceil(40.0 * per)), i32);
+            lim_hi = cast(fmin(4094.0, 5000.0 * per), i32);
+            for (i32 i = 0; i < 12; i++)
+            {
+                pack[i] = 0.0;
+            }
+            for (i32 j = 0; j < 8; j++)
+            {
+                word[j] = 0.0;
+            }
+            clock = 0.0;
+            send_n = 6;
+            note_n = 0;
+            note = 0.0;
+        }
+        f32 l = x[0];
+        f32 r = x[1];
+        f32 ok = 0.0;
+        if (fabs(l) < 1000000.0 && fabs(r) < 1000000.0)
+        {
+            ok = 1.0;
+        }
+        if (ok < 0.5)
+        {
+            l = 0.0;
+            r = 0.0;
+        }
+        if (spectrum || spectrogram)
+        {
+            bool ready = an_l.push_input_sample(l);
+            bool ready_r = an_r.push_input_sample(r);
+            if (ready)
+            {
+                analyse(sr);
+            }
+            clock = clock + 1.0;
+            if (clock >= 0.05 * sr)
+            {
+                clock = 0.0;
+                column();
+            }
+        }
+        f32 tag = 0.0;
+        f32 one = 0.0;
+        f32 two = 0.0;
+        if (spectrogram)
+        {
+            // Between columns lane 0 names no group, so each head keeps what it has.
+            tag = 99.0;
+            if (send_n < 6)
+            {
+                tag = sgn * (cast(send_n, f32) + 1.0);
+                one = pack[2 * send_n];
+                two = pack[2 * send_n + 1];
+                send_n = send_n + 1;
+            }
+        }
+        feed = <tag, one, two, 0.0>;
+        glow = <word[0], word[1], word[2], word[3]>;
+        glow2 = <word[4], word[5], word[6], word[7]>;
+    }
+}

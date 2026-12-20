@@ -150,6 +150,15 @@ static initializer lists the value names in order (`NONE, LEFT, RIGHT, TOP, BOTT
 - **Display items that work in a Patchbay device**: the native spectrum analyser item, and the scope observer
   item fed by a scope observer component (a scrolling time plot over about six seconds). In tests, the sonogram and
   the lightweight oscilloscope stayed blank.
+- **Don't use the native sonogram (`display_sonogram_panel_item`, 4148) in a Patchbay device** (6.1.10, macOS,
+  tested one display at a time, 2026-12-20). On the spectrum analyser (1851) it stays blank. On an
+  `array_readout_component` (4656) it crashes Bitwig's window as soon as the device is added: the renderer looks up a
+  drawing resource by ID, doesn't find it and uses the null result (same address in both crashes). Build spectrograms
+  from tiles instead (see solved-problems.md).
+- **Arrays sent as events**: the array readout copies from an *address* in the event, so declare
+  `event_outport f32[N]& x` (event type `[ N x float ]*`, event size 8), as Bitwig's `freq_phase_comparison` does. Sent
+  by value it crashes the audio engine; by reference the engine ran. The data array component (1870) does take an array
+  by value (polarity's Gesture Loop).
 
 ## Nitro DSP
 
@@ -237,6 +246,14 @@ Rules:
   preflight and the traps above.
 
 ## SkSL display shaders
+
+- **Updates and saved projects:** Bitwig saves every drawing's shader text with the project, filed under the drawing's
+  `preset_identifier` (701). Opening a project puts the saved text back over the new device's, and a drawing the saved
+  state doesn't know gets an *empty* shader ("failed to compile skia shader: missing 'main' function" in
+  BitwigStudio.log). So an update shows up as the new layout and DSP with the old shaders, and changing the identifier
+  makes it blank, not new (6.1.10: EB Visualizer rev 7 to 8, and the restore code in bitwig.jar). Saved presets probably
+  carry the shaders too: regenerate them. The cure is to delete the device and add it again. Test updates both ways,
+  and tell users at release. If a display looks wrong after an update, check this first.
 
 - A display shader reads the three audio outputs of its Nitro unit (`audioLow`, `audioMedium`, `audioHigh`) and
   nothing else. Everything it shows must come through them.
