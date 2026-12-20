@@ -8,13 +8,26 @@ SPEC = {
         ("Width", "WIDTH", 0.0, 200.0, 100.0, 0, "Stereo width, 100 is unchanged", "stereo_width"),
         ("Bass Mono", "BASS_HZ", 2.995732273554, 6.214608098422, 2.995732273554, 0, "Makes everything below this frequency mono; off at 20 Hz", "bass_mono"),
     ],
-    "cols": 2, "display_w": 20,
-    "knob_pos": [(0, 0), (0, 1), (0, 2), (0, 3)],
-    "knob_size": 1, "knob_w": 15, "knob_h": 12, "pitch_x": 16, "pitch_y": 12, "row0": 0, "chooser_style": 0, "revision": 38,
-    # Option cells (shared frame): (column, row, title, controls[, width])
-    # Four knobs, and three switch groups centred beside them
-    "cells": [(1, 0.5, 'INVERT', ['INVERT_L', 'INVERT_R']), (1, 1.5, 'MONO', ['MONO']), (1, 2.5, 'DC FILTER', ['DC_FILTER'])],
-    "meters": {}, "vectors": 2, "display_h": 51,
+    "cols": 2, "revision": 39,
+    # The hardware look (common/retro.py): positions in grid units
+    "retro": {
+        "width": 64,
+        "window": (2, 4, 16, 45),
+        "grooves": [(20, 1, 20, 52), (22, 25, 62, 25)],
+        "knobs": {
+            "GAIN": {"x": 32, "y": 5, "size": 2, "caption": "GAIN", "caption_y": 19.4, "caption_h": 2.9, "marks": ("-24", "0", "+24")},
+            "PAN": {"x": 21, "y": 33, "size": 1, "caption": "PAN", "caption_y": 45.0, "marks": ("L", "C", "R")},
+            "WIDTH": {"x": 35, "y": 33, "size": 1, "caption": "WIDTH", "caption_y": 45.0, "marks": ("0", "100", "200")},
+            "BASS_HZ": {"x": 49, "y": 33, "size": 1, "caption": "BASS MONO", "caption_y": 45.0, "marks": ("OFF", "100", "500")},
+        },
+        "lamps": {
+            "INVERT_L": {"rect": (22, 4, 9, 9), "at": (26.5, 6.5), "caption": "Ø L"},
+            "INVERT_R": {"rect": (22, 14, 9, 9), "at": (26.5, 16.5), "caption": "Ø R"},
+            "MONO": {"rect": (52, 4, 9, 9), "at": (56.5, 6.5), "caption": "MONO"},
+            "DC_FILTER": {"rect": (52, 14, 9, 9), "at": (56.5, 16.5), "caption": "DC CUT"},
+        },
+    },
+    "meters": {}, "vectors": 2, "display_w": 16, "display_h": 45,
     "choices": [],
     # name, identifier, default, tooltip, nitro port, (column, y, width), icon, label style
     "toggles": [

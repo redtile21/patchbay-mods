@@ -1,5 +1,5 @@
 // audioLow:    left level, right level, left peak hold, right peak hold (0..1 = -60..+6 dB, the peaks to +36)
-// audioMedium: gain ((g+24)/48), pan ((p+100)/200), width (0..1 = 0..200 percent), reserved
+// audioMedium: gain, pan and width as 0..1 (not drawn: the knobs show them)
 uniform float4 audioLow;
 uniform float4 audioMedium;
 
@@ -99,86 +99,89 @@ float digit(float2 q, float d) {
     }
     return 1. - smoothstep(.09, .16, m);
 }
-// Signed number with one decimal (|val| < 100), top-left at o, digit height h.
+// Signed number with one decimal (|val| < 100), digit height h, ending at x = right; the sign sits by its first digit.
 float number(float2 p, float2 o, float h, float val) {
     float w = h * .5;
     float adv = w * 1.45;
+    float t10 = floor(abs(val) * 10. + .5);
+    float tens = floor(t10 / 100.);
     float2 s = p - o;
-    float a = abs(val);
-    float t10 = floor(a * 10. + .5);
-    float hund = floor(t10 / 100.);
-    float ones = mod(floor(t10 / 10.), 10.);
-    float tenth = mod(t10, 10.);
-    float lit = 0.;
-    if (val < -.049) lit = 1. - smoothstep(.09, .16, sdseg(s / w, float2(.1, 1.), float2(.8, 1.)));
-    if (val > .049) {
-        float pl = min(sdseg(s / w, float2(.1, 1.), float2(.8, 1.)), sdseg(s / w, float2(.45, .65), float2(.45, 1.35)));
-        lit = 1. - smoothstep(.09, .16, pl);
-    }
-    lit = max(lit, digit((s - float2(adv, 0.)) / w, hund > .5 ? hund : -1.));
-    lit = max(lit, digit((s - float2(2. * adv, 0.)) / w, ones));
-    float dd = length(s - float2(2. * adv + w * 1.25, h * .93));
+    float lit = digit((s - float2(-w, 0.)) / w, mod(t10, 10.));
+    float dd = length(s - float2(-w * 1.28, h * .93));
     lit = max(lit, 1. - smoothstep(h * .07, h * .11, dd));
-    lit = max(lit, digit((s - float2(2. * adv + w * 1.5, 0.)) / w, tenth));
+    float x = -w * 1.55 - w;
+    lit = max(lit, digit((s - float2(x, 0.)) / w, mod(floor(t10 / 10.), 10.)));
+    if (tens > .5) {
+        x -= adv;
+        lit = max(lit, digit((s - float2(x, 0.)) / w, tens));
+    }
+    if (t10 > .5) {
+        float2 q = s - float2(x - w * .95, h * .5);
+        float bar = max(abs(q.x) - w * .34, abs(q.y) - h * .035);
+        if (val > 0.) bar = min(bar, max(abs(q.y) - w * .34, abs(q.x) - h * .035));
+        lit = max(lit, 1. - smoothstep(0., h * .06, bar));
+    }
     return lit;
 }
 
-
-const float MT = 22.;
-const float MB = 134.;
-const float MH = 112.;
-// Meter fill shared with the EB BlackStrip meters: blue, light blue, amber near the top, red at the very top.
-float3 ramp(float t) {
-    float3 c = mix(float3(.22, .52, .82), float3(.42, .74, .95), smoothstep(0., .75, t));
-    c = mix(c, float3(.98, .60, .16), smoothstep(.78, .88, t));
-    return t > .93 ? float3(.95, .32, .20) : c;
+// LED ladder: 33 segments of 2 dB, -60 to +6 dB, each a small lamp that is dark amber when off.
+const float MT = 24.;
+const float SEG = 4.5;
+const float SEGS = 33.;
+float3 lamp(float db) {
+    return db > 0. ? float3(1., .27, .13) : db > -6. ? float3(1., .74, .26) : float3(1., .60, .16);
 }
-float3 numcol(float v, float lim) {
-    return v > lim ? float3(.98, .52, .14) : float3(.42, .74, .95);
-}
-float3 meterpx(float2 p, float3 color, float x0, float x1, float lvl, float pk) {
-    if (p.x >= x0 && p.x < x1 && p.y >= MT && p.y <= MB) {
-        float lv = (MB - p.y) / MH;
-        color = float3(.040, .042, .048);
-        if (lv < lvl) color = ramp(lv);
-        if (abs(mod(lv * 6., 1.)) < .045 && lv > .01 && lv < .99 && lv >= lvl) color = float3(.10, .12, .14);
-        if (abs(lv - pk) < .006 && pk > .01) color = float3(1., .62, .16);
-    }
-    return color;
+float3 ladder(float2 p, float3 color, float x0, float lvl, float pk) {
+    float row = floor((p.y - MT) / SEG);
+    if (p.x < x0 || p.x >= x0 + 14. || row < 0. || row >= SEGS) return color;
+    float n = SEGS - 1. - row;                        // 0 at the bottom
+    float2 q = float2(p.x - x0, p.y - MT - row * SEG);
+    float2 e = abs(q - float2(7., SEG * .5)) - float2(6.3, 1.45);
+    float body = 1. - smoothstep(-.2, .45, max(e.x, e.y));
+    float3 on = lamp(n * 2. - 59.);
+    float lit = clamp(lvl * SEGS - n, 0., 1.);
+    float held = pk > .01 && floor(min(pk, .999) * SEGS) == n ? 1. : 0.;
+    lit = max(lit, held);
+    float mid = 1. - .28 * abs(q.x - 7.) / 7.;
+    color = mix(color, on * mix(.115, mid, lit), body);
+    // light spilling around a lit segment
+    return color + on * .05 * lit * (1. - body);
 }
 
 half4 main(float2 fragCoord) {
-    // 20 x 51 grid units -> 80 x 204 design units: the two narrow meters side by side, pan and width bars under them.
-    float2 p = fragCoord / iResolution.xy * float2(80., 204.);
-    float3 color = float3(.060, .064, .072);
-    float3 blue = float3(.30, .68, .92);
-    float pan = audioMedium.y * 200. - 100.;
+    // 16 x 45 grid units -> 64 x 180 design units
+    float2 p = fragCoord / iResolution.xy * float2(64., 180.);
+    float3 color = float3(.030, .031, .033);
+    color = ladder(p, color, 4., audioLow.x, audioLow.z);
+    color = ladder(p, color, 46., audioLow.y, audioLow.w);
 
-    color = meterpx(p, color, 6., 36., audioLow.x, min(audioLow.z, 1.));
-    color = meterpx(p, color, 44., 74., audioLow.y, min(audioLow.w, 1.));
+    // Peak numbers over the meters
     float lpk = audioLow.z * 66. - 60.;
     float rpk = audioLow.w * 66. - 60.;
-    if (number(p, float2(6., 7.), 9., lpk) > .5) color = numcol(lpk, .05);
-    if (number(p, float2(44., 7.), 9., rpk) > .5) color = numcol(rpk, .05);
+    float3 num = float3(1., .66, .24);
+    color = mix(color, lpk > .05 ? lamp(1.) : num, number(p, float2(21.5, 9.), 8., lpk));
+    color = mix(color, rpk > .05 ? lamp(1.) : num, number(p, float2(61.5, 9.), 8., rpk));
 
-    // Pan: centre tick and marker.
-    if (p.x >= 6. && p.x <= 74. && p.y >= 152. && p.y <= 160.) {
-        color = float3(.040, .042, .048);
-        float pos = (p.x - 6.) / 68.;
-        if (abs(pos - .5) < .012) color = float3(.2, .23, .26);
-        if (abs(pos - (pan + 100.) / 200.) < .03) color = blue;
+    // Scale between the meters: +6, 0, -6, -12, -24, -36, -48
+    float3 ink = float3(.66, .63, .55);
+    float g = 0.;
+    for (int i = 0; i < 7; i++) {
+        float k = float(i);
+        float db = k < .5 ? 6. : k < 1.5 ? 0. : k < 2.5 ? 6. : 12. * (k - 2.);
+        float at = k < 1.5 ? db : -db;
+        float y = MT + (6. - at) / 2. * SEG;
+        y = clamp(y, MT + 2.5, 176.);
+        float2 s = (p - float2(26.5, y - 3.)) / 3.;
+        float tens = floor(db / 10.);
+        if (tens > .5) {
+            g = max(g, digit(s, tens));
+            g = max(g, digit(s - float2(1.5, 0.), mod(db, 10.)));
+        } else {
+            g = max(g, digit(s - float2(.75, 0.), db));
+        }
+        float tick = max(abs(p.y - y) - .35, min(abs(p.x - 20.5), abs(p.x - 43.5)) - 1.2);
+        g = max(g, .8 * (1. - smoothstep(0., .4, tick)));
     }
-    // Width: bar from the left, tick at 100 percent.
-    if (p.x >= 6. && p.x <= 74. && p.y >= 178. && p.y <= 186.) {
-        color = float3(.040, .042, .048);
-        float pos = (p.x - 6.) / 68.;
-        if (pos < audioMedium.z) color = blue;
-        if (abs(pos - .5) < .012) color = float3(.8, .85, .9);
-    }
-    // Captions (shared frame): L and R under the meters, PAN and WIDTH under their bars.
-    color = caption_at(p, color, 21., 146., 12., 0., 0., 0., 0.);
-    color = caption_at(p, color, 59., 146., 18., 0., 0., 0., 0.);
-    color = caption_at(p, color, 40., 172., 16., 1., 14., 0., 0.);
-    color = caption(p, color, 40., 23., 9., 4., 20., 8.);
-    return half4(half3(color), 1.);
+    color = mix(color, ink, g);
+    return half4(half3(min(color, 1.)), 1.);
 }

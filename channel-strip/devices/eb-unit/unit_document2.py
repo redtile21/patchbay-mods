@@ -57,6 +57,53 @@ def geometry(spec):
     return g
 
 
+def retro_panel(spec, knob_refs, choice_refs, drawing_ref, backdrop_ref, toggle_refs, ref):
+    """The hardware look (common/retro.py): the native controls, then one faceplate picture over them with holes."""
+    from devices.common import retro
+    conf = spec["retro"]
+    assert not choice_refs, "retro panel: choosers aren't drawn yet"
+
+    def common(x, y, w, h):
+        return {"layout_settings#6226": v("Object", grid_layout(x, y, w, h)),
+                "is_visible#6309": v("Bool", True), "is_enabled#6310": v("Bool", True)}
+
+    def drawing(target, x, y, w, h):
+        return obj(5517, "", {**common(x, y, w, h), "tooltip_text#6867": v("String", ""), "help_id#10543": v("String", ""),
+                              "help_location#10546": v("Byte", 0), "data_model#6220": target})
+    items = [drawing(backdrop_ref, 0, 0, conf["width"], PANEL_HEIGHT), drawing(drawing_ref, *conf["window"])]
+    for d, target in zip(spec["decimals"], knob_refs):
+        k = conf["knobs"][d[1]]
+        g = retro.KNOBS[k["size"]]
+        items.append(obj(1687, "knob_panel_item", {
+            **common(k["x"], k["y"], g["w"], g["h"]), "tooltip_text#6867": v("String", d[6]), "data_model#6220": target,
+            "title#6241": v("String", d[0]), "knob_size#6223": v("Byte", k["size"]), "show_value_popup#10569": v("Bool", True),
+            "attribute_id#11012": v("Int16", 712), "knob_style#7055": v("Byte", g["style"]),
+            "label_color#7056": v("Int16", 6), "pie_color#7057": v("Byte", 1)}))
+    for t, target in zip(spec.get("toggles", []), toggle_refs):
+        items.append(obj(1702, "toggle_button_panel_item", {
+            **common(*conf["lamps"][t[1]]["rect"]), "tooltip_text#6867": v("String", t[3]), "data_model#6220": target,
+            "title#6241": v("String", t[0]), "icon_name#6239": v("String", t[6]), "style#6240": v("Byte", 2),
+            "label_style#6267": v("Byte", 1), "color#7527": v("Int16", TITLE_COLOR)}))
+    pictures, rules = retro.overlay(conf, spec["decimals"])
+    items += pictures
+    expressions = [obj(1728, "panel_expression", {"expression#6274": v("String", e), "panel_item#6275": ref(t),
+                                                  "attribute_id#6316": v("Int16", 6309)}) for e, t in rules]
+    grid = obj(1681, "grid_panel_item", {
+        "layout_settings#6226": v("NullObject"), "items#6221": v("ObjectList", owned(*items)),
+        "border_style#6228": v("Byte", 0), "title#6242": v("String", ""),
+        "show_title#6243": v("Bool", False), "title_color#6522": v("Byte", 6), "brightness#6245": v("Byte", 0)})
+    return obj(1680, "panel", {
+        "name#6211": v("String", "Main"), "root_item#6212": v("Object", grid),
+        "width#6232": v("Int16", conf["width"]), "height#6233": v("Byte", PANEL_HEIGHT),
+        "expressions#6277": v("ObjectList", owned(*expressions))})
+
+
+RETRO_WELL = """half4 main(float2 fragCoord) {
+    return half4(half3(float3(.040, .046, .052)), 1.);
+}
+"""
+
+
 def vu_meter(connections):
     return obj(40, "vu_meter_atom", {
         "settings#6194": settings(connections), "channel_count#607": v("Byte", 0), "scale_style#2075": v("Int32", 0)})
@@ -411,7 +458,7 @@ def document(spec, project, binary, shader, history=None):
         frames.append((g["side_x"] - .5, TOP - .2, g["width"] - 1.5, PANEL_HEIGHT - TOP + .2))
     else:
         frames.append((g["knob_x"] - .8, TOP - .3, g["width"] - .3, PANEL_HEIGHT - TOP + .3))
-    shader_src = backdrop_shader(g["width"], frames)
+    shader_src = RETRO_WELL if "retro" in spec else backdrop_shader(g["width"], frames)
     backdrop = obj(5512, "", {
         "settings#6194": settings([connection() for _ in range(9)]),
         "channel_count#607": v("Byte", 0), "name#374": v("String", ""),
@@ -462,7 +509,8 @@ def document(spec, project, binary, shader, history=None):
             "y_min#6508": v("Double", 0.0), "y_max#6509": v("Double", 1.0), "y_domain#6510": v("Byte", 0), "y_unit#6511": v("Byte", 0),
             "left_margin_visible#10289": v("Bool", False), "right_margin_visible#10290": v("Bool", False),
             "top_margin_visible#10291": v("Bool", False), "bottom_margin_visible#10292": v("Bool", False)})
-    panel = main_panel(spec, g, [ref(p) for p in decs], [ref(c) for c in chs], ref(drawing) if drawing else None,
+    panel = retro_panel(spec, [ref(p) for p in decs], [ref(c) for c in chs], ref(drawing), ref(backdrop),
+                        [ref(t) for t in tgs], ref) if "retro" in spec else main_panel(spec, g, [ref(p) for p in decs], [ref(c) for c in chs], ref(drawing) if drawing else None,
                        ref(in_vu) if in_vu else None, ref(out_vu) if out_vu else None, display_item, expressions, ref(backdrop), overlay, [ref(t) for t in tgs])
     if hist_display is not None:
         panel["fields"]["root_item#6212"]["value"]["fields"]["items#6221"]["value"].append({"Object": hist_display})
