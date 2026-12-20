@@ -243,12 +243,12 @@ def eq_display(analyser_ref, ref):
                  "is_horizontal#6498": v("Bool", True), "line_thickness#13800": v("Double", 1.0),
                  "paint_outline#13801": v("Bool", False)})
         items.append(it); exprs.append((expr, it, 6497))
-    note = lambda p: f"69.0 + 12.0 * ({p} / 440.0).log2"
-    # filter knobs are 0..100 log positions: f = 20 * 1000^(p/100)
-    line("High-Pass", 2, "15.4868206 + 1.19589411 * HPF")
-    line("Low-Pass", 2, "15.4868206 + 1.19589411 * LPF")
-    for tip, fp, gp, col in (("Low", "LOW_FREQ", "LOW_GAIN", 1), ("Low-Mid", "LM_FREQ", "LM_GAIN", 3),
-                             ("High-Mid", "HM_FREQ", "HM_GAIN", 4), ("High", "HIGH_FREQ", "HIGH_GAIN", 5)):
+    # the frequency knobs hold ln(Hz) since EQ 1.0: 69 + 12 * log2(f / 440)
+    note = lambda p: f"17.31234049 * {p} - 36.3763166"
+    line("High-Pass", 2, note("HP_HZ"))
+    line("Low-Pass", 2, note("LP_HZ"))
+    for tip, fp, gp, col in (("Low", "LOW_HZ", "LOW_GAIN", 1), ("Low-Mid", "LM_HZ", "LM_GAIN", 3),
+                             ("High-Mid", "HM_HZ", "HM_GAIN", 4), ("High", "HIGH_HZ", "HIGH_GAIN", 5)):
         line(tip + " frequency", col, note(fp))
         pt = obj(1806, "display_point_panel_item", {**common(), "offset_x#6500": v("Double", 60.0), "offset_y#6501": v("Double", 0.0),
                  "is_interactive#6499": v("Bool", False), "show_modulated_value#6730": v("Bool", False)})

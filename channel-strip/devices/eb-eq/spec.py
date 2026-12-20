@@ -27,7 +27,7 @@ SPEC = {
     "chooser_style": 0,
     "section_labels": [(0, "FILTERS"), (1, "LOW"), (2, "LOW-MID"), (3, "HIGH-MID"), (4, "HIGH")],
     "meters": {},
-    "revision": 33,
+    "revision": 34,
     # 1.0: the frequency knobs turn by octave and show Hz (stored as ln(Hz), as EB WaveFilter's Cutoff). New
     # identifiers, so 0.9 projects reset these six knobs to their defaults instead of reading Hz as ln(Hz).
     "log_params": ("HP_HZ", "LOW_HZ", "LM_HZ", "HM_HZ", "HIGH_HZ", "LP_HZ"), "log_domain": 7, "log_engine_domain": 7,
