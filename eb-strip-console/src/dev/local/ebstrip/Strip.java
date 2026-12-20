@@ -330,7 +330,7 @@ final class Strip {
         {"DRIVE", "TONE", "MIX"},                       // Saturation
         {"INPUT_GAIN", "CEILING", "RELEASE"},           // Limiter
         {"THRESHOLD", "RANGE", "RELEASE"},              // Gate
-        {"FREQ", "THRESHOLD", "RANGE"},                 // De-esser
+        {"FREQ_HZ", "THRESHOLD", "RANGE"},              // De-esser (knob in ln(Hz))
         {"ATTACK", "SUSTAIN", "OUTPUT"},                // Transient
         {"INPUT_GAIN", "CEILING", "SOFTNESS"},          // Clipper
     };
@@ -1074,7 +1074,7 @@ final class Strip {
         "eb saturation", Set.of("DRIVE", "BIAS", "TONE", "MIX", "OUTPUT", "TYPE", "AUTO_GAIN", "OVERSAMPLING"),
         "eb limiter", Set.of("INPUT_GAIN", "CEILING", "RELEASE", "LOOKAHEAD", "STEREO_LINK", "MODE", "AUTO_RELEASE", "TRUE_PEAK"),
         "eb gate", Set.of("THRESHOLD", "RANGE", "HYSTERESIS", "ATTACK", "HOLD", "RELEASE", "SC_HZ", "RATIO", "MODE"),
-        "eb de-esser", Set.of("FREQ", "THRESHOLD", "RANGE", "RELEASE", "MODE"),
+        "eb de-esser", Set.of("FREQ_HZ", "THRESHOLD", "RANGE", "RELEASE", "MODE", "DETECT", "LISTEN"),
         "eb transient", Set.of("ATTACK", "SUSTAIN", "OUTPUT", "MIX", "CEILING", "SPEED"),
         "eb clipper", Set.of("INPUT_GAIN", "CEILING", "SOFTNESS", "TILT", "DELTA", "AUTO_GAIN", "OVERSAMPLING"));
 

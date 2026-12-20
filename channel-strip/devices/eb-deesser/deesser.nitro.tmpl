@@ -1,0 +1,291 @@
+component eb_deesser
+{
+    audio_inport in;
+    audio_inport f32 freq = @LN6000@;
+    audio_inport f32 threshold = -30.0;
+    audio_inport f32 range_db = 8.0;
+    audio_inport f32 release = 60.0;
+    value_inport i32 mode;
+    value_inport i32 detect;
+    value_inport bool listen;
+
+    audio_outport out;
+    audio_outport f32<4> display;
+    audio_outport f32<4> display2;
+
+    i32 runtime_magic = 0;
+    f32 out_env = 0.0;
+    f32 out_pk = 0.0;
+    f32 t_out = 0.0;
+    f32 gr_pk = 0.0;
+    f32 t_gr = 0.0;
+    f32 t_disp = 0.0;
+    f32 disp_gr = 0.0;
+
+    // knobs and switches glide; coefficients are recomputed when a value or the sample rate changes
+    f32 p_lnf = -100.0;
+    f32 p_sr = 0.0;
+    f32 p_rel = -1.0;
+    f32 c_att = 0.0;
+    f32 c_rel = 0.0;
+    f32 c_sr = 0.0;
+    f32 c_fr = 0.0;
+    f32 c_gl = 0.0;
+    f32 f_hz = 6000.0;
+    f32 a1 = 0.0;
+    f32 a2 = 0.0;
+    f32 a3 = 0.0;
+    f32 env = 0.0;
+    f32 sf = 0.0;
+    f32 ff = 0.0;
+    f32 gr_rel = 0.0;
+    f32 sib_env = 0.0;
+    f32 s_lnf = 0.0;
+    f32 s_thr = 0.0;
+    f32 s_rng = 0.0;
+    f32 s_wide = 0.0;
+    f32 s_rel = 0.0;
+    f32 s_lis = 0.0;
+    f32<2> s1 = 0.0;
+    f32<2> s2 = 0.0;
+    i32 snap = 1;
+    i32 disp_n = 0;
+    f32<4> disp_a = 0.0;
+    f32<4> disp_b = 0.0;
+
+    f32 dbgain(f32 v)
+    {
+        return exp(v * 0.11512925464970229);
+    }
+    f32 bound(f32 v, f32 lo, f32 hi)
+    {
+        return fmax(lo, fmin(hi, v));
+    }
+    f32 todb(f32 v)
+    {
+        return 20.0 * log10(fmax(0.000001, v));
+    }
+
+    reset
+    {
+        runtime_magic = 0;
+    }
+
+    process
+    {
+        if (runtime_magic != @MAGIC@)
+        {
+            runtime_magic = @MAGIC@;
+            out_env = 0.0;
+            out_pk = 0.0;
+            t_out = 0.0;
+            gr_pk = 0.0;
+            t_gr = 0.0;
+            t_disp = 0.0;
+            disp_gr = 0.0;
+            p_lnf = -100.0;
+            p_sr = 0.0;
+            p_rel = -1.0;
+            c_att = 0.0;
+            c_rel = 0.0;
+            c_sr = 0.0;
+            c_fr = 0.0;
+            c_gl = 0.0;
+            f_hz = 6000.0;
+            a1 = 0.0;
+            a2 = 0.0;
+            a3 = 0.0;
+            env = 0.0;
+            sf = 0.0;
+            ff = 0.0;
+            gr_rel = 0.0;
+            sib_env = 0.0;
+            s_lnf = 0.0;
+            s_thr = 0.0;
+            s_rng = 0.0;
+            s_wide = 0.0;
+            s_rel = 0.0;
+            s_lis = 0.0;
+            s1 = 0.0;
+            s2 = 0.0;
+            snap = 1;
+            disp_n = 0;
+        }
+        f32 sr = EC.samplerate;
+        f32<> x = in;
+        // A NaN or infinite input sample (from an earlier device) would stick in this device's state and silence it
+        // until Bitwig resets it, so it becomes silence instead. A comparison with NaN is false.
+        f32 finite_in = 0.0;
+        if (fabs(x[0]) < 1000000.0 && fabs(x[1]) < 1000000.0)
+        {
+            finite_in = 1.0;
+        }
+        if (finite_in < 0.5)
+        {
+            x = 0.0;
+        }
+        // Knobs and switches, read once each, gliding.
+        f32 k_f = bound(freq, @LN2000@, @LN12000@);
+        f32 k_thr = bound(threshold, -60.0, 0.0);
+        f32 k_rng = bound(range_db, 0.0, 24.0);
+        f32 k_rel = bound(release, 10.0, 500.0);
+        f32 k_wide = 0.0;
+        if (mode == 1)
+        {
+            k_wide = 1.0;
+        }
+        f32 k_det = 0.0;
+        if (detect == 1)
+        {
+            k_det = 1.0;
+        }
+        f32 k_lis = 0.0;
+        if (listen)
+        {
+            k_lis = 1.0;
+        }
+        if (sr != p_sr)
+        {
+            p_sr = sr;
+            p_lnf = -100.0;
+            p_rel = -1.0;
+            c_att = exp(-1.0 / (@ATT@ * sr));
+            c_sr = exp(-1.0 / (@SIBR@ * sr));
+            c_fr = exp(-1.0 / (@FULLR@ * sr));
+            c_gl = 1.0 - exp(-1.0 / (@GLIDE@ * sr));
+        }
+        if (k_rel != p_rel)
+        {
+            p_rel = k_rel;
+            c_rel = exp(-1.0 / (k_rel * 0.001 * sr));
+        }
+        f32 gl = c_gl;
+        if (snap == 1)
+        {
+            gl = 1.0;
+        }
+        s_lnf = s_lnf + gl * (k_f - s_lnf);
+        s_thr = s_thr + gl * (k_thr - s_thr);
+        s_rng = s_rng + gl * (k_rng - s_rng);
+        s_wide = s_wide + gl * (k_wide - s_wide);
+        s_rel = s_rel + gl * (k_det - s_rel);
+        s_lis = s_lis + gl * (k_lis - s_lis);
+        if (fabs(s_lnf - p_lnf) > 0.00001)
+        {
+            p_lnf = s_lnf;
+            f_hz = bound(exp(s_lnf), 2000.0, fmin(12000.0, 0.45 * sr));
+            f32 w = 3.14159265359 * f_hz / sr;
+            f32 tg = sin(w) / cos(w);
+            a1 = 1.0 / (1.0 + tg * (tg + @K@));
+            a2 = tg * a1;
+            a3 = tg * a2;
+        }
+
+        // One state-variable filter (Simper) per channel gives the detector's high band and the shelf.
+        f32<> v3 = x - s2;
+        f32<> bp = s1 * a1 + v3 * a2;
+        f32<> lp = s2 + s1 * a2 + v3 * a3;
+        s1 = bp * 2.0 - s1;
+        s2 = lp * 2.0 - s2;
+        f32<> hp = x - bp * @K@ - lp;
+        f32 det = fmax(fabs(hp[0]), fabs(hp[1]));
+        f32 full = fmax(fabs(x[0]), fabs(x[1]));
+
+        // Absolute: the band's level against the threshold, 4:1 above it, at most the range.
+        f32 c = c_rel;
+        if (det > env)
+        {
+            c = c_att;
+        }
+        env = c * env + (1.0 - c) * det;
+        f32 gr_abs = bound((todb(env) - s_thr) * @SLOPE@, 0.0, s_rng);
+
+        // Relative: the band against the whole signal, on the threshold's scale as if the signal peaked at @REFDB@ dB.
+        c = c_sr;
+        if (det > sf)
+        {
+            c = c_att;
+        }
+        sf = c * sf + (1.0 - c) * det;
+        c = c_fr;
+        if (full > ff)
+        {
+            c = c_att;
+        }
+        ff = c * ff + (1.0 - c) * full;
+        f32 lin = sf / fmax(ff, @FLOOR@) * @REF@;
+        f32 want = bound((todb(lin) - s_thr) * @SLOPE@, 0.0, s_rng);
+        c = c_rel;
+        if (want > gr_rel)
+        {
+            c = c_att;
+        }
+        gr_rel = c * gr_rel + (1.0 - c) * want;
+
+        f32 gr_now = gr_abs + s_rel * (gr_rel - gr_abs);
+        f32 gh = dbgain(-0.5 * gr_now);
+        f32 g = gh * gh;
+        // Split: a high shelf; exactly the input when there is no reduction.
+        f32<> split = x + bp * ((gh - 1.0) * @K@) + hp * (g - 1.0);
+        f32<> o = split + (x * g - split) * s_wide;
+        f32<> y = o + (hp - o) * s_lis;
+        out = y;
+
+        sib_env = fmax(det + s_rel * (lin - det), sib_env * 0.9995);
+        f32 pout = fmax(fabs(y[0]), fabs(y[1]));
+
+        // Meters: decaying envelopes, five-second peak holds, gain change held for the number.
+        out_env = fmax(pout, out_env * 0.9998);
+        f32 hold_len = 5.0 * sr;
+        if (pout >= out_pk)
+        {
+            out_pk = pout;
+            t_out = 0.0;
+        }
+        else
+        {
+            t_out = t_out + 1.0;
+            if (t_out > hold_len)
+            {
+                out_pk = out_env;
+                t_out = 0.0;
+            }
+        }
+        if (gr_now >= gr_pk)
+        {
+            gr_pk = gr_now;
+            t_gr = 0.0;
+        }
+        else
+        {
+            t_gr = t_gr + 1.0;
+            if (t_gr > hold_len)
+            {
+                gr_pk = gr_now;
+                t_gr = 0.0;
+            }
+        }
+        t_disp = t_disp + 1.0;
+        if (t_disp > 1.0 * sr)
+        {
+            disp_gr = gr_pk;
+            t_disp = 0.0;
+        }
+        disp_n = disp_n + 1;
+        if (disp_n >= 32 || snap == 1)
+        {
+            disp_n = 0;
+            f32 gr_i = floor(bound(gr_now / 24.0, 0.0, 1.0) * 240.0 + 0.5);
+            f32 gh_i = floor(bound(disp_gr / 24.0, 0.0, 1.0) * 240.0 + 0.5);
+            f32 gr_code = (gr_i * 256.0 + gh_i) / 65536.0;
+            f32 sib = bound((todb(sib_env) + 60.0) / 60.0, 0.0, 1.0);
+            f32 oute = bound((todb(out_env) + 60.0) / 60.0, 0.0, 1.0);
+            f32 outp = bound((todb(out_pk) + 60.0) / 60.0, 0.0, 1.6);
+            disp_a = <(f_hz - 2000.0) / 10000.0, (s_thr + 60.0) / 60.0, s_rng / 24.0, sib>;
+            disp_b = <gr_code, oute, s_wide, outp>;
+        }
+        display = disp_a;
+        display2 = disp_b;
+        snap = 0;
+    }
+}

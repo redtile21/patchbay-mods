@@ -161,16 +161,22 @@ HELP = {
                                   "(THR). The orange bar is how far the gate is turning down (GR).",
 
     # ---------------- EB De-esser ----------------
-    "eb.deesser.freq": "Frequency above which sibilance is detected and, in Split mode, turned down.",
-    "eb.deesser.threshold": "Sibilance level above which the de-esser acts, in dB.",
+    "eb.deesser.freq_hz": "Frequency above which sibilance is detected and, in Split mode, turned down. Turns evenly by "
+                          "octave.",
+    "eb.deesser.threshold": "Sibilance level above which the de-esser acts, in dB. Detect sets how that level is measured.",
     "eb.deesser.range": "The most the de-esser turns down, in dB.",
     "eb.deesser.release": "How fast the de-esser lets go after a sibilant, in ms.",
     "eb.deesser.mode": "Split: turns down only the band above the frequency. Wide: turns down the whole signal while "
                        "sibilance is detected.",
+    "eb.deesser.detect": "Absolute: the level of the sibilance itself, so quiet passages may go untreated. Relative: the "
+                         "sibilance compared with the whole signal, so it works the same on quiet and loud passages. "
+                         "Relative reads as if the signal peaked at -18 dB; below -50 dB it lets go, so hiss is left alone.",
+    "eb.deesser.listen": "Plays only what the detector hears, the band above the frequency, to help you find the "
+                         "sibilance. Turn it off again afterwards.",
     "eb.deesser.spectrum.title": "Spectrum",
     "eb.deesser.spectrum.desc": "The output spectrum, with the de-esser's response drawn on top.",
     "eb.deesser.panel_drawing.title": "Response and meters",
-    "eb.deesser.panel_drawing.desc": "The left meter (DET) is the detected sibilance with the threshold as a line, the right "
+    "eb.deesser.panel_drawing.desc": "The left meter (DET) is the detected sibilance (as Detect measures it) with the threshold as a line, the right "
                                      "meter the output. The response shows the band being turned down (orange) and by how "
                                      "much right now; the orange bar is the gain reduction (GR). KHZ is the frequency.",
 

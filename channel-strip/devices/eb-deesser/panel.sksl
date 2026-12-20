@@ -1,4 +1,4 @@
-// audioLow:    frequency (0..1 = 2..12 kHz), threshold (0..1 = -60..0 dB), range (0..1 = 0..24 dB), sibilance level (-60..0 dB)
+// audioLow:    frequency (0..1 = 2..12 kHz), threshold (0..1 = -60..0 dB), range (0..1 = 0..24 dB), sibilance level (-60..0 dB; Relative: against the whole signal)
 // audioMedium: gain reduction (bar now / number held, 0..24 dB), output level, mode (0 split, 1 wide), output peak hold (-60..+36 dB as 0..1.6)
 uniform float4 audioLow;
 uniform float4 audioMedium;
@@ -160,7 +160,8 @@ float3 grbarpx(float2 p, float3 color, float x0, float x1, float lvl, float pk, 
 float splitdb(float fx, float f, float g, float wide) {
     if (wide > .5) return todb(g);
     float s = fx / f;
-    return 10. * log((1. + g * g * s * s) / (1. + s * s)) / log(10.);
+    s = s * s * s * s;
+    return 10. * log((1. + g * g * s) / (1. + s)) / log(10.);
 }
 
 half4 main(float2 fragCoord) {

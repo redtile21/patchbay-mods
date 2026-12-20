@@ -33,7 +33,7 @@ SHORT = {"Gain": "Gain", "EQ": "EQ", "Compressor": "Comp", "Saturation": "Sat", 
 KNOBS = {   # unit -> (param of knob 1, 2, 3), "ENHANCE" is the EQ's low and high gain together (0..6 dB)
     "Gain": ("GAIN", "PAN", "WIDTH"), "EQ": ("LP_HZ", "HP_HZ", "ENHANCE"), "Compressor": ("THRESHOLD", "RATIO", "MAKEUP"),
     "Saturation": ("DRIVE", "TONE", "MIX"), "Limiter": ("INPUT_GAIN", "CEILING", "RELEASE"),
-    "Gate": ("THRESHOLD", "RANGE", "RELEASE"), "De-esser": ("FREQ", "THRESHOLD", "RANGE"),
+    "Gate": ("THRESHOLD", "RANGE", "RELEASE"), "De-esser": ("FREQ_HZ", "THRESHOLD", "RANGE"),
     "Transient": ("ATTACK", "SUSTAIN", "OUTPUT"), "Clipper": ("INPUT_GAIN", "CEILING", "SOFTNESS"),
 }
 RANK = {    # unit -> knob numbers (1..3) from most to least useful
@@ -42,7 +42,7 @@ RANK = {    # unit -> knob numbers (1..3) from most to least useful
 }
 LABEL = {"GAIN": "Gain", "PAN": "Pan", "WIDTH": "Width", "LP_HZ": "LPF", "HP_HZ": "HPF", "ENHANCE": "Enhance",
          "THRESHOLD": "Thresh", "RATIO": "Ratio", "MAKEUP": "Makeup", "DRIVE": "Drive", "TONE": "Tone", "MIX": "Mix",
-         "INPUT_GAIN": "Input", "CEILING": "Ceiling", "RELEASE": "Release", "RANGE": "Range", "FREQ": "Freq",
+         "INPUT_GAIN": "Input", "CEILING": "Ceiling", "RELEASE": "Release", "RANGE": "Range", "FREQ_HZ": "Freq",
          "ATTACK": "Attack", "SUSTAIN": "Sustain", "OUTPUT": "Output", "SOFTNESS": "Soft"}
 ENHANCE_DB = 6.0
 
@@ -50,7 +50,8 @@ ENHANCE_DB = 6.0
 # EB EQ 1.0 renamed its frequency knobs (stored as ln(Hz)); templates saved with 0.9 carry the old names.
 RENAMED = {"EQ": {"HPF": "HP_HZ", "LPF": "LP_HZ", "LOW_FREQ": "LOW_HZ", "LM_FREQ": "LM_HZ", "HM_FREQ": "HM_HZ",
                   "HIGH_FREQ": "HIGH_HZ"},
-           "Gate": {"SC_HPF": "SC_HZ"}}
+           "Gate": {"SC_HPF": "SC_HZ"},
+           "De-esser": {"FREQ": "FREQ_HZ"}}
 
 
 def spec(unit):
@@ -71,7 +72,7 @@ PRESETS = {
                     "LOW_Q": 1.2, "HM_GAIN": 2.0, "HM_HZ": 3200, "HM_Q": 0.9, "HIGH_GAIN": 1.5, "HIGH_HZ": 10000,
                     "MODE": "Console", "AIR": "Air +2"}),
             ("Compressor", {"MODE": "Opto", "THRESHOLD": -22, "RATIO": 3, "ATTACK": 10, "RELEASE": 120, "MAKEUP": 4}),
-            ("De-esser", {"FREQ": 6500, "THRESHOLD": -30, "RANGE": 6, "RELEASE": 60}),
+            ("De-esser", {"FREQ_HZ": 6500, "THRESHOLD": -30, "RANGE": 6, "RELEASE": 60}),
             ("Saturation", {"TYPE": "Tube", "DRIVE": 6, "MIX": 35, "AUTO_GAIN": True}),
             None,
         ],
