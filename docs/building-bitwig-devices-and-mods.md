@@ -259,7 +259,8 @@ Rules:
   nothing else. Everything it shows must come through them.
 - A shader item can sit over a native display (such as the spectrum) with a transparent background (premultiplied
   alpha): that's how a response curve is drawn over a native spectrum.
-- Share code between shaders by text insertion at build time (a `// @frame` marker replaced with a common file):
+- Share code between shaders by text insertion at build time (the EB units: `"shared_frame": True` in the spec puts
+  `eb-unit/frame.sksl` first; without it the panel stays blank, and preflight only notices if `expectedSkSLShaders` is 2):
   one meter style, one font and one palette everywhere.
 - Text is drawn with your own stroke font (letters as line segments). Check every glyph you use: a missing glyph
   silently drops a letter ("KHZ" drew as "KH").
