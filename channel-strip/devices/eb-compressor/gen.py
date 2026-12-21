@@ -16,6 +16,7 @@ import ref  # noqa: E402
 
 MAGIC = 715521
 DISPLAY_EVERY = 32    # the meters' log10s and the readouts: every 32 samples (held between)
+VU_S = 0.065          # the meter needles' time constant: 99 % in 300 ms, as a VU meter's (display only)
 # The history shares the transfer curve's plot and its output axis (-60..+12 dB); the reduction hangs from the top on the
 # same dB scale, so up to 12 dB of it stays in the headroom above 0 dBFS, clear of the levels.
 HIST = hi.Spec(unit="eb_compressor", gr_max=72.0, band=1.0, level_lo=-60.0, level_hi=12.0)
@@ -96,6 +97,9 @@ component eb_compressor
     // meters and readouts (0.9's), the log10s once a block
     f32 in_env = 0.0;
     f32 out_env = 0.0;
+    f32 in_vu = 0.0;
+    f32 out_vu = 0.0;
+    f32 vu_k = 0.0;
     f32 in_pk = 0.0;
     f32 out_pk = 0.0;
     f32 gr_pk = 0.0;
@@ -123,9 +127,9 @@ component eb_compressor
     }}
     f32 lvl01(f32 v)
     {{
-        return bound((20.0 * log10(fmax(0.000001, v)) + 60.0) / 60.0, 0.0, 1.0);
+        return bound((20.0 * log10(fmax(0.000001, v)) + 60.0) / 72.0, 0.0, 1.0);   // -60..+12 dB
     }}
-    // Peak numbers: -60..+36 dB (the meters stop at 0)
+    // Peak numbers: -60..+36 dB (the meters stop at +6)
     f32 pk01(f32 v)
     {{
         return bound((20.0 * log10(fmax(0.000001, v)) + 60.0) / 96.0, 0.0, 1.0);
@@ -244,6 +248,9 @@ component eb_compressor
             gr_db = 0.0;
             in_env = 0.0;
             out_env = 0.0;
+            in_vu = 0.0;
+            out_vu = 0.0;
+            vu_k = 1.0 - exp(-1.0 / ({fx(VU_S)} * sr));
             in_pk = 0.0;
             out_pk = 0.0;
             gr_pk = 0.0;
@@ -356,6 +363,8 @@ component eb_compressor
         f32 pout = fmax(fabs(y[0]), fabs(y[1]));
         in_env = fmax(pin, in_env * 0.999);
         out_env = fmax(pout, out_env * 0.999);
+        in_vu = in_vu + vu_k * (in_env - in_vu);
+        out_vu = out_vu + vu_k * (out_env - out_vu);
         f32 hold_len = 5.0 * sr;
         f32 gr_now = 0.0 - gr_db;
         if (pin >= in_pk)
@@ -411,19 +420,18 @@ component eb_compressor
         {{
             disp_n = 0;
             // four floats of 24 bits over 2^25, so each stays under 0.5 (at 2^24 the peaks lane, near 1.0, read as 0 live) (panel.sksl): threshold 12 | makeup 12; ratio 7 | knee 7 | Mode 2 | reduction held 8;
-            // input level 8 | output level 8 | reduction 8; input peak 12 | output peak 12
+            // input level 8 | output level 8 | unused 8; input peak 12 | output peak 12
             f32 q_t = floor((s_thr3 + 60.0) / 60.0 * 4095.0 + 0.5);
             f32 q_m = floor(bound(s_mk3, 0.0, 60.0) / 60.0 * 4095.0 + 0.5);
             f32 q_r = floor((bound(s_rat3, 1.0, 20.0) - 1.0) / 19.0 * 127.0 + 0.5);
             f32 q_k = floor(bound(s_kn3, 0.0, 24.0) / 24.0 * 127.0 + 0.5);
             f32 q_gh = floor(bound(disp_gr / 24.0, 0.0, 1.0) * 255.0 + 0.5);
-            f32 q_g = floor(bound(gr_now / 24.0, 0.0, 1.0) * 255.0 + 0.5);
-            f32 q_ie = floor(lvl01(in_env) * 255.0 + 0.5);
-            f32 q_oe = floor(lvl01(out_env) * 255.0 + 0.5);
+            f32 q_ie = floor(lvl01(in_vu) * 255.0 + 0.5);
+            f32 q_oe = floor(lvl01(out_vu) * 255.0 + 0.5);
             f32 q_ip = floor(pk01(in_pk) * 4095.0 + 0.5);
             f32 q_op = floor(pk01(out_pk) * 4095.0 + 0.5);
             disp_v = <(q_t * 4096.0 + q_m) / 33554432.0, (((q_r * 128.0 + q_k) * 4.0 + md) * 256.0 + q_gh) / 33554432.0,
-                      ((q_ie * 256.0 + q_oe) * 256.0 + q_g) / 33554432.0, (q_ip * 4096.0 + q_op) / 33554432.0>;
+                      ((q_ie * 256.0 + q_oe) * 256.0) / 33554432.0, (q_ip * 4096.0 + q_op) / 33554432.0>;
         }}
         display = disp_v;
 {hi.main_step(HIST, I, "pin", "pout", "gr_now", "display2")}    }}

@@ -8,7 +8,7 @@ Display values: low=a,b,c,d and medium=a,b,c,d (0..1 as the unit's Nitro sends t
 import base64, importlib.util, io, math, os, re, sys
 from pathlib import Path
 import skia
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
 BP = Path(os.environ.get("BLUEPRINT", Path.home() / "dev/bitwig-devices-blueprint"))
@@ -28,23 +28,44 @@ u = scale * K if scale < 12 else scale
 W, H = round(conf["width"] * u), round(53 * u)
 img = Image.new("RGBA", (W, H), (10, 12, 13, 255))
 
-x, y, w, h = conf["window"]
-src = "uniform float3 iResolution;\n" + (HERE / "frame.sksl").read_text() + (unit / "panel.sksl").read_text()
+extra = SPEC["shared_frame"] if isinstance(SPEC.get("shared_frame"), str) else None
+src = "uniform float3 iResolution;\n" + (HERE / "frame.sksl").read_text() + ((HERE / extra).read_text() if extra else "") + (unit / "panel.sksl").read_text()
 eff = skia.RuntimeEffect.MakeForShader(src)
 eff = eff[0] if isinstance(eff, tuple) else eff
-b = skia.RuntimeShaderBuilder(eff)
-pw, ph = round(w * u), round(h * u)
-b.setUniform("iResolution", skia.V3(pw, ph, 1))
-for name, key, d in (("audioLow", "low", ".62,.70,.80,.84"), ("audioMedium", "medium", ".5,.5,.5,0")):
-    if re.search(rf"uniform float4 {name};", src):
-        b.setUniform(name, [float(v) for v in given.get(key, d).split(",")])
-surf = skia.Surface(pw, ph)
-p = skia.Paint(); p.setShader(b.makeShader()); surf.getCanvas().drawRect(skia.Rect.MakeWH(pw, ph), p)
-img.paste(Image.fromarray(surf.makeImageSnapshot().toarray(colorType=skia.kRGBA_8888_ColorType)), (round(x * u), round(y * u)))
+for x, y, w, h in tuple(conf[k] for k in ("window",) if k in conf) + tuple(conf.get("extra_windows", ())):
+    b = skia.RuntimeShaderBuilder(eff)
+    pw, ph = round(w * u), round(h * u)
+    b.setUniform("iResolution", skia.V3(pw, ph, 1))
+    for name, key, d in (("audioLow", "low", ".62,.70,.80,.84"), ("audioMedium", "medium", ".5,.5,.5,0")):
+        if re.search(rf"uniform float4 {name};", src):
+            b.setUniform(name, [float(v) for v in given.get(key, d).split(",")])
+    surf = skia.Surface(pw, ph)
+    p = skia.Paint(); p.setShader(b.makeShader()); surf.getCanvas().drawRect(skia.Rect.MakeWH(pw, ph), p)
+    img.paste(Image.fromarray(surf.makeImageSnapshot().toarray(colorType=skia.kRGBA_8888_ColorType)), (round(x * u), round(y * u)))
+
+# stand-ins for Bitwig's own items: the history's scope lines and the dropdowns
+d = ImageDraw.Draw(img)
+if SPEC.get("history"):
+    hh = SPEC["history"]
+    hx, hy = conf["window"][0] + hh["x"], conf["window"][1] + hh["y"]
+    COL = {0: (217, 46, 36), 1: (255, 131, 10), 8: (190, 190, 190)}
+    beat = lambda t: math.exp(-((t * 11) % 1) * 3.2)
+    for f, c in ((lambda t: .30 + .42 * beat(t), hh["colors"][0]), (lambda t: .30 + .34 * beat(t) ** .8, hh["colors"][1]), (lambda t: 1 - .10 * beat(t + .004), hh["colors"][2])):
+        pts = [((hx + hh["w"] * i / 600) * u, (hy + hh["h"] * (1 - f(i / 600))) * u) for i in range(601)]
+        d.line(pts, fill=(*COL.get(c, (200, 200, 200)), 255), width=max(1, round(u * .18)))
+for ident, c in conf.get("choosers", {}).items():
+    x, y, w, h = (q * u for q in c["rect"])
+    d.rounded_rectangle((x, y, x + w, y + h), u * .4, fill=(84, 84, 84, 255))
+    ch = next(q for q in SPEC["choices"] if q[1] == ident)
+    d.text((x + w / 2 - u, y + h / 2), ch[2][int(given.get(ident, ch[3]))], fill=(235, 235, 235, 255), anchor="mm", font=ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", u * 2.9))
+    d.polygon([(x + w - 2.6 * u, y + h / 2 - .4 * u), (x + w - 1.2 * u, y + h / 2 - .4 * u), (x + w - 1.9 * u, y + h / 2 + .5 * u)], fill=(170, 170, 170, 255))
 
 d = ImageDraw.Draw(img)
 vals = {}
-for dec in SPEC["decimals"]:
+# stepped knobs (a choice with a knob) as decimals over their indices
+STEPPED = {c[1]: len(c[2]) for c in SPEC["choices"] if c[1] in conf["knobs"]}
+KNOBBED = list(SPEC["decimals"]) + [(c[0], c[1], 0, len(c[2]) - 1, c[3]) for c in SPEC["choices"] if c[1] in STEPPED]
+for dec in KNOBBED:
     k, g = conf["knobs"][dec[1]], retro.KNOBS[conf["knobs"][dec[1]]["size"]]
     v = float(given.get(dec[1], dec[4])); t = (v - dec[2]) / (dec[3] - dec[2]); vals[dec[1]] = t
     t0 = .5 if dec[2] < 0 < dec[3] else 0
@@ -66,9 +87,10 @@ over(face, 0, 0, conf["width"], 53)
 for k in conf["knobs"].values():
     over(retro._knob_png(k["size"]), k["x"], k["y"], retro.KNOBS[k["size"]]["w"], retro.KNOBS[k["size"]]["h"])
 d = ImageDraw.Draw(img)
-for dec in SPEC["decimals"]:
+for dec in KNOBBED:
     k = conf["knobs"][dec[1]]
-    for x0, y0, x1, y1, w, c in retro.pointer_lines(k["size"], round(vals[dec[1]] * (retro.STEPS - 1))):
+    n = STEPPED.get(dec[1], retro.STEPS)
+    for x0, y0, x1, y1, w, c in retro.pointer_lines(k["size"], round(vals[dec[1]] * (n - 1)), n):
         q = [(k["x"] + x0) * u, (k["y"] + y0) * u, (k["x"] + x1) * u, (k["y"] + y1) * u]
         d.line(q, fill=c, width=round(w * u))
         for i in (0, 2):

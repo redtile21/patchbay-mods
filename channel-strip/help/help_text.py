@@ -84,17 +84,18 @@ HELP = {
                               "10 ms or a steadier 50 ms. Opto and Vari-Mu always use RMS (10 ms when Peak is chosen).",
     "eb.compressor.mode": "Character of the compressor. VCA: clean and fast with a hard knee. Opto: smooth, with a "
                           "two-stage, program-dependent release. FET: very fast and gritty. Vari-Mu: gentle, with a soft "
-                          "knee and a ratio that rises with level.",
+                          "knee and a ratio that rises with level. The knob clicks between the four.",
     "eb.compressor.panel_drawing.title": "Transfer curve and meters",
     "eb.compressor.history.title": "History",
     "eb.compressor.history.desc": DISPLAY_UNIT + "About the last six seconds, drawn over the curve, newest at the right. "
-                                  "Blue: the input level. Red: the output level. Both use the curve's output scale, labelled "
-                                  "in dB at the left. Orange, like the GR meter: the gain reduction, hanging from the top on "
-                                  "the same dB scale, so 12 dB of reduction reaches the 0 dB line.",
+                                  "Grey: the input level. Orange: the output level. Both use the curve's output scale, "
+                                  "labelled in dB at the left. Red: the gain reduction, hanging from the top on the same dB "
+                                  "scale, so 12 dB of reduction reaches the 0 dB line.",
     "eb.compressor.panel_drawing.desc": DISPLAY_UNIT + "The curve shows input level against output level, with the threshold "
-                                        "as a line and a dot for the current level (orange while compressing). The orange bar "
-                                        "hanging from the top is the gain reduction (GR), with its held value above it; THR "
-                                        "is the threshold.",
+                                        "(THR) as a dashed line and a red pointer on the input meter, and a dot for the current "
+                                        "level, red while compressing. GR is the held gain reduction in dB. The IN and OUT "
+                                        "meters' needles move at a VU meter's speed over -40 to +6 dB, red above 0; the figure above each "
+                                        "is the peak of the last few seconds, red over 0 dB.",
 
     # ---------------- EB Saturation ----------------
     "eb.saturation.drive": "How hard the signal is pushed into the curve, in dB. More drive gives more harmonics and "

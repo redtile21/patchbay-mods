@@ -57,11 +57,23 @@ def geometry(spec):
     return g
 
 
-def retro_panel(spec, knob_refs, choice_refs, drawing_ref, backdrop_ref, toggle_refs, ref):
+def integer_parameter(name, identifier, items, default, pixel_step=0.08):
+    """A choice as an integer parameter 0 .. n-1: Bitwig gives its knob a detent per step (as Polarity's Halftime Bars).
+    Its pop-up could only show the number, so the stepped knob has none; the faceplate prints the names."""
+    return obj(394, "integer_value_atom", {
+        "settings#6194": settings(), "channel_count#607": v("Byte", 0), "oversampling#608": v("Byte", 0),
+        "preset_identifier#701": v("String", identifier), "name#374": v("String", name), "short_name#821": v("String", name),
+        "should_inherit_name#10561": v("Bool", False), "modulations_to_ignore#3826": v("String", ""),
+        "value_type#702": v("Object", obj(143, "integer_value_type", {
+            "min#345": v("Int32", 0), "max#346": v("Int32", len(items) - 1), "default_value#6956": v("Int32", default),
+            "pixel_step_size#4724": v("Double", pixel_step), "is_periodic#16666": v("Bool", False)})),
+        "allow_automation#7489": v("Bool", True), "allow_modulation#7490": v("Bool", True), "value#828": v("Int32", default)})
+
+
+def retro_panel(spec, knob_refs, choice_refs, drawing_atom, backdrop_ref, toggle_refs, ref, history=None):
     """The hardware look (common/retro.py): the native controls, then one faceplate picture over them with holes."""
     from devices.common import retro
     conf = spec["retro"]
-    assert not choice_refs, "retro panel: choosers aren't drawn yet"
 
     def common(x, y, w, h):
         return {"layout_settings#6226": v("Object", grid_layout(x, y, w, h)),
@@ -70,7 +82,24 @@ def retro_panel(spec, knob_refs, choice_refs, drawing_ref, backdrop_ref, toggle_
     def drawing(target, x, y, w, h):
         return obj(5517, "", {**common(x, y, w, h), "tooltip_text#6867": v("String", ""), "help_id#10543": v("String", ""),
                               "help_location#10546": v("Byte", 0), "data_model#6220": target})
-    items = [drawing(backdrop_ref, 0, 0, conf["width"], PANEL_HEIGHT), drawing(drawing_ref, *conf["window"])]
+    items = [drawing(backdrop_ref, 0, 0, conf["width"], PANEL_HEIGHT), drawing(ref(drawing_atom), *conf["window"])]
+    items += [drawing(ref(drawing_atom), *r) for r in conf.get("extra_windows", ())]
+    if history is not None:
+        items.append(history)
+    for c, target in zip(spec["choices"], choice_refs):
+        if c[1] in conf["knobs"]:          # a stepped knob (common/retro.py "detents")
+            k = conf["knobs"][c[1]]
+            g = retro.KNOBS[k["size"]]
+            items.append(obj(1687, "knob_panel_item", {
+                **common(k["x"], k["y"], g["w"], g["h"]), "tooltip_text#6867": v("String", c[4]), "data_model#6220": target,
+                "title#6241": v("String", c[0]), "knob_size#6223": v("Byte", k["size"]), "show_value_popup#10569": v("Bool", False),
+                "attribute_id#11012": v("Int16", 712), "knob_style#7055": v("Byte", g["style"]),
+                "label_color#7056": v("Int16", 6), "pie_color#7057": v("Byte", 1)}))
+            continue
+        items.append(obj(1714, "popup_chooser_panel_item", {
+            **common(*conf["choosers"][c[1]]["rect"]), "tooltip_text#6867": v("String", c[4]), "data_model#6220": target,
+            "attribute_id#11012": v("Int16", 457), "label_style#6262": v("Byte", 0), "style#6266": v("Byte", 0),
+            "color#7528": v("Int16", 6)}))
     for d, target in zip(spec["decimals"], knob_refs):
         k = conf["knobs"][d[1]]
         g = retro.KNOBS[k["size"]]
@@ -84,7 +113,7 @@ def retro_panel(spec, knob_refs, choice_refs, drawing_ref, backdrop_ref, toggle_
             **common(*conf["lamps"][t[1]]["rect"]), "tooltip_text#6867": v("String", t[3]), "data_model#6220": target,
             "title#6241": v("String", t[0]), "icon_name#6239": v("String", t[6]), "style#6240": v("Byte", 2),
             "label_style#6267": v("Byte", 1), "color#7527": v("Int16", TITLE_COLOR)}))
-    pictures, rules = retro.overlay(conf, spec["decimals"])
+    pictures, rules = retro.overlay(conf, spec["decimals"], spec["choices"])
     items += pictures
     expressions = [obj(1728, "panel_expression", {"expression#6274": v("String", e), "panel_item#6275": ref(t),
                                                   "attribute_id#6316": v("Int16", 6309)}) for e, t in rules]
@@ -372,8 +401,10 @@ def document(spec, project, binary, shader, history=None):
         return entry
 
     g = geometry(spec)
-    if spec.get("shared_frame"):
-        shader = (Path(__file__).resolve().parent / "frame.sksl").read_text(encoding="utf-8") + shader
+    if spec.get("shared_frame"):      # True, or the name of a second shared file that goes after it
+        here = Path(__file__).resolve().parent
+        extra = (here / spec["shared_frame"]).read_text(encoding="utf-8") if isinstance(spec["shared_frame"], str) else ""
+        shader = (here / "frame.sksl").read_text(encoding="utf-8") + extra + shader
     input_proxy = proxy()
     input_owner = connection()
     input_owner["Object"]["fields"]["source_component#248"] = v("Object", input_proxy)
@@ -392,7 +423,8 @@ def document(spec, project, binary, shader, history=None):
                 vt["engine_domain#295"] = v("Byte", spec["log_engine_domain"])
         if d[1] in spec.get("units", {}):
             vt["unit#296"] = v("Byte", spec["units"][d[1]])
-    chs = [indexed_parameter(c[0], c[1], c[2], c[3]) for c in spec["choices"]]
+    chs = [integer_parameter(c[0], c[1], c[2], c[3], spec["integer_choices"][c[1]]) if c[1] in spec.get("integer_choices", {})
+           else indexed_parameter(c[0], c[1], c[2], c[3]) for c in spec["choices"]]
     tgs = [boolean_parameter(t[0], t[1], t[2]) for t in spec.get("toggles", [])]
     n_dec = len(decs)
     inputs = [nitro_port("in", 0, 2, output=False)]
@@ -501,7 +533,7 @@ def document(spec, project, binary, shader, history=None):
             for sc, col, tip in zip(scopes, hist.get("colors", (4, 0, 1)),
                                     ("Input level", "Output level", "Gain reduction, hanging from the top"))]
         hist_display = obj(1804, "display_panel_item", {
-            "layout_settings#6226": v("Object", grid_layout(g["disp_x"] + hist["x"], TOP + hist["y"], hist["w"], hist["h"])),
+            "layout_settings#6226": v("Object", grid_layout(*(a + b for a, b in zip(spec["retro"]["window"][:2] if "retro" in spec else (g["disp_x"], TOP), (hist["x"], hist["y"]))), hist["w"], hist["h"])),
             "is_visible#6309": v("Bool", True), "is_enabled#6310": v("Bool", True),
             "help_id#10543": v("String", hist.get("help", "")), "help_location#10546": v("Byte", 0),
             "items#6221": v("ObjectList", owned(*plots)), "brightness#6245": v("Byte", 3),
@@ -509,10 +541,10 @@ def document(spec, project, binary, shader, history=None):
             "y_min#6508": v("Double", 0.0), "y_max#6509": v("Double", 1.0), "y_domain#6510": v("Byte", 0), "y_unit#6511": v("Byte", 0),
             "left_margin_visible#10289": v("Bool", False), "right_margin_visible#10290": v("Bool", False),
             "top_margin_visible#10291": v("Bool", False), "bottom_margin_visible#10292": v("Bool", False)})
-    panel = retro_panel(spec, [ref(p) for p in decs], [ref(c) for c in chs], ref(drawing), ref(backdrop),
-                        [ref(t) for t in tgs], ref) if "retro" in spec else main_panel(spec, g, [ref(p) for p in decs], [ref(c) for c in chs], ref(drawing) if drawing else None,
+    panel = retro_panel(spec, [ref(p) for p in decs], [ref(c) for c in chs], drawing, ref(backdrop),
+                        [ref(t) for t in tgs], ref, hist_display) if "retro" in spec else main_panel(spec, g, [ref(p) for p in decs], [ref(c) for c in chs], ref(drawing) if drawing else None,
                        ref(in_vu) if in_vu else None, ref(out_vu) if out_vu else None, display_item, expressions, ref(backdrop), overlay, [ref(t) for t in tgs])
-    if hist_display is not None:
+    if hist_display is not None and "retro" not in spec:
         panel["fields"]["root_item#6212"]["value"]["fields"]["items#6221"]["value"].append({"Object": hist_display})
     identity = project["identity"]
     children = [backdrop, audio_source, compensation, *decs, *chs, *tgs, dsp] + ([latency] if latency else []) + ([drawing] if drawing else []) + ([analyser] if analyser else []) + [m for m in (in_vu, out_vu) if m] + hist_atoms

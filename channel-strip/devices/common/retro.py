@@ -10,8 +10,12 @@ spec["retro"] = {
   "width": grid units,
   "window": (x, y, w, h),                     # the display drawing, seen through a glass window
   "window_labels": [(x, y, height, text)],
+  "extra_windows": [(x, y, w, h)],            # more windows on the same drawing (its shader tells them apart by shape)
   "knobs": {IDENT: {"x", "y", "size", "caption", "marks": (low, middle, high)}},   # x, y of the native knob item
+                                              # a choice's IDENT gives a stepped knob: "detents": (label, ...) around it
+  "choosers": {IDENT: {"rect": (x, y, w, h), "caption"}},                          # the native dropdown in a frame
   "lamps": {IDENT: {"rect": (x, y, w, h), "at": (cx, cy), "caption"}},             # rect is what can be clicked
+                                              # "caption_at": (x, y) puts the caption's left end beside the lamp
   "grooves": [(x0, y0, x1, y1)], "text": [(cx, y, height, text)],
 }
 All positions are in grid units (one is 4 interface pixels).
@@ -182,7 +186,12 @@ def _groove(p, x0, y0, x1, y1):
     p.paint((96, 108, 114), .55 * along * p.cover(np.abs(d - .25) - .09))
 
 
-def _dial(p, cx, cy, size, marks):
+def detent_angles(n):
+    """A stepped knob's positions in degrees, spread over the sweep as Bitwig's arc shows index / (n - 1)."""
+    return [-SWEEP / 2 + SWEEP * j / (n - 1) for j in range(n)]
+
+
+def _dial(p, cx, cy, size, marks, detents=None):
     """The scale on the plate and the well that shows Bitwig's value arc."""
     k = KNOBS[size]
     a0, a1 = k["arc"]
@@ -193,20 +202,22 @@ def _dial(p, cx, cy, size, marks):
     r0 = well + .42
     for longer in (False, True):
         paths = []
-        for i in range(11):
-            if (i in (0, 5, 10)) != longer:
+        angles = [(a, True) for a in detent_angles(len(detents))] if detents else \
+                 [(-SWEEP / 2 + SWEEP * i / 10, i in (0, 5, 10)) for i in range(11)]
+        for deg, long_ in angles:
+            if long_ != longer:
                 continue
-            a = math.radians(-SWEEP / 2 + SWEEP * i / 10)
+            a = math.radians(deg)
             ln = (.95 if longer else .60) * big ** .5
             paths.append([(cx + r * math.sin(a), cy - r * math.cos(a)) for r in (r0, r0 + ln)])
         p.paint(CREAM if longer else (168, 166, 154), p.lines(paths, .26 if longer else .19) * .9)
     r_text = r0 + .95 * big ** .5
     h = 1.75
-    for text, a in zip(marks, (-SWEEP / 2, 0, SWEEP / 2)):
+    for text, a in (zip(detents, detent_angles(len(detents))) if detents else zip(marks, (-SWEEP / 2, 0, SWEEP / 2))):
         if not text:
             continue
         sx, sy = math.sin(math.radians(a)), -math.cos(math.radians(a))
-        if a == 0:
+        if abs(a) < 1:
             _engrave(p, text, cx, cy - r_text - .45 - h, h, (200, 195, 178))
         else:
             off = text_width(text, h) / 2 + .15
@@ -295,8 +306,7 @@ def _face(conf):
     p.paint((9, 11, 12), 1 - p.cover(edge))
     for gr in conf.get("grooves", ()):
         _groove(p, *gr)
-    if conf.get("window"):
-        x, y, ww, wh = conf["window"]
+    for x, y, ww, wh in tuple(conf[k] for k in ("window",) if k in conf) + tuple(conf.get("extra_windows", ())):
         b = p.box(x, y, ww, wh, .7)
         p.paint((100, 112, 118), .7 * p.cover(p.box(x - .42, y - .30, ww + .84, wh + .9, 1.1)))
         p.paint((13, 16, 18), p.cover(p.box(x - .45, y - .50, ww + .9, wh + 1.0, 1.1)))
@@ -310,12 +320,21 @@ def _face(conf):
     for k in conf["knobs"].values():
         g_ = KNOBS[k["size"]]
         cx, cy = k["x"] + g_["cx"], k["y"] + g_["cy"]
-        _dial(p, cx, cy, k["size"], k.get("marks", ("", "", "")))
+        _dial(p, cx, cy, k["size"], k.get("marks", ("", "", "")), k.get("detents"))
         _engrave(p, k["caption"], cx, k["caption_y"], k.get("caption_h", 2.4))
     for l in conf.get("lamps", {}).values():
         cx, cy = l["at"]
         _lamp(p, cx, cy, False)
-        _engrave(p, l["caption"], cx, cy + 2.75, 2.1)
+        if "caption_at" in l:
+            _engrave(p, l["caption"], l["caption_at"][0] + text_width(l["caption"], 2.1) / 2, l["caption_at"][1], 2.1)
+        else:
+            _engrave(p, l["caption"], cx, l.get("caption_y", cy + 2.75), 2.1)
+    for c in conf.get("choosers", {}).values():
+        x, y, ww, wh = c["rect"]
+        _engrave(p, c["caption"], x + ww / 2, y - 3.3, 2.1)
+        p.paint((100, 112, 118), .7 * p.cover(p.box(x - .30, y - .16, ww + .60, wh + .66, .75)))
+        p.paint((11, 13, 15), p.cover(p.box(x - .32, y - .32, ww + .64, wh + .64, .75)))
+        p.cut(p.cover(p.box(x + .06, y + .06, ww - .12, wh - .12, .45)))
     for cx, cy, a in ((1.9, 1.9, 35), (w - 1.9, 1.9, -20), (1.9, H - 1.9, -50), (w - 1.9, H - 1.9, 70)):
         _screw(p, cx, cy, a)
     return p.png(few_colours=True)
@@ -333,22 +352,22 @@ def _svg_picture(png, w, h):
     return _wrap(w, h, f'<image x="0" y="0" width="{w * UNIT_PX}" height="{h * UNIT_PX}" href="{uri}" xlink:href="{uri}"/>')
 
 
-def pointer_lines(size, step):
+def pointer_lines(size, step, steps=STEPS):
     """The pointer at a step: [(x0, y0, x1, y1, width, colour)] in grid units inside the knob item."""
     k = KNOBS[size]
     skirt = k["arc"][0] - .14
-    a = math.radians(-SWEEP / 2 + SWEEP * step / (STEPS - 1))
+    a = math.radians(-SWEEP / 2 + SWEEP * step / (steps - 1))
     sx, sy = math.sin(a), -math.cos(a)
     big = k["arc"][1] / 3.5
     at = lambda r0, r1, w, c: (k["cx"] + r0 * skirt * sx, k["cy"] + r0 * skirt * sy, k["cx"] + r1 * skirt * sx, k["cy"] + r1 * skirt * sy, w * big ** .7, c)
     return [at(.18, .56, .34, "#14171a"), at(.72, .93, .36, "#f4eeda")]
 
 
-def _pointer_svg(size, step):
+def _pointer_svg(size, step, steps=STEPS):
     k, u = KNOBS[size], UNIT_PX
     return _wrap(k["w"], k["h"], "".join(
         f'<line x1="{a * u:.2f}" y1="{b * u:.2f}" x2="{c * u:.2f}" y2="{d * u:.2f}" stroke="{col}" stroke-width="{w * u:.2f}" stroke-linecap="round"/>'
-        for a, b, c, d, w, col in pointer_lines(size, step)))
+        for a, b, c, d, w, col in pointer_lines(size, step, steps)))
 
 
 def step_rule(ident, lo, hi, j):
@@ -364,16 +383,33 @@ def step_rule(ident, lo, hi, j):
     return f"{expr}>={_num(a)} && {expr}<{_num(b)}"
 
 
-def overlay(conf, decimals):
+def detent_rule(ident, n, j):
+    """The expression for a stepped knob's position j of n: the parameter reads as its index."""
+    if j == 0:
+        return f"{ident}<0.5"
+    if j == n - 1:
+        return f"{ident}>={_num(j - .5)}"
+    return f"{ident}>={_num(j - .5)} && {ident}<{_num(j + .5)}"
+
+
+def overlay(conf, decimals, choices=()):
     """The picture items over the native controls: (items, [(expression, item)])."""
     w = conf["width"]
     items, rules = [image_item(0, 0, w, H, _svg_picture(_face(conf), w, H))], []
     ranges = {d[1]: d[2:5] for d in decimals}
+    stepped = {c[1]: (len(c[2]), c[3]) for c in choices}
     for ident, k in conf["knobs"].items():
         g = KNOBS[k["size"]]
+        items.append(image_item(k["x"], k["y"], g["w"], g["h"], _svg_picture(_knob_png(k["size"]), g["w"], g["h"])))
+        if ident in stepped:
+            n, default = stepped[ident]
+            for j in range(n):
+                it = image_item(k["x"], k["y"], g["w"], g["h"], _pointer_svg(k["size"], j, n), visible=j == default)
+                items.append(it)
+                rules.append((detent_rule(ident, n, j), it))
+            continue
         lo, hi, default = ranges[ident]
         start = round((default - lo) / (hi - lo) * (STEPS - 1))
-        items.append(image_item(k["x"], k["y"], g["w"], g["h"], _svg_picture(_knob_png(k["size"]), g["w"], g["h"])))
         for j in range(STEPS):
             it = image_item(k["x"], k["y"], g["w"], g["h"], _pointer_svg(k["size"], j), visible=j == start)
             items.append(it)
