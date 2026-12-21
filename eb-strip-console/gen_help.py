@@ -7,8 +7,13 @@ HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("help_text", HERE.parent / "channel-strip" / "help" / "help_text.py")
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
+# The 0.9.2 devices' own controls (Bitwig 6.1.7 to 6.1.9): only where the 1.0 help has no entry.
+legacy_spec = importlib.util.spec_from_file_location("help_text_0_9", HERE.parent / "channel-strip" / "help" / "help_text_0_9.py")
+legacy = importlib.util.module_from_spec(legacy_spec)
+legacy_spec.loader.exec_module(legacy)
+help_all = {**legacy.HELP, **mod.HELP}
 entries = {}
-for key, text in mod.HELP.items():
+for key, text in help_all.items():
     entries[key if key.endswith((".desc", ".title")) else key + ".desc"] = text
 lines = [
     "package dev.local.ebstrip;",
