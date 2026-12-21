@@ -4,6 +4,24 @@ Conventions that two projects must agree on. **Change both sides together**: whe
 something a mod writes (or the reverse), update this file in the same pull request and open an issue or a task for the
 other side. Each contract names its owner, the side whose behaviour defines it.
 
+## EB Strip Console ↔ the EB BlackStrip devices: parameter identifiers
+
+Owner: the devices. EB Strip Console finds a unit's parameters by their identifiers (`preset_identifier`): the strip's
+macro knobs (`KNOB_PARAMS` in `Strip.java`), A/B snapshots and the per-unit memory (`UNIT_PARAMS`, `STRIP_PARAMS`) and
+the F1 help (`eb.<device>.<identifier>` keys).
+
+- **Every Bitwig gets the newest mod, but not the newest devices.** Devices are compiled for one Bitwig version, and
+  the Launcher gives each Bitwig the newest `Bitwig-*` folder at or below it; Patchbay's maps translate the mod for any
+  Bitwig. Nothing limits a mod to some Bitwig versions. So the current mod also runs with the older devices that an
+  older folder still serves (since 1.0: the 0.9.2 devices in `Bitwig-6.1.7`, for Bitwig 6.1.7 to 6.1.9).
+- **Renaming or removing a device parameter** therefore needs a fallback in the mod for as long as any served folder
+  has the old name: try the new identifier first, then the old (`KNOB_PARAMS_0_9`; the old names stay in
+  `UNIT_PARAMS`, which skips names a unit doesn't have), and keep the old help entries
+  (`channel-strip/help/help_text_0_9.py`, merged where the new help has none). EB Strip Console 1.0.0 missed this:
+  the EQ's LPF/HPF and the De-esser's Freq knobs didn't link on 6.1.7 to 6.1.9 until 1.0.1.
+- Check against the old files, not memory: decode the older folder's `.bwdevice` files and confirm every fallback
+  identifier is there.
+
 ## WigTable ↔ EB WaveFilter: filter tables
 
 **Owner:** EB WaveFilter (`Patchbay-devices/EB WaveFilter`). Verified against 0.9.0 (rev 11, 2026-12-14);

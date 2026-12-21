@@ -114,6 +114,10 @@ Before step 9, if the device reads something a mod writes (WigTable's tables, a 
 [contracts.md](contracts.md) to what the device does now, and if the mod no longer matches, say so to the user before
 releasing.
 
+If a device renames or removes a parameter that a mod reads, and an older `Bitwig-*` folder still serves the old device,
+the mod needs a fallback to the old name before the release: every Bitwig gets the newest mod, but older Bitwigs keep
+the older devices ([contracts.md](contracts.md#eb-strip-console--the-eb-blackstrip-devices-parameter-identifiers)).
+
 ## Discord post
 
 Short, friendly, in the user's voice, Discord markdown:
