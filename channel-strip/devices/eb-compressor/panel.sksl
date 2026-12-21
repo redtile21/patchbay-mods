@@ -56,13 +56,13 @@ half4 main(float2 fragCoord) {
     // The meters, edgewise needles (retro.sksl), 4 design units to a grid unit; the input's marks the threshold
     if (aspect < .2105) {
         float2 p = fragCoord / iResolution.xy * float2(36., 180.);
-        color = edgewise(p, 36., outdb, -100., 3., float4(15., 21., 20., 0.), 1.);
+        color = edgewise(p, 36., outdb, -100., 3., float4(15., 21., 20., 0.), 1., 1.);
         color = mix(color, outpk > .05 ? red : amber, number(p, float2(34., 3.), 7., outpk));
         return half4(half3(min(color, 1.)), 1.);
     }
     if (aspect < .6) {
         float2 p = fragCoord / iResolution.xy * float2(40., 180.);
-        color = edgewise(p, 40., indb, thr, 2., float4(9., 14., 0., 0.), 0.);
+        color = edgewise(p, 40., indb, thr, 2., float4(9., 14., 0., 0.), 0., 1.);
         color = mix(color, inpk > .05 ? red : amber, number(p, float2(36., 3.), 7., inpk));
         return half4(half3(min(color, 1.)), 1.);
     }

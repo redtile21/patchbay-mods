@@ -1,6 +1,6 @@
 # name, identifier, min, max, default, digits, tooltip, nitro port name
 SPEC = {
-    "shared_frame": True,  # eb-unit/frame.sksl is prepended to panel.sksl
+    "shared_frame": "retro.sksl",  # eb-unit/frame.sksl and retro.sksl are prepended to panel.sksl
     "keywords": "elodea blackstar EB gain pan width utility",
     "decimals": [
         ("Gain", "GAIN", -24.0, 24.0, 0.0, 1, "Output gain in dB", "gain_db"),
@@ -8,26 +8,27 @@ SPEC = {
         ("Width", "WIDTH", 0.0, 200.0, 100.0, 0, "Stereo width, 100 is unchanged", "stereo_width"),
         ("Bass Mono", "BASS_HZ", 2.995732273554, 6.214608098422, 2.995732273554, 0, "Makes everything below this frequency mono; off at 20 Hz", "bass_mono"),
     ],
-    "cols": 2, "revision": 39,
+    "cols": 2, "revision": 40,
     # The hardware look (common/retro.py): positions in grid units
     "retro": {
-        "width": 64,
-        "window": (2, 4, 16, 45),
-        "grooves": [(20, 1, 20, 52), (22, 25, 62, 25)],
+        "width": 67,
+        "window": (2, 4, 10, 45),                  # L meter; R beside it is the narrower one (panel.sksl tells them apart)
+        "extra_windows": [(13, 4, 9, 45)],
+        "grooves": [(23.5, 1, 23.5, 52), (25, 25, 65, 25)],
         "knobs": {
-            "GAIN": {"x": 32, "y": 5, "size": 2, "caption": "GAIN", "caption_y": 19.4, "caption_h": 2.9, "marks": ("-24", "0", "+24")},
-            "PAN": {"x": 21, "y": 33, "size": 1, "caption": "PAN", "caption_y": 45.0, "marks": ("L", "C", "R")},
-            "WIDTH": {"x": 35, "y": 33, "size": 1, "caption": "WIDTH", "caption_y": 45.0, "marks": ("0", "100", "200")},
-            "BASS_HZ": {"x": 49, "y": 33, "size": 1, "caption": "BASS MONO", "caption_y": 45.0, "marks": ("OFF", "100", "500")},
+            "GAIN": {"x": 35, "y": 5, "size": 2, "caption": "GAIN", "caption_y": 19.4, "caption_h": 2.9, "marks": ("-24", "0", "+24")},
+            "PAN": {"x": 24, "y": 33, "size": 1, "caption": "PAN", "caption_y": 45.0, "marks": ("L", "C", "R")},
+            "WIDTH": {"x": 38, "y": 33, "size": 1, "caption": "WIDTH", "caption_y": 45.0, "marks": ("0", "100", "200")},
+            "BASS_HZ": {"x": 52, "y": 33, "size": 1, "caption": "BASS MONO", "caption_y": 45.0, "marks": ("OFF", "100", "500")},
         },
         "lamps": {
-            "INVERT_L": {"rect": (22, 4, 9, 9), "at": (26.5, 6.5), "caption": "Ø L"},
-            "INVERT_R": {"rect": (22, 14, 9, 9), "at": (26.5, 16.5), "caption": "Ø R"},
-            "MONO": {"rect": (52, 4, 9, 9), "at": (56.5, 6.5), "caption": "MONO"},
-            "DC_FILTER": {"rect": (52, 14, 9, 9), "at": (56.5, 16.5), "caption": "DC CUT"},
+            "INVERT_L": {"rect": (25, 4, 9, 9), "at": (29.5, 6.5), "caption": "Ø L"},
+            "INVERT_R": {"rect": (25, 14, 9, 9), "at": (29.5, 16.5), "caption": "Ø R"},
+            "MONO": {"rect": (55, 4, 9, 9), "at": (59.5, 6.5), "caption": "MONO"},
+            "DC_FILTER": {"rect": (55, 14, 9, 9), "at": (59.5, 16.5), "caption": "DC CUT"},
         },
     },
-    "meters": {}, "vectors": 2, "display_w": 16, "display_h": 45,
+    "meters": {}, "vectors": 2, "display_w": 10, "display_h": 45,
     "choices": [],
     # name, identifier, default, tooltip, nitro port, (column, y, width), icon, label style
     "toggles": [

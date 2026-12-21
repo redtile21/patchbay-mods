@@ -185,8 +185,9 @@ float edge_pos(float db) {
 }
 // Edgewise meter: a lit cream card with a needle that swings up and down, in a window w x 180 design units (4 to
 // a grid unit), scaled +6 to -40 dB as a VU meter, red above 0. mark (dB, or below -99 for none) is a red pointer, e.g.
-// the threshold; n capitals l name it under the card. flip 1 mirrors the scale and needle (a meter on the right).
-float3 edgewise(float2 p, float w, float db, float mark, float n, float4 l, float flip) {
+// the threshold; n capitals l name it under the card. flip 1 mirrors the scale and needle (a meter on the right);
+// swing 1 pivots the needle (meters at opposite ends of a panel), 0 keeps it horizontal (a pair side by side).
+float3 edgewise(float2 p, float w, float db, float mark, float n, float4 l, float flip, float swing) {
     float2 q = flip > .5 ? float2(w - p.x, p.y) : p;     // the scale and needle mirrored; the text reads as normal
     float3 color = float3(.030, .031, .033);
     float3 cream = float3(.86, .82, .70);
@@ -227,7 +228,7 @@ float3 edgewise(float2 p, float w, float db, float mark, float n, float4 l, floa
     // the needle swings on a pivot behind the card to the right, at mid-scale: it tilts up near the top, lies flat in
     // the middle and tilts down near the bottom; then its shadow, and a soft light across the glass
     float ny = 154. - 128. * edge_pos(db);
-    float2 a = float2(X - 4., ny), b = float2(w + 110., 90.);
+    float2 a = float2(X - 4., ny), b = float2(w + 110., swing > .5 ? 90. : ny);
     c *= 1. - .25 * (1. - smoothstep(0., 1.6, sdseg(q - float2(flip > .5 ? -1.2 : 1.2, 2.), a, b) - .3));
     c = mix(c, float3(.05, .04, .04), 1. - smoothstep(.3, .9, sdseg(q, a, b)));
     c += .05 * smoothstep(0., 1., 1. - abs(p.x * .8 + p.y * .3 - 40.) / 24.);

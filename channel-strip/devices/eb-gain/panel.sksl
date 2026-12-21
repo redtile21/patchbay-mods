@@ -1,187 +1,24 @@
 // audioLow:    left level, right level, left peak hold, right peak hold (0..1 = -60..+6 dB, the peaks to +36)
 // audioMedium: gain, pan and width as 0..1 (not drawn: the knobs show them)
+// One drawing in two windows, told apart by their shape: L (10 grid units wide) and R (9, mirrored), edgewise
+// needle meters from eb-unit/retro.sksl.
 uniform float4 audioLow;
 uniform float4 audioMedium;
 
-// Monoline sans-serif digit in a 1 x 2 box; d < 0 draws nothing.
-float digit(float2 q, float d) {
-    if (d < 0.) return 0.;
-    float m = 10.;
-    if (d < 0.5) {
-        m = min(m, sdseg(q, float2(0.25, 0.05), float2(0.75, 0.05)));
-        m = min(m, sdseg(q, float2(0.75, 0.05), float2(0.92, 0.35)));
-        m = min(m, sdseg(q, float2(0.92, 0.35), float2(0.92, 1.65)));
-        m = min(m, sdseg(q, float2(0.92, 1.65), float2(0.75, 1.95)));
-        m = min(m, sdseg(q, float2(0.75, 1.95), float2(0.25, 1.95)));
-        m = min(m, sdseg(q, float2(0.25, 1.95), float2(0.08, 1.65)));
-        m = min(m, sdseg(q, float2(0.08, 1.65), float2(0.08, 0.35)));
-        m = min(m, sdseg(q, float2(0.08, 0.35), float2(0.25, 0.05)));
-    }
-    else if (d < 1.5) {
-        m = min(m, sdseg(q, float2(0.18, 0.45), float2(0.55, 0.05)));
-        m = min(m, sdseg(q, float2(0.55, 0.05), float2(0.55, 1.95)));
-    }
-    else if (d < 2.5) {
-        m = min(m, sdseg(q, float2(0.1, 0.4), float2(0.25, 0.1)));
-        m = min(m, sdseg(q, float2(0.25, 0.1), float2(0.5, 0.05)));
-        m = min(m, sdseg(q, float2(0.5, 0.05), float2(0.75, 0.1)));
-        m = min(m, sdseg(q, float2(0.75, 0.1), float2(0.9, 0.4)));
-        m = min(m, sdseg(q, float2(0.9, 0.4), float2(0.85, 0.75)));
-        m = min(m, sdseg(q, float2(0.85, 0.75), float2(0.1, 1.95)));
-        m = min(m, sdseg(q, float2(0.1, 1.95), float2(0.92, 1.95)));
-    }
-    else if (d < 3.5) {
-        m = min(m, sdseg(q, float2(0.12, 0.12), float2(0.5, 0.05)));
-        m = min(m, sdseg(q, float2(0.5, 0.05), float2(0.85, 0.25)));
-        m = min(m, sdseg(q, float2(0.85, 0.25), float2(0.85, 0.65)));
-        m = min(m, sdseg(q, float2(0.85, 0.65), float2(0.45, 0.95)));
-        m = min(m, sdseg(q, float2(0.45, 0.95), float2(0.88, 1.25)));
-        m = min(m, sdseg(q, float2(0.88, 1.25), float2(0.9, 1.7)));
-        m = min(m, sdseg(q, float2(0.9, 1.7), float2(0.5, 1.95)));
-        m = min(m, sdseg(q, float2(0.5, 1.95), float2(0.1, 1.85)));
-    }
-    else if (d < 4.5) {
-        m = min(m, sdseg(q, float2(0.75, 1.95), float2(0.75, 0.05)));
-        m = min(m, sdseg(q, float2(0.75, 0.05), float2(0.05, 1.35)));
-        m = min(m, sdseg(q, float2(0.05, 1.35), float2(0.95, 1.35)));
-    }
-    else if (d < 5.5) {
-        m = min(m, sdseg(q, float2(0.9, 0.05), float2(0.2, 0.05)));
-        m = min(m, sdseg(q, float2(0.2, 0.05), float2(0.12, 0.95)));
-        m = min(m, sdseg(q, float2(0.12, 0.95), float2(0.5, 0.85)));
-        m = min(m, sdseg(q, float2(0.5, 0.85), float2(0.85, 0.95)));
-        m = min(m, sdseg(q, float2(0.85, 0.95), float2(0.92, 1.5)));
-        m = min(m, sdseg(q, float2(0.92, 1.5), float2(0.75, 1.9)));
-        m = min(m, sdseg(q, float2(0.75, 1.9), float2(0.45, 1.97)));
-        m = min(m, sdseg(q, float2(0.45, 1.97), float2(0.1, 1.8)));
-    }
-    else if (d < 6.5) {
-        m = min(m, sdseg(q, float2(0.85, 0.15), float2(0.5, 0.05)));
-        m = min(m, sdseg(q, float2(0.5, 0.05), float2(0.18, 0.35)));
-        m = min(m, sdseg(q, float2(0.18, 0.35), float2(0.1, 1.0)));
-        m = min(m, sdseg(q, float2(0.1, 1.0), float2(0.1, 1.6)));
-        m = min(m, sdseg(q, float2(0.1, 1.6), float2(0.4, 1.95)));
-        m = min(m, sdseg(q, float2(0.4, 1.95), float2(0.75, 1.9)));
-        m = min(m, sdseg(q, float2(0.75, 1.9), float2(0.92, 1.55)));
-        m = min(m, sdseg(q, float2(0.92, 1.55), float2(0.8, 1.15)));
-        m = min(m, sdseg(q, float2(0.8, 1.15), float2(0.45, 1.05)));
-        m = min(m, sdseg(q, float2(0.45, 1.05), float2(0.12, 1.3)));
-    }
-    else if (d < 7.5) {
-        m = min(m, sdseg(q, float2(0.08, 0.05), float2(0.92, 0.05)));
-        m = min(m, sdseg(q, float2(0.92, 0.05), float2(0.4, 1.95)));
-    }
-    else if (d < 8.5) {
-        m = min(m, sdseg(q, float2(0.5, 0.95), float2(0.15, 0.7)));
-        m = min(m, sdseg(q, float2(0.15, 0.7), float2(0.15, 0.3)));
-        m = min(m, sdseg(q, float2(0.15, 0.3), float2(0.5, 0.05)));
-        m = min(m, sdseg(q, float2(0.5, 0.05), float2(0.85, 0.3)));
-        m = min(m, sdseg(q, float2(0.85, 0.3), float2(0.85, 0.7)));
-        m = min(m, sdseg(q, float2(0.85, 0.7), float2(0.5, 0.95)));
-        m = min(m, sdseg(q, float2(0.5, 0.95), float2(0.1, 1.25)));
-        m = min(m, sdseg(q, float2(0.1, 1.25), float2(0.1, 1.7)));
-        m = min(m, sdseg(q, float2(0.1, 1.7), float2(0.5, 1.95)));
-        m = min(m, sdseg(q, float2(0.5, 1.95), float2(0.9, 1.7)));
-        m = min(m, sdseg(q, float2(0.9, 1.7), float2(0.9, 1.25)));
-        m = min(m, sdseg(q, float2(0.9, 1.25), float2(0.5, 0.95)));
-    }
-    else {
-        m = min(m, sdseg(q, float2(0.15, 1.85), float2(0.5, 1.95)));
-        m = min(m, sdseg(q, float2(0.5, 1.95), float2(0.82, 1.65)));
-        m = min(m, sdseg(q, float2(0.82, 1.65), float2(0.9, 1.0)));
-        m = min(m, sdseg(q, float2(0.9, 1.0), float2(0.9, 0.4)));
-        m = min(m, sdseg(q, float2(0.9, 0.4), float2(0.6, 0.05)));
-        m = min(m, sdseg(q, float2(0.6, 0.05), float2(0.25, 0.1)));
-        m = min(m, sdseg(q, float2(0.25, 0.1), float2(0.08, 0.45)));
-        m = min(m, sdseg(q, float2(0.08, 0.45), float2(0.2, 0.85)));
-        m = min(m, sdseg(q, float2(0.2, 0.85), float2(0.55, 0.95)));
-        m = min(m, sdseg(q, float2(0.55, 0.95), float2(0.88, 0.7)));
-    }
-    return 1. - smoothstep(.09, .16, m);
-}
-// Signed number with one decimal (|val| < 100), digit height h, ending at x = right; the sign sits by its first digit.
-float number(float2 p, float2 o, float h, float val) {
-    float w = h * .5;
-    float adv = w * 1.45;
-    float t10 = floor(abs(val) * 10. + .5);
-    float tens = floor(t10 / 100.);
-    float2 s = p - o;
-    float lit = digit((s - float2(-w, 0.)) / w, mod(t10, 10.));
-    float dd = length(s - float2(-w * 1.28, h * .93));
-    lit = max(lit, 1. - smoothstep(h * .07, h * .11, dd));
-    float x = -w * 1.55 - w;
-    lit = max(lit, digit((s - float2(x, 0.)) / w, mod(floor(t10 / 10.), 10.)));
-    if (tens > .5) {
-        x -= adv;
-        lit = max(lit, digit((s - float2(x, 0.)) / w, tens));
-    }
-    if (t10 > .5) {
-        float2 q = s - float2(x - w * .95, h * .5);
-        float bar = max(abs(q.x) - w * .34, abs(q.y) - h * .035);
-        if (val > 0.) bar = min(bar, max(abs(q.y) - w * .34, abs(q.x) - h * .035));
-        lit = max(lit, 1. - smoothstep(0., h * .06, bar));
-    }
-    return lit;
-}
-
-// LED ladder: 33 segments of 2 dB, -60 to +6 dB, each a small lamp that is dark amber when off.
-const float MT = 24.;
-const float SEG = 4.5;
-const float SEGS = 33.;
-float3 lamp(float db) {
-    return db > 0. ? float3(1., .27, .13) : db > -6. ? float3(1., .74, .26) : float3(1., .60, .16);
-}
-float3 ladder(float2 p, float3 color, float x0, float lvl, float pk) {
-    float row = floor((p.y - MT) / SEG);
-    if (p.x < x0 || p.x >= x0 + 14. || row < 0. || row >= SEGS) return color;
-    float n = SEGS - 1. - row;                        // 0 at the bottom
-    float2 q = float2(p.x - x0, p.y - MT - row * SEG);
-    float2 e = abs(q - float2(7., SEG * .5)) - float2(6.3, 1.45);
-    float body = 1. - smoothstep(-.2, .45, max(e.x, e.y));
-    float3 on = lamp(n * 2. - 59.);
-    float lit = clamp(lvl * SEGS - n, 0., 1.);
-    float held = pk > .01 && floor(min(pk, .999) * SEGS) == n ? 1. : 0.;
-    lit = max(lit, held);
-    float mid = 1. - .28 * abs(q.x - 7.) / 7.;
-    color = mix(color, on * mix(.115, mid, lit), body);
-    // light spilling around a lit segment
-    return color + on * .05 * lit * (1. - body);
-}
-
 half4 main(float2 fragCoord) {
-    // 16 x 45 grid units -> 64 x 180 design units
-    float2 p = fragCoord / iResolution.xy * float2(64., 180.);
-    float3 color = float3(.030, .031, .033);
-    color = ladder(p, color, 4., audioLow.x, audioLow.z);
-    color = ladder(p, color, 46., audioLow.y, audioLow.w);
-
-    // Peak numbers over the meters
+    float3 amber = float3(1., .66, .24);
+    float3 red = float3(1., .27, .13);
     float lpk = audioLow.z * 66. - 60.;
     float rpk = audioLow.w * 66. - 60.;
-    float3 num = float3(1., .66, .24);
-    color = mix(color, lpk > .05 ? lamp(1.) : num, number(p, float2(21.5, 9.), 8., lpk));
-    color = mix(color, rpk > .05 ? lamp(1.) : num, number(p, float2(61.5, 9.), 8., rpk));
-
-    // Scale between the meters: +6, 0, -6, -12, -24, -36, -48
-    float3 ink = float3(.66, .63, .55);
-    float g = 0.;
-    for (int i = 0; i < 7; i++) {
-        float k = float(i);
-        float db = k < .5 ? 6. : k < 1.5 ? 0. : k < 2.5 ? 6. : 12. * (k - 2.);
-        float at = k < 1.5 ? db : -db;
-        float y = MT + (6. - at) / 2. * SEG;
-        y = clamp(y, MT + 2.5, 176.);
-        float2 s = (p - float2(26.5, y - 3.)) / 3.;
-        float tens = floor(db / 10.);
-        if (tens > .5) {
-            g = max(g, digit(s, tens));
-            g = max(g, digit(s - float2(1.5, 0.), mod(db, 10.)));
-        } else {
-            g = max(g, digit(s - float2(.75, 0.), db));
-        }
-        float tick = max(abs(p.y - y) - .35, min(abs(p.x - 20.5), abs(p.x - 43.5)) - 1.2);
-        g = max(g, .8 * (1. - smoothstep(0., .4, tick)));
+    float3 color;
+    if (iResolution.x / iResolution.y < .2105) {
+        float2 p = fragCoord / iResolution.xy * float2(36., 180.);
+        color = edgewise(p, 36., audioLow.y * 66. - 60., -100., 1., float4(18., 0., 0., 0.), 1., 0.);
+        color = mix(color, rpk > .05 ? red : amber, number(p, float2(34., 3.), 7., rpk));
+    } else {
+        float2 p = fragCoord / iResolution.xy * float2(40., 180.);
+        color = edgewise(p, 40., audioLow.x * 66. - 60., -100., 1., float4(12., 0., 0., 0.), 0., 0.);
+        color = mix(color, lpk > .05 ? red : amber, number(p, float2(36., 3.), 7., lpk));
     }
-    color = mix(color, ink, g);
     return half4(half3(min(color, 1.)), 1.);
 }

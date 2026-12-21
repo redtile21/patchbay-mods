@@ -24,8 +24,8 @@ HELP = {
     "eb.gain.invert_r": "Inverts the polarity of the right channel.",
     "eb.gain.mono": "Sums left and right to mono, to check how a mix holds up in mono.",
     "eb.gain.panel_drawing.title": "Meters",
-    "eb.gain.panel_drawing.desc": "Left and right level meters, 2 dB a segment, with a five-second peak hold (the single lit segment) "
-                                  "and its peak in dB above, red over 0 dB.",
+    "eb.gain.panel_drawing.desc": "Left and right level meters: needles that move at a VU meter's speed over -40 to +6 dB, "
+                                  "red above 0. The figure above each is the peak of the last five seconds, red over 0 dB.",
 
     # ---------------- EB EQ ----------------
     "eb.eq.hp_hz": "High-pass filter frequency, 10 Hz to 20 kHz, evenly by octave. At 10 Hz the filter is off. Low-Pass "

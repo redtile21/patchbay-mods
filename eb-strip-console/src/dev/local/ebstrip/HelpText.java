@@ -81,7 +81,7 @@ final class HelpText {
         TEXT.put("eb.gain.invert_r.desc", "Inverts the polarity of the right channel.");
         TEXT.put("eb.gain.mono.desc", "Sums left and right to mono, to check how a mix holds up in mono.");
         TEXT.put("eb.gain.pan.desc", "Constant-power pan: the centre keeps its level, and a hard pan sends everything to one side.");
-        TEXT.put("eb.gain.panel_drawing.desc", "Left and right level meters, 2 dB a segment, with a five-second peak hold (the single lit segment) and its peak in dB above, red over 0 dB.");
+        TEXT.put("eb.gain.panel_drawing.desc", "Left and right level meters: needles that move at a VU meter's speed over -40 to +6 dB, red above 0. The figure above each is the peak of the last five seconds, red over 0 dB.");
         TEXT.put("eb.gain.panel_drawing.title", "Meters");
         TEXT.put("eb.gain.title", "EB Gain");
         TEXT.put("eb.gain.width.desc", "Stereo width: 0 % is mono, 100 % unchanged, 200 % twice the side signal for a wider image. Width works on the mid and side signals, so the centre stays where it is.");

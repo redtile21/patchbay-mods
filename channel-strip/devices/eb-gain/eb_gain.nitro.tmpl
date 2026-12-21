@@ -16,6 +16,11 @@ component eb_gain
 
     f32 env_l = 0.0;
     f32 env_r = 0.0;
+    // the meter needles: the level followers smoothed as a VU meter, 99 % in 300 ms (display only)
+    f32 vu_l = 0.0;
+    f32 vu_r = 0.0;
+    f32 vu_k = 0.0;
+    f32 vu_sr = 0.0;
     f32 pk_l = 0.0;
     f32 pk_r = 0.0;
     f32 t_l = 0.0;
@@ -74,6 +79,9 @@ component eb_gain
             runtime_magic = @MAGIC@;
             env_l = 0.0;
             env_r = 0.0;
+            vu_l = 0.0;
+            vu_r = 0.0;
+            vu_sr = 0.0;
             pk_l = 0.0;
             pk_r = 0.0;
             t_l = 0.0;
@@ -224,6 +232,13 @@ component eb_gain
         f32 hold_len = 5.0 * sr;
         env_l = fmax(al, env_l * 0.999);
         env_r = fmax(ar, env_r * 0.999);
+        if (sr != vu_sr)
+        {
+            vu_sr = sr;
+            vu_k = 1.0 - exp(-1.0 / (0.065 * sr));
+        }
+        vu_l = vu_l + vu_k * (env_l - vu_l);
+        vu_r = vu_r + vu_k * (env_r - vu_r);
         if (al >= pk_l)
         {
             pk_l = al;
@@ -256,7 +271,7 @@ component eb_gain
         if (disp_n >= 32 || snap == 1)
         {
             disp_n = 0;
-            disp_a = <lvl(env_l, 1.0), lvl(env_r, 1.0), lvl(pk_l, 1.46), lvl(pk_r, 1.46)>;
+            disp_a = <lvl(vu_l, 1.0), lvl(vu_r, 1.0), lvl(pk_l, 1.46), lvl(pk_r, 1.46)>;
             disp_b = <(k_gain + 24.0) / 48.0, (k_pan + 100.0) * 0.005, k_wd * 0.5, 0.0>;
         }
         display = disp_a;
