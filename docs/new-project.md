@@ -81,11 +81,17 @@ own restart hasn't been checked; record the answer here the first time.
 ### A device
 
 Target **Bitwig 6.1.10** (`Bitwig-6.1.10/`, the blueprint's `macos-arm64-bitwig-6.1.10` inputs) unless the user
-asks otherwise.
+asks otherwise. Older Bitwigs then get nothing (or an older folder's version): say so in the README, and if a mod
+drives the device, its parameter identifiers are a contract from the first release
+([field notes](building-bitwig-devices-and-mods.md#mods-and-devices-reach-different-bitwig-versions)).
+
+**The look:** EB devices since 1.0 wear the hardware faceplate (`patchbay-mods/channel-strip/devices/common/retro.py`;
+EB Enhance's `source/build.py` uses it outside the strip). Ask the user whether a new device does; the layout rules are in
+the field notes' [Design and UX that worked](building-bitwig-devices-and-mods.md#design-and-ux-that-worked).
 
 Closest templates: `EB WaveFilter` (presets with packed files, F1 help via `help.py`, an FX slot, a wavetable, a
 `probe/` folder), `EB Enhance` (multiband DSP, oversampling, Nitro generated from Python by `gen.py`/`modes.py`: copy
-that only if the device has modes that share code). Take `build.sh` and `presets/` from EB WaveFilter, the newer of the two. EB BlackStrip's units
+that only if the device has modes that share code; also the example of the hardware look in its own project). Take `build.sh` and `presets/` from EB WaveFilter, the newer of the two. EB BlackStrip's units
 (`patchbay-mods/channel-strip/devices/`) show small single-purpose units, but new devices don't go there.
 
 ```text
@@ -121,7 +127,8 @@ Then:
 ## 5. Before writing code
 
 - The design doc (`NOTES.md` for a mod, `DESIGN.md` for a device) lists the features, the controls or UI, and for
-  each part the pattern it copies and where from. Panels: the [size budget](bitwig-ui-cheatsheet.md#the-size-budget).
+  each part the pattern it copies and where from, with the field-notes gotchas that apply to it. Also: the look
+  (hardware faceplate or plain), the Bitwig versions it serves, and which parameter identifiers other projects read. Panels: the [size budget](bitwig-ui-cheatsheet.md#the-size-budget).
 - The user approves the design. Then milestones: the smallest thing that loads in Bitwig first, one live test per
   milestone, each with a specific thing to try and a screenshot to send.
 - **Anything nobody has done before goes first, as a probe**: a throwaway device or mod that tests only that (does a

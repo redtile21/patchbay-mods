@@ -24,8 +24,22 @@ Read, in this order:
 1. `~/dev/patchbay-mods/CLAUDE.md` and `docs/README.md` (the task index).
 2. `docs/new-project.md`: the checklist this skill follows.
 3. `docs/solved-problems.md` and `docs/contracts.md`.
-4. The field notes' "Rules for the agent" (`docs/building-bitwig-devices-and-mods.md`), and the task-index rows that
-   fit the idea (a panel → `docs/bitwig-ui-cheatsheet.md`; DSP → the Nitro section; and so on).
+4. The field notes' "Rules for the agent" and "Design and UX that worked" (`docs/building-bitwig-devices-and-mods.md`).
+5. For each part of the idea, the lessons for its area (the task index in `docs/README.md` has the same map):
+
+   | Part | `docs/solved-problems.md` | Field notes section | Also |
+   |---|---|---|---|
+   | Device wiring, parameters, latency, FX slots | Devices: document, parameters and latency | Device documents | |
+   | DSP | Devices: DSP | Nitro DSP (traps, limits, oversampling, reading Bitwig's own DSP) | |
+   | Device panel, displays, meters, the look | Devices: panels and displays | Design and UX that worked; SkSL display shaders | |
+   | Grid module | Grid modules | Grid modules | |
+   | Presets, F1 help | Presets, defaults and help | Device documents (F1 help) | |
+   | Mod hooks, project data, windows | Mods: talking to Bitwig | The mod (Java hooks); Check the mod offline | |
+   | Mod panel UI | Mods: panel UI | | `docs/bitwig-ui-cheatsheet.md` (size budget) |
+   | A mod and a device together | | Mods and devices reach different Bitwig versions | `docs/contracts.md` |
+   | Wavetables | Wavetables | | `docs/contracts.md` |
+
+   `docs/kb/` is a dated summary: use it only for background, and trust the files above where they differ.
 
 Then `git -C ~/dev/patchbay-mods fetch` and `git -C ~/dev/Patchbay-devices fetch`: is either checkout behind,
 dirty or off `main`? Another session may be working in it (`git worktree list`). Never switch a branch with
@@ -41,7 +55,7 @@ and ask in the step 4 questions.
 
 Follow `docs/new-project.md` step 2. Be concrete: for each part of the idea (each control, each piece of UI, each
 file format, latency, presets), find the closest existing solution:
-- in `docs/solved-problems.md`;
+- in `docs/solved-problems.md`, and the field-notes gotchas for that area (the table in step 1);
 - in our projects (grep `~/dev/patchbay-mods` and `~/dev/Patchbay-devices`);
 - in the repositories of `docs/sources.json` and the Launcher's catalog (`gh api`, or a shallow clone into
   `~/dev/_scratch/`). Also check whether someone already published this idea.
@@ -75,7 +89,9 @@ Write the design doc in the project's folder (create the folder only; no other f
 
 It holds: what it does (for the user), the features of 0.1.0 and later, the controls or UI (panels within the size
 budget), how it works, **for each part the pattern it copies and where from** (a path, a URL, or the Bitwig module
-whose technique it follows), the risks (what is new, untested), contracts with other projects, and milestones (the smallest thing that loads in Bitwig first; one live
+whose technique it follows) and the gotchas from the docs that apply to it, the look (the EB hardware faceplate or
+plain: ask in step 4 if it isn't clear), the Bitwig versions it serves (devices: one build per version; a companion
+mod runs on all of them), the parameter identifiers another project will read, the risks (what is new, untested), contracts with other projects, and milestones (the smallest thing that loads in Bitwig first; one live
 test each, with what to try and what to screenshot; probes for the risks first).
 
 Show the user a short summary with the doc's path and ask for approval. **Stop here until they approve.**
@@ -93,8 +109,9 @@ Don't commit unless the user asks. Report what was created, the check results, a
 
 ### 7. Keep the docs current
 
-Anything this project teaches that another could hit goes into `docs/` as the project goes (`docs/README.md`,
-"Keeping it useful"). If this checklist or `docs/new-project.md` was wrong or missing a step, fix it in the same
+Anything this project teaches that another could hit goes into `docs/` as the project goes, in the file
+`docs/RELEASING.md` ("Lessons") names for its kind: solved problems, gotchas, agent habits, layout and look, contracts,
+new-project steps, release steps. If this checklist or `docs/new-project.md` was wrong or missing a step, fix it in the same
 branch and say so.
 
 ## Never
@@ -104,4 +121,6 @@ branch and say so.
 - Design DSP without first reading how Bitwig's own module (and the repositories of `docs/sources.json`) do it.
 - Put keys, a decrypted corpus or decompiled Bitwig code in a repository, a release or a post.
 - Put a new device in `channel-strip/devices`, or build devices inside the blueprint checkout.
+- Write a generator for a Bitwig file format (a preset, saved state) from a guess: decode one the user saved first.
+- Rename or remove a parameter another project reads without a fallback (`docs/contracts.md`).
 - Commit, push or publish without the user asking.
