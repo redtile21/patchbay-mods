@@ -180,6 +180,8 @@ def unit_state(unit, shell):
         elif o["class_id"] == 180:     # a chooser
             kids.append(entry(247, i, **{"value#627": {"type": "Byte", "value": defaults[i]},
                                          "is_legacy_preset_with_index_as_value#2003": {"type": "Bool", "value": False}}))
+        elif o["class_id"] == 394:     # a stepped knob (integer_value_atom): saved as its index
+            kids.append(entry(393, i, **{"value#816": {"type": "Byte", "value": defaults[i]}}))
         elif o["class_id"] == 87:      # a toggle
             kids.append(entry(127, i, **{"#303": {"type": "Bool", "value": defaults[i]}}))
         elif i:
@@ -201,6 +203,8 @@ def set_value(cp, value, choices=None):
         f["#303"]["value"] = bool(value)
     elif "value#627" in f:
         f["value#627"]["value"] = choices.index(value) if isinstance(value, str) else int(value)
+    elif "value#816" in f:             # a stepped knob
+        f["value#816"]["value"] = choices.index(value) if isinstance(value, str) else int(value)
     else:
         raise KeyError(ident(cp))
 

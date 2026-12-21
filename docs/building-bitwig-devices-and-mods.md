@@ -109,6 +109,28 @@ static initializer lists the value names in order (`NONE, LEFT, RIGHT, TOP, BOTT
 - Panel expressions can show or hide items by parameter value, but literals must be non-negative: shift ranges
   (`GAIN+24`). Expression-bound visibility is ignored on popup panels, so popups can't change their controls by mode.
 
+**Click-to-step LEDs (reported by another developer, 2026-12-21; not tried here).** A lamp that steps through a few
+modes on each click, saved like any parameter. Our stepped knobs (`integer_value_atom`, see solved-problems.md) already
+save and recall, so this is an alternative look, not a fix.
+
+- Each mode is a settable decimal parameter (atom 2037) holding index / 8 (0, 0.125, 0.25 …), inside 0..1: ranges
+  outside 0..1 didn't step reliably. Up to 8 values.
+- One writer core that reads nothing: an `event_outport f32` per mode, wired to its parameter, and one
+  `event_inport void` handler per value that only does `send mode_set value;`.
+- One trigger panel item (1880) per value, each firing its handler through a trigger atom, all stacked in the LED's
+  rect. Panel expressions (`MODE == 0.125` …) show only the trigger for the next value, so each click steps forward
+  and the last wraps to the first.
+- The LED is SVG images, one per colour, each shown by its own `MODE == value` expression, over a dark "off" ring.
+- The main DSP core reads the parameters directly, like knobs. Survives save and full reload.
+- **Traps:** a writer that reads the parameter it writes ("current + 1") makes a read-back loop. Bitwig honours one per
+  device, and anything reading the looped setting has dead output, though the LEDs still step. Packing several modes
+  into one parameter needs that loop and fails the same way. Core state isn't saved with the project.
+- Panel expressions: `> < ==`, `&& ||`, `*` and brackets work; `floor`, `%` and `&` parse but are never true.
+  Negative literals are suspected of causing "Unsupported type used in expression: double" (matches the rule above).
+- Give every drawing on a panel its own preset identifier: with a shared one, only the last drawing comes back after a
+  reload. (All EB builds checked 2026-12-21: ids unique.)
+- When testing a click mechanism, check the device's outputs, not just the LEDs: a probe can step perfectly and be dead.
+
 **Native features you can switch on in the document**
 
 - **Header window icon** (the small square that opens a device's expanded view, as on Polysynth): give the device
