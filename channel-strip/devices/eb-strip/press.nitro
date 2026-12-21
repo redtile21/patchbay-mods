@@ -1,0 +1,16 @@
+// Counts the presses of the Learn button, for learn.nitro (polarity's Normalizer: trigger_counter.nitro).
+component eb_strip_press
+{
+    i32 count = 0;
+    value_outport i32 presses = 0;
+
+    event_inport void press
+    {
+        count++;
+        send presses count;
+    }
+
+    process
+    {
+    }
+}

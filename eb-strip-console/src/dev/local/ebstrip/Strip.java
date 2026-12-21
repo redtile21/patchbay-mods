@@ -325,12 +325,12 @@ final class Strip {
 
     private static final String[][] KNOB_PARAMS = {
         {"GAIN", "PAN", "WIDTH"},                       // Gain
-        {"LPF", "HPF", "ENHANCE"},                      // EQ
+        {"LP_HZ", "HP_HZ", "ENHANCE"},                  // EQ (1.0 names: knobs in ln(Hz))
         {"THRESHOLD", "RATIO", "MAKEUP"},               // Compressor
         {"DRIVE", "TONE", "MIX"},                       // Saturation
         {"INPUT_GAIN", "CEILING", "RELEASE"},           // Limiter
         {"THRESHOLD", "RANGE", "RELEASE"},              // Gate
-        {"FREQ", "THRESHOLD", "RANGE"},                 // De-esser
+        {"FREQ_HZ", "THRESHOLD", "RANGE"},              // De-esser (knob in ln(Hz))
         {"ATTACK", "SUSTAIN", "OUTPUT"},                // Transient
         {"INPUT_GAIN", "CEILING", "SOFTNESS"},          // Clipper
     };
@@ -779,7 +779,7 @@ final class Strip {
 
     // ---- A/B snapshots of the whole strip ----
 
-    private static final String[] STRIP_PARAMS = {"OUTPUT_GAIN", "MATCH", "CHARACTER", "CHARACTER_AMOUNT", "CHARACTER_INPUT", "OVERSAMPLING"};
+    private static final String[] STRIP_PARAMS = {"OUTPUT_GAIN", "CHARACTER", "CHARACTER_AMOUNT", "CHARACTER_INPUT", "OVERSAMPLING"};
 
     private record Snapshot(String[] types, List<Map<String, Object>> units, Map<String, Object> strip) {}
 
@@ -1066,16 +1066,16 @@ final class Strip {
     // ---- remember each slot's settings per unit type, so swapping away and back keeps them ----
 
     private static final Map<String, Set<String>> UNIT_PARAMS = Map.of(
-        "eb gain", Set.of("GAIN", "PAN", "WIDTH", "INVERT_L", "INVERT_R", "MONO"),
-        "eb eq", Set.of("HPF", "LOW_GAIN", "LOW_FREQ", "LOW_Q", "LM_GAIN", "LM_FREQ", "LM_Q", "HM_GAIN", "HM_FREQ", "HM_Q",
-                        "HIGH_GAIN", "HIGH_FREQ", "HIGH_Q", "LPF", "LOW_SHAPE", "HIGH_SHAPE", "HP_SLOPE", "LP_SLOPE", "MODE", "AIR"),
-        "eb compressor", Set.of("THRESHOLD", "RATIO", "ATTACK", "RELEASE", "MAKEUP", "KNEE", "MIX", "SC_HPF", "STEREO_LINK",
-                                "DETECTOR", "MODE"),
+        "eb gain", Set.of("GAIN", "PAN", "WIDTH", "BASS_HZ", "INVERT_L", "INVERT_R", "MONO", "DC_FILTER"),
+        "eb eq", Set.of("HP_HZ", "LOW_GAIN", "LOW_HZ", "LOW_Q", "LM_GAIN", "LM_HZ", "LM_Q", "HM_GAIN", "HM_HZ", "HM_Q",
+                        "HIGH_GAIN", "HIGH_HZ", "HIGH_Q", "LP_HZ", "LOW_SHAPE", "HIGH_SHAPE", "HP_SLOPE", "LP_SLOPE", "MODE", "AIR"),
+        "eb compressor", Set.of("INPUT_GAIN", "THRESHOLD", "RATIO", "ATTACK", "RELEASE", "MAKEUP", "KNEE", "MIX", "SC_HPF",
+                                "STEREO_LINK", "DETECTOR", "MODE", "AUTO_MAKEUP"),
         "eb saturation", Set.of("DRIVE", "BIAS", "TONE", "MIX", "OUTPUT", "TYPE", "AUTO_GAIN", "OVERSAMPLING"),
         "eb limiter", Set.of("INPUT_GAIN", "CEILING", "RELEASE", "LOOKAHEAD", "STEREO_LINK", "MODE", "AUTO_RELEASE", "TRUE_PEAK"),
-        "eb gate", Set.of("THRESHOLD", "RANGE", "HYSTERESIS", "ATTACK", "HOLD", "RELEASE", "SC_HPF", "MODE"),
-        "eb de-esser", Set.of("FREQ", "THRESHOLD", "RANGE", "RELEASE", "MODE"),
-        "eb transient", Set.of("ATTACK", "SUSTAIN", "OUTPUT", "MIX", "SPEED"),
+        "eb gate", Set.of("THRESHOLD", "RANGE", "HYSTERESIS", "ATTACK", "HOLD", "RELEASE", "SC_HZ", "RATIO", "MODE"),
+        "eb de-esser", Set.of("FREQ_HZ", "THRESHOLD", "RANGE", "RELEASE", "MODE", "DETECT", "LISTEN"),
+        "eb transient", Set.of("ATTACK", "SUSTAIN", "OUTPUT", "MIX", "CEILING", "SPEED"),
         "eb clipper", Set.of("INPUT_GAIN", "CEILING", "SOFTNESS", "TILT", "DELTA", "AUTO_GAIN", "OVERSAMPLING"));
 
     /** strip -> "slot|unit" -> identifier -> value (Double for knobs, String for choices). Lives for the session. */

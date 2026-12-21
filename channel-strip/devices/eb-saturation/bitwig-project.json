@@ -47,6 +47,23 @@
     "requiredDelayCompensationInputSourceClassId": 154,
     "requiredProxyInputCount": 2,
     "requireSkiaCompiler": true,
+    "recallSafety": {
+      "canary": "runtime_magic",
+      "arrays": [
+        {
+          "name": "tv",
+          "requiredBeforeFirstAccess": [
+            "build();"
+          ]
+        },
+        {
+          "name": "tg",
+          "requiredBeforeFirstAccess": [
+            "build();"
+          ]
+        }
+      ]
+    },
     "controlContract": {
       "schema": 1,
       "shaderRole": "non-interactive-display",
@@ -63,7 +80,7 @@
             "drag",
             "reset"
           ],
-          "defaultNormalized": 0.0
+          "defaultNormalized": 0.5
         },
         {
           "parameter": "BIAS",

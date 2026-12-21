@@ -4,9 +4,11 @@ component eb_gain
     audio_inport f32 gain_db = 0.0;
     audio_inport f32 pan = 0.0;
     audio_inport f32 stereo_width = 100.0;
+    audio_inport f32 bass_mono = 2.995732273554;
     value_inport bool invert_l;
     value_inport bool invert_r;
     value_inport bool sum_mono;
+    value_inport bool dc_filter;
 
     audio_outport out;
     audio_outport f32<4> display;
@@ -14,35 +16,105 @@ component eb_gain
 
     f32 env_l = 0.0;
     f32 env_r = 0.0;
+    // the meter needles: the level followers smoothed as a VU meter, 99 % in 300 ms (display only)
+    f32 vu_l = 0.0;
+    f32 vu_r = 0.0;
+    f32 vu_k = 0.0;
+    f32 vu_sr = 0.0;
     f32 pk_l = 0.0;
     f32 pk_r = 0.0;
     f32 t_l = 0.0;
     f32 t_r = 0.0;
 
+    // knobs and switches glide; coefficients are recomputed when a value or the sample rate changes
+    f32 s_il = 0.0;
+    f32 s_ir = 0.0;
+    f32 s_wd = 0.0;
+    f32 s_gll = 0.0;
+    f32 s_grr = 0.0;
+    f32 s_mono = 0.0;
+    f32 s_dc = 0.0;
+    f32 s_bon = 0.0;
+    f32 s_lnf = 0.0;
+    f32 dcl = 0.0;
+    f32 dcr = 0.0;
+    f32 z1 = 0.0;
+    f32 z2 = 0.0;
+    f32 a1 = 0.0;
+    f32 a2 = 0.0;
+    f32 a3 = 0.0;
+    f32 p_lnf = -100.0;
+    f32 p_sr = 0.0;
+    f32 p_gain = -1000.0;
+    f32 p_pan = -1000.0;
+    f32 c_lin = 1.0;
+    f32 c_pl = 1.0;
+    f32 c_pr = 1.0;
+    f32 c_gl = 0.0;
+    f32 c_dc = 0.0;
+    i32 runtime_magic = 0;
+    i32 snap = 1;
+    i32 disp_n = 0;
+    f32<4> disp_a = 0.0;
+    f32<4> disp_b = 0.0;
+
+    f32 bound(f32 v, f32 lo, f32 hi)
+    {
+        return fmax(lo, fmin(hi, v));
+    }
+    f32 lvl(f32 v, f32 top)
+    {
+        return bound((20.0 * log10(fmax(0.000001, v)) + 60.0) / 66.0, 0.0, top);
+    }
+
     reset
     {
-        env_l = 0.0;
-        env_r = 0.0;
-        pk_l = 0.0;
-        pk_r = 0.0;
-        t_l = 0.0;
-        t_r = 0.0;
+        runtime_magic = 0;
     }
 
     process
     {
-        // Gain: dB to linear.
-        f32 g = fmin(24.0, fmax(-24.0, gain_db));
-        f32 lin = exp(g * 0.11512925);
-
-        // Pan: constant power, unity at centre. -100..100 maps to 0..pi/2.
-        f32 p = fmin(100.0, fmax(-100.0, pan));
-        f32 angle = (p + 100.0) * 0.00785398163;
-        f32 gl = cos(angle) * 1.41421356;
-        f32 gr = sin(angle) * 1.41421356;
-
-        // Width: mid/side, 0..200 percent.
-        f32 wd = fmin(200.0, fmax(0.0, stereo_width)) * 0.01;
+        if (runtime_magic != 715401)
+        {
+            runtime_magic = 715401;
+            env_l = 0.0;
+            env_r = 0.0;
+            vu_l = 0.0;
+            vu_r = 0.0;
+            vu_sr = 0.0;
+            pk_l = 0.0;
+            pk_r = 0.0;
+            t_l = 0.0;
+            t_r = 0.0;
+            s_il = 0.0;
+            s_ir = 0.0;
+            s_wd = 0.0;
+            s_gll = 0.0;
+            s_grr = 0.0;
+            s_mono = 0.0;
+            s_dc = 0.0;
+            s_bon = 0.0;
+            s_lnf = 0.0;
+            dcl = 0.0;
+            dcr = 0.0;
+            z1 = 0.0;
+            z2 = 0.0;
+            a1 = 0.0;
+            a2 = 0.0;
+            a3 = 0.0;
+            p_lnf = -100.0;
+            p_sr = 0.0;
+            p_gain = -1000.0;
+            p_pan = -1000.0;
+            c_lin = 1.0;
+            c_pl = 1.0;
+            c_pr = 1.0;
+            c_gl = 0.0;
+            c_dc = 0.0;
+            snap = 1;
+            disp_n = 0;
+        }
+        f32 sr = EC.samplerate;
         f32<> x = in;
         // A NaN or infinite input sample (from an earlier device) would stick in this device's state and silence it
         // until Bitwig resets it, so it becomes silence instead. A comparison with NaN is false.
@@ -55,26 +127,118 @@ component eb_gain
         {
             x = 0.0;
         }
-        f32 mid = (x[0] + x[1]) * 0.5;
-        f32 side = (x[0] - x[1]) * 0.5 * wd;
-        f32 l = (mid + side) * lin * gl;
-        f32 r = (mid - side) * lin * gr;
-        if (invert_l) { l = -l; }
-        if (invert_r) { r = -r; }
-        if (sum_mono) {
-            f32 m = (l + r) * 0.5;
-            l = m;
-            r = m;
+        // Knobs and switches, read once each.
+        f32 k_gain = bound(gain_db, -24.0, 24.0);
+        f32 k_pan = bound(pan, -100.0, 100.0);
+        f32 k_wd = bound(stereo_width, 0.0, 200.0) * 0.01;
+        f32 k_lnf = bound(bass_mono, 2.995732273554, 6.214608098422);
+        f32 k_il = 1.0;
+        if (invert_l)
+        {
+            k_il = -1.0;
         }
+        f32 k_ir = 1.0;
+        if (invert_r)
+        {
+            k_ir = -1.0;
+        }
+        f32 k_mono = 0.0;
+        if (sum_mono)
+        {
+            k_mono = 1.0;
+        }
+        f32 k_dc = 0.0;
+        if (dc_filter)
+        {
+            k_dc = 1.0;
+        }
+        f32 k_bon = 0.0;
+        if (k_lnf > 3.020424886144)
+        {
+            k_bon = 1.0;
+        }
+        if (sr != p_sr)
+        {
+            p_sr = sr;
+            p_lnf = -100.0;
+            c_gl = 1.0 - exp(-1.0 / (0.005 * sr));
+            c_dc = 1.0 - exp(-6.283185307 * 5.0 / sr);
+        }
+        if (k_gain != p_gain)
+        {
+            p_gain = k_gain;
+            c_lin = exp(k_gain * 0.11512925464970229);
+        }
+        if (k_pan != p_pan)
+        {
+            // Constant power, exactly unity at the centre.
+            p_pan = k_pan;
+            c_pl = 1.0;
+            c_pr = 1.0;
+            if (k_pan != 0.0)
+            {
+                f32 angle = (k_pan + 100.0) * 0.00785398163397;
+                c_pl = cos(angle) * 1.414213562373;
+                c_pr = sin(angle) * 1.414213562373;
+            }
+        }
+        f32 gl = c_gl;
+        if (snap == 1)
+        {
+            gl = 1.0;
+        }
+        s_il = s_il + gl * (k_il - s_il);
+        s_ir = s_ir + gl * (k_ir - s_ir);
+        s_wd = s_wd + gl * (k_wd - s_wd);
+        s_gll = s_gll + gl * (c_lin * c_pl - s_gll);
+        s_grr = s_grr + gl * (c_lin * c_pr - s_grr);
+        s_mono = s_mono + gl * (k_mono - s_mono);
+        s_dc = s_dc + gl * (k_dc - s_dc);
+        s_bon = s_bon + gl * (k_bon - s_bon);
+        s_lnf = s_lnf + gl * (k_lnf - s_lnf);
+        if (fabs(s_lnf - p_lnf) > 0.00001)
+        {
+            p_lnf = s_lnf;
+            f32 w = 3.14159265359 * exp(s_lnf) / sr;
+            f32 tg = sin(w) / cos(w);
+            a1 = 1.0 / (1.0 + tg * (tg + 1.414213562373));
+            a2 = tg * a1;
+            a3 = tg * a2;
+        }
+
+        // DC filter (it always runs, so switching it on doesn't wait for it to settle), then polarity.
+        dcl = dcl + c_dc * (x[0] - dcl);
+        dcr = dcr + c_dc * (x[1] - dcr);
+        f32 l = (x[0] - s_dc * dcl) * s_il;
+        f32 r = (x[1] - s_dc * dcr) * s_ir;
+        // Width and Bass Mono act on the side signal; Bass Mono high-passes it (Butterworth, 12 dB per octave).
+        f32 side = 0.5 * (l - r);
+        f32 v3 = side - z2;
+        f32 bp = a1 * z1 + a2 * v3;
+        f32 lp = z2 + a2 * z1 + a3 * v3;
+        z1 = 2.0 * bp - z1;
+        z2 = 2.0 * lp - z2;
+        f32 d = (side - s_bon * (1.414213562373 * bp + lp)) * s_wd - side;
+        l = (l + d) * s_gll;
+        r = (r - d) * s_grr;
+        f32 m = 0.5 * (l + r);
+        l = l + s_mono * (m - l);
+        r = r + s_mono * (m - r);
         f32<> y = <l, r>;
         out = y;
 
         f32 al = fabs(l);
         f32 ar = fabs(r);
-        f32 sr = EC.samplerate;
         f32 hold_len = 5.0 * sr;
         env_l = fmax(al, env_l * 0.999);
         env_r = fmax(ar, env_r * 0.999);
+        if (sr != vu_sr)
+        {
+            vu_sr = sr;
+            vu_k = 1.0 - exp(-1.0 / (0.065 * sr));
+        }
+        vu_l = vu_l + vu_k * (env_l - vu_l);
+        vu_r = vu_r + vu_k * (env_r - vu_r);
         if (al >= pk_l)
         {
             pk_l = al;
@@ -85,7 +249,7 @@ component eb_gain
             t_l = t_l + 1.0;
             if (t_l > hold_len)
             {
-                pk_l = al;
+                pk_l = env_l;
                 t_l = 0.0;
             }
         }
@@ -99,15 +263,19 @@ component eb_gain
             t_r = t_r + 1.0;
             if (t_r > hold_len)
             {
-                pk_r = ar;
+                pk_r = env_r;
                 t_r = 0.0;
             }
         }
-        f32 le = fmin(1.0, fmax(0.0, (20.0 * log10(fmax(0.000001, env_l)) + 60.0) / 66.0));
-        f32 re = fmin(1.0, fmax(0.0, (20.0 * log10(fmax(0.000001, env_r)) + 60.0) / 66.0));
-        f32 lp = fmin(1.0, fmax(0.0, (20.0 * log10(fmax(0.000001, pk_l)) + 60.0) / 66.0));
-        f32 rp = fmin(1.0, fmax(0.0, (20.0 * log10(fmax(0.000001, pk_r)) + 60.0) / 66.0));
-        display = <le, re, lp, rp>;
-        display2 = <(g + 24.0) * 0.0208333333, (p + 100.0) * 0.005, wd * 0.5, 0.0>;
+        disp_n = disp_n + 1;
+        if (disp_n >= 32 || snap == 1)
+        {
+            disp_n = 0;
+            disp_a = <lvl(vu_l, 1.0), lvl(vu_r, 1.0), lvl(pk_l, 1.46), lvl(pk_r, 1.46)>;
+            disp_b = <(k_gain + 24.0) / 48.0, (k_pan + 100.0) * 0.005, k_wd * 0.5, 0.0>;
+        }
+        display = disp_a;
+        display2 = disp_b;
+        snap = 0;
     }
 }

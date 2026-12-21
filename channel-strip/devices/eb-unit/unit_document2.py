@@ -57,6 +57,90 @@ def geometry(spec):
     return g
 
 
+def integer_parameter(name, identifier, items, default, pixel_step=0.08):
+    """A choice as an integer parameter 0 .. n-1: Bitwig gives its knob a detent per step (as Polarity's Halftime Bars).
+    Its pop-up could only show the number, so the stepped knob has none; the faceplate prints the names."""
+    return obj(394, "integer_value_atom", {
+        "settings#6194": settings(), "channel_count#607": v("Byte", 0), "oversampling#608": v("Byte", 0),
+        "preset_identifier#701": v("String", identifier), "name#374": v("String", name), "short_name#821": v("String", name),
+        "should_inherit_name#10561": v("Bool", False), "modulations_to_ignore#3826": v("String", ""),
+        "value_type#702": v("Object", obj(143, "integer_value_type", {
+            "min#345": v("Int32", 0), "max#346": v("Int32", len(items) - 1), "default_value#6956": v("Int32", default),
+            "pixel_step_size#4724": v("Double", pixel_step), "is_periodic#16666": v("Bool", False)})),
+        "allow_automation#7489": v("Bool", True), "allow_modulation#7490": v("Bool", True), "value#828": v("Int32", default)})
+
+
+def retro_panel(spec, knob_refs, choice_refs, drawing_atom, backdrop_ref, toggle_refs, ref, history=None, display_item=None, extra_expressions=(), glow_atom=None):
+    """The hardware look (common/retro.py): the native controls, then one faceplate picture over them with holes."""
+    from devices.common import retro
+    conf = spec["retro"]
+
+    def common(x, y, w, h):
+        return {"layout_settings#6226": v("Object", grid_layout(x, y, w, h)),
+                "is_visible#6309": v("Bool", True), "is_enabled#6310": v("Bool", True)}
+
+    def drawing(target, x, y, w, h):
+        return obj(5517, "", {**common(x, y, w, h), "tooltip_text#6867": v("String", ""), "help_id#10543": v("String", ""),
+                              "help_location#10546": v("Byte", 0), "data_model#6220": target})
+    items = [drawing(backdrop_ref, 0, 0, conf["width"], PANEL_HEIGHT)]
+    if display_item is not None:       # Bitwig's own display (spectrum, EQ) under the shader, which leaves it clear
+        wx, wy = conf["window"][:2]
+        nx, ny, nw, nh = spec["native_rect"]
+        display_item["fields"]["layout_settings#6226"] = v("Object", grid_layout(wx + nx, wy + ny, nw, nh))
+        items.append(display_item)
+        if glow_atom is not None:      # EB Visualizer's spectrum colours over it (common/glow.py)
+            items.append(drawing(ref(glow_atom), wx + nx, wy + ny, nw, nh))
+    items.append(drawing(ref(drawing_atom), *conf["window"]))
+    items += [drawing(ref(drawing_atom), *r) for r in conf.get("extra_windows", ())]
+    if history is not None:
+        items.append(history)
+    for c, target in zip(spec["choices"], choice_refs):
+        if c[1] in conf["knobs"]:          # a stepped knob (common/retro.py "detents")
+            k = conf["knobs"][c[1]]
+            g = retro.KNOBS[k["size"]]
+            items.append(obj(1687, "knob_panel_item", {
+                **common(k["x"], k["y"], g["w"], g["h"]), "tooltip_text#6867": v("String", c[4]), "data_model#6220": target,
+                "title#6241": v("String", c[0]), "knob_size#6223": v("Byte", k["size"]), "show_value_popup#10569": v("Bool", False),
+                "attribute_id#11012": v("Int16", 712), "knob_style#7055": v("Byte", g["style"]),
+                "label_color#7056": v("Int16", 6), "pie_color#7057": v("Byte", 1)}))
+            continue
+        items.append(obj(1714, "popup_chooser_panel_item", {
+            **common(*conf["choosers"][c[1]]["rect"]), "tooltip_text#6867": v("String", c[4]), "data_model#6220": target,
+            "attribute_id#11012": v("Int16", 457), "label_style#6262": v("Byte", 0), "style#6266": v("Byte", 0),
+            "color#7528": v("Int16", 6)}))
+    for d, target in zip(spec["decimals"], knob_refs):
+        k = conf["knobs"][d[1]]
+        g = retro.KNOBS[k["size"]]
+        items.append(obj(1687, "knob_panel_item", {
+            **common(k["x"], k["y"], g["w"], g["h"]), "tooltip_text#6867": v("String", d[6]), "data_model#6220": target,
+            "title#6241": v("String", d[0]), "knob_size#6223": v("Byte", k["size"]), "show_value_popup#10569": v("Bool", True),
+            "attribute_id#11012": v("Int16", 712), "knob_style#7055": v("Byte", g["style"]),
+            "label_color#7056": v("Int16", 6), "pie_color#7057": v("Byte", 1)}))
+    for t, target in zip(spec.get("toggles", []), toggle_refs):
+        items.append(obj(1702, "toggle_button_panel_item", {
+            **common(*conf["lamps"][t[1]]["rect"]), "tooltip_text#6867": v("String", t[3]), "data_model#6220": target,
+            "title#6241": v("String", t[0]), "icon_name#6239": v("String", t[6]), "style#6240": v("Byte", 2),
+            "label_style#6267": v("Byte", 1), "color#7527": v("Int16", TITLE_COLOR)}))
+    pictures, rules = retro.overlay(conf, spec["decimals"], spec["choices"])
+    items += pictures
+    expressions = [obj(1728, "panel_expression", {"expression#6274": v("String", e), "panel_item#6275": ref(t),
+                                                  "attribute_id#6316": v("Int16", 6309)}) for e, t in rules] + list(extra_expressions)
+    grid = obj(1681, "grid_panel_item", {
+        "layout_settings#6226": v("NullObject"), "items#6221": v("ObjectList", owned(*items)),
+        "border_style#6228": v("Byte", 0), "title#6242": v("String", ""),
+        "show_title#6243": v("Bool", False), "title_color#6522": v("Byte", 6), "brightness#6245": v("Byte", 0)})
+    return obj(1680, "panel", {
+        "name#6211": v("String", "Main"), "root_item#6212": v("Object", grid),
+        "width#6232": v("Int16", conf["width"]), "height#6233": v("Byte", PANEL_HEIGHT),
+        "expressions#6277": v("ObjectList", owned(*expressions))})
+
+
+RETRO_WELL = """half4 main(float2 fragCoord) {
+    return half4(half3(float3(.040, .046, .052)), 1.);
+}
+"""
+
+
 def vu_meter(connections):
     return obj(40, "vu_meter_atom", {
         "settings#6194": settings(connections), "channel_count#607": v("Byte", 0), "scale_style#2075": v("Int32", 0)})
@@ -243,12 +327,12 @@ def eq_display(analyser_ref, ref):
                  "is_horizontal#6498": v("Bool", True), "line_thickness#13800": v("Double", 1.0),
                  "paint_outline#13801": v("Bool", False)})
         items.append(it); exprs.append((expr, it, 6497))
-    note = lambda p: f"69.0 + 12.0 * ({p} / 440.0).log2"
-    # filter knobs are 0..100 log positions: f = 20 * 1000^(p/100)
-    line("High-Pass", 2, "15.4868206 + 1.19589411 * HPF")
-    line("Low-Pass", 2, "15.4868206 + 1.19589411 * LPF")
-    for tip, fp, gp, col in (("Low", "LOW_FREQ", "LOW_GAIN", 1), ("Low-Mid", "LM_FREQ", "LM_GAIN", 3),
-                             ("High-Mid", "HM_FREQ", "HM_GAIN", 4), ("High", "HIGH_FREQ", "HIGH_GAIN", 5)):
+    # the frequency knobs hold ln(Hz) since EQ 1.0: 69 + 12 * log2(f / 440)
+    note = lambda p: f"17.31234049 * {p} - 36.3763166"
+    line("High-Pass", 2, note("HP_HZ"))
+    line("Low-Pass", 2, note("LP_HZ"))
+    for tip, fp, gp, col in (("Low", "LOW_HZ", "LOW_GAIN", 1), ("Low-Mid", "LM_HZ", "LM_GAIN", 3),
+                             ("High-Mid", "HM_HZ", "HM_GAIN", 4), ("High", "HIGH_HZ", "HIGH_GAIN", 5)):
         line(tip + " frequency", col, note(fp))
         pt = obj(1806, "display_point_panel_item", {**common(), "offset_x#6500": v("Double", 60.0), "offset_y#6501": v("Double", 0.0),
                  "is_interactive#6499": v("Bool", False), "show_modulated_value#6730": v("Bool", False)})
@@ -309,7 +393,9 @@ def spectrum_display(analyser_ref, x_range, y_range):
                "top_margin_visible#10291": v("Bool", False), "bottom_margin_visible#10292": v("Bool", False)})
 
 
-def document(spec, project, binary, shader):
+def document(spec, project, binary, shader, history=None, glow=None):
+    """history: the compiled history split unit when spec["history"] is set (common/history.py); glow: the compiled
+    spectrum analysis when spec["glow"] is set (common/glow.py)."""
     bindings = []
 
     def ref(target, *, list_entry=False):
@@ -324,8 +410,10 @@ def document(spec, project, binary, shader):
         return entry
 
     g = geometry(spec)
-    if spec.get("shared_frame"):
-        shader = (Path(__file__).resolve().parent / "frame.sksl").read_text(encoding="utf-8") + shader
+    if spec.get("shared_frame"):      # True, or the name of a second shared file that goes after it
+        here = Path(__file__).resolve().parent
+        extra = (here / spec["shared_frame"]).read_text(encoding="utf-8") if isinstance(spec["shared_frame"], str) else ""
+        shader = (here / "frame.sksl").read_text(encoding="utf-8") + extra + shader
     input_proxy = proxy()
     input_owner = connection()
     input_owner["Object"]["fields"]["source_component#248"] = v("Object", input_proxy)
@@ -337,9 +425,15 @@ def document(spec, project, binary, shader):
         "settings#6194": settings([wire(input_proxy)]), "channel_count#607": v("Byte", 0), "oversampling#608": v("Byte", 0)})
     decs = [parameter(d[0], d[1], d[2], d[3], d[4], d[5]) for d in spec["decimals"]]
     for d, atom in zip(spec["decimals"], decs):
-        if d[1] in spec.get("log_params", ()):
-            atom["fields"]["value_type#702"]["value"]["fields"]["domain#294"] = v("Byte", spec.get("log_domain", 1))
-    chs = [indexed_parameter(c[0], c[1], c[2], c[3]) for c in spec["choices"]]
+        vt = atom["fields"]["value_type#702"]["value"]["fields"]
+        if d[1] in spec.get("log_params", ()):   # as EB WaveFilter: stored as ln(value)
+            vt["domain#294"] = v("Byte", spec.get("log_domain", 1))
+            if "log_engine_domain" in spec:
+                vt["engine_domain#295"] = v("Byte", spec["log_engine_domain"])
+        if d[1] in spec.get("units", {}):
+            vt["unit#296"] = v("Byte", spec["units"][d[1]])
+    chs = [integer_parameter(c[0], c[1], c[2], c[3], spec["integer_choices"][c[1]]) if c[1] in spec.get("integer_choices", {})
+           else indexed_parameter(c[0], c[1], c[2], c[3]) for c in spec["choices"]]
     tgs = [boolean_parameter(t[0], t[1], t[2]) for t in spec.get("toggles", [])]
     n_dec = len(decs)
     inputs = [nitro_port("in", 0, 2, output=False)]
@@ -358,7 +452,11 @@ def document(spec, project, binary, shader):
         "nitro_outputs#15757": v("ObjectList", owned(*outputs))})
     native_eq = spec.get("native_display") == "eq"
     native = spec.get("native_display") in ("eq", "spectrum")
-    drawing_inputs = [wire(dsp, 1 + i) for i in range(vectors)] + [connection() for _ in range(9 - vectors)]
+    hist = spec.get("history")
+    # with a history, its vector feeds the history's split unit, not the main drawing
+    # (with "feeds", the history reads display vectors the main drawing also uses)
+    main_vectors = [i for i in range(vectors) if not hist or "feeds" in hist or i + 1 != hist["vector"]]
+    drawing_inputs = [wire(dsp, 1 + i) for i in main_vectors] + [connection() for _ in range(9 - len(main_vectors))]
     drawing = obj(5512, "", {
         "settings#6194": settings(drawing_inputs),
         "channel_count#607": v("Byte", 0), "name#374": v("String", ""),
@@ -379,17 +477,50 @@ def document(spec, project, binary, shader):
             # The old range (-42, 18) was for the output lifted by SPECTRUM_LIFT_DB; the same picture in true dBFS:
             display_item = spectrum_display(ref(analyser), spec["native_x"],
                                             spec.get("native_y", (-42.0 - SPECTRUM_LIFT_DB, 18.0 - SPECTRUM_LIFT_DB)))
+    glow_atoms, glow_drawing = [], None
+    if native and spec.get("glow"):
+        from devices.common import glow as glow_mod
+        spectro = obj(1721, "nitro_atom", {
+            "settings#6194": settings([wire(dsp, 0)]),
+            "channel_count#607": v("Byte", 0), "oversampling#608": v("Byte", 0),
+            "fft_order#6567": v("Byte", 0), "code_storage#10421": v("ByteArray", [0, *glow]),
+            "is_code_storage_binary_ast#14616": v("Bool", True),
+            "use_code_path#11360": v("Bool", False), "code_path#11357": v("String", ""),
+            "nitro_inputs#15756": v("ObjectList", owned(nitro_port("in", 0, 2, output=False))),
+            "nitro_outputs#15757": v("ObjectList", owned(*[nitro_port(n, i, 4, output=True) for i, n in enumerate(("feed", "glow", "glow2"))]))})
+        glow_drawing = obj(5512, "", {
+            "settings#6194": settings([wire(spectro, 1), wire(spectro, 2)] + [connection() for _ in range(7)]),
+            "channel_count#607": v("Byte", 0), "name#374": v("String", ""),
+            "prevent_parent_from_sleeping#11002": v("Bool", False),
+            "preset_identifier#701": v("String", "GLOW_DRAWING"),
+            "#16316": v("WideString", glow_mod.shader((15.0, 135.0) if native_eq else spec["native_x"]))})
+        glow_atoms = [spectro, glow_drawing]
+        # the spectrum line in white over the colours, as EB Visualizer's
+        sp = display_item["fields"]["items#6221"]["value"][0]["Object"]["fields"]
+        sp["color#6577"] = v("Byte", 6)
     in_vu = vu_meter([wire(compensation)]) if spec["meters"].get("in") else None
     out_vu = vu_meter([wire(dsp, 0)]) if spec["meters"].get("out") else None
+    # A unit that delays its audio declares it with one latency marker after the DSP, as EB TableShaper and polarity's
+    # Multiband FX-4 do (docs/solved-problems.md). spec["latency"] = (delay, unit), unit 0 (samples). Unit 1
+    # (placeholder_delay_unit SAMPLES_AT_44KHZ) doesn't help: Bitwig compensated its raw number at 48 kHz (EB Limiter
+    # null test, macOS 6.1.10, 2026-12-16), so a reported latency is a fixed number of samples at every rate.
+    latency = None
+    if spec.get("latency"):
+        delay, unit = spec["latency"]
+        latency = obj(1437, "processing_delay_placeholder_component", {
+            "settings#6194": settings([wire(dsp, 0), connection()]),
+            "delay_in_samples#5331": v("Int32", delay), "placeholder_delay_unit#5333": v("Byte", unit),
+            "include_input_latency#6435": v("Bool", False), "include_output_latency#5334": v("Bool", False),
+            "include_block_size#7158": v("Bool", False)})
     output_proxy = proxy(output=True)
-    output_proxy["fields"]["settings#6194"] = settings([wire(dsp, 0)])
+    output_proxy["fields"]["settings#6194"] = settings([wire(latency if latency else dsp, 0)])
     disp_h = spec.get("display_h", PANEL_HEIGHT - 2 * TOP)
     frames = [(g["disp_x"] - .3, TOP - .3, g["disp_x"] + g["dw"] + .3, TOP + disp_h + .3)]
     if spec.get("layout") == "bar":
         frames.append((g["side_x"] - .5, TOP - .2, g["width"] - 1.5, PANEL_HEIGHT - TOP + .2))
     else:
         frames.append((g["knob_x"] - .8, TOP - .3, g["width"] - .3, PANEL_HEIGHT - TOP + .3))
-    shader_src = backdrop_shader(g["width"], frames)
+    shader_src = RETRO_WELL if "retro" in spec else backdrop_shader(g["width"], frames)
     backdrop = obj(5512, "", {
         "settings#6194": settings([connection() for _ in range(9)]),
         "channel_count#607": v("Byte", 0), "name#374": v("String", ""),
@@ -403,10 +534,50 @@ def document(spec, project, binary, shader):
             exprs += [obj(1728, "panel_expression", {"expression#6274": v("String", e), "panel_item#6275": ref(t),
                        "attribute_id#6316": v("Int16", 6309)}) for e, t in rules]
         return items, exprs
-    panel = main_panel(spec, g, [ref(p) for p in decs], [ref(c) for c in chs], ref(drawing) if drawing else None,
+    hist_atoms, hist_display = [], None
+    if hist:
+        # Bitwig's scope observer, as EB Visualizer's level history (common/history.py): a split unit puts input level,
+        # output level and reduction on their own outputs; a scope observer records each; one display draws the three.
+        split = obj(1721, "nitro_atom", {
+            "settings#6194": settings([wire(dsp, f) for f in hist.get("feeds", [hist.get("vector")])]),
+            "channel_count#607": v("Byte", 0), "oversampling#608": v("Byte", 0),
+            "fft_order#6567": v("Byte", 0), "code_storage#10421": v("ByteArray", [0, *history]),
+            "is_code_storage_binary_ast#14616": v("Bool", True),
+            "use_code_path#11360": v("Bool", False), "code_path#11357": v("String", ""),
+            "nitro_inputs#15756": v("ObjectList", owned(*([nitro_port(f"feed{i}", i, 4, output=False) for i in range(len(hist["feeds"]))]
+                                                       if "feeds" in hist else [nitro_port("feed", 0, 4, output=False)]))),
+            "nitro_outputs#15757": v("ObjectList", owned(*[nitro_port(n, i, 2, output=True) for i, n in enumerate(("lv_in", "lv_out", "gr"))]))})
+        scopes = [obj(1996, "scope_observer_component", {
+            "settings#6194": settings([wire(split, i)]), "channel_count#607": v("Byte", 0), "name#374": v("String", n),
+            "prevent_parent_from_sleeping#11002": v("Bool", False), "samples#7108": v("Int32", 1024)})
+            for i, n in enumerate(("Input", "Output", "Reduction"))]
+        hist_atoms = [split, *scopes]
+        plots = [obj(1997, "display_scope_observer_panel_item", {
+            # a fixed grid filling the display (the preflight's height check wants one; EB Visualizer used a stack layout)
+            "layout_settings#6226": v("Object", grid_layout(0, 0, hist["w"], hist["h"])), "is_visible#6309": v("Bool", True), "is_enabled#6310": v("Bool", True),
+            "tooltip_text#6867": v("String", tip), "is_interactive#6499": v("Bool", False),
+            "limit_to_display_range#11117": v("Bool", False), "color#6518": v("Byte", col), "label#7100": v("String", ""),
+            "component#7101": ref(sc), "numeric_domain_x#7102": v("Byte", 0), "numeric_domain_y#7103": v("Byte", 0),
+            "numeric_domain_z#7104": v("Byte", 0), "draw_x_line#7105": v("Bool", False), "draw_y_line#7106": v("Bool", False),
+            "dot_size#7107": v("Double", 1.0)})
+            for sc, col, tip in zip(scopes, hist.get("colors", (4, 0, 1)),
+                                    ("Input level", "Output level", "Gain reduction, hanging from the top"))]
+        hist_display = obj(1804, "display_panel_item", {
+            "layout_settings#6226": v("Object", grid_layout(*(a + b for a, b in zip(spec["retro"]["window"][:2] if "retro" in spec else (g["disp_x"], TOP), (hist["x"], hist["y"]))), hist["w"], hist["h"])),
+            "is_visible#6309": v("Bool", True), "is_enabled#6310": v("Bool", True),
+            "help_id#10543": v("String", hist.get("help", "")), "help_location#10546": v("Byte", 0),
+            "items#6221": v("ObjectList", owned(*plots)), "brightness#6245": v("Byte", 3),
+            "x_min#6504": v("Double", 0.0), "x_max#6505": v("Double", 1.0), "x_domain#6506": v("Byte", 0), "x_unit#6507": v("Byte", 0),
+            "y_min#6508": v("Double", 0.0), "y_max#6509": v("Double", 1.0), "y_domain#6510": v("Byte", 0), "y_unit#6511": v("Byte", 0),
+            "left_margin_visible#10289": v("Bool", False), "right_margin_visible#10290": v("Bool", False),
+            "top_margin_visible#10291": v("Bool", False), "bottom_margin_visible#10292": v("Bool", False)})
+    panel = retro_panel(spec, [ref(p) for p in decs], [ref(c) for c in chs], drawing, ref(backdrop),
+                        [ref(t) for t in tgs], ref, hist_display, display_item, expressions, glow_drawing) if "retro" in spec else main_panel(spec, g, [ref(p) for p in decs], [ref(c) for c in chs], ref(drawing) if drawing else None,
                        ref(in_vu) if in_vu else None, ref(out_vu) if out_vu else None, display_item, expressions, ref(backdrop), overlay, [ref(t) for t in tgs])
+    if hist_display is not None and "retro" not in spec:
+        panel["fields"]["root_item#6212"]["value"]["fields"]["items#6221"]["value"].append({"Object": hist_display})
     identity = project["identity"]
-    children = [backdrop, audio_source, compensation, *decs, *chs, *tgs, dsp] + ([drawing] if drawing else []) + ([analyser] if analyser else []) + [m for m in (in_vu, out_vu) if m]
+    children = [backdrop, audio_source, compensation, *decs, *chs, *tgs, dsp] + ([latency] if latency else []) + ([drawing] if drawing else []) + ([analyser] if analyser else []) + [m for m in (in_vu, out_vu) if m] + hist_atoms + glow_atoms
     body = obj(151, "device_contents", {
         "child_components#173": v("ObjectList", owned(*children)),
         "panels#6213": v("ObjectList", owned(panel)),

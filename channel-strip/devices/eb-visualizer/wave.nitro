@@ -1,0 +1,92 @@
+// EB Visualizer waveform: the mono sum split into low (below 200 Hz), mid and high (above 2 kHz) for three scope
+// observers drawn over each other, so the colour shows the pitch. Second-order state-variable filters (Butterworth).
+component eb_vis_wave
+{
+    audio_inport in;
+    value_inport bool show = true;
+
+    audio_outport f32<2> low;
+    audio_outport f32<2> mid;
+    audio_outport f32<2> high;
+
+    i32 magic = 0;
+    f32 p_sr = 0.0;
+    f32[2] g;
+    f32[3] z1;
+    f32[3] z2;
+    f32 o_l = 0.0;
+    f32 o_m = 0.0;
+    f32 o_h = 0.0;
+
+    process
+    {
+        f32<2> x = in;
+        f32 sr = EC.samplerate;
+        if (magic != 7302 || sr != p_sr)
+        {
+            magic = 7302;
+            p_sr = sr;
+            f32 w0 = 3.141592653589793 * 200.0 / sr;
+            f32 w1 = 3.141592653589793 * 2000.0 / sr;
+            g[0] = sin(w0) / cos(w0);
+            g[1] = sin(w1) / cos(w1);
+            for (i32 i = 0; i < 3; i++)
+            {
+                z1[i] = 0.0;
+                z2[i] = 0.0;
+            }
+        }
+        f32 m = 0.5 * (x[0] + x[1]);
+        f32 ok = 0.0;
+        if (fabs(m) < 1000000.0)
+        {
+            ok = 1.0;
+        }
+        if (ok < 0.5)
+        {
+            m = 0.0;
+        }
+        o_l = 0.0;
+        o_m = 0.0;
+        o_h = 0.0;
+        if (show)
+        {
+            // 0: split at 200 Hz; 1: the upper part, low-passed at 2 kHz; 2: high-passed at 2 kHz
+            f32 up = m;
+            for (i32 k = 0; k < 3; k++)
+            {
+                f32 gk = g[1];
+                f32 v = up;
+                if (k == 0)
+                {
+                    gk = g[0];
+                }
+                if (k == 2)
+                {
+                    v = m;
+                }
+                f32 hp = (v - (1.4142135623730951 + gk) * z1[k] - z2[k]) / (1.0 + gk * (1.4142135623730951 + gk));
+                f32 bp = gk * hp + z1[k];
+                f32 lp = gk * bp + z2[k];
+                z1[k] = gk * hp + bp;
+                z2[k] = gk * bp + lp;
+                if (k == 0)
+                {
+                    o_l = lp;
+                    up = hp;
+                }
+                if (k == 1)
+                {
+                    o_m = lp;
+                }
+                if (k == 2)
+                {
+                    o_h = hp;
+                }
+            }
+        }
+        low = <o_l, o_l>;
+        mid = <o_m, o_m>;
+        high = <o_h, o_h>;
+    }
+}

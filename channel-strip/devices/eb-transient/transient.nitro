@@ -5,6 +5,7 @@ component eb_transient
     audio_inport f32 sustain = 0.0;
     audio_inport f32 output = 0.0;
     audio_inport f32 mix = 100.0;
+    audio_inport f32 ceiling = 6.0;
     value_inport i32 speed;
 
     audio_outport out;
@@ -13,19 +14,62 @@ component eb_transient
 
     i32 runtime_magic = 0;
     f32 in_env = 0.0;
+    // the meter needles: the levels smoothed as a VU meter, 99 % in 300 ms (display only)
+    f32 vu_in = 0.0;
+    f32 vu_out = 0.0;
+    f32 vu_k = 0.0;
+    f32 vu_sr = 0.0;
     f32 out_env = 0.0;
     f32 in_pk = 0.0;
     f32 out_pk = 0.0;
     f32 t_in = 0.0;
     f32 t_out = 0.0;
-    f32 gr_pk = 0.0;
-    f32 t_gr = 0.0;
-    f32 t_disp = 0.0;
-    f32 disp_gr = 0.0;
 
     f32 fast = 0.0;
     f32 slow = 0.0;
     f32 g_s = 0.0;
+    // the detector's sliding maximum, and the ceiling's: blocks of peaks
+    f32[8] det_ring;
+    f32 det_cur = 0.0;
+    f32 det_past = 0.0;
+    i32 det_c = 0;
+    i32 det_w = 0;
+    i32 det_b = 1;
+    f32[7] top_ring;
+    f32 top_cur = 0.0;
+    f32 top_past = 0.0;
+    i32 top_c = 0;
+    i32 top_w = 0;
+    f32 cap = 7.943282347;
+    f32[97] box;
+    f64 box_sum = 0.0;
+    i32 bp = 0;
+    f32<2>[96] dl;
+    i32 wp = 0;
+    f32 s_out = 1.0;
+    f32 s_mix = 1.0;
+    i32 snap = 1;
+    // cached coefficients: recomputed when a knob, Speed or the sample rate changes
+    f32 p_sr = 0.0;
+    i32 p_speed = -1;
+    f32 p_out = -1000.0;
+    f32 p_ceil = -1000.0;
+    f32 c_fa = 0.0;
+    f32 c_fr = 0.0;
+    f32 c_sa = 0.0;
+    f32 c_sr = 0.0;
+    f32 c_gk = 0.0;
+    f32 c_cr = 0.0;
+    f32 c_gl = 0.0;
+    f32 c_out = 1.0;
+    f32 c_ceil = 1.0;
+    i32 disp_n = 0;
+    f32 g_max = 1.0;
+    f32 g_min = 1.0;
+    f32 t_gain = 0.0;
+    f32 g_num = 0.0;
+    f32<4> disp_a = 0.0;
+    f32<4> disp_b = 0.0;
 
     f32 dbgain(f32 v)
     {
@@ -47,22 +91,68 @@ component eb_transient
 
     process
     {
-        if (runtime_magic != 715333)
+        if (runtime_magic != 715334)
         {
-            runtime_magic = 715333;
+            runtime_magic = 715334;
             in_env = 0.0;
+            vu_in = 0.0;
+            vu_out = 0.0;
+            vu_sr = 0.0;
             out_env = 0.0;
             in_pk = 0.0;
             out_pk = 0.0;
             t_in = 0.0;
             t_out = 0.0;
-            gr_pk = 0.0;
-            t_gr = 0.0;
-            t_disp = 0.0;
-            disp_gr = 0.0;
             fast = 0.0;
             slow = 0.0;
             g_s = 0.0;
+            det_cur = 0.0;
+            det_past = 0.0;
+            det_c = 0;
+            det_w = 0;
+            top_cur = 0.0;
+            top_past = 0.0;
+            top_c = 0;
+            top_w = 0;
+            cap = 7.943282347;
+            bp = 0;
+            wp = 0;
+            snap = 1;
+            p_sr = 0.0;
+            p_speed = -1;
+            p_out = -1000.0;
+            p_ceil = -1000.0;
+            disp_n = 0;
+            g_max = 1.0;
+            g_min = 1.0;
+            t_gain = 0.0;
+            g_num = 0.0;
+            i32 j = 0;
+            while (j < 8)
+            {
+                det_ring[j] = 0.0;
+                j = j + 1;
+            }
+            j = 0;
+            while (j < 7)
+            {
+                top_ring[j] = 0.0;
+                j = j + 1;
+            }
+            j = 0;
+            while (j < 96)
+            {
+                dl[j] = 0.0;
+                j = j + 1;
+            }
+            j = 0;
+            box_sum = 0.0;
+            while (j < 97)
+            {
+                box[j] = 7.943282347;
+                box_sum = box_sum + cast(box[j], f64);
+                j = j + 1;
+            }
         }
         f32 sr = EC.samplerate;
         f32<> x = in;
@@ -79,62 +169,183 @@ component eb_transient
         }
         f32 pk = fmax(fabs(x[0]), fabs(x[1]));
 
+        // Knobs, read once each.
+        f32 k_att = attack;
+        f32 k_sus = sustain;
+        f32 k_out = output;
+        f32 k_mix = mix;
+        f32 k_ceil = ceiling;
+        i32 k_speed = speed;
+        if (sr != p_sr)
+        {
+            p_sr = sr;
+            p_speed = -1;
+            c_fa = exp(-1.0 / (0.0003 * sr));
+            c_fr = exp(-1.0 / (0.020 * sr));
+            c_gk = 1.0 - exp(-1.0 / (0.001 * sr));
+            c_cr = 1.0 - exp(-1.0 / (0.05 * sr));
+            c_gl = 1.0 - exp(-1.0 / (0.007 * sr));
+            det_b = cast(ceil(0.025 * sr / 8.0), i32);
+        }
+        if (k_speed != p_speed)
+        {
+            p_speed = k_speed;
+            f32 s_att = 45.0;
+            f32 s_rel = 200.0;
+            if (k_speed == 0)
+            {
+                s_att = 18.0;
+                s_rel = 100.0;
+            }
+            if (k_speed == 2)
+            {
+                s_att = 90.0;
+                s_rel = 400.0;
+            }
+            c_sa = exp(-1.0 / (s_att * 0.001 * sr));
+            c_sr = exp(-1.0 / (s_rel * 0.001 * sr));
+        }
+        if (k_out != p_out)
+        {
+            p_out = k_out;
+            c_out = dbgain(bound(k_out, -24.0, 6.0));
+        }
+        if (k_ceil != p_ceil)
+        {
+            p_ceil = k_ceil;
+            c_ceil = dbgain(bound(k_ceil, -24.0, 6.0));
+        }
+
+        // Detector (not delayed: the lookahead): the highest peak of the last 25 ms (12.5 ms at Fast), so a held
+        // note reads steady.
+        det_cur = fmax(det_cur, pk);
+        f32 top = fmax(det_past, det_cur);
+        det_c = det_c + 1;
+        if (det_c >= det_b)
+        {
+            det_ring[det_w] = det_cur;
+            i32 use = 8;
+            if (k_speed == 0)
+            {
+                use = 4;
+            }
+            det_past = 0.0;
+            i32 k = 0;
+            i32 at = det_w;
+            while (k < use)
+            {
+                det_past = fmax(det_past, det_ring[at]);
+                at = at - 1;
+                if (at < 0)
+                {
+                    at = 8 - 1;
+                }
+                k = k + 1;
+            }
+            det_w = det_w + 1;
+            if (det_w >= 8)
+            {
+                det_w = 0;
+            }
+            det_c = 0;
+            det_cur = 0.0;
+        }
+
         // Two envelopes: fast follows the hit, slow lags it; their difference marks attack (+) and sustain (-).
-        f32 s_att = 25.0;
-        f32 s_rel = 200.0;
-        if (speed == 0)
+        f32 cf = c_fr;
+        if (top > fast)
         {
-            s_att = 10.0;
-            s_rel = 100.0;
+            cf = c_fa;
         }
-        if (speed == 2)
+        fast = cf * fast + (1.0 - cf) * top;
+        f32 cs = c_sr;
+        if (top > slow)
         {
-            s_att = 50.0;
-            s_rel = 400.0;
+            cs = c_sa;
         }
-        f32 fa = exp(-1.0 / (0.0003 * sr));
-        f32 fr = exp(-1.0 / (0.020 * sr));
-        f32 sa = exp(-1.0 / (s_att * 0.001 * sr));
-        f32 sr2 = exp(-1.0 / (s_rel * 0.001 * sr));
-        if (pk > fast)
+        slow = cs * slow + (1.0 - cs) * top;
+        f32 gdb = 0.0;
+        if (slow >= 0.0001)
         {
-            fast = fa * fast + (1.0 - fa) * pk;
+            f32 diff = 20.0 * log10(fmax(0.000001, fast) / slow);
+            f32 av = bound(k_att, -100.0, 100.0) * 0.01;
+            f32 sv = bound(k_sus, -100.0, 100.0) * 0.01;
+            gdb = bound(1.5 * (av * fmax(diff, 0.0) + sv * fmax(0.0 - diff, 0.0)), -18.0, 18.0);
         }
-        else
+        g_s = g_s + c_gk * (gdb - g_s);
+        f32 mx = bound(k_mix, 0.0, 100.0) * 0.01;
+        s_out = s_out + c_gl * (c_out - s_out);
+        s_mix = s_mix + c_gl * (mx - s_mix);
+        if (snap == 1)
         {
-            fast = fr * fast + (1.0 - fr) * pk;
+            s_out = c_out;
+            s_mix = mx;
         }
-        if (pk > slow)
+        f32 g = s_mix * dbgain(g_s) + (1.0 - s_mix);
+
+        // Ceiling: the most boost each coming peak allows, held over the lookahead, then averaged over it, so the
+        // limit arrives smoothly and in time. Never below 1: it only holds back the boost.
+        top_cur = fmax(top_cur, pk);
+        f32 hold_pk = fmax(top_past, top_cur);
+        top_c = top_c + 1;
+        if (top_c >= 16)
         {
-            slow = sa * slow + (1.0 - sa) * pk;
+            top_ring[top_w] = top_cur;
+            top_past = 0.0;
+            i32 m = 0;
+            while (m < 7)
+            {
+                top_past = fmax(top_past, top_ring[m]);
+                m = m + 1;
+            }
+            top_w = top_w + 1;
+            if (top_w >= 7)
+            {
+                top_w = 0;
+            }
+            top_c = 0;
+            top_cur = 0.0;
         }
-        else
+        f32 need = 7.943282347;
+        if (k_ceil < 5.95)
         {
-            slow = sr2 * slow + (1.0 - sr2) * pk;
+            need = bound(c_ceil / fmax(0.000001, hold_pk * s_out), 1.0, 7.943282347);
         }
-        f32 diff = todb(fast) - todb(slow);
-        f32 av = bound(attack, -100.0, 100.0) * 0.01;
-        f32 sv = bound(sustain, -100.0, 100.0) * 0.01;
-        f32 gdb = av * fmax(diff, 0.0) * 1.5 + sv * fmax(0.0 - diff, 0.0) * 1.5;
-        gdb = bound(gdb, -18.0, 18.0);
-        if (slow < 0.0001)
+        cap = fmin(need, cap + c_cr * (need - cap));
+        box_sum = box_sum + cast(cap, f64) - cast(box[bp], f64);
+        box[bp] = cap;
+        bp = bp + 1;
+        if (bp >= 97)
         {
-            gdb = 0.0;
+            bp = 0;
         }
-        f32 gk = 1.0 - exp(-1.0 / (0.001 * sr));
-        g_s = g_s + gk * (gdb - g_s);
-        f32 mx = bound(mix, 0.0, 100.0) * 0.01;
-        f32 g = (mx * dbgain(g_s) + (1.0 - mx)) * dbgain(bound(output, -24.0, 6.0));
-        f32<> y = x * g;
+        g = fmin(g, cast(box_sum / cast(97, f64), f32));
+
+        // The audio, delayed by the fixed latency (declared in spec.py "latency").
+        f32<2> xd = dl[wp];
+        dl[wp] = x;
+        wp = wp + 1;
+        if (wp >= 96)
+        {
+            wp = 0;
+        }
+        f32<> y = xd * (g * s_out);
         out = y;
 
-        f32 pin = pk;
+        f32 pin = fmax(fabs(xd[0]), fabs(xd[1]));
         f32 pout = fmax(fabs(y[0]), fabs(y[1]));
-        f32 gr_now = fmax(0.0, 0.0 - g_s);
 
-        // Meters: decaying envelopes, five-second peak holds, gain change held for the number.
+        // Meters: decaying envelopes, five-second peak holds, and the largest gain change of the last
+        // second for the number (a boost lasts a few ms, too short to read live).
         in_env = fmax(pin, in_env * 0.9998);
         out_env = fmax(pout, out_env * 0.9998);
+        if (sr != vu_sr)
+        {
+            vu_sr = sr;
+            vu_k = 1.0 - exp(-1.0 / (0.065 * sr));
+        }
+        vu_in = vu_in + vu_k * (in_env - vu_in);
+        vu_out = vu_out + vu_k * (out_env - vu_out);
         f32 hold_len = 5.0 * sr;
         if (pin >= in_pk)
         {
@@ -146,7 +357,7 @@ component eb_transient
             t_in = t_in + 1.0;
             if (t_in > hold_len)
             {
-                in_pk = pin;
+                in_pk = in_env;
                 t_in = 0.0;
             }
         }
@@ -160,39 +371,55 @@ component eb_transient
             t_out = t_out + 1.0;
             if (t_out > hold_len)
             {
-                out_pk = pout;
+                out_pk = out_env;
                 t_out = 0.0;
             }
         }
-        if (gr_now >= gr_pk)
+        g_max = fmax(g_max, g);
+        g_min = fmin(g_min, g);
+        t_gain = t_gain + 1.0;
+        disp_n = disp_n + 1;
+        if (disp_n >= 32 || snap == 1)
         {
-            gr_pk = gr_now;
-            t_gr = 0.0;
-        }
-        else
-        {
-            t_gr = t_gr + 1.0;
-            if (t_gr > hold_len)
+            disp_n = 0;
+            f32 ine = bound((todb(in_env) + 60.0) / 60.0, 0.0, 1.0);
+            f32 oute = bound((todb(out_env) + 60.0) / 60.0, 0.0, 1.0);
+            // The numbers go up to +36 dB; the bars stop at 0.
+            f32 inp = bound((todb(in_pk) + 60.0) / 60.0, 0.0, 1.6);
+            f32 outp = bound((todb(out_pk) + 60.0) / 60.0, 0.0, 1.6);
+            f32 ceil_code = -1.0;
+            if (k_ceil < 5.95)
             {
-                gr_pk = gr_now;
-                t_gr = 0.0;
+                ceil_code = (bound(k_ceil, -24.0, 6.0) + 60.0) / 60.0;
             }
+            f32 g_now = bound((todb(g) + 18.0) / 36.0, 0.0, 1.0);
+            f32 g_ext = todb(g_max);
+            if (todb(g_min) + g_ext < 0.0)
+            {
+                g_ext = todb(g_min);
+            }
+            if (t_gain >= sr)
+            {
+                g_num = g_ext;
+                t_gain = 0.0;
+                g_max = g;
+                g_min = g;
+            }
+            else
+            {
+                if (fabs(g_ext) > fabs(g_num))
+                {
+                    g_num = g_ext;
+                }
+            }
+            disp_a = <ceil_code, bound((g_num + 18.0) / 36.0, 0.0, 1.0), g_now, ine>;
+            // the needles' levels: two 12 bits, -60..+12 dB, over 2^25 so the float stays under 0.5 (as EB Compressor's packing)
+            f32 q_i = floor(bound((todb(vu_in) + 60.0) / 72.0, 0.0, 1.0) * 4095.0 + 0.5);
+            f32 q_o = floor(bound((todb(vu_out) + 60.0) / 72.0, 0.0, 1.0) * 4095.0 + 0.5);
+            disp_b = <inp, oute, outp, (q_i * 4096.0 + q_o) / 33554432.0>;
         }
-        t_disp = t_disp + 1.0;
-        if (t_disp > 1.0 * sr)
-        {
-            disp_gr = gr_pk;
-            t_disp = 0.0;
-        }
-        f32 gr_i = floor(bound(gr_now / 18.0, 0.0, 1.0) * 240.0 + 0.5);
-        f32 gh_i = floor(bound(disp_gr / 18.0, 0.0, 1.0) * 240.0 + 0.5);
-        f32 gr_code = (gr_i * 256.0 + gh_i) / 65536.0;
-
-        f32 ine = bound((todb(in_env) + 60.0) / 60.0, 0.0, 1.0);
-        f32 oute = bound((todb(out_env) + 60.0) / 60.0, 0.0, 1.0);
-        f32 inp = bound((todb(in_pk) + 60.0) / 60.0, 0.0, 1.0);
-        f32 outp = bound((todb(out_pk) + 60.0) / 60.0, 0.0, 1.0);
-        display = <(av + 1.0) * 0.5, (sv + 1.0) * 0.5, (g_s + 18.0) / 36.0, ine>;
-        display2 = <inp, oute, outp, 0.0>;
+        display = disp_a;
+        display2 = disp_b;
+        snap = 0;
     }
 }

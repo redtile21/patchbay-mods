@@ -18,7 +18,8 @@
   },
   "sources": {
     "nitro": [
-      "clipper.nitro"
+      "clipper.nitro",
+      "history.nitro"
     ],
     "sksl": [
       "panel.sksl"
@@ -67,7 +68,7 @@
             "drag",
             "reset"
           ],
-          "defaultNormalized": 0.0
+          "defaultNormalized": 0.5
         },
         {
           "parameter": "CEILING",

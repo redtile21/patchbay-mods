@@ -1,0 +1,334 @@
+// EB BlackStrip's input and output meter. Written by gen.py from meter.nitro.tmpl with ref.py's constants: edit those.
+// build.py makes a second, lighter copy for the input meter, which shows peaks only (full = 0).
+component eb_meter
+{
+    audio_inport in;
+    value_inport i32 lufs_target;
+    value_inport bool lufs_reset;
+
+    audio_outport out;
+    audio_outport f32<4> display;
+    audio_outport f32<4> display2;
+
+    i32 runtime_magic = 0;
+    f32 p_sr = 0.0;
+    f32 env_l = 0.0;
+    f32 env_r = 0.0;
+    f32 b0_1 = 1.0;
+    f32 b1_1 = 0.0;
+    f32 b2_1 = 0.0;
+    f32 a1_1 = 0.0;
+    f32 a2_1 = 0.0;
+    f32 a1_2 = 0.0;
+    f32 a2_2 = 0.0;
+    f32<2> z1_1 = 0.0;
+    f32<2> z2_1 = 0.0;
+    f32<2> z1_2 = 0.0;
+    f32<2> z2_2 = 0.0;
+    // loudness windows: @SUBS_S@ blocks of 25 ms (3 s); the last @SUBS_M@ are the momentary 400 ms
+    f32[@SUBS_S@] ring;
+    i32 ring_i = 0;
+    f32 lufs_m = -100.0;
+    f32 lufs_s = -100.0;
+    f32 acc4 = 0.0;
+    i32 acc4_n = 0;
+    i32 disp_n = 0;
+    f32<4> disp_a = 0.0;
+    f32<4> disp_b = 0.0;
+    f32 hold = 0.0;
+    f32 hold_n = 0.0;
+    f32 tp_hold = 0.0;
+    f32 tp_n = 0.0;
+    f32<2> h1 = 0.0;
+    f32<2> h2 = 0.0;
+    f32<2> h3 = 0.0;
+    f32<2> h4 = 0.0;
+    f32<2> h5 = 0.0;
+    f32<2> h6 = 0.0;
+    f32<2> h7 = 0.0;
+    f32<2> h8 = 0.0;
+    f32<2> h9 = 0.0;
+    f32<2> h10 = 0.0;
+    f32<2> h11 = 0.0;
+    // correlation
+    f32 e_lr = 0.0;
+    f32 e_ll = 0.0;
+    f32 e_rr = 0.0;
+    f32 k_c = 0.0;
+    // integrated loudness (BS.1770 gating): 100 ms sub-blocks, 400 ms blocks, a 0.1 LU histogram from -70 LUFS
+    f32[800] hist;
+    f32[800] power;      // each bin's mean square
+    f32[4] sub;
+    f32 acc = 0.0;
+    f32 acc_n = 0.0;
+    f32 hop = 0.0;
+    i32 sub_i = 0;
+    i32 sub_count = 0;
+    f32 blocks = 0.0;
+    f32 integ = -100.0;
+    i32 p_reset = -1;
+
+    reset
+    {
+        runtime_magic = 0;
+    }
+
+    f32 lin(f32 lufs)
+    {
+        return exp((lufs + 0.691) * 0.2302585093);
+    }
+
+    process
+    {
+        f32 sr = EC.samplerate;
+        f32 tcode = cast(lufs_target, f32);
+        i32 rv = 0;
+        if (lufs_reset)
+        {
+            rv = 1;
+        }
+        if (runtime_magic != @MAGIC@)
+        {
+            p_sr = 0.0;
+            p_reset = -1;
+            i32 r = 0;
+            while (r < @SUBS_S@)
+            {
+                ring[r] = 0.0;
+                r = r + 1;
+            }
+            r = 0;
+            while (r < 800)
+            {
+                power[r] = lin(-70.0 + (cast(r, f32) + 0.5) * 0.1);
+                r = r + 1;
+            }
+            ring_i = 0;
+            acc = 0.0;
+            acc_n = 0.0;
+            disp_n = 0;
+        }
+        if (runtime_magic != @MAGIC@ || rv != p_reset)
+        {
+            // first run, or the reset switch was clicked: start the integrated measurement again
+            runtime_magic = @MAGIC@;
+            p_reset = rv;
+            i32 j = 0;
+            while (j < 800)
+            {
+                hist[j] = 0.0;
+                j = j + 1;
+            }
+            sub[0] = 0.0;
+            sub[1] = 0.0;
+            sub[2] = 0.0;
+            sub[3] = 0.0;
+            acc4 = 0.0;
+            acc4_n = 0;
+            sub_i = 0;
+            sub_count = 0;
+            blocks = 0.0;
+            integ = -100.0;
+        }
+        if (sr != p_sr)
+        {
+            p_sr = sr;
+            // ITU-R BS.1770 K-weighting: high shelf then 38 Hz high-pass.
+            f32 w1 = 3.141592654 * 1681.9744509555319 / sr;
+            f32 kk1 = sin(w1) / cos(w1);
+            f32 q1 = 0.7071752369554196;
+            f32 vh = exp(3.999843853973347 * 0.11512925464970229);
+            f32 vb = exp(log(vh) * 0.4996667741545416);
+            f32 a0_1 = 1.0 + kk1 / q1 + kk1 * kk1;
+            b0_1 = (vh + vb * kk1 / q1 + kk1 * kk1) / a0_1;
+            b1_1 = 2.0 * (kk1 * kk1 - vh) / a0_1;
+            b2_1 = (vh - vb * kk1 / q1 + kk1 * kk1) / a0_1;
+            a1_1 = 2.0 * (kk1 * kk1 - 1.0) / a0_1;
+            a2_1 = (1.0 - kk1 / q1 + kk1 * kk1) / a0_1;
+            f32 w2 = 3.141592654 * 38.13547087613982 / sr;
+            f32 kk2 = sin(w2) / cos(w2);
+            f32 q2 = 0.5003270373253953;
+            f32 a0_2 = 1.0 + kk2 / q2 + kk2 * kk2;
+            a1_2 = 2.0 * (kk2 * kk2 - 1.0) / a0_2;
+            a2_2 = (1.0 - kk2 / q2 + kk2 * kk2) / a0_2;
+            hop = floor(@SUB@ * sr);
+            k_c = 1.0 - exp(-1.0 / (0.3 * sr));
+        }
+        f32<> x = in;
+        // A NaN or infinite input sample (from an earlier device) would stick in this device's state and silence it
+        // until Bitwig resets it, so it becomes silence instead. A comparison with NaN is false.
+        f32 finite_in = 0.0;
+        if (fabs(x[0]) < 1000000.0 && fabs(x[1]) < 1000000.0)
+        {
+            finite_in = 1.0;
+        }
+        if (finite_in < 0.5)
+        {
+            x = 0.0;
+        }
+        out = x;
+        i32 full = 1;
+        f32 pk = fmax(fabs(x[0]), fabs(x[1]));
+        f32 tp = pk;
+        if (full == 1)
+        {
+        // First stage, direct form II transposed.
+        f32<> s1 = b0_1 * x + z1_1;
+        z1_1 = b1_1 * x - a1_1 * s1 + z2_1;
+        z2_1 = b2_1 * x - a2_1 * s1;
+        // Second stage (numerator 1, -2, 1 over its own a0).
+        f32<> s2 = s1 + z1_2;
+        z1_2 = -2.0 * s1 - a1_2 * s2 + z2_2;
+        z2_2 = s1 - a2_2 * s2;
+        f32 sq = s2[0] * s2[0] + s2[1] * s2[1];
+        // correlation of left and right, about 300 ms
+        e_lr = e_lr + k_c * (x[0] * x[1] - e_lr);
+        e_ll = e_ll + k_c * (x[0] * x[0] - e_ll);
+        e_rr = e_rr + k_c * (x[1] * x[1] - e_rr);
+        acc = acc + sq;
+        acc_n = acc_n + 1.0;
+        if (acc_n >= hop)
+        {
+            f32 block = acc / acc_n;
+            acc = 0.0;
+            acc_n = 0.0;
+            ring[ring_i] = block;
+            // sum backwards from the newest block: the first @SUBS_M@ make the momentary loudness
+            f32 total = 0.0;
+            i32 q = 0;
+            i32 at = ring_i;
+            while (q < @SUBS_S@)
+            {
+                total = total + ring[at];
+                at = at - 1;
+                if (at < 0)
+                {
+                    at = @SUBS_S1@;
+                }
+                q = q + 1;
+                if (q == @SUBS_M@)
+                {
+                    lufs_m = -0.691 + 10.0 * log10(fmax(0.0000000001, total / @SUBS_M@.0));
+                }
+            }
+            lufs_s = -0.691 + 10.0 * log10(fmax(0.0000000001, total / @SUBS_S@.0));
+            ring_i = ring_i + 1;
+            if (ring_i >= @SUBS_S@)
+            {
+                ring_i = 0;
+            }
+            acc4 = acc4 + block;
+            acc4_n = acc4_n + 1;
+        }
+        // integrated loudness, every 100 ms
+        if (acc4_n >= 4)
+        {
+            sub[sub_i] = acc4 * 0.25;
+            acc4 = 0.0;
+            acc4_n = 0;
+            sub_i = sub_i + 1;
+            if (sub_i > 3)
+            {
+                sub_i = 0;
+            }
+            sub_count = sub_count + 1;
+            if (sub_count >= 4)
+            {
+                f32 bl = -0.691 + 10.0 * log10(fmax(0.0000000001, (sub[0] + sub[1] + sub[2] + sub[3]) * 0.25));
+                if (bl > -70.0)
+                {
+                    i32 bin = cast(fmin(799.0, floor((bl + 70.0) * 10.0)), i32);
+                    hist[bin] = hist[bin] + 1.0;
+                    blocks = blocks + 1.0;
+                }
+                if (blocks > 0.5)
+                {
+                    // absolute gate (-70) is the histogram itself; relative gate 10 LU under the gated mean
+                    f32 sum = 0.0;
+                    i32 b = 0;
+                    while (b < 800)
+                    {
+                        sum = sum + hist[b] * power[b];
+                        b = b + 1;
+                    }
+                    f32 rel = -0.691 + 10.0 * log10(sum / blocks) - 10.0;
+                    f32 sum2 = 0.0;
+                    f32 n2 = 0.0;
+                    b = 0;
+                    while (b < 800)
+                    {
+                        f32 lc = -70.0 + (cast(b, f32) + 0.5) * 0.1;
+                        if (lc >= rel)
+                        {
+                            sum2 = sum2 + hist[b] * power[b];
+                            n2 = n2 + hist[b];
+                        }
+                        b = b + 1;
+                    }
+                    if (n2 > 0.5)
+                    {
+                        integ = -0.691 + 10.0 * log10(sum2 / n2);
+                    }
+                }
+            }
+        }
+        // True peak: the largest of the sample and three points between samples (4x, @TAPS@ taps a point), BS.1770 style
+        f32<> t1 = @TP1@;
+        f32<> t2 = @TP2@;
+        f32<> t3 = @TP3@;
+        tp = fmax(fmax(fabs(h5[0]), fabs(h5[1])), fmax(fmax(fabs(t1[0]), fabs(t1[1])), fmax(fmax(fabs(t2[0]), fabs(t2[1])), fmax(fabs(t3[0]), fabs(t3[1])))));
+@SHIFT@        if (tp >= tp_hold)
+        {
+            tp_hold = tp;
+            tp_n = 5.0 * sr;
+        }
+        else
+        {
+            tp_n = tp_n - 1.0;
+            if (tp_n < 0.0)
+            {
+                tp_hold = tp_hold * 0.9999;
+            }
+        }
+        }
+        env_l = fmax(fabs(x[0]), env_l * 0.99997);
+        env_r = fmax(fabs(x[1]), env_r * 0.99997);
+        // Peak hold: the largest recent peak of either channel, kept for five seconds.
+        if (pk >= hold)
+        {
+            hold = pk;
+            hold_n = 5.0 * sr;
+        }
+        else
+        {
+            hold_n = hold_n - 1.0;
+            if (hold_n < 0.0)
+            {
+                hold = hold * 0.9999;
+            }
+        }
+        // The display values, every 32 samples (the logs are the expensive part).
+        disp_n = disp_n - 1;
+        if (disp_n <= 0)
+        {
+            disp_n = 32;
+            f32 corr = 1.0;
+            if (e_ll * e_rr > 0.0000000001)
+            {
+                corr = fmax(-1.0, fmin(1.0, e_lr / sqrt(e_ll * e_rr)));
+            }
+            f32 pl = fmax(0.0, fmin(1.0, (20.0 * log10(fmax(0.000001, env_l)) + 60.0) / 66.0));
+            f32 pr = fmax(0.0, fmin(1.0, (20.0 * log10(fmax(0.000001, env_r)) + 60.0) / 66.0));
+            disp_a = <pl, pr, fmax(0.0, fmin(1.0, (lufs_m + 60.0) / 60.0)), fmax(0.0, fmin(1.0, (lufs_s + 60.0) / 60.0))>;
+            // lane w: target index (0..4 = -6, -8, -10, -14, -16 LUFS) plus the integrated loudness as a fraction (-70..+10 LUFS)
+            f32 ifrac = 0.0;
+            if (integ > -70.0)
+            {
+                ifrac = fmax(0.001, fmin(0.999, (integ + 70.0) / 80.0));
+            }
+            disp_b = <fmax(-100.0, 20.0 * log10(fmax(0.00001, hold))) / 100.0, fmax(-100.0, 20.0 * log10(fmax(0.00001, tp_hold))) / 100.0, (corr + 1.0) * 0.5, tcode + ifrac>;
+        }
+        display = disp_a;
+        display2 = disp_b;
+    }
+}

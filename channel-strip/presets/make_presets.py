@@ -3,25 +3,29 @@
 Each preset is a strip with a unit in each slot, the unit settings, the strip's macro knobs set to match, and
 remote control pages whose controls are named after what they do in that preset ("Comp Thresh", not "Slot 3 Knob 1").
 
-Bitwig stores every nested unit as a full copy of its state (values plus embedded display data), so units are not
-built from scratch: they are copied from saved strip presets (decoded with bwmodule-parser to-json) that hold one of
-each unit type at default settings, and only their values are changed.
+    python3 make_presets.py [OUT_DIR]     # default: this folder; needs the blueprint's bwmodule-parser
 
-    python3 make_presets.py OUT_DIR DEVICES_DIR templates/units-b.json templates/units-a.json
-(units-b is first: its remote page provides the page and slot templates). A preset also stores each display's shader
-code; DEVICES_DIR (the built .bwdevice files, ../built/Bitwig-6.1.7) supplies the current code, so presets show the
-current panels.
-writes OUT_DIR/<name>.json for each preset; encode with `bwmodule-parser from-json`.
+templates/Init.bwpreset is the strip saved from Bitwig at default settings (Gain, EQ, Compressor, Saturation and Limiter
+loaded): save a new one whenever the strip or a unit changes. A preset keeps each unit as its parameters' values and its
+displays' shader code, in the order of the device's components, so a unit's state is made from its built .bwdevice
+(../built/Bitwig-6.1.10) and spec.py. Every run first checks that this gives exactly what Bitwig saved for the units in
+Init. templates/remote-pages.json holds one hand-made remote control page (its entries are the patterns for ours).
 """
 from __future__ import annotations
 
 import copy
 import json
 import math
+import os
+import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
+BUILT = HERE.parent / "built" / "Bitwig-6.1.10"
+PARSER = Path(os.environ.get("BLUEPRINT", Path.home() / "dev/bitwig-devices-blueprint")) \
+    / "tools/document_codec/target/release/bwmodule-parser"
 UNIT_DIRS = {"Gain": "gain", "EQ": "eq", "Compressor": "compressor", "Saturation": "saturation", "Limiter": "limiter",
              "Gate": "gate", "De-esser": "deesser", "Transient": "transient", "Clipper": "clipper"}
 KINDS = ("Bypass", "Gain", "EQ", "Compressor", "Saturation", "Limiter", "Gate", "De-esser", "Transient", "Clipper", "Visualizer")
@@ -31,25 +35,20 @@ KINDS = ("Bypass", "Gain", "EQ", "Compressor", "Saturation", "Limiter", "Gate", 
 SHORT = {"Gain": "Gain", "EQ": "EQ", "Compressor": "Comp", "Saturation": "Sat", "Limiter": "Lim", "Gate": "Gate",
          "De-esser": "DeEss", "Transient": "Trans", "Clipper": "Clip"}
 KNOBS = {   # unit -> (param of knob 1, 2, 3), "ENHANCE" is the EQ's low and high gain together (0..6 dB)
-    "Gain": ("GAIN", "PAN", "WIDTH"), "EQ": ("LPF", "HPF", "ENHANCE"), "Compressor": ("THRESHOLD", "RATIO", "MAKEUP"),
+    "Gain": ("GAIN", "PAN", "WIDTH"), "EQ": ("LP_HZ", "HP_HZ", "ENHANCE"), "Compressor": ("THRESHOLD", "RATIO", "MAKEUP"),
     "Saturation": ("DRIVE", "TONE", "MIX"), "Limiter": ("INPUT_GAIN", "CEILING", "RELEASE"),
-    "Gate": ("THRESHOLD", "RANGE", "RELEASE"), "De-esser": ("FREQ", "THRESHOLD", "RANGE"),
+    "Gate": ("THRESHOLD", "RANGE", "RELEASE"), "De-esser": ("FREQ_HZ", "THRESHOLD", "RANGE"),
     "Transient": ("ATTACK", "SUSTAIN", "OUTPUT"), "Clipper": ("INPUT_GAIN", "CEILING", "SOFTNESS"),
 }
 RANK = {    # unit -> knob numbers (1..3) from most to least useful
     "Gain": (1, 3, 2), "EQ": (2, 3, 1), "Compressor": (1, 2, 3), "Saturation": (1, 3, 2), "Limiter": (1, 2, 3),
     "Gate": (1, 2, 3), "De-esser": (2, 1, 3), "Transient": (1, 2, 3), "Clipper": (1, 2, 3),
 }
-LABEL = {"GAIN": "Gain", "PAN": "Pan", "WIDTH": "Width", "LPF": "LPF", "HPF": "HPF", "ENHANCE": "Enhance",
+LABEL = {"GAIN": "Gain", "PAN": "Pan", "WIDTH": "Width", "LP_HZ": "LPF", "HP_HZ": "HPF", "ENHANCE": "Enhance",
          "THRESHOLD": "Thresh", "RATIO": "Ratio", "MAKEUP": "Makeup", "DRIVE": "Drive", "TONE": "Tone", "MIX": "Mix",
-         "INPUT_GAIN": "Input", "CEILING": "Ceiling", "RELEASE": "Release", "RANGE": "Range", "FREQ": "Freq",
+         "INPUT_GAIN": "Input", "CEILING": "Ceiling", "RELEASE": "Release", "RANGE": "Range", "FREQ_HZ": "Freq",
          "ATTACK": "Attack", "SUSTAIN": "Sustain", "OUTPUT": "Output", "SOFTNESS": "Soft"}
 ENHANCE_DB = 6.0
-
-
-def hpf(hz):
-    """EQ high/low-pass knob position (0..100, log 20 Hz .. 20 kHz) for a frequency."""
-    return round(math.log(hz / 20.0) / 0.06907755, 2)
 
 
 def spec(unit):
@@ -66,11 +65,11 @@ PRESETS = {
     "Vocal": {
         "slots": [
             ("Gain", {}),
-            ("EQ", {"HPF": hpf(80), "HP_SLOPE": "12 dB", "LOW_SHAPE": "Bell", "LOW_GAIN": -2.5, "LOW_FREQ": 280,
-                    "LOW_Q": 1.2, "HM_GAIN": 2.0, "HM_FREQ": 3200, "HM_Q": 0.9, "HIGH_GAIN": 1.5, "HIGH_FREQ": 10000,
+            ("EQ", {"HP_HZ": 80, "HP_SLOPE": "12 dB", "LOW_SHAPE": "Bell", "LOW_GAIN": -2.5, "LOW_HZ": 280,
+                    "LOW_Q": 1.2, "HM_GAIN": 2.0, "HM_HZ": 3200, "HM_Q": 0.9, "HIGH_GAIN": 1.5, "HIGH_HZ": 10000,
                     "MODE": "Console", "AIR": "Air +2"}),
             ("Compressor", {"MODE": "Opto", "THRESHOLD": -22, "RATIO": 3, "ATTACK": 10, "RELEASE": 120, "MAKEUP": 4}),
-            ("De-esser", {"FREQ": 6500, "THRESHOLD": -30, "RANGE": 6, "RELEASE": 60}),
+            ("De-esser", {"FREQ_HZ": 6500, "THRESHOLD": -30, "RANGE": 6, "RELEASE": 60}),
             ("Saturation", {"TYPE": "Tube", "DRIVE": 6, "MIX": 35, "AUTO_GAIN": True}),
             None,
         ],
@@ -78,8 +77,8 @@ PRESETS = {
     "Drum Bus": {
         "slots": [
             ("Transient", {"ATTACK": 25, "SUSTAIN": -10}),
-            ("EQ", {"HPF": hpf(25), "LOW_GAIN": 2, "LOW_FREQ": 60, "LM_GAIN": -1.5, "LM_FREQ": 400,
-                    "HIGH_GAIN": 2, "HIGH_FREQ": 10000}),
+            ("EQ", {"HP_HZ": 25, "LOW_GAIN": 2, "LOW_HZ": 60, "LM_GAIN": -1.5, "LM_HZ": 400,
+                    "HIGH_GAIN": 2, "HIGH_HZ": 10000}),
             ("Compressor", {"MODE": "VCA", "THRESHOLD": -18, "RATIO": 4, "ATTACK": 30, "RELEASE": 100, "MAKEUP": 3,
                             "MIX": 60, "SC_HPF": 80}),
             ("Saturation", {"TYPE": "Tape", "DRIVE": 8, "MIX": 50, "AUTO_GAIN": True}),
@@ -90,8 +89,8 @@ PRESETS = {
     "Bass": {
         "slots": [
             ("Gain", {}),
-            ("EQ", {"HPF": hpf(30), "LOW_GAIN": 2, "LOW_FREQ": 80, "LM_GAIN": -3, "LM_FREQ": 250, "LM_Q": 1.2,
-                    "HM_GAIN": 2, "HM_FREQ": 900}),
+            ("EQ", {"HP_HZ": 30, "LOW_GAIN": 2, "LOW_HZ": 80, "LM_GAIN": -3, "LM_HZ": 250, "LM_Q": 1.2,
+                    "HM_GAIN": 2, "HM_HZ": 900}),
             ("Compressor", {"MODE": "Opto", "THRESHOLD": -20, "RATIO": 4, "ATTACK": 20, "RELEASE": 150, "MAKEUP": 4}),
             ("Saturation", {"TYPE": "Transformer", "DRIVE": 8, "MIX": 60, "AUTO_GAIN": True}),
             ("Clipper", {"CEILING": -1, "SOFTNESS": 50}),
@@ -100,8 +99,8 @@ PRESETS = {
     },
     "Acoustic": {
         "slots": [
-            ("EQ", {"HPF": hpf(70), "LOW_SHAPE": "Bell", "LOW_GAIN": -3, "LOW_FREQ": 220, "LOW_Q": 1.2,
-                    "HM_GAIN": 1.5, "HM_FREQ": 4000, "HIGH_GAIN": 2, "HIGH_FREQ": 12000}),
+            ("EQ", {"HP_HZ": 70, "LOW_SHAPE": "Bell", "LOW_GAIN": -3, "LOW_HZ": 220, "LOW_Q": 1.2,
+                    "HM_GAIN": 1.5, "HM_HZ": 4000, "HIGH_GAIN": 2, "HIGH_HZ": 12000}),
             ("Compressor", {"MODE": "Opto", "THRESHOLD": -20, "RATIO": 2.5, "ATTACK": 15, "RELEASE": 150, "MAKEUP": 2}),
             ("Saturation", {"TYPE": "Tape", "DRIVE": 3, "MIX": 30, "AUTO_GAIN": True}),
             None, None, None,
@@ -109,7 +108,7 @@ PRESETS = {
     },
     "Mix Bus": {
         "slots": [
-            ("EQ", {"MODE": "Console", "LOW_GAIN": 1, "LOW_FREQ": 60, "HIGH_GAIN": 1, "HIGH_FREQ": 12000, "AIR": "Air +2"}),
+            ("EQ", {"MODE": "Console", "LOW_GAIN": 1, "LOW_HZ": 60, "HIGH_GAIN": 1, "HIGH_HZ": 12000, "AIR": "Air +2"}),
             ("Compressor", {"MODE": "VCA", "THRESHOLD": -12, "RATIO": 2, "ATTACK": 30, "RELEASE": 100, "MAKEUP": 1.5,
                             "SC_HPF": 60}),
             ("Saturation", {"TYPE": "Console", "DRIVE": 3, "AUTO_GAIN": True}),
@@ -119,7 +118,7 @@ PRESETS = {
     },
     "Master": {
         "slots": [
-            ("EQ", {"HPF": hpf(22), "HP_SLOPE": "12 dB"}),
+            ("EQ", {"HP_HZ": 22, "HP_SLOPE": "12 dB"}),
             ("Compressor", {"MODE": "VCA", "THRESHOLD": -8, "RATIO": 1.5, "ATTACK": 30, "RELEASE": 200, "KNEE": 12,
                             "MAKEUP": 1, "SC_HPF": 60}),
             ("Saturation", {"TYPE": "Tape", "DRIVE": 2, "MIX": 30, "AUTO_GAIN": True}),
@@ -144,18 +143,56 @@ def ident(cp):
     return fields(cp)["identifier#697"]["value"]
 
 
-def load_templates(paths):
-    units, base = {}, None
-    for p in paths:
-        doc = json.load(open(p))
-        base = base or doc
-        meta = doc["body"]["fields"]["#5153"]["value"]["fields"]
-        for cp in children(meta):
-            if ident(cp).endswith("_CHAIN"):
-                for u in fields(cp)["#2273"]["value"]["fields"]["#841"]["value"]["fields"]["#135"]["value"]:
-                    name = fields(u)["#154"]["value"]
-                    units.setdefault(name[3:], u)          # "EB Compressor" -> "Compressor"
-    return base, units
+def decode(path):
+    return json.loads(subprocess.run([str(PARSER), "to-json", str(path)], check=True, capture_output=True, text=True).stdout)
+
+
+def units_in(meta):
+    """slot number -> the unit saved in it"""
+    out = {}
+    for cp in children(meta):
+        if ident(cp).endswith("_CHAIN"):
+            for u in fields(cp)["#2273"]["value"]["fields"]["#841"]["value"]["fields"]["#135"]["value"]:
+                out[int(ident(cp)[4])] = u
+    return out
+
+
+def entry(class_id, identifier, **values):
+    return {"Object": {"class_id": class_id, "class_name": "", "fields": {
+        "identifier#697": {"type": "String", "value": identifier}, **values}}}
+
+
+def unit_state(unit, shell):
+    """A unit at its default settings, as Bitwig saves it. shell: any saved unit (the fields all units share)."""
+    sp = spec(unit)
+    defaults = {d[1]: d[4] for d in sp["decimals"]}
+    defaults.update({c[1]: c[3] for c in sp["choices"]})
+    defaults.update({t[1]: t[2] for t in sp.get("toggles", [])})
+    body = decode(BUILT / f"EB {unit}.bwdevice")["body"]["fields"]
+    kids = []
+    for c in body["child_components#173"]["value"]:
+        o = c.get("Object", c)
+        i = o["fields"].get("preset_identifier#701", {}).get("value")
+        if o["class_id"] == 5512:      # a drawing: its shader
+            kids.append(entry(5516, i, **{"#16331": {"type": "String", "value": o["fields"]["#16316"]["value"]}}))
+        elif o["class_id"] == 289:     # a knob
+            kids.append(entry(133, i, **{"value#310": {"type": "Double", "value": float(defaults[i])}}))
+        elif o["class_id"] == 180:     # a chooser
+            kids.append(entry(247, i, **{"value#627": {"type": "Byte", "value": defaults[i]},
+                                         "is_legacy_preset_with_index_as_value#2003": {"type": "Bool", "value": False}}))
+        elif o["class_id"] == 394:     # a stepped knob (integer_value_atom): saved as its index
+            kids.append(entry(393, i, **{"value#816": {"type": "Byte", "value": defaults[i]}}))
+        elif o["class_id"] == 87:      # a toggle
+            kids.append(entry(127, i, **{"#303": {"type": "Bool", "value": defaults[i]}}))
+        elif i:
+            raise SystemExit(f"EB {unit}: don't know how Bitwig saves {i} (class {o['class_id']})")
+    u = copy.deepcopy(shell)
+    f = fields(u)
+    f["#154"]["value"] = body["device_name#386"]["value"]
+    f["#153"]["value"] = body["device_UUID#385"]["value"]
+    f["revision#13648"]["value"] = body["device_revision#13647"]["value"]
+    f["#164"]["value"]["fields"]["child_presets#524"]["value"] = kids
+    return u
 
 
 def set_value(cp, value, choices=None):
@@ -166,6 +203,8 @@ def set_value(cp, value, choices=None):
         f["#303"]["value"] = bool(value)
     elif "value#627" in f:
         f["value#627"]["value"] = choices.index(value) if isinstance(value, str) else int(value)
+    elif "value#816" in f:             # a stepped knob
+        f["value#816"]["value"] = choices.index(value) if isinstance(value, str) else int(value)
     else:
         raise KeyError(ident(cp))
 
@@ -177,6 +216,8 @@ def build_unit(template, unit, values):
     defaults.update({c[1]: c[2][c[3]] for c in sp["choices"]})
     defaults.update({t[1]: t[2] for t in sp.get("toggles", [])})
     choices = {c[1]: c[2] for c in sp["choices"]}
+    # frequencies are written in Hz here; log-domain knobs store ln(Hz)
+    values = {k: (math.log(v) if k in sp.get("log_params", ()) else v) for k, v in values.items()}
     unknown = set(values) - set(defaults)
     if unknown:
         raise KeyError(f"{unit}: no parameter {sorted(unknown)}")
@@ -197,6 +238,7 @@ def knob_pct(unit, k, vals):
 
 def remote_pages(meta, slots):
     """Three pages: the most useful knob of every loaded unit, then the next, then the last; strip controls fill up."""
+    meta["#6789"] = json.loads((HERE / "templates/remote-pages.json").read_text())
     pages = meta["#6789"]["value"]["fields"]["#6782"]["value"]
     templates = {}
     for page in pages:
@@ -209,7 +251,7 @@ def remote_pages(meta, slots):
         f["#6792"]["value"] = index
         f["#6779"]["value"] = label
         return s
-    extras = [[("OUTPUT_GAIN", "Out", "OUTPUT_GAIN"), ("MATCH", "Match", "AB")],
+    extras = [[("OUTPUT_GAIN", "Out", "OUTPUT_GAIN")],
               [("CHARACTER_AMOUNT", "Char Amount", "SLOT1_K1"), ("CHARACTER", "Character", "CHARACTER")],
               [("CHARACTER_INPUT", "Char Input", "AB"), ("AB", "A/B", "AB")]]
     new = []
@@ -237,7 +279,7 @@ def build(name, recipe, base, units):
     meta = doc["body"]["fields"]["#5153"]["value"]["fields"]
     meta["preset_name#4830"]["value"] = name
     slots = recipe["slots"]
-    strip_vals = {"OUTPUT_GAIN": 0.0, "MATCH": False, "CHARACTER": "Clean", "CHARACTER_AMOUNT": 50.0,
+    strip_vals = {"OUTPUT_GAIN": 0.0, "LUFS_TARGET": 3, "CHARACTER": "Clean", "CHARACTER_AMOUNT": 50.0,
                   "CHARACTER_INPUT": False, "AB": False, **{f"MOVE_{n}": False for n in range(1, 6)}}
     strip_vals.update(recipe.get("strip", {}))
     knob_vals = {}
@@ -255,64 +297,49 @@ def build(name, recipe, base, units):
         for k in range(3):
             knob_vals[f"SLOT{n}_K{k + 1}"] = round(knob_pct(unit, k, vals), 4)
     strip_vals.update(knob_vals)
+    # each knob's hidden anchor: the unit moves by knob minus anchor, so they start equal
+    strip_vals.update({i.replace("_K", "_A"): v for i, v in knob_vals.items()})
+    used = set()
     for cp in children(meta):
         i = ident(cp)
         if i in strip_vals:
+            used.add(i)
             set_value(cp, strip_vals[i], STRIP_CHOICES.get(i, KINDS))
         elif i.endswith("_CHAIN"):
             n = int(i[4])
             lst = fields(cp)["#2273"]["value"]["fields"]["#841"]["value"]["fields"]["#135"]
             lst["value"] = [unit_objs[n]] if n in unit_objs else []
-    # The VIEW toggle is gone (the header window button opens the expanded view): drop its stored value.
-    kids = meta["#164"]["value"]["fields"]["child_presets#524"]
-    kids["value"] = [cp for cp in kids["value"] if ident(cp) != "VIEW"]
+    if set(strip_vals) - used:
+        raise SystemExit(f"{name}: the strip has no {sorted(set(strip_vals) - used)}")
     remote_pages(meta, slots)
-    refresh_shaders(meta, SHADERS.get("EB BlackStrip", {}))
-    for obj in unit_objs.values():
-        refresh_shaders(fields(obj), SHADERS.get(fields(obj)["#154"]["value"], {}))
     return doc
 
 
-CODEC = Path.home() / "Developer/bitwig-blueprint-work/bitwig-devices-blueprint/tools/document_codec/target/release/bwmodule-parser"
-
-
-def current_shaders(devices_dir):
-    """device name -> drawing identifier -> shader source, from the installed .bwdevice files."""
-    import subprocess
-    out = {}
-    for f in Path(devices_dir).glob("EB *.bwdevice"):
-        body = json.loads(subprocess.run([str(CODEC), "to-json", str(f)], capture_output=True, check=True, text=True).stdout)["body"]
-        name = body["fields"]["device_name#386"]["value"]
-        codes = {}
-        for c in body["fields"]["child_components#173"]["value"]:
-            o = c["Object"] if "Object" in c else c
-            if o["class_id"] == 5512 and "#16316" in o["fields"]:
-                codes[o["fields"]["preset_identifier#701"]["value"]] = o["fields"]["#16316"]["value"]
-        out[name] = codes
-    return out
-
-
-def refresh_shaders(meta, codes):
-    for cp in children(meta):
-        o = cp["Object"] if "Object" in cp else cp
-        if o["class_id"] == 5516 and ident(cp) in codes:
-            o["fields"]["#16331"]["value"] = codes[ident(cp)]
-
-
-SHADERS = {}
-
-
-def main(out_dir, devices_dir, *template_paths):
-    SHADERS.update(current_shaders(devices_dir))
-    base, units = load_templates(template_paths)
-    missing = set(UNIT_DIRS) - set(units)
-    if missing:
-        raise SystemExit(f"templates lack {sorted(missing)}")
+def main(out_dir=HERE):
+    base = decode(HERE / "templates/Init.bwpreset")
+    meta = base["body"]["fields"]["#5153"]["value"]["fields"]
+    saved = units_in(meta)
+    shell = next(iter(saved.values()))
+    units = {unit: unit_state(unit, shell) for unit in UNIT_DIRS}
+    for n, u in saved.items():
+        name = fields(u)["#154"]["value"]
+        if u != units[name[3:]]:
+            raise SystemExit(f"{name} in templates/Init.bwpreset isn't the built device at its defaults: save a new Init")
+        print(f"checked {name}: made exactly as Bitwig saved it")
+    strip = {fields(cp)["identifier#697"]["value"]: fields(cp)["#16331"]["value"] for cp in children(meta) if "#16331" in fields(cp)}
+    for c in decode(BUILT / "EB BlackStrip.bwdevice")["body"]["fields"]["child_components#173"]["value"]:
+        o = c.get("Object", c)
+        i = o["fields"].get("preset_identifier#701", {}).get("value")
+        if o["class_id"] == 5512 and strip.get(i) != o["fields"]["#16316"]["value"]:
+            raise SystemExit(f"the strip's display {i} in Init isn't the built one: save a new Init")
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    for name, recipe in PRESETS.items():
-        json.dump(build(name, recipe, base, units), open(out / f"{name}.json", "w"))
-        print("built", name)
+    with TemporaryDirectory() as tmp:
+        for name, recipe in PRESETS.items():
+            src = Path(tmp) / f"{name}.json"
+            src.write_text(json.dumps(build(name, recipe, base, units)))
+            subprocess.run([str(PARSER), "from-json", str(src), str(out / f"{name}.bwpreset")], check=True, capture_output=True)
+            print("built", name)
 
 
 if __name__ == "__main__":

@@ -102,7 +102,9 @@ Run these in the Patchbay-devices checkout (EB BlackStrip's units: build them in
    `Presets/EB <Name>/`, `README.md` and `LICENSE.txt`. Remove the previous version's ZIP, unless it holds the only builds for an older Bitwig
    folder (`EB-BlackStrip-0.9.2.zip`: the 6.1.7 devices).
 8. **Check:** `python3 check-launcher.py --devices-only --github` (run from patchbay-mods) passes.
-9. **Ask the user to test** the build in Bitwig (inserted fresh: saved projects keep the old copy).
+9. **Ask the user to test** the build in Bitwig (inserted fresh: a project saved with the old version
+   shows the new panel with the old drawing code, see "Updates and saved projects" in the field notes; say so in the
+   release notes).
 10. **Commit, push, PR, merge.** Merging publishes it: the Launcher reads `main`.
 11. **Discord post:** `<Device Name>/releases/discord-post-<version>.md`, and give the text to the user.
 12. **Lessons:** [below](#lessons).

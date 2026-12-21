@@ -109,6 +109,28 @@ static initializer lists the value names in order (`NONE, LEFT, RIGHT, TOP, BOTT
 - Panel expressions can show or hide items by parameter value, but literals must be non-negative: shift ranges
   (`GAIN+24`). Expression-bound visibility is ignored on popup panels, so popups can't change their controls by mode.
 
+**Click-to-step LEDs (reported by another developer, 2026-12-21; not tried here).** A lamp that steps through a few
+modes on each click, saved like any parameter. Our stepped knobs (`integer_value_atom`, see solved-problems.md) already
+save and recall, so this is an alternative look, not a fix.
+
+- Each mode is a settable decimal parameter (atom 2037) holding index / 8 (0, 0.125, 0.25 …), inside 0..1: ranges
+  outside 0..1 didn't step reliably. Up to 8 values.
+- One writer core that reads nothing: an `event_outport f32` per mode, wired to its parameter, and one
+  `event_inport void` handler per value that only does `send mode_set value;`.
+- One trigger panel item (1880) per value, each firing its handler through a trigger atom, all stacked in the LED's
+  rect. Panel expressions (`MODE == 0.125` …) show only the trigger for the next value, so each click steps forward
+  and the last wraps to the first.
+- The LED is SVG images, one per colour, each shown by its own `MODE == value` expression, over a dark "off" ring.
+- The main DSP core reads the parameters directly, like knobs. Survives save and full reload.
+- **Traps:** a writer that reads the parameter it writes ("current + 1") makes a read-back loop. Bitwig honours one per
+  device, and anything reading the looped setting has dead output, though the LEDs still step. Packing several modes
+  into one parameter needs that loop and fails the same way. Core state isn't saved with the project.
+- Panel expressions: `> < ==`, `&& ||`, `*` and brackets work; `floor`, `%` and `&` parse but are never true.
+  Negative literals are suspected of causing "Unsupported type used in expression: double" (matches the rule above).
+- Give every drawing on a panel its own preset identifier: with a shared one, only the last drawing comes back after a
+  reload. (All EB builds checked 2026-12-21: ids unique.)
+- When testing a click mechanism, check the device's outputs, not just the LEDs: a probe can step perfectly and be dead.
+
 **Native features you can switch on in the document**
 
 - **Header window icon** (the small square that opens a device's expanded view, as on Polysynth): give the device
@@ -124,9 +146,41 @@ static initializer lists the value names in order (`NONE, LEFT, RIGHT, TOP, BOTT
      directly in the root group, either nest them in a group or have a mod add the root as a section.
   On a device with many repeated controls (six identical slots, four identical EQ bands), describe one and say so in
   its text. Sixty callouts are unreadable.
+- **A latency marker reports a fixed number of samples.** The `processing_delay_placeholder_component`'s
+  `placeholder_delay_unit` has a second value, SAMPLES_AT_44KHZ (1), but Bitwig compensated the raw number anyway: EB
+  Limiter declared 294 "samples at 44.1 kHz", delayed 320 at 48 kHz, and a null test against a polarity-inverted copy
+  left the two 26 samples apart (macOS 6.1.10, 2026-12-16). Use unit 0 and make the device's real delay that same
+  number of samples at every rate (EB Limiter 1.0: 320). A changing latency: a Nitro `value_outport i32
+  processing_latency` (event_size 4, event_type "i32"), `send processing_latency n;` when it changes, wired as the
+  second input of a dynamic marker (class 1438) whose first input is the audio; Bitwig followed it live (EB BlackStrip,
+  2026-12-17).
+- **Device slots in series: `handle_pdc_separately` on, and the device reports the slots' latency itself.** EB
+  BlackStrip chains six `nested_device_chain_slot`s, each fed by the slot before it, and each takes the strip's note
+  input. With `handle_pdc_separately#13583` off and a latent unit in a slot (EB Limiter 1.0, 320 samples), Bitwig's
+  delay compensation ran away to 22 s: "A maximum of 2 seconds of device/plug-in latency can be compensated"
+  (`notification.pdc_limit_exceeded`). Unplugging the slots' note input stopped the overflow, but the audio stopped
+  after under a second. With the flag on, no overflow and the audio keeps playing, **but Bitwig then ignores the
+  latency of everything in the slots**: the Mixer showed none for the strip, and a null test against a
+  polarity-inverted copy came out 328 samples late (EB Saturation 8 + EB Limiter 320). An earlier "6.8 ms, cancels"
+  reading was wrong. The fix: the strip totals its units' fixed latencies from its slot-type parameters
+  (`eb-strip/latency.nitro`, `value_outport i32 processing_latency`, `send` on change) and feeds that into one dynamic
+  latency marker (class 1438, polarity's Multiband FX-4 `latency_marker(dynamic=True)`) at its output. The Mixer then
+  showed 6.8 ms (live, macOS 6.1.10, 2026-12-17). It only works because the units' latencies are fixed and the strip
+  knows which unit is in each slot. A single slot, as in Multiband FX-4 or EB TableShaper, compensates normally with
+  the flag off. What didn't help: a `delay_compensation` atom on each dry branch (kept anyway, as Multiband FX-4 does)
+  and removing the knob modulation sources.
 - **Display items that work in a Patchbay device**: the native spectrum analyser item, and the scope observer
   item fed by a scope observer component (a scrolling time plot over about six seconds). In tests, the sonogram and
   the lightweight oscilloscope stayed blank.
+- **Don't use the native sonogram (`display_sonogram_panel_item`, 4148) in a Patchbay device** (6.1.10, macOS,
+  tested one display at a time, 2026-12-20). On the spectrum analyser (1851) it stays blank. On an
+  `array_readout_component` (4656) it crashes Bitwig's window as soon as the device is added: the renderer looks up a
+  drawing resource by ID, doesn't find it and uses the null result (same address in both crashes). Build spectrograms
+  from tiles instead (see solved-problems.md).
+- **Arrays sent as events**: the array readout copies from an *address* in the event, so declare
+  `event_outport f32[N]& x` (event type `[ N x float ]*`, event size 8), as Bitwig's `freq_phase_comparison` does. Sent
+  by value it crashes the audio engine; by reference the engine ran. The data array component (1870) does take an array
+  by value (polarity's Gesture Loop).
 
 ## Nitro DSP
 
@@ -215,11 +269,20 @@ Rules:
 
 ## SkSL display shaders
 
+- **Updates and saved projects:** Bitwig saves every drawing's shader text with the project, filed under the drawing's
+  `preset_identifier` (701). Opening a project puts the saved text back over the new device's, and a drawing the saved
+  state doesn't know gets an *empty* shader ("failed to compile skia shader: missing 'main' function" in
+  BitwigStudio.log). So an update shows up as the new layout and DSP with the old shaders, and changing the identifier
+  makes it blank, not new (6.1.10: EB Visualizer rev 7 to 8, and the restore code in bitwig.jar). Saved presets probably
+  carry the shaders too: regenerate them. The cure is to delete the device and add it again. Test updates both ways,
+  and tell users at release. If a display looks wrong after an update, check this first.
+
 - A display shader reads the three audio outputs of its Nitro unit (`audioLow`, `audioMedium`, `audioHigh`) and
   nothing else. Everything it shows must come through them.
 - A shader item can sit over a native display (such as the spectrum) with a transparent background (premultiplied
   alpha): that's how a response curve is drawn over a native spectrum.
-- Share code between shaders by text insertion at build time (a `// @frame` marker replaced with a common file):
+- Share code between shaders by text insertion at build time (the EB units: `"shared_frame": True` in the spec puts
+  `eb-unit/frame.sksl` first; without it the panel stays blank, and preflight only notices if `expectedSkSLShaders` is 2):
   one meter style, one font and one palette everywhere.
 - Text is drawn with your own stroke font (letters as line segments). Check every glyph you use: a missing glyph
   silently drops a letter ("KHZ" drew as "KH").

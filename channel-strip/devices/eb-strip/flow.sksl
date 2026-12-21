@@ -392,7 +392,8 @@ float2 readout(float kind, float row, float p) {
 }
 
 half4 labels(float2 fragCoord) {
-    // 19 x 36 grid units: three rows of 12; the knob sits in the upper 9 of each row, its name below.
+    // 19 x 36 grid units: three rows of 12; the knob sits in the upper 9 of each row, its name and value below,
+    // in the faceplate's glass strip (7.6 to 11.75 of the row: strip_document.retro_conf).
     float2 p = fragCoord / iResolution.xy * float2(152., 288.);
     float kind = floor(audioLow.x * 16. + .5);
     float3 col = float3(0.);
@@ -402,8 +403,8 @@ half4 labels(float2 fragCoord) {
     float row = floor(p.y / 96.);
     float2 q = float2(p.x, p.y - row * 96.);
     float k = 0.;
-    float ky = 72.;
-    float kh = 15.;
+    float ky = 76.;
+    float kh = 13.;
     float cx = 76.;
     if (!thru) {
         if (kind < 1.5) {
@@ -443,21 +444,21 @@ half4 labels(float2 fragCoord) {
             else if (row < 1.5) k = word(q, cx, ky, kh, 3., 5., 9., 12., 0., 0.);
             else k = word(q, cx, ky, kh, 19., 15., 6., 20., 0., 0.);
         }
-        put(col, a, dim * 2.6, k);
+        put(col, a, float3(.89, .86, .78), k);   // engraved cream, as the faceplate's
         // The value under the name, in the unit's own scale.
         float pv = row < .5 ? audioMedium.x : (row < 1.5 ? audioMedium.y : audioMedium.z);
         float2 ro = readout(kind, row, clamp(pv, 0., 1.));
         float vl = 0.;
-        float vh = 11.;
-        if (ro.y < .5) vl = number(q, float2(cx - 2.7 * vh * .5, 80.), vh, ro.x);
-        else if (ro.y < 1.5) vl = inum(q, cx, 80., vh, ro.x);
+        float vh = 10.;
+        if (ro.y < .5) vl = number(q, float2(cx - 2.7 * vh * .5, 82.), vh, ro.x);
+        else if (ro.y < 1.5) vl = inum(q, cx, 82., vh, ro.x);
         else if (ro.y < 2.5) {
             if (ro.x >= 1000.) {
-                vl = number(q, float2(cx - 2.7 * vh * .5 - 4., 80.), vh, ro.x / 1000.);
-                vl = max(vl, letter((q - float2(cx + 2.7 * vh * .5 - 1., 80.)) / (vh * .5), 11.));
-            } else vl = inum(q, cx, 80., vh, ro.x);
-        } else vl = word(q, cx, 91., 11., 15., 6., 6., 0., 0., 0.);
-        put(col, a, float3(.42, .74, .95), vl);
+                vl = number(q, float2(cx - 2.7 * vh * .5 - 4., 82.), vh, ro.x / 1000.);
+                vl = max(vl, letter((q - float2(cx + 2.7 * vh * .5 - 1., 82.)) / (vh * .5), 11.));
+            } else vl = inum(q, cx, 82., vh, ro.x);
+        } else vl = word(q, cx, 92., 10., 15., 6., 6., 0., 0., 0.);
+        put(col, a, float3(1., .67, .23), vl);   // amber, as the units' readouts
     }
     return half4(half3(col * a), half(a));
 }

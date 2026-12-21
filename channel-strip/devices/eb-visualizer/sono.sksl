@@ -1,0 +1,48 @@
+// EB Visualizer spectrogram: one tile, 12 bands by 8 columns (sono*.nitro). All tiles run this one shader, each in a
+// rectangle one grid unit larger than itself, so their edge cells blend into the neighbours' (polarity's Sonogram): tiles
+// paint newest columns first, low bands first, so each covers just its share of what lies below.
+uniform float4 audioLow;
+uniform float4 audioMedium;
+uniform float4 audioHigh;
+
+float3 heat(float t) {
+    float3 c = mix(float3(.060, .064, .085), float3(.16, .20, .46), smoothstep(0., .25, t));
+    c = mix(c, float3(.12, .56, .62), smoothstep(.22, .50, t));
+    c = mix(c, float3(.93, .79, .30), smoothstep(.47, .76, t));
+    return mix(c, float3(.98, .30, .18), smoothstep(.76, 1., t));
+}
+
+float word(int i) {
+    if (i < 4) return i == 0 ? audioLow.x : (i == 1 ? audioLow.y : (i == 2 ? audioLow.z : audioLow.w));
+    if (i < 8) return i == 4 ? audioMedium.x : (i == 5 ? audioMedium.y : (i == 6 ? audioMedium.z : audioMedium.w));
+    return i == 8 ? audioHigh.x : (i == 9 ? audioHigh.y : (i == 10 ? audioHigh.z : audioHigh.w));
+}
+float place(int a) {
+    if (a < 4) return a == 0 ? 1. : (a == 1 ? 1. / 8. : (a == 2 ? 1. / 64. : 1. / 512.));
+    return a == 4 ? 1. / 4096. : (a == 5 ? 1. / 32768. : (a == 6 ? 1. / 262144. : 1. / 2097152.));
+}
+float2 row(int band, float2 at) {
+    float w = max(0., abs(word(band)) - 1.);
+    float2 v = floor(w * at);
+    return (v - 8. * floor(v * .125)) / 7.;
+}
+
+half4 main(float2 fragCoord) {
+    const float2 TILE = float2(5., 7.);
+    float2 q = fragCoord / iResolution.xy * (TILE + 2.) - 1.;
+    float2 local = (TILE - q) / TILE * float2(8., 12.) - .5;
+    float2 in_ = clamp(local, float2(0.), float2(7., 11.));
+    float2 w = max(float2(0.), 1. - abs(local - in_));
+    float share = w.x * w.y;
+    if (share <= 0.) return half4(0.);
+    float2 f = in_ - floor(in_);
+    int a0 = int(floor(in_.x));
+    int b0 = int(floor(in_.y));
+    float2 at = float2(place(a0), place(a0 < 7 ? a0 + 1 : 7));
+    float2 r0 = row(b0, at);
+    float2 r1 = row(b0 < 11 ? b0 + 1 : 11, at);
+    float l = mix(mix(r0.x, r0.y, f.x), mix(r1.x, r1.y, f.x), f.y);
+    float below = (local.x < 0. ? 1. - w.x : 0.) + w.x * clamp(12. - local.y, 0., 1.);
+    float alpha = min(1., share / below);
+    return half4(half3(heat(l) * alpha), half(alpha));
+}

@@ -1,0 +1,209 @@
+// EB Visualizer: over the native spectrum, each frequency's level as colour rising from the bottom, and the strongest
+// tone (40 Hz to 5 kHz) as a mark and a readout: note (Bitwig's octaves, C3 is middle C) and Hz. From spectro.nitro:
+// four 5-bit levels a lane; lanes 0-3 also hold a nibble each of the note in cents.
+uniform float4 audioLow;
+uniform float4 audioMedium;
+
+// Monoline sans-serif digit in a 1 x 2 box; d < 0 draws nothing.
+float digit(float2 q, float d) {
+    if (d < 0.) return 0.;
+    float m = 10.;
+    if (d < 0.5) {
+        m = min(m, sdseg(q, float2(0.25, 0.05), float2(0.75, 0.05)));
+        m = min(m, sdseg(q, float2(0.75, 0.05), float2(0.92, 0.35)));
+        m = min(m, sdseg(q, float2(0.92, 0.35), float2(0.92, 1.65)));
+        m = min(m, sdseg(q, float2(0.92, 1.65), float2(0.75, 1.95)));
+        m = min(m, sdseg(q, float2(0.75, 1.95), float2(0.25, 1.95)));
+        m = min(m, sdseg(q, float2(0.25, 1.95), float2(0.08, 1.65)));
+        m = min(m, sdseg(q, float2(0.08, 1.65), float2(0.08, 0.35)));
+        m = min(m, sdseg(q, float2(0.08, 0.35), float2(0.25, 0.05)));
+    }
+    else if (d < 1.5) {
+        m = min(m, sdseg(q, float2(0.18, 0.45), float2(0.55, 0.05)));
+        m = min(m, sdseg(q, float2(0.55, 0.05), float2(0.55, 1.95)));
+    }
+    else if (d < 2.5) {
+        m = min(m, sdseg(q, float2(0.1, 0.4), float2(0.25, 0.1)));
+        m = min(m, sdseg(q, float2(0.25, 0.1), float2(0.5, 0.05)));
+        m = min(m, sdseg(q, float2(0.5, 0.05), float2(0.75, 0.1)));
+        m = min(m, sdseg(q, float2(0.75, 0.1), float2(0.9, 0.4)));
+        m = min(m, sdseg(q, float2(0.9, 0.4), float2(0.85, 0.75)));
+        m = min(m, sdseg(q, float2(0.85, 0.75), float2(0.1, 1.95)));
+        m = min(m, sdseg(q, float2(0.1, 1.95), float2(0.92, 1.95)));
+    }
+    else if (d < 3.5) {
+        m = min(m, sdseg(q, float2(0.12, 0.12), float2(0.5, 0.05)));
+        m = min(m, sdseg(q, float2(0.5, 0.05), float2(0.85, 0.25)));
+        m = min(m, sdseg(q, float2(0.85, 0.25), float2(0.85, 0.65)));
+        m = min(m, sdseg(q, float2(0.85, 0.65), float2(0.45, 0.95)));
+        m = min(m, sdseg(q, float2(0.45, 0.95), float2(0.88, 1.25)));
+        m = min(m, sdseg(q, float2(0.88, 1.25), float2(0.9, 1.7)));
+        m = min(m, sdseg(q, float2(0.9, 1.7), float2(0.5, 1.95)));
+        m = min(m, sdseg(q, float2(0.5, 1.95), float2(0.1, 1.85)));
+    }
+    else if (d < 4.5) {
+        m = min(m, sdseg(q, float2(0.75, 1.95), float2(0.75, 0.05)));
+        m = min(m, sdseg(q, float2(0.75, 0.05), float2(0.05, 1.35)));
+        m = min(m, sdseg(q, float2(0.05, 1.35), float2(0.95, 1.35)));
+    }
+    else if (d < 5.5) {
+        m = min(m, sdseg(q, float2(0.9, 0.05), float2(0.2, 0.05)));
+        m = min(m, sdseg(q, float2(0.2, 0.05), float2(0.12, 0.95)));
+        m = min(m, sdseg(q, float2(0.12, 0.95), float2(0.5, 0.85)));
+        m = min(m, sdseg(q, float2(0.5, 0.85), float2(0.85, 0.95)));
+        m = min(m, sdseg(q, float2(0.85, 0.95), float2(0.92, 1.5)));
+        m = min(m, sdseg(q, float2(0.92, 1.5), float2(0.75, 1.9)));
+        m = min(m, sdseg(q, float2(0.75, 1.9), float2(0.45, 1.97)));
+        m = min(m, sdseg(q, float2(0.45, 1.97), float2(0.1, 1.8)));
+    }
+    else if (d < 6.5) {
+        m = min(m, sdseg(q, float2(0.85, 0.15), float2(0.5, 0.05)));
+        m = min(m, sdseg(q, float2(0.5, 0.05), float2(0.18, 0.35)));
+        m = min(m, sdseg(q, float2(0.18, 0.35), float2(0.1, 1.0)));
+        m = min(m, sdseg(q, float2(0.1, 1.0), float2(0.1, 1.6)));
+        m = min(m, sdseg(q, float2(0.1, 1.6), float2(0.4, 1.95)));
+        m = min(m, sdseg(q, float2(0.4, 1.95), float2(0.75, 1.9)));
+        m = min(m, sdseg(q, float2(0.75, 1.9), float2(0.92, 1.55)));
+        m = min(m, sdseg(q, float2(0.92, 1.55), float2(0.8, 1.15)));
+        m = min(m, sdseg(q, float2(0.8, 1.15), float2(0.45, 1.05)));
+        m = min(m, sdseg(q, float2(0.45, 1.05), float2(0.12, 1.3)));
+    }
+    else if (d < 7.5) {
+        m = min(m, sdseg(q, float2(0.08, 0.05), float2(0.92, 0.05)));
+        m = min(m, sdseg(q, float2(0.92, 0.05), float2(0.4, 1.95)));
+    }
+    else if (d < 8.5) {
+        m = min(m, sdseg(q, float2(0.5, 0.95), float2(0.15, 0.7)));
+        m = min(m, sdseg(q, float2(0.15, 0.7), float2(0.15, 0.3)));
+        m = min(m, sdseg(q, float2(0.15, 0.3), float2(0.5, 0.05)));
+        m = min(m, sdseg(q, float2(0.5, 0.05), float2(0.85, 0.3)));
+        m = min(m, sdseg(q, float2(0.85, 0.3), float2(0.85, 0.7)));
+        m = min(m, sdseg(q, float2(0.85, 0.7), float2(0.5, 0.95)));
+        m = min(m, sdseg(q, float2(0.5, 0.95), float2(0.1, 1.25)));
+        m = min(m, sdseg(q, float2(0.1, 1.25), float2(0.1, 1.7)));
+        m = min(m, sdseg(q, float2(0.1, 1.7), float2(0.5, 1.95)));
+        m = min(m, sdseg(q, float2(0.5, 1.95), float2(0.9, 1.7)));
+        m = min(m, sdseg(q, float2(0.9, 1.7), float2(0.9, 1.25)));
+        m = min(m, sdseg(q, float2(0.9, 1.25), float2(0.5, 0.95)));
+    }
+    else {
+        m = min(m, sdseg(q, float2(0.15, 1.85), float2(0.5, 1.95)));
+        m = min(m, sdseg(q, float2(0.5, 1.95), float2(0.82, 1.65)));
+        m = min(m, sdseg(q, float2(0.82, 1.65), float2(0.9, 1.0)));
+        m = min(m, sdseg(q, float2(0.9, 1.0), float2(0.9, 0.4)));
+        m = min(m, sdseg(q, float2(0.9, 0.4), float2(0.6, 0.05)));
+        m = min(m, sdseg(q, float2(0.6, 0.05), float2(0.25, 0.1)));
+        m = min(m, sdseg(q, float2(0.25, 0.1), float2(0.08, 0.45)));
+        m = min(m, sdseg(q, float2(0.08, 0.45), float2(0.2, 0.85)));
+        m = min(m, sdseg(q, float2(0.2, 0.85), float2(0.55, 0.95)));
+        m = min(m, sdseg(q, float2(0.55, 0.95), float2(0.88, 0.7)));
+    }
+    return 1. - smoothstep(.09, .16, m);
+}
+
+// One glyph of a frequency label: 0-9 digits, 10 a decimal point, 11 the letter K; returns its advance.
+float glyph(float2 p, float x, float y, float g, float h, inout float lit) {
+    float w = h * .5;
+    if (g < -.5) return 0.;
+    if (g > 10.5) { lit = max(lit, letter((p - float2(x, y)) / w, 11.)); return w * 1.35; }
+    if (g > 9.5) { if (length(p - float2(x + w * .3, y + h * .93)) < h * .1) lit = 1.; return w * .7; }
+    lit = max(lit, digit((p - float2(x, y)) / w, g));
+    return w * 1.35;
+}
+// A label of up to four glyphs, right-aligned at xr, glyph tops at y.
+float flabel(float2 p, float xr, float y, float a, float b, float c, float d) {
+    float h = 6.;
+    if (abs(p.y - y - h * .5) > h || p.x > xr + 2. || p.x < xr - 26.) return 0.;
+    float dummy = 0.;
+    float total = glyph(p, 0., -100., a, h, dummy) + glyph(p, 0., -100., b, h, dummy) + glyph(p, 0., -100., c, h, dummy) + glyph(p, 0., -100., d, h, dummy);
+    float x = xr - total;
+    float lit = 0.;
+    x += glyph(p, x, y, a, h, lit);
+    x += glyph(p, x, y, b, h, lit);
+    x += glyph(p, x, y, c, h, lit);
+    x += glyph(p, x, y, d, h, lit);
+    return lit;
+}
+
+float3 heat(float t) {
+    float3 c = mix(float3(.060, .064, .085), float3(.16, .20, .46), smoothstep(0., .25, t));
+    c = mix(c, float3(.12, .56, .62), smoothstep(.22, .50, t));
+    c = mix(c, float3(.93, .79, .30), smoothstep(.47, .76, t));
+    return mix(c, float3(.98, .30, .18), smoothstep(.76, 1., t));
+}
+
+float lane(int i) {
+    if (i == 0) return audioLow.x;
+    if (i == 1) return audioLow.y;
+    if (i == 2) return audioLow.z;
+    if (i == 3) return audioLow.w;
+    if (i == 4) return audioMedium.x;
+    if (i == 5) return audioMedium.y;
+    if (i == 6) return audioMedium.z;
+    return audioMedium.w;
+}
+float nibble(float v) { return floor(v * 16. + .00001); }
+float level(int b) {
+    int w = b / 4;
+    int d = b - 4 * w;
+    float v = floor(lane(w) * 16777216. + .5);
+    float s = d == 0 ? 1. : (d == 1 ? 32. : (d == 2 ? 1024. : 32768.));
+    float c = floor(v / s);
+    return (c - 32. * floor(c / 32.)) / 31.;
+}
+
+half4 main(float2 fragCoord) {
+    float2 p = fragCoord / iResolution.xy * float2(204., 184.);
+    float b = clamp(p.x / 204. * 32. - .5, 0., 31.);
+    int i = int(floor(b));
+    int j = i < 31 ? i + 1 : 31;
+    float l = mix(level(i), level(j), fract(b));
+    float rise = p.y / 184.;
+    float a = smoothstep(.04, .5, l) * (.04 + .52 * rise * rise);
+    float3 col = heat(l);
+    float note = nibble(audioLow.x) + 16. * (nibble(audioLow.y) + 16. * (nibble(audioLow.z) + 16. * nibble(audioLow.w)));
+    if (note > 0.) {
+        float x = (note * .01 - 15.) / 120. * 204.;
+        float m = 1. - smoothstep(.4, 1., abs(p.x - x));
+        m *= step(184. - 30., p.y) * .8;
+        float tri = abs(p.x - x) + (184. - p.y);
+        m = max(m, 1. - smoothstep(4., 5., tri));
+        float semi = floor(note * .01 + .5);
+        float oct = floor(semi / 12.);
+        float k = semi - 12. * oct;
+        float sharp = (k == 1. || k == 3. || k == 6. || k == 8. || k == 10.) ? 1. : 0.;
+        float n = k - sharp;
+        float c = n == 0. ? 3. : (n == 2. ? 4. : (n == 4. ? 5. : (n == 5. ? 6. : (n == 7. ? 7. : (n == 9. ? 1. : 2.)))));
+        float lit = letter((p - float2(138., 21.)) / 5.5, c);
+        if (c == 2.) {   // the frame's letters have no B
+            float2 q = (p - float2(138., 21.)) / 5.5;
+            float d = min(min(sdseg(q, float2(.08, .05), float2(.08, 1.95)), sdseg(q, float2(.08, .05), float2(.6, .05))),
+                          min(sdseg(q, float2(.6, .05), float2(.85, .3)), sdseg(q, float2(.85, .3), float2(.85, .7))));
+            d = min(d, min(sdseg(q, float2(.85, .7), float2(.6, .95)), sdseg(q, float2(.08, .95), float2(.6, .95))));
+            d = min(d, min(sdseg(q, float2(.6, .95), float2(.95, 1.25)), sdseg(q, float2(.95, 1.25), float2(.95, 1.65))));
+            d = min(d, min(sdseg(q, float2(.95, 1.65), float2(.65, 1.95)), sdseg(q, float2(.65, 1.95), float2(.08, 1.95))));
+            lit = max(lit, 1. - smoothstep(.09, .18, d));
+        }
+        if (sharp > .5) {
+            float2 q = (p - float2(145.5, 21.)) / 4.;
+            float d = min(min(sdseg(q, float2(.35, 0.), float2(.25, 1.5)), sdseg(q, float2(.8, 0.), float2(.7, 1.5))),
+                          min(sdseg(q, float2(.05, .5), float2(1.05, .5)), sdseg(q, float2(0., 1.), float2(1., 1.))));
+            lit = max(lit, 1. - smoothstep(.09, .18, d));
+        }
+        float o = oct - 2.;
+        if (o < 0.) lit = max(lit, 1. - smoothstep(.5, .9, sdseg(p, float2(151., 27.), float2(153., 27.))));
+        lit = max(lit, digit((p - float2(o < 0. ? 155. : 151., 21.)) / 5.5, abs(o)));
+        float hz = floor(440. * pow(2., (note * .01 - 69.) / 12.) + .5);
+        float at = 189.;
+        for (int g = 0; g < 4; g++) {
+            if (hz < .5) break;
+            float q10 = floor(hz / 10.);
+            lit = max(lit, digit((p - float2(at, 23.)) / 4., hz - 10. * q10));
+            hz = q10;
+            at -= 6.;
+        }
+        col = mix(col, float3(.95, .96, .98), max(m, lit));
+        a = max(a, max(m, lit));
+    }
+    return half4(half3(col * a), half(a));
+}

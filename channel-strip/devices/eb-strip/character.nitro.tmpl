@@ -1,0 +1,231 @@
+// EB BlackStrip's Character stage. Written by gen.py from character.nitro.tmpl with ref.py's constants: edit those.
+// Every change is crossfaded. The stage sleeps while it is Clean, at 0 % or switched off; on waking its filters start
+// clean and run @WARM@ samples before the sound fades over, so no old filter state is heard.
+component eb_character
+{
+    audio_inport in;
+    audio_inport f32 amount = 50.0;
+    value_inport i32 character;
+    value_inport bool enabled;
+    value_inport bool oversampling;
+
+    audio_outport out;
+
+    i32 runtime_magic = 0;
+    f32 p_sr = 0.0;
+    f32 k_gl = 0.0;
+    f32 k_dc = 0.0;
+    f32 k_lb = 0.0;
+    f32 k_hc_an = 0.0;
+    f32 k_hc_tu = 0.0;
+    f32 k_hc_ta = 0.0;
+    i32 run = 0;
+    i32 os_run = 0;
+    f32 warm = 0.0;
+    f32 os_warm = 0.0;
+    f32 wet = 0.0;
+    f32 osw = 0.0;
+    f32 drive = 1.0;
+    f32 bias = 0.0;
+    f32 sb = 0.0;
+    f32 khc = 0.0;
+    f32 cut = 0.0;
+    f32 bump = 0.0;
+    f32<2> hc = 0.0;
+    f32<2> lb = 0.0;
+    f32<2> dc_x = 0.0;
+    f32<2> dc_y = 0.0;
+@DECL@
+    f32 soft(f32 v)
+    {
+        f32 u = fmax(-9.0, fmin(9.0, v));
+        f32 e = exp(2.0 * u);
+        return (e - 1.0) / (e + 1.0);
+    }
+    f32 sat(f32 v, f32 d, f32 b, f32 s)
+    {
+        return (soft(v * d + b) - s) / d;
+    }
+
+    reset
+    {
+        runtime_magic = 0;
+    }
+
+    process
+    {
+        if (runtime_magic != @MAGIC@)
+        {
+            runtime_magic = @MAGIC@;
+            run = 0;
+            os_run = 0;
+            wet = 0.0;
+            osw = 0.0;
+            p_sr = 0.0;
+        }
+        f32 sr = EC.samplerate;
+        if (sr != p_sr)
+        {
+            p_sr = sr;
+            k_gl = 1.0 - exp(-1.0 / (@GLIDE@ * sr));
+            k_dc = exp(-6.283185307 * 8.0 / sr);
+            k_lb = 1.0 - exp(-6.283185307 * 90.0 / sr);
+            k_hc_an = 1.0 - exp(-6.283185307 * fmin(@HC1@, 0.45 * sr) / sr);
+            k_hc_tu = 1.0 - exp(-6.283185307 * fmin(@HC2@, 0.45 * sr) / sr);
+            k_hc_ta = 1.0 - exp(-6.283185307 * fmin(@HC3@, 0.45 * sr) / sr);
+        }
+        f32<> x = in;
+        f32 am = fmax(0.0, fmin(100.0, amount)) * 0.02;
+        i32 ch = character;
+        bool want_os = oversampling;
+        // A NaN or infinite input sample (from an earlier device) would stick in this device's state and silence it
+        // until Bitwig resets it, so it becomes silence instead. A comparison with NaN is false.
+        f32 finite_in = 0.0;
+        if (fabs(x[0]) < 1000000.0 && fabs(x[1]) < 1000000.0)
+        {
+            finite_in = 1.0;
+        }
+        if (finite_in < 0.5)
+        {
+            x = 0.0;
+        }
+
+        // Character (0 Clean, 1 Analog, 2 Tube, 3 Tape): gentle saturation with level kept at low levels.
+        // Amount 50 % is the voicing below; 0 % is clean, 100 % doubles the drive, bias and colour.
+        i32 active = 0;
+        if (ch > 0 && enabled && am > 0.0001)
+        {
+            active = 1;
+        }
+        f32 t_drive = drive;
+        f32 t_bias = bias;
+        f32 t_khc = khc;
+        f32 t_cut = cut;
+        f32 t_bump = bump;
+        if (active == 1)
+        {
+            t_drive = @D1@;
+            t_bias = @B1@;
+            t_khc = k_hc_an;
+            t_bump = 0.0;
+            if (ch == 2)
+            {
+                t_drive = @D2@;
+                t_bias = @B2@;
+                t_khc = k_hc_tu;
+            }
+            if (ch == 3)
+            {
+                t_drive = @D3@;
+                t_bias = @B3@;
+                t_khc = k_hc_ta;
+                t_bump = @L3@ * am;          // about +1.5 dB below 90 Hz at 50 %
+            }
+            t_drive = 1.0 + (t_drive - 1.0) * am;
+            t_bias = t_bias * am;
+            t_cut = fmin(1.0, am);
+            if (run == 0)
+            {
+                run = 1;
+                warm = @WARM@.0;
+                wet = 0.0;
+                os_run = 0;
+                osw = 0.0;
+                if (want_os)
+                {
+                    osw = 1.0;
+                }
+                drive = t_drive;
+                bias = t_bias;
+                sb = soft(bias);
+                khc = t_khc;
+                cut = t_cut;
+                bump = t_bump;
+                hc = 0.0;
+                lb = 0.0;
+                dc_x = 0.0;
+                dc_y = 0.0;
+            }
+        }
+        f32<> y_out = x;
+        if (run == 1)
+        {
+            warm = fmax(0.0, warm - 1.0);
+            f32 t_wet = 0.0;
+            if (active == 1 && warm < 0.5)
+            {
+                t_wet = 1.0;
+            }
+            wet = wet + k_gl * (t_wet - wet);
+            if (fabs(t_wet - wet) < 0.0001)
+            {
+                wet = t_wet;
+                if (active == 0)
+                {
+                    run = 0;
+                }
+            }
+            drive = drive + k_gl * (t_drive - drive);
+            khc = khc + k_gl * (t_khc - khc);
+            cut = cut + k_gl * (t_cut - cut);
+            bump = bump + k_gl * (t_bump - bump);
+            if (bias != t_bias)
+            {
+                bias = bias + k_gl * (t_bias - bias);
+                if (fabs(bias - t_bias) < 0.00002)
+                {
+                    bias = t_bias;
+                }
+                sb = soft(bias);
+            }
+            f32 t_os = 0.0;
+            if (want_os)
+            {
+                t_os = 1.0;
+                if (os_run == 0)
+                {
+                    os_run = 1;
+                    os_warm = @WARM@.0;
+@RESET@                }
+            }
+            if (os_run == 1)
+            {
+                os_warm = fmax(0.0, os_warm - 1.0);
+                if (os_warm < 0.5)
+                {
+                    osw = osw + k_gl * (t_os - osw);
+                }
+                if (fabs(t_os - osw) < 0.0001)
+                {
+                    osw = t_os;
+                    if (t_os < 0.5)
+                    {
+                        os_run = 0;
+                    }
+                }
+            }
+            f32<> y = 0.0;
+            if (osw < 1.0)
+            {
+                y = <sat(x[0], drive, bias, sb), sat(x[1], drive, bias, sb)>;
+            }
+            if (os_run == 1)
+            {
+                // 2x: the curve runs at twice the rate between half-band filters (far less aliasing).
+@UP@                f32<2> sat_o = <sat(osu_o[0], drive, bias, sb), sat(osu_o[1], drive, bias, sb)>;
+                f32<2> sat_e = <sat(osu_e[0], drive, bias, sb), sat(osu_e[1], drive, bias, sb)>;
+@DOWN@                y = y + (osd - y) * osw;
+            }
+            // DC blocker (the bias adds a little offset)
+            f32<> yb = y - dc_x + dc_y * k_dc;
+            dc_x = y;
+            dc_y = yb;
+            hc = hc + khc * (yb - hc);
+            y = yb + (hc - yb) * cut;
+            lb = lb + k_lb * (y - lb);
+            y = y + lb * bump;
+            y_out = x + (y - x) * wet;
+        }
+        out = y_out;
+    }
+}

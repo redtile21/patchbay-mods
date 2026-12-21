@@ -22,8 +22,12 @@ def _key(ident):
 # Controls whose help would repeat another's: the EQ describes its low band for all four and the high-pass for both
 # filters; its response curve is drawn over the spectrum, which carries the help.
 REPEATS = {
-    "eq": {"PANEL_DRAWING", "LPF", "LP_SLOPE", "LM_GAIN", "LM_FREQ", "LM_Q", "HM_GAIN", "HM_FREQ", "HM_Q",
-           "HIGH_GAIN", "HIGH_FREQ", "HIGH_Q", "HIGH_SHAPE"},
+    "eq": {"PANEL_DRAWING", "LP_HZ", "LP_SLOPE", "LM_GAIN", "LM_HZ", "LM_Q", "HM_GAIN", "HM_HZ", "HM_Q",
+           "HIGH_GAIN", "HIGH_HZ", "HIGH_Q", "HIGH_SHAPE"},
+    # Several drawings make up one display, each with a copy per place it can appear in; visualizer_document.py gives
+    # the help ID itself.
+    "visualizer": {"GLOW_DRAWING", "AXIS_DRAWING", "GRID_DRAWING", "SCOPE_DRAWING", "FIELD_DRAWING",
+                   *(f"SONO_{i}" for i in range(60)), *(f"TRAIL_{i}" for i in range(6))},
 }
 
 
@@ -34,10 +38,23 @@ def _repeat(ident, device):
     return bool(re.match(r"^SLOT[2-9]_", ident) or re.match(r"^MOVE_([2-9]|\d\d)$", ident))
 
 
+def check_expressions(objects):
+    """Every name in a panel expression must be a parameter of the device: Bitwig only says so when the panel opens (a
+    toast, "unknown identifier"), and the item then stays put."""
+    known = {o["fields"]["preset_identifier#701"].get("value") for o in objects if "preset_identifier#701" in o.get("fields", {})}
+    for o in objects:
+        if o.get("class_id") == 1728:
+            text = o["fields"]["expression#6274"]["value"]
+            unknown = set(re.findall(r"\b[A-Z][A-Z0-9_]*\b", text)) - known
+            if unknown:
+                raise ValueError(f"panel expression {text!r} uses unknown parameters: {sorted(unknown)}")
+
+
 def apply(doc, device):
     body = doc["body"]
     used = set()
     objects = list(iter_owned_objects(body))
+    check_expressions(objects)
 
     def target(field):
         if isinstance(field, dict) and field.get("type") == "ObjectRef":

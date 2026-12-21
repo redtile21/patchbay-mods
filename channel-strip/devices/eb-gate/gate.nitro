@@ -7,7 +7,8 @@ component eb_gate
     audio_inport f32 attack = 0.5;
     audio_inport f32 hold = 50.0;
     audio_inport f32 release = 150.0;
-    audio_inport f32 sc_hpf = 0.0;
+    audio_inport f32 sc_hz = 2.302585092994;
+    audio_inport f32 ratio = 2.0;
     value_inport i32 mode;
 
     audio_outport out;
@@ -16,6 +17,13 @@ component eb_gate
 
     i32 runtime_magic = 0;
     f32 in_env = 0.0;
+    // the meter needles: the levels smoothed as a VU meter, 99 % in 300 ms, sent every 32 samples (display only)
+    f32 vu_in = 0.0;
+    f32 vu_out = 0.0;
+    f32 vu_k = 0.0;
+    f32 vu_sr = 0.0;
+    i32 vu_n = 0;
+    f32 vu_pack = 0.0;
     f32 out_env = 0.0;
     f32 in_pk = 0.0;
     f32 out_pk = 0.0;
@@ -34,6 +42,20 @@ component eb_gate
     f32 hp1x = 0.0;
     f32 hp2 = 0.0;
     f32 hp2x = 0.0;
+    f32 hc = 0.0;
+    i32 wp = 0;
+    f32<2>[96] dl;
+    // cached coefficients: recomputed when a knob or the sample rate changes
+    f32 p_sr = 0.0;
+    f32 p_att = -1.0;
+    f32 p_rel = -1.0;
+    f32 p_sc = -100.0;
+    f32 c_att = 0.0;
+    f32 c_rel = 0.0;
+    f32 c_hp = 0.0;
+    f32 c_hz = 0.0;
+    f32 c_dec = 0.0;
+    f32 c_hold = 0.0;
 
     f32 dbgain(f32 v)
     {
@@ -55,10 +77,14 @@ component eb_gate
 
     process
     {
-        if (runtime_magic != 715311)
+        if (runtime_magic != 715312)
         {
-            runtime_magic = 715311;
+            runtime_magic = 715312;
             in_env = 0.0;
+            vu_in = 0.0;
+            vu_out = 0.0;
+            vu_sr = 0.0;
+            vu_pack = 0.0;
             out_env = 0.0;
             in_pk = 0.0;
             out_pk = 0.0;
@@ -76,6 +102,15 @@ component eb_gate
             hp1x = 0.0;
             hp2 = 0.0;
             hp2x = 0.0;
+            hc = 0.0;
+            wp = 0;
+            p_sr = 0.0;
+            i32 j = 0;
+            while (j < 96)
+            {
+                dl[j] = 0.0;
+                j = j + 1;
+            }
         }
         f32 sr = EC.samplerate;
         f32<> x = in;
@@ -91,28 +126,79 @@ component eb_gate
             x = 0.0;
         }
 
-        // Detector: linked peak, or the mono sum through two one-pole high-passes.
+        // Knobs, read once each.
+        f32 k_thr = threshold;
+        f32 k_rng = range_db;
+        f32 k_hys = hysteresis;
+        f32 k_att = attack;
+        f32 k_hold = hold;
+        f32 k_rel = release;
+        f32 k_sc = sc_hz;
+        f32 k_ratio = ratio;
+        if (sr != p_sr)
+        {
+            p_sr = sr;
+            p_att = -1.0;
+            p_rel = -1.0;
+            p_sc = -100.0;
+            c_dec = exp(-1.0 / (0.005 * sr));
+            c_hold = floor(0.025 * sr + 0.5);
+        }
+        if (k_att != p_att)
+        {
+            p_att = k_att;
+            c_att = exp(-1.0 / (bound(k_att, 0.05, 50.0) * 0.001 * sr));
+        }
+        if (k_rel != p_rel)
+        {
+            p_rel = k_rel;
+            c_rel = exp(-1.0 / (bound(k_rel, 5.0, 2000.0) * 0.001 * sr));
+        }
+        if (k_sc != p_sc)
+        {
+            p_sc = k_sc;
+            c_hz = exp(bound(k_sc, 2.302585092994, 6.214608098422));
+            c_hp = exp(-6.283185307 * c_hz / sr);
+        }
+
+        // Detector (not delayed: the lookahead): linked peak, or the mono sum through two one-pole high-passes.
+        // The peak is held for half a 20 Hz cycle before it decays, so a steady bass note reads steady.
         f32 det = fmax(fabs(x[0]), fabs(x[1]));
-        if (sc_hpf >= 20.0)
+        if (c_hz > 10.5)
         {
             f32 m = 0.5 * (x[0] + x[1]);
-            f32 a = exp(-6.283185307 * bound(sc_hpf, 20.0, 500.0) / sr);
-            hp1 = a * (hp1 + m - hp1x);
+            hp1 = c_hp * (hp1 + m - hp1x);
             hp1x = m;
-            hp2 = a * (hp2 + hp1 - hp2x);
+            hp2 = c_hp * (hp2 + hp1 - hp2x);
             hp2x = hp1;
             det = fabs(hp2);
         }
-        env = fmax(det, env * exp(-1.0 / (0.005 * sr)));
+        if (det >= env)
+        {
+            env = det;
+            hc = c_hold;
+        }
+        else
+        {
+            if (hc > 0.0)
+            {
+                hc = hc - 1.0;
+            }
+            else
+            {
+                env = env * c_dec;
+            }
+        }
         f32 lvl = todb(env);
-        f32 thr = bound(threshold, -80.0, 0.0);
-        f32 rng = bound(range_db, 0.0, 80.0);
+        f32 thr = bound(k_thr, -80.0, 0.0);
+        f32 rng = bound(k_rng, 0.0, 80.0);
+        f32 rat = bound(k_ratio, 1.5, 8.0);
 
         f32 target = 0.0;
         if (mode == 1)
         {
-            // Expander 1:2 below the threshold, at most the range.
-            target = bound(lvl - thr, 0.0 - rng, 0.0);
+            // Expander 1:ratio below the threshold, at most the range.
+            target = bound((lvl - thr) * (rat - 1.0), 0.0 - rng, 0.0);
         }
         else
         {
@@ -120,7 +206,7 @@ component eb_gate
             if (lvl > thr)
             {
                 is_open = 1;
-                hold_n = bound(hold, 0.0, 500.0) * 0.001 * sr;
+                hold_n = bound(k_hold, 0.0, 500.0) * 0.001 * sr;
             }
             else
             {
@@ -130,7 +216,7 @@ component eb_gate
                 }
                 else
                 {
-                    if (lvl < thr - bound(hysteresis, 0.0, 12.0))
+                    if (lvl < thr - bound(k_hys, 0.0, 12.0))
                     {
                         is_open = 0;
                     }
@@ -141,16 +227,23 @@ component eb_gate
                 target = 0.0 - rng;
             }
         }
-        f32 att = exp(-1.0 / (bound(attack, 0.05, 50.0) * 0.001 * sr));
-        f32 rel = exp(-1.0 / (bound(release, 5.0, 2000.0) * 0.001 * sr));
         if (target > g_db)
         {
-            g_db = att * g_db + (1.0 - att) * target;
+            g_db = c_att * g_db + (1.0 - c_att) * target;
         }
         else
         {
-            g_db = rel * g_db + (1.0 - rel) * target;
+            g_db = c_rel * g_db + (1.0 - c_rel) * target;
         }
+        // The audio, delayed by the fixed latency (declared in spec.py "latency").
+        f32<2> xd = dl[wp];
+        dl[wp] = x;
+        wp = wp + 1;
+        if (wp >= 96)
+        {
+            wp = 0;
+        }
+        x = xd;
         f32<> y = x * dbgain(g_db);
         out = y;
 
@@ -172,7 +265,7 @@ component eb_gate
             t_in = t_in + 1.0;
             if (t_in > hold_len)
             {
-                in_pk = pin;
+                in_pk = in_env;
                 t_in = 0.0;
             }
         }
@@ -186,7 +279,7 @@ component eb_gate
             t_out = t_out + 1.0;
             if (t_out > hold_len)
             {
-                out_pk = pout;
+                out_pk = out_env;
                 t_out = 0.0;
             }
         }
@@ -216,9 +309,33 @@ component eb_gate
 
         f32 ine = bound((todb(in_env) + 80.0) / 80.0, 0.0, 1.0);
         f32 oute = bound((todb(out_env) + 80.0) / 80.0, 0.0, 1.0);
-        f32 inp = bound((todb(in_pk) + 80.0) / 80.0, 0.0, 1.0);
-        f32 outp = bound((todb(out_pk) + 80.0) / 80.0, 0.0, 1.0);
-        display = <(thr + 80.0) / 80.0, rng / 80.0, cast(mode, f32), ine>;
+        f32 inp = bound((todb(in_pk) + 80.0) / 80.0, 0.0, 1.45);
+        f32 outp = bound((todb(out_pk) + 80.0) / 80.0, 0.0, 1.45);
+        f32 md = 0.0;
+        if (mode == 1)
+        {
+            md = rat;
+        }
+        if (sr != vu_sr)
+        {
+            vu_sr = sr;
+            vu_k = 1.0 - exp(-1.0 / (0.065 * sr));
+        }
+        vu_in = vu_in + vu_k * (in_env - vu_in);
+        vu_out = vu_out + vu_k * (out_env - vu_out);
+        vu_n = vu_n + 1;
+        if (vu_n >= 32)
+        {
+            vu_n = 0;
+            // two 12-bit levels, -60..+12 dB, over 2^25 so the float stays under 0.5 (as EB Compressor's packing)
+            f32 q_i = floor(bound((todb(vu_in) + 60.0) / 72.0, 0.0, 1.0) * 4095.0 + 0.5);
+            f32 q_o = floor(bound((todb(vu_out) + 60.0) / 72.0, 0.0, 1.0) * 4095.0 + 0.5);
+            vu_pack = (q_i * 4096.0 + q_o) / 33554432.0;
+        }
+        // threshold and range share a lane: 12 bits each (-80..0 dB, 0..80 dB), over 2^25
+        f32 q_t = floor(bound((thr + 80.0) / 80.0, 0.0, 1.0) * 4095.0 + 0.5);
+        f32 q_r = floor(bound(rng / 80.0, 0.0, 1.0) * 4095.0 + 0.5);
+        display = <(q_t * 4096.0 + q_r) / 33554432.0, vu_pack, md, ine>;
         display2 = <gr_code, oute, inp, outp>;
     }
 }
