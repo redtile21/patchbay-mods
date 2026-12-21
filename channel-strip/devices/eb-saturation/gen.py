@@ -376,6 +376,10 @@ component eb_saturation
     f32 t_out = 0.0;
     i32 disp_n = 0;
     f32 ine = 0.0;
+    // the meter needles: the levels smoothed as a VU meter, 99 % in 300 ms, once a display block (display only)
+    f32 vu_in = 0.0;
+    f32 vu_out = 0.0;
+    f32 vu_pack = 0.0;
     f32 oute = 0.0;
     f32 inp = 0.0;
     f32 outp = 0.0;
@@ -812,11 +816,18 @@ component eb_saturation
             oute = fmax(0.0, fmin(1.0, (20.0 * log10(fmax(0.000001, fmax(meter_l, meter_r))) + 60.0) / 66.0));
             inp = fmax(0.0, fmin(1.46, (20.0 * log10(fmax(0.000001, in_pk)) + 60.0) / 66.0));
             outp = fmax(0.0, fmin(1.46, (20.0 * log10(fmax(0.000001, out_pk)) + 60.0) / 66.0));
+            f32 vu_k = 1.0 - exp(-{fx(DISPLAY_EVERY)} / (0.065 * sr));
+            vu_in = vu_in + vu_k * (in_env - vu_in);
+            vu_out = vu_out + vu_k * (fmax(meter_l, meter_r) - vu_out);
+            // two 12-bit levels, -60..+12 dB, over 2^25 so the float stays under 0.5 (as EB Compressor's packing)
+            f32 q_i = floor(fmax(0.0, fmin(1.0, (20.0 * log10(fmax(0.000001, vu_in)) + 60.0) / 72.0)) * 4095.0 + 0.5);
+            f32 q_o = floor(fmax(0.0, fmin(1.0, (20.0 * log10(fmax(0.000001, vu_out)) + 60.0) / 72.0)) * 4095.0 + 0.5);
+            vu_pack = (q_i * 4096.0 + q_o) / 33554432.0;
         }}
         // Type and mix share a lane: floor(lane * 16) = type, fract(lane * 16) = mix.
         f32 tm = (cast(rtype, f32) + mi_in * 0.01 * 0.99) / 16.0;
         display = <(dr_in + 36.0) / 72.0, (bi_in + 1.0) * 0.5, tm, ine>;
-        display2 = <oute, inp, outp, 0.0>;
+        display2 = <oute, inp, outp, vu_pack>;
     }}
 }}
 """

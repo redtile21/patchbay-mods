@@ -70,7 +70,7 @@ def integer_parameter(name, identifier, items, default, pixel_step=0.08):
         "allow_automation#7489": v("Bool", True), "allow_modulation#7490": v("Bool", True), "value#828": v("Int32", default)})
 
 
-def retro_panel(spec, knob_refs, choice_refs, drawing_atom, backdrop_ref, toggle_refs, ref, history=None):
+def retro_panel(spec, knob_refs, choice_refs, drawing_atom, backdrop_ref, toggle_refs, ref, history=None, display_item=None, extra_expressions=(), glow_atom=None):
     """The hardware look (common/retro.py): the native controls, then one faceplate picture over them with holes."""
     from devices.common import retro
     conf = spec["retro"]
@@ -82,7 +82,15 @@ def retro_panel(spec, knob_refs, choice_refs, drawing_atom, backdrop_ref, toggle
     def drawing(target, x, y, w, h):
         return obj(5517, "", {**common(x, y, w, h), "tooltip_text#6867": v("String", ""), "help_id#10543": v("String", ""),
                               "help_location#10546": v("Byte", 0), "data_model#6220": target})
-    items = [drawing(backdrop_ref, 0, 0, conf["width"], PANEL_HEIGHT), drawing(ref(drawing_atom), *conf["window"])]
+    items = [drawing(backdrop_ref, 0, 0, conf["width"], PANEL_HEIGHT)]
+    if display_item is not None:       # Bitwig's own display (spectrum, EQ) under the shader, which leaves it clear
+        wx, wy = conf["window"][:2]
+        nx, ny, nw, nh = spec["native_rect"]
+        display_item["fields"]["layout_settings#6226"] = v("Object", grid_layout(wx + nx, wy + ny, nw, nh))
+        items.append(display_item)
+        if glow_atom is not None:      # EB Visualizer's spectrum colours over it (common/glow.py)
+            items.append(drawing(ref(glow_atom), wx + nx, wy + ny, nw, nh))
+    items.append(drawing(ref(drawing_atom), *conf["window"]))
     items += [drawing(ref(drawing_atom), *r) for r in conf.get("extra_windows", ())]
     if history is not None:
         items.append(history)
@@ -116,7 +124,7 @@ def retro_panel(spec, knob_refs, choice_refs, drawing_atom, backdrop_ref, toggle
     pictures, rules = retro.overlay(conf, spec["decimals"], spec["choices"])
     items += pictures
     expressions = [obj(1728, "panel_expression", {"expression#6274": v("String", e), "panel_item#6275": ref(t),
-                                                  "attribute_id#6316": v("Int16", 6309)}) for e, t in rules]
+                                                  "attribute_id#6316": v("Int16", 6309)}) for e, t in rules] + list(extra_expressions)
     grid = obj(1681, "grid_panel_item", {
         "layout_settings#6226": v("NullObject"), "items#6221": v("ObjectList", owned(*items)),
         "border_style#6228": v("Byte", 0), "title#6242": v("String", ""),
@@ -385,8 +393,9 @@ def spectrum_display(analyser_ref, x_range, y_range):
                "top_margin_visible#10291": v("Bool", False), "bottom_margin_visible#10292": v("Bool", False)})
 
 
-def document(spec, project, binary, shader, history=None):
-    """history: the compiled history split unit when spec["history"] is set (common/history.py)."""
+def document(spec, project, binary, shader, history=None, glow=None):
+    """history: the compiled history split unit when spec["history"] is set (common/history.py); glow: the compiled
+    spectrum analysis when spec["glow"] is set (common/glow.py)."""
     bindings = []
 
     def ref(target, *, list_entry=False):
@@ -468,6 +477,27 @@ def document(spec, project, binary, shader, history=None):
             # The old range (-42, 18) was for the output lifted by SPECTRUM_LIFT_DB; the same picture in true dBFS:
             display_item = spectrum_display(ref(analyser), spec["native_x"],
                                             spec.get("native_y", (-42.0 - SPECTRUM_LIFT_DB, 18.0 - SPECTRUM_LIFT_DB)))
+    glow_atoms, glow_drawing = [], None
+    if native and spec.get("glow"):
+        from devices.common import glow as glow_mod
+        spectro = obj(1721, "nitro_atom", {
+            "settings#6194": settings([wire(dsp, 0)]),
+            "channel_count#607": v("Byte", 0), "oversampling#608": v("Byte", 0),
+            "fft_order#6567": v("Byte", 0), "code_storage#10421": v("ByteArray", [0, *glow]),
+            "is_code_storage_binary_ast#14616": v("Bool", True),
+            "use_code_path#11360": v("Bool", False), "code_path#11357": v("String", ""),
+            "nitro_inputs#15756": v("ObjectList", owned(nitro_port("in", 0, 2, output=False))),
+            "nitro_outputs#15757": v("ObjectList", owned(*[nitro_port(n, i, 4, output=True) for i, n in enumerate(("feed", "glow", "glow2"))]))})
+        glow_drawing = obj(5512, "", {
+            "settings#6194": settings([wire(spectro, 1), wire(spectro, 2)] + [connection() for _ in range(7)]),
+            "channel_count#607": v("Byte", 0), "name#374": v("String", ""),
+            "prevent_parent_from_sleeping#11002": v("Bool", False),
+            "preset_identifier#701": v("String", "GLOW_DRAWING"),
+            "#16316": v("WideString", glow_mod.shader((15.0, 135.0) if native_eq else spec["native_x"]))})
+        glow_atoms = [spectro, glow_drawing]
+        # the spectrum line in white over the colours, as EB Visualizer's
+        sp = display_item["fields"]["items#6221"]["value"][0]["Object"]["fields"]
+        sp["color#6577"] = v("Byte", 6)
     in_vu = vu_meter([wire(compensation)]) if spec["meters"].get("in") else None
     out_vu = vu_meter([wire(dsp, 0)]) if spec["meters"].get("out") else None
     # A unit that delays its audio declares it with one latency marker after the DSP, as EB TableShaper and polarity's
@@ -542,12 +572,12 @@ def document(spec, project, binary, shader, history=None):
             "left_margin_visible#10289": v("Bool", False), "right_margin_visible#10290": v("Bool", False),
             "top_margin_visible#10291": v("Bool", False), "bottom_margin_visible#10292": v("Bool", False)})
     panel = retro_panel(spec, [ref(p) for p in decs], [ref(c) for c in chs], drawing, ref(backdrop),
-                        [ref(t) for t in tgs], ref, hist_display) if "retro" in spec else main_panel(spec, g, [ref(p) for p in decs], [ref(c) for c in chs], ref(drawing) if drawing else None,
+                        [ref(t) for t in tgs], ref, hist_display, display_item, expressions, glow_drawing) if "retro" in spec else main_panel(spec, g, [ref(p) for p in decs], [ref(c) for c in chs], ref(drawing) if drawing else None,
                        ref(in_vu) if in_vu else None, ref(out_vu) if out_vu else None, display_item, expressions, ref(backdrop), overlay, [ref(t) for t in tgs])
     if hist_display is not None and "retro" not in spec:
         panel["fields"]["root_item#6212"]["value"]["fields"]["items#6221"]["value"].append({"Object": hist_display})
     identity = project["identity"]
-    children = [backdrop, audio_source, compensation, *decs, *chs, *tgs, dsp] + ([latency] if latency else []) + ([drawing] if drawing else []) + ([analyser] if analyser else []) + [m for m in (in_vu, out_vu) if m] + hist_atoms
+    children = [backdrop, audio_source, compensation, *decs, *chs, *tgs, dsp] + ([latency] if latency else []) + ([drawing] if drawing else []) + ([analyser] if analyser else []) + [m for m in (in_vu, out_vu) if m] + hist_atoms + glow_atoms
     body = obj(151, "device_contents", {
         "child_components#173": v("ObjectList", owned(*children)),
         "panels#6213": v("ObjectList", owned(panel)),

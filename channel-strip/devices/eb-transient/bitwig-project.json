@@ -128,20 +128,17 @@
         },
         {
           "parameter": "SPEED",
-          "widgetClass": 1714,
+          "widgetClass": 1687,
           "drawOwners": [
             "native"
           ],
           "inputOwner": "native",
+          "knobSize": 1,
           "gestures": [
-            "select"
+            "drag",
+            "reset"
           ],
-          "defaultNormalized": 0.5,
-          "statesNormalized": [
-            0.0,
-            0.5,
-            1.0
-          ]
+          "defaultNormalized": 0.5
         }
       ]
     }

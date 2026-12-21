@@ -114,6 +114,8 @@ for n, _ in PORTS:
 for c in CHOICES:
     w(f"    i32 p_{c} = -1;")
 w("    i32 disp_n = 0;")
+w("    // the meter needles: input and output followers smoothed as a VU meter, 99 % in 300 ms (display only)")
+w("    f32 in_env = 0.0;\n    f32 out_env = 0.0;\n    f32 vu_in = 0.0;\n    f32 vu_out = 0.0;\n    f32 vu_k = 0.0;")
 w("    f32<4> disp_a = 0.0;")
 w("    f32<4> disp_b = 0.0;")
 w("""    // ref.bell_q: Console narrows as the gain grows, Passive is broad.
@@ -195,6 +197,11 @@ w(f"""        i32 snap = 0;
             runtime_magic = {MAGIC};
             srinit = sr;
             glide = 1.0 - exp(-1.0 / ({fx(ref.SMOOTH)} * sr));
+            vu_k = 1.0 - exp(-1.0 / (0.065 * sr));
+            in_env = 0.0;
+            out_env = 0.0;
+            vu_in = 0.0;
+            vu_out = 0.0;
             snap = 1;""")
 for n in SECTIONS:
     w(f"            ic1_{n} = 0.0;")
@@ -295,6 +302,10 @@ for n in SECTIONS:
     w(f"        ic2_{n} = 2.0 * v2_{n} - ic2_{n};")
     w(f"        s = c_{n}_m0 * s + c_{n}_m1 * v1_{n} + c_{n}_m2 * v2_{n};")
 w("        out = s;")
+w("""        in_env = fmax(fmax(fabs(x[0]), fabs(x[1])), in_env * 0.9998);
+        out_env = fmax(fmax(fabs(s[0]), fabs(s[1])), out_env * 0.9998);
+        vu_in = vu_in + vu_k * (in_env - vu_in);
+        vu_out = vu_out + vu_k * (out_env - vu_out);""")
 w(f"""        disp_n = disp_n + 1;
         if (disp_n >= {DISPLAY_EVERY} || snap == 1)
         {{
@@ -313,6 +324,9 @@ w(f"""        disp_n = disp_n + 1;
             {{
                 lp_i = fmin(4093.0, fidx(lp_f));
             }}
+            // the needles' levels above the flags: 8 bits each, -60..+12 dB (the flags reach 234)
+            f32 q_i = floor(fmin(fmax((20.0 * log10(fmax(vu_in, 0.000001)) + 60.0) / 72.0, 0.0), 1.0) * 255.0 + 0.5);
+            f32 q_o = floor(fmin(fmax((20.0 * log10(fmax(vu_out, 0.000001)) + 60.0) / 72.0, 0.0), 1.0) * 255.0 + 0.5);
             disp_a = <(sh_lo * 1310720.0 + gidx(v_low_gain) * 4096.0 + fidx(low_f)) * scale,
                       (gidx(v_lm_gain) * 4096.0 + fidx(lm_f)) * scale,
                       (gidx(v_hm_gain) * 4096.0 + fidx(hm_f)) * scale,
@@ -320,7 +334,7 @@ w(f"""        disp_n = disp_n + 1;
             disp_b = <(hp_i * 4096.0 + lp_i) * scale,
                       (qidx(v_lm_q) * 512.0 + qidx(v_hm_q)) * scale,
                       (qidx(v_low_q) * 512.0 + qidx(v_high_q)) * scale,
-                      (cast(v_hp_slope, f32) * 4.0 + cast(v_lp_slope, f32) + mdf * 16.0 + cast(v_air, f32) * 64.0) * scale>;
+                      (cast(v_hp_slope, f32) * 4.0 + cast(v_lp_slope, f32) + mdf * 16.0 + cast(v_air, f32) * 64.0 + q_o * 256.0 + q_i * 65536.0) * scale>;
         }}
         display = disp_a;
         display2 = disp_b;

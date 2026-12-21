@@ -73,6 +73,13 @@ component eb_limiter
     f32 t_gr = 0.0;
     f32 t_disp = 0.0;
     f32 disp_gr = 0.0;
+    // the meter needles: the levels smoothed as a VU meter, 99 % in 300 ms, sent every 32 samples (display only)
+    f32 vu_in = 0.0;
+    f32 vu_out = 0.0;
+    f32 vu_k = 0.0;
+    f32 vu_sr = 0.0;
+    i32 vu_n = 0;
+    f32 vu_pack = 0.0;
 
     f32 dbgain(f32 v)
     {
@@ -196,6 +203,10 @@ component eb_limiter
             t_gr = 0.0;
             t_disp = 0.0;
             disp_gr = 0.0;
+            vu_in = 0.0;
+            vu_out = 0.0;
+            vu_sr = 0.0;
+            vu_pack = 0.0;
             i32 j = 0;
             while (j < 4096)
             {
@@ -431,9 +442,25 @@ component eb_limiter
             disp_gr = gr_pk;
             t_disp = 0.0;
         }
+        if (sr != vu_sr)
+        {
+            vu_sr = sr;
+            vu_k = 1.0 - exp(-1.0 / (0.065 * sr));
+        }
+        vu_in = vu_in + vu_k * (in_hold - vu_in);
+        vu_out = vu_out + vu_k * (fmax(meter_l, meter_r) - vu_out);
+        vu_n = vu_n + 1;
+        if (vu_n >= 32)
+        {
+            vu_n = 0;
+            // two 12-bit levels, -60..+12 dB, over 2^25 so the float stays under 0.5 (as EB Compressor's packing)
+            f32 q_i = floor(bound((20.0 * log10(fmax(0.000001, vu_in)) + 60.0) / 72.0, 0.0, 1.0) * 4095.0 + 0.5);
+            f32 q_o = floor(bound((20.0 * log10(fmax(0.000001, vu_out)) + 60.0) / 72.0, 0.0, 1.0) * 4095.0 + 0.5);
+            vu_pack = (q_i * 4096.0 + q_o) / 33554432.0;
+        }
         f32 ipk_db = 20.0 * log10(fmax(0.000001, in_pk));
         f32 opk_db = 20.0 * log10(fmax(0.000001, out_pk));
         display = <bound((sc2 + 30.0) / 36.0, 0.0, 1.0), bound((in_db + 30.0) / 36.0, 0.0, 1.0), bound((out_db + 30.0) / 36.0, 0.0, 1.0), bound(gr_db / 12.0, 0.0, 1.0)>;
-        display2 = <bound((ipk_db + 30.0) / 36.0, 0.0, 1.84), bound((opk_db + 30.0) / 36.0, 0.0, 1.84), bound(disp_gr / 12.0, 0.0, 1.0), 0.0>;
+        display2 = <bound((ipk_db + 30.0) / 36.0, 0.0, 1.84), bound((opk_db + 30.0) / 36.0, 0.0, 1.84), bound(disp_gr / 12.0, 0.0, 1.0), vu_pack>;
     }
 }

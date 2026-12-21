@@ -6,8 +6,8 @@ Controls tied to a parameter get their title from Bitwig (name and range), so on
 The eb-strip-console mod answers these keys (mod/gen_help.py writes them into HelpText.java).
 """
 
-DISPLAY_UNIT = ("The left meter is the input and the right meter the output, each with a five-second peak hold and its "
-                "peak in dB above it; numbers turn orange above 0 dB. ")
+DISPLAY_UNIT = ("The IN and OUT meters' needles move at a VU meter's speed over -40 to +6 dB, red above 0; the figure "
+                "above each is the peak of the last few seconds, red over 0 dB. ")
 
 HELP = {
     # ---------------- EB Gain ----------------
@@ -54,10 +54,12 @@ HELP = {
                   "Passive: broad curves, and a low shelf boost also dips just above its frequency.",
     "eb.eq.air": "A broad high shelf at 14 kHz (+2, +4 or +6 dB) on top of the four bands, for open, airy highs.",
     "eb.eq.spectrum.title": "Response and spectrum",
-    "eb.eq.spectrum.desc": "The output spectrum with the EQ's response curve on top: a yellow line for the filters and a "
+    "eb.eq.spectrum.desc": "The output spectrum (white, with a warm colour rising behind it for each frequency's level: "
+                          "dark brown is quiet, cream is loud) with the EQ's response curve on top: a yellow line for the filters and a "
                            "coloured line and point for each band.",
     "eb.eq.panel_drawing.title": "Response curve",
-    "eb.eq.panel_drawing.desc": "The EQ's overall response, drawn over the output spectrum.",
+    "eb.eq.panel_drawing.desc": "The EQ's overall response, drawn over the output spectrum. The IN and OUT meters' needles move "
+                               "at a VU meter's speed over -40 to +6 dB, red above 0.",
 
     # ---------------- EB Compressor ----------------
     "eb.compressor.input_gain": "Gain into the compressor, in dB: it drives the detector harder and moves both sides of "
@@ -93,9 +95,7 @@ HELP = {
                                   "scale, so 12 dB of reduction reaches the 0 dB line.",
     "eb.compressor.panel_drawing.desc": DISPLAY_UNIT + "The curve shows input level against output level, with the threshold "
                                         "(THR) as a dashed line and a red pointer on the input meter, and a dot for the current "
-                                        "level, red while compressing. GR is the held gain reduction in dB. The IN and OUT "
-                                        "meters' needles move at a VU meter's speed over -40 to +6 dB, red above 0; the figure above each "
-                                        "is the peak of the last few seconds, red over 0 dB.",
+                                        "level, red while compressing. GR is the held gain reduction in dB.",
 
     # ---------------- EB Saturation ----------------
     "eb.saturation.drive": "How hard the signal is pushed into the curve, in dB. More drive gives more harmonics and "
@@ -113,7 +113,7 @@ HELP = {
     "eb.saturation.oversampling": "Quality: on runs the curve at 4x the sample rate, off at 2x. Both are anti-aliased "
                                   "(no harsh, unrelated tones when driven hard); 4x is cleaner still on bright sounds "
                                   "and costs more CPU. The unit always delays the audio by 8 samples and Bitwig "
-                                  "compensates for it. The strip's QUALITY switch sets it for every unit.",
+                                  "compensates for it. The strip's 2X lamp sets it for every unit.",
     "eb.saturation.panel_drawing.title": "Curve and meters",
     "eb.saturation.panel_drawing.desc": DISPLAY_UNIT + "The curve shows how input maps to output with the current type, "
                                         "drive and bias, and the dot marks the current level.",
@@ -141,7 +141,8 @@ HELP = {
                            "the input level. Red: the output level. Orange: gain reduction hanging from the top on the same dB scale. Blue and red use "
                            "the curve's output scale (-30 to +6 dB, labelled at the left).",
     "eb.limiter.panel_drawing.desc": DISPLAY_UNIT + "The curve shows input against output, flattening at the ceiling "
-                                     "(CEIL). The orange bar is the gain reduction (GR), with its held value above it.",
+                                     "(CEIL, the dashed line). The red ladder (GR) is the gain reduction from the top down, "
+                                     "with its held value lit and in dB above.",
 
     # ---------------- EB Gate ----------------
     "eb.gate.threshold": "Level below which the gate closes, in dB.",
@@ -164,7 +165,8 @@ HELP = {
                            "the input level. Red: the output level. Orange: gain reduction hanging from the top on the same dB scale. Blue and red use "
                            "the curve's output scale (-80 to 0 dB, labelled at the left).",
     "eb.gate.panel_drawing.desc": DISPLAY_UNIT + "The curve shows input against output, dropping below the threshold "
-                                  "(THR). The orange bar is how far the gate is turning down (GR).",
+                                  "(THR, the dashed line and the red pointer on the input meter). The red ladder (GR) is how "
+                                  "far the gate is turning down, with its held value lit and in dB above.",
 
     # ---------------- EB De-esser ----------------
     "eb.deesser.freq_hz": "Frequency above which sibilance is detected and, in Split mode, turned down. Turns evenly by "
@@ -180,11 +182,13 @@ HELP = {
     "eb.deesser.listen": "Plays only what the detector hears, the band above the frequency, to help you find the "
                          "sibilance. Turn it off again afterwards.",
     "eb.deesser.spectrum.title": "Spectrum",
-    "eb.deesser.spectrum.desc": "The output spectrum, with the de-esser's response drawn on top.",
+    "eb.deesser.spectrum.desc": "The output spectrum (white), with the de-esser's response drawn on top. The warm colour "
+                                "rising behind it is each frequency's level: dark brown is quiet, then amber, cream is loud.",
     "eb.deesser.panel_drawing.title": "Response and meters",
-    "eb.deesser.panel_drawing.desc": "The left meter (DET) is the detected sibilance (as Detect measures it) with the threshold as a line, the right "
-                                     "meter the output. The response shows the band being turned down (orange) and by how "
-                                     "much right now; the orange bar is the gain reduction (GR). KHZ is the frequency.",
+    "eb.deesser.panel_drawing.desc": DISPLAY_UNIT + "The response, drawn over the output spectrum, shows the band being "
+                                     "turned down (orange) and by how much right now; the dashed line is the frequency (KHZ) "
+                                     "and the faint line the Range. The red ladder (GR) is the gain reduction, with its held "
+                                     "value lit and in dB above.",
 
     # ---------------- EB Transient ----------------
     "eb.transient.attack": "More (positive) or less (negative) attack on each hit, in percent.",
@@ -197,11 +201,11 @@ HELP = {
                             "in dB. It never turns the original signal down, so a hit that is already louder, or an Output "
                             "above 0 dB, can still pass it. Off at 6 dB.",
     "eb.transient.panel_drawing.title": "History and meters",
-    "eb.transient.panel_drawing.desc": DISPLAY_UNIT + "Input and output levels with their peaks. The bar (GAIN) shows the "
-                                       "gain change right now: up for more, down for less. The number above it is the "
-                                       "largest change of the last second, and the level numbers hold peaks for five seconds. The line on the output meter is "
-                                       "the Ceiling. The device looks 96 samples ahead (2 ms at 48 kHz) to catch the front "
-                                       "of each hit, and Bitwig compensates that latency.",
+    "eb.transient.panel_drawing.desc": DISPLAY_UNIT + "The ladder (GAIN) shows the gain change right now from its middle: "
+                                       "up (amber) for more, down (red) for less. The number above is the largest change of "
+                                       "the last second. The red pointer on the output meter is the Ceiling. The device looks "
+                                       "96 samples ahead (2 ms at 48 kHz) to catch the front of each hit, and Bitwig "
+                                       "compensates that latency.",
     "eb.transient.history.title": "History",
     "eb.transient.history.desc": DISPLAY_UNIT + "About the last six seconds, newest at the right. Blue: the input level. Red: "
                                  "the output level. Both use the scale at the left (-60 to 0 dB). Orange: the gain change, "
@@ -222,14 +226,14 @@ HELP = {
     "eb.clipper.oversampling": "Quality: on clips at 4x the sample rate, off at 2x. Both are anti-aliased (no harsh, "
                                "unrelated tones when driven hard); 4x is cleaner still on bright sounds and costs more "
                                "CPU. The unit always delays the audio by 8 samples and Bitwig compensates for it. The "
-                               "strip's QUALITY switch sets it for every unit.",
+                               "strip's 2X lamp sets it for every unit.",
     "eb.clipper.panel_drawing.title": "Transfer curve and meters",
     "eb.clipper.history.title": "History",
     "eb.clipper.history.desc": DISPLAY_UNIT + "About the last six seconds, drawn over the curve, newest at the right. Blue: "
                            "the input level. Red: the output level. Orange: clip amount hanging from the top on the same dB scale. Blue and red use "
                            "the curve's output scale (-30 to +6 dB, labelled at the left).",
     "eb.clipper.panel_drawing.desc": DISPLAY_UNIT + "The curve shows input against output, rounding into the ceiling (CEIL). "
-                                     "The orange bar (CLIP) is how much is being clipped.",
+                                     "The red ladder (CLIP) is how much is being clipped.",
 
     # ---------------- EB BlackStrip ----------------
     "eb.strip.slot_type": "The unit in this slot: Gain, EQ, Compressor, Saturation, Limiter, Gate, De-esser, Transient, "
@@ -244,17 +248,17 @@ HELP = {
     "eb.strip.slot_drawing.title": "Slots",
     "eb.strip.slot_drawing.desc": "The six slots run left to right and all work the same way; slot 1 is described here. "
                                   "The face shows the unit in the slot with its input and output levels, and its gain reduction on "
-                                  "dynamics units. Below, the names and values of the three macro knobs.",
+                                  "dynamics units. Under each macro knob, a glass strip shows its name and value for that unit.",
     "eb.strip.character": "A gentle colour stage after the slots: Clean, Analog (light console), Tube (even harmonics) "
                           "or Tape (soft highs, low bump).",
     "eb.strip.character_amount": "How strong the character is: 0 % is clean, 50 % the standard voicing, 100 % twice as "
                                  "much drive and colour.",
     "eb.strip.character_input": "Also adds the character on the way in, before the slots, like a console's input and "
-                                "output stages.",
+                                "output stages. The INPUT lamp is lit when it is on.",
     "eb.strip.ab": "Flips between two complete versions of the strip (units, settings, Out and Character). The "
-                   "first flip makes B a copy of A. Kept for the session.",
+                   "first flip makes B a copy of A; the A/B lamp is lit on B. Kept for the session.",
     "eb.strip.oversampling": "2x oversampling for the whole strip: the Character stage, and the Saturation and Clipper "
-                             "units in the slots, which follow this switch.",
+                             "units in the slots, which follow it. The 2X lamp is lit when it is on.",
     "eb.strip.in_meter.title": "Input meter",
     "eb.strip.in_meter.desc": "The strip's input level, with a five-second peak hold.",
     "eb.strip.out_meter.title": "Output meter",

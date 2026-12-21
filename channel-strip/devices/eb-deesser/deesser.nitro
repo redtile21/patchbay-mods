@@ -15,6 +15,12 @@ component eb_deesser
 
     i32 runtime_magic = 0;
     f32 out_env = 0.0;
+    // the meter needles: input and output followers smoothed as a VU meter, 99 % in 300 ms (display only)
+    f32 in_env = 0.0;
+    f32 vu_in = 0.0;
+    f32 vu_out = 0.0;
+    f32 vu_k = 0.0;
+    f32 vu_sr = 0.0;
     f32 out_pk = 0.0;
     f32 t_out = 0.0;
     f32 gr_pk = 0.0;
@@ -77,6 +83,10 @@ component eb_deesser
         {
             runtime_magic = 715323;
             out_env = 0.0;
+            in_env = 0.0;
+            vu_in = 0.0;
+            vu_out = 0.0;
+            vu_sr = 0.0;
             out_pk = 0.0;
             t_out = 0.0;
             gr_pk = 0.0;
@@ -236,6 +246,14 @@ component eb_deesser
 
         // Meters: decaying envelopes, five-second peak holds, gain change held for the number.
         out_env = fmax(pout, out_env * 0.9998);
+        in_env = fmax(full, in_env * 0.999);
+        if (sr != vu_sr)
+        {
+            vu_sr = sr;
+            vu_k = 1.0 - exp(-1.0 / (0.065 * sr));
+        }
+        vu_in = vu_in + vu_k * (in_env - vu_in);
+        vu_out = vu_out + vu_k * (out_env - vu_out);
         f32 hold_len = 5.0 * sr;
         if (pout >= out_pk)
         {
@@ -281,7 +299,13 @@ component eb_deesser
             f32 sib = bound((todb(sib_env) + 60.0) / 60.0, 0.0, 1.0);
             f32 oute = bound((todb(out_env) + 60.0) / 60.0, 0.0, 1.0);
             f32 outp = bound((todb(out_pk) + 60.0) / 60.0, 0.0, 1.6);
-            disp_a = <(f_hz - 2000.0) / 10000.0, (s_thr + 60.0) / 60.0, s_rng / 24.0, sib>;
+            // threshold and range share a lane (12 bits each, -60..0 dB, 0..24 dB); the needles' levels another
+            // (12 bits each, -60..+12 dB); both over 2^25 so they stay under 0.5 (as EB Compressor's packing)
+            f32 q_t = floor(bound((s_thr + 60.0) / 60.0, 0.0, 1.0) * 4095.0 + 0.5);
+            f32 q_r = floor(bound(s_rng / 24.0, 0.0, 1.0) * 4095.0 + 0.5);
+            f32 q_i = floor(bound((todb(vu_in) + 60.0) / 72.0, 0.0, 1.0) * 4095.0 + 0.5);
+            f32 q_o = floor(bound((todb(vu_out) + 60.0) / 72.0, 0.0, 1.0) * 4095.0 + 0.5);
+            disp_a = <(f_hz - 2000.0) / 10000.0, (q_t * 4096.0 + q_r) / 33554432.0, (q_i * 4096.0 + q_o) / 33554432.0, sib>;
             disp_b = <gr_code, oute, s_wide, outp>;
         }
         display = disp_a;

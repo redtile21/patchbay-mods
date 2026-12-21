@@ -121,6 +121,18 @@ float number(float2 p, float2 o, float h, float val) {
     return lit;
 }
 
+// Unsigned number with one decimal (0..99.9), digit height h, ending at x = right: number() without its sign.
+float unumber(float2 p, float2 o, float h, float val) {
+    float w = h * .5;
+    float t10 = floor(abs(val) * 10. + .5);
+    float2 s = p - o;
+    float lit = digit((s - float2(-w, 0.)) / w, mod(t10, 10.));
+    lit = max(lit, 1. - smoothstep(h * .07, h * .11, length(s - float2(-w * 1.28, h * .93))));
+    float x = -w * 1.55 - w;
+    lit = max(lit, digit((s - float2(x, 0.)) / w, mod(floor(t10 / 10.), 10.)));
+    if (t10 > 99.5) lit = max(lit, digit((s - float2(x - w * 1.45, 0.)) / w, floor(t10 / 100.)));
+    return lit;
+}
 // Whole number 0 to 99, digit height h, centred on c (c.y is the top).
 float whole(float2 p, float2 c, float h, float v) {
     float w = h * .5;

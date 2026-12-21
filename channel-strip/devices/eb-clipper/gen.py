@@ -201,6 +201,10 @@ component eb_clipper
     f32 disp_gr = 0.0;
     i32 disp_n = 0;
     f32 ine = 0.0;
+    // the meter needles: the levels smoothed as a VU meter, 99 % in 300 ms, once a display block (display only)
+    f32 vu_in = 0.0;
+    f32 vu_out = 0.0;
+    f32 vu_pack = 0.0;
     f32 oute = 0.0;
     f32 inp = 0.0;
     f32 outp = 0.0;
@@ -358,6 +362,9 @@ component eb_clipper
             c_soft = -1000.0;
             c_tl = -1000.0;
             in_env = 0.0;
+            vu_in = 0.0;
+            vu_out = 0.0;
+            vu_pack = 0.0;
             out_env = 0.0;
             in_pk = 0.0;
             out_pk = 0.0;
@@ -568,11 +575,18 @@ component eb_clipper
             oute = bound((todb(out_env) + 30.0) / 36.0, 0.0, 1.0);
             inp = bound((todb(in_pk) + 30.0) / 36.0, 0.0, 1.84);
             outp = bound((todb(out_pk) + 30.0) / 36.0, 0.0, 1.84);
+            f32 vu_k = 1.0 - exp(-{fx(DISPLAY_EVERY)} / (0.065 * sr));
+            vu_in = vu_in + vu_k * (in_env - vu_in);
+            vu_out = vu_out + vu_k * (out_env - vu_out);
+            // two 12-bit levels, -60..+12 dB, over 2^25 so the float stays under 0.5 (as EB Compressor's packing)
+            f32 q_i = floor(bound((todb(vu_in) + 60.0) / 72.0, 0.0, 1.0) * 4095.0 + 0.5);
+            f32 q_o = floor(bound((todb(vu_out) + 60.0) / 72.0, 0.0, 1.0) * 4095.0 + 0.5);
+            vu_pack = (q_i * 4096.0 + q_o) / 33554432.0;
         }}
         f32 gr_i = floor(bound(gr_now / 12.0, 0.0, 1.0) * 240.0 + 0.5);
         f32 gh_i = floor(bound(disp_gr / 12.0, 0.0, 1.0) * 240.0 + 0.5);
         f32 gr_code = (gr_i * 256.0 + gh_i) / 65536.0;
-        display = <(ing_in + 24.0) / 48.0, (cdb_in + 12.0) / 12.0, soft_in * 0.01, ine>;
+        display = <vu_pack, (cdb_in + 12.0) / 12.0, soft_in * 0.01, ine>;
         display2 = <gr_code, oute, inp, outp>;
     }}
 }}

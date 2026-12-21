@@ -17,6 +17,13 @@ component eb_gate
 
     i32 runtime_magic = 0;
     f32 in_env = 0.0;
+    // the meter needles: the levels smoothed as a VU meter, 99 % in 300 ms, sent every 32 samples (display only)
+    f32 vu_in = 0.0;
+    f32 vu_out = 0.0;
+    f32 vu_k = 0.0;
+    f32 vu_sr = 0.0;
+    i32 vu_n = 0;
+    f32 vu_pack = 0.0;
     f32 out_env = 0.0;
     f32 in_pk = 0.0;
     f32 out_pk = 0.0;
@@ -74,6 +81,10 @@ component eb_gate
         {
             runtime_magic = @MAGIC@;
             in_env = 0.0;
+            vu_in = 0.0;
+            vu_out = 0.0;
+            vu_sr = 0.0;
+            vu_pack = 0.0;
             out_env = 0.0;
             in_pk = 0.0;
             out_pk = 0.0;
@@ -305,7 +316,26 @@ component eb_gate
         {
             md = rat;
         }
-        display = <(thr + 80.0) / 80.0, rng / 80.0, md, ine>;
+        if (sr != vu_sr)
+        {
+            vu_sr = sr;
+            vu_k = 1.0 - exp(-1.0 / (0.065 * sr));
+        }
+        vu_in = vu_in + vu_k * (in_env - vu_in);
+        vu_out = vu_out + vu_k * (out_env - vu_out);
+        vu_n = vu_n + 1;
+        if (vu_n >= 32)
+        {
+            vu_n = 0;
+            // two 12-bit levels, -60..+12 dB, over 2^25 so the float stays under 0.5 (as EB Compressor's packing)
+            f32 q_i = floor(bound((todb(vu_in) + 60.0) / 72.0, 0.0, 1.0) * 4095.0 + 0.5);
+            f32 q_o = floor(bound((todb(vu_out) + 60.0) / 72.0, 0.0, 1.0) * 4095.0 + 0.5);
+            vu_pack = (q_i * 4096.0 + q_o) / 33554432.0;
+        }
+        // threshold and range share a lane: 12 bits each (-80..0 dB, 0..80 dB), over 2^25
+        f32 q_t = floor(bound((thr + 80.0) / 80.0, 0.0, 1.0) * 4095.0 + 0.5);
+        f32 q_r = floor(bound(rng / 80.0, 0.0, 1.0) * 4095.0 + 0.5);
+        display = <(q_t * 4096.0 + q_r) / 33554432.0, vu_pack, md, ine>;
         display2 = <gr_code, oute, inp, outp>;
     }
 }

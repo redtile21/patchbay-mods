@@ -7,7 +7,7 @@ from pathlib import Path
 
 from devices.common.document_graph import iter_owned_objects
 from devices.common.panel_helpers import connection, grid_layout, obj, value as v
-from devices.common.metal_knob import knob_overlay
+from devices.common import retro
 
 # Reuse the verified helpers from the EB Gain builder.
 _spec = importlib.util.spec_from_file_location("eb_gain_doc", Path(__file__).resolve().parents[1] / "eb-gain" / "demo_document.py")
@@ -28,9 +28,55 @@ RIGHT_X = X0 + SLOTS * SLOT_W + (SLOTS - 1) * GAP + 1
 RIGHT_W = 21
 PANEL_WIDTH = RIGHT_X + RIGHT_W + 1
 KNOB_Y = 16
-METER_Y = 0
-METER_H = 42
+METER_Y = 1
+METER_H = 40
 PANEL_HEIGHT = 53
+CHOOSER_Y = 1               # the slots' unit dropdowns
+OUT_KNOB = (RIGHT_X + 1, 44)
+LEARN = (RIGHT_X + 10, 46, 8, 5)   # the Learn trigger and its L drawing
+LAMPS = {"CHARACTER_INPUT": ((1, 23, 13, 6), (4.5, 26.5), "INPUT"),
+         "AB": ((1, 30, 13, 6), (4.5, 33.5), "A/B"),
+         "OVERSAMPLING": ((1, 37, 13, 6), (4.5, 40.5), "2X")}
+
+
+def slot_x(i):
+    return X0 + i * (SLOT_W + GAP)
+
+
+def retro_conf():
+    """The faceplate (common/retro.py): glass over the meters and the slots' displays, a thin glass strip under each
+    slot knob where its unit's name for it shows (flow.sksl labels(), drawn behind the knob), recesses for the dropdowns
+    and the buttons, lamps for the strip column's switches."""
+    knobs = {f"SLOT{i + 1}_K{k + 1}": {"x": slot_x(i) + 5, "y": KNOB_Y + 12 * k, "size": 3, "scale": False}
+             for i in range(SLOTS) for k in range(3)}
+    knobs["CHARACTER_AMOUNT"] = {"x": 3, "y": 13, "size": 3, "caption": "AMOUNT", "caption_y": 21.1, "caption_h": 2.1}
+    knobs["OUTPUT_GAIN"] = {"x": OUT_KNOB[0], "y": OUT_KNOB[1], "size": 3, "scale": False}
+    choosers = {"CHARACTER": {"rect": (1, 6, 13, 5), "caption": "CHAR"}}
+    for i in range(SLOTS):
+        sx = slot_x(i)
+        choosers[f"SLOT{i + 1}_TYPE"] = {"rect": (sx, CHOOSER_Y, SLOT_W, 5)}
+        if i > 0:
+            choosers[f"MOVE_{i}_L"] = {"rect": (sx, KNOB_Y + 3, 4, 4)}
+        if i < SLOTS - 1:
+            choosers[f"MOVE_{i + 1}_R"] = {"rect": (sx + SLOT_W - 4, KNOB_Y + 3, 4, 4)}
+    choosers["LEARN"] = {"rect": LEARN}
+    glass = [(IN_X + .2, METER_Y + .3, IN_W - .4, METER_H - .6), (RIGHT_X + .3, METER_Y + .3, RIGHT_W - .6, METER_H - .6)]
+    glass += [(slot_x(i) + .3, 7.0, SLOT_W - .6, 6.6) for i in range(SLOTS)]
+    glass += [(slot_x(i) + 1, KNOB_Y + 12 * k + 7.6, SLOT_W - 2, 4.15) for i in range(SLOTS) for k in range(3)]
+    ox = OUT_KNOB[0] + 4.5
+    return {
+        "width": PANEL_WIDTH, "knobs": knobs, "choosers": choosers, "glass": glass,
+        "lamps": {ident: {"rect": r, "at": at, "caption": c, "caption_at": (at[0] + 2.6, at[1] - 1.05)}
+                  for ident, (r, at, c) in LAMPS.items()},
+        "grooves": [(slot_x(i) - .5, 1.5, slot_x(i) - .5, 51.5) for i in range(1, SLOTS)],
+        "text": [(ox, 41.7, 1.8, "OUT"), (LEARN[0] + LEARN[2] / 2, 41.7, 1.8, "MATCH"), (7.5, 46.2, 1.7, "BLACKSTRIP")],
+        "screws": [(1.9, 1.9), (1.9, PANEL_HEIGHT - 1.9), (PANEL_WIDTH - 1.9, PANEL_HEIGHT - 1.9)],
+    }
+
+
+def retro_ranges():
+    decimals = [("", f"SLOT{i}_K{k}", 0.0, 100.0, 50.0) for i in range(1, SLOTS + 1) for k in (1, 2, 3)]
+    return decimals + [("", "CHARACTER_AMOUNT", 0.0, 100.0, 50.0), ("", "OUTPUT_GAIN", -24.0, 24.0, 0.0)]
 
 
 
@@ -40,7 +86,7 @@ def chooser(tip, ref, x, y, w):
         "is_visible#6309": v("Bool", True), "is_enabled#6310": v("Bool", True),
         "tooltip_text#6867": v("String", tip), "data_model#6220": ref,
         "attribute_id#11012": v("Int16", 457), "label_style#6262": v("Byte", 0),
-        "style#6266": v("Byte", 0), "color#7528": v("Int16", 1)})
+        "style#6266": v("Byte", 0), "color#7528": v("Int16", 6)})
 
 
 def drawing_item(ref, x, y, w, h):
@@ -59,7 +105,7 @@ def knob_item(ref, x, y, w, h, size, title, tip):
         "data_model#6220": ref, "title#6241": v("String", title),
         "knob_size#6223": v("Byte", size), "show_value_popup#10569": v("Bool", True),
         "attribute_id#11012": v("Int16", 712), "knob_style#7055": v("Byte", 3),
-        "label_color#7056": v("Int16", 6), "pie_color#7057": v("Byte", 6),
+        "label_color#7056": v("Int16", 6), "pie_color#7057": v("Byte", 1),
     })
 
 
@@ -79,18 +125,14 @@ def main_panel(drawing_refs, out_ref, type_refs, in_meter_ref, out_meter_ref, kn
     items.append(drawing_item(in_meter_ref, IN_X, METER_Y, IN_W, METER_H))
     if os_ref is not None:
         # Strip-wide 2x (where VIEW was; the expanded view now opens from the header's window icon)
-        items.append(obj(1683, "label_panel_item", {
-            "layout_settings#6226": v("Object", grid_layout(CHAR_X, 42, CHAR_W, 4)),
-            "text#6219": v("String", "QUALITY"), "color#6520": v("Int16", 1),
-            "horizontal_alignment#6400": v("Byte", 1), "vertical_alignment#6401": v("Byte", 1)}))
         items.append(obj(1702, "toggle_button_panel_item", {
-            "layout_settings#6226": v("Object", grid_layout(CHAR_X, 47, CHAR_W, 5)),
+            "layout_settings#6226": v("Object", grid_layout(*LAMPS["OVERSAMPLING"][0])),
             "is_visible#6309": v("Bool", True), "is_enabled#6310": v("Bool", True),
             "tooltip_text#6867": v("String", "2x oversampling for the whole strip: Character, and the Saturation and Clipper units in the slots (far less aliasing when driven)"),
             "data_model#6220": os_ref, "title#6241": v("String", "2x"), "icon_name#6239": v("String", "sample-rate.svg"),
             "style#6240": v("Byte", 2), "label_style#6267": v("Byte", 2), "color#7527": v("Int16", 1)}))
     for i, tref in enumerate(type_refs):
-        items.append(chooser(f"Slot {i + 1} unit", tref, X0 + i * (SLOT_W + GAP), 0, SLOT_W))
+        items.append(chooser(f"Slot {i + 1} unit", tref, slot_x(i), CHOOSER_Y, SLOT_W))
     for i, dref in enumerate(drawing_refs):
         sx = X0 + i * (SLOT_W + GAP)
         items.append(drawing_item(dref, sx, 6, SLOT_W, 8))
@@ -103,66 +145,47 @@ def main_panel(drawing_refs, out_ref, type_refs, in_meter_ref, out_meter_ref, kn
         if move_refs and i < SLOTS - 1:
             items.append(icon_toggle(move_refs[i], sx + SLOT_W - 4, KNOB_Y + 3, 4, 4, "arrow_right.svg", "Move", f"Swap slot {i + 1} with slot {i + 2}"))
     items.append(drawing_item(out_meter_ref, RIGHT_X, METER_Y, RIGHT_W, METER_H))
-    items.append(knob_item(out_ref, RIGHT_X, METER_Y + METER_H + 1, 9, 9, 1, "Out", "Output gain in dB"))
+    items.append(knob_item(out_ref, *OUT_KNOB, 9, 9, 1, "Out", "Output gain in dB"))
     if reset_ref is not None:
         # over the meter drawing, beside INT: click to start the integrated loudness again
-        items.append(icon_toggle(reset_ref, RIGHT_X + 17, 9, 4, 4, "trigger_reset.svg", "Reset",
+        items.append(icon_toggle(reset_ref, RIGHT_X + 17, METER_Y + 9, 4, 4, "trigger_reset.svg", "Reset",
                                  "Reset the integrated loudness (INT) and start measuring again"))
     if target_ref is not None:
-        items.append(chooser("Loudness target in LUFS: INT turns green within 1 LU of it, orange above", target_ref, RIGHT_X + 7, 31, RIGHT_W - 7))
+        items.append(chooser("Loudness target in LUFS: INT turns green within 1 LU of it, orange above", target_ref, RIGHT_X + 7, METER_Y + 30, RIGHT_W - 8))
     if learn_ref is not None:
-        items.append(obj(1683, "label_panel_item", {
-            "layout_settings#6226": v("Object", grid_layout(RIGHT_X + 10, METER_Y + METER_H + 1, RIGHT_W - 10, 4)),
-            "text#6219": v("String", "MATCH"), "color#6520": v("Int16", 1),
-            "horizontal_alignment#6400": v("Byte", 1), "vertical_alignment#6401": v("Byte", 1)}))
         # L, Bitwig's own Learn button (Compressor+, Chain). The DSP can't switch a toggle off, so it is a trigger; the
         # meter's drawing covers it and paints the L, lit while learning (clicks pass through: polarity's Step Sequencer).
         items.append(obj(1880, "trigger_panel_item", {
-            "layout_settings#6226": v("Object", grid_layout(RIGHT_X + 10, METER_Y + METER_H + 5, RIGHT_W - 10, 5)),
+            "layout_settings#6226": v("Object", grid_layout(*LEARN)),
             "is_visible#6309": v("Bool", True), "is_enabled#6310": v("Bool", True),
             "tooltip_text#6867": v("String", "Learn Output Gain: measures about 5 seconds of sound, then sets Out so the output is as loud as the input. Click again to cancel"),
             "data_model#6220": learn_ref, "title#6241": v("String", ""), "style#6694": v("Int32", 0)}))
-        items.append(drawing_item(out_meter_ref, RIGHT_X + 10, METER_Y + METER_H + 5, RIGHT_W - 10, 5))
+        items.append(drawing_item(out_meter_ref, *LEARN))
     if character_ref is not None:
-        items.append(obj(1683, "label_panel_item", {
-            "layout_settings#6226": v("Object", grid_layout(CHAR_X, 1, CHAR_W, 4)),
-            "text#6219": v("String", "CHAR"), "color#6520": v("Int16", 1),
-            "horizontal_alignment#6400": v("Byte", 1), "vertical_alignment#6401": v("Byte", 1)}))
         items.append(chooser("Strip character: Clean, Analog (light console), Tube (even harmonics), Tape (soft highs, low bump). "
-                             "Always after the slots; with Input on, also before them", character_ref, CHAR_X, 6, CHAR_W))
+                             "Always after the slots; with Input on, also before them", character_ref, 1, 6, 13))
     if amount_ref is not None:
-        items.append(knob_item(amount_ref, CHAR_X + 2, 13, 9, 9, 1, "Amount", "Character amount: 50 % is the standard voicing, 0 % clean, 100 % twice the drive"))
+        items.append(knob_item(amount_ref, 3, 13, 9, 9, 1, "Amount", "Character amount: 50 % is the standard voicing, 0 % clean, 100 % twice the drive"))
     if char_input_ref is not None:
         items.append(obj(1702, "toggle_button_panel_item", {
-            "layout_settings#6226": v("Object", grid_layout(CHAR_X, 25, CHAR_W, 4)),
+            "layout_settings#6226": v("Object", grid_layout(*LAMPS["CHARACTER_INPUT"][0])),
             "is_visible#6309": v("Bool", True), "is_enabled#6310": v("Bool", True),
             "tooltip_text#6867": v("String", "Also add the character on the way in, before the slots (like a console's input and output stages)"),
             "data_model#6220": char_input_ref, "title#6241": v("String", "Input"), "icon_name#6239": v("String", "opamp.svg"),
             "style#6240": v("Byte", 2), "label_style#6267": v("Byte", 1), "color#7527": v("Int16", 1)}))
     if ab_ref is not None:
-        items.append(obj(1683, "label_panel_item", {
-            "layout_settings#6226": v("Object", grid_layout(CHAR_X, 31, CHAR_W, 4)),
-            "text#6219": v("String", "A / B"), "color#6520": v("Int16", 1),
-            "horizontal_alignment#6400": v("Byte", 1), "vertical_alignment#6401": v("Byte", 1)}))
-        items.append(icon_toggle(ab_ref, CHAR_X, 36, CHAR_W, 5, "crossfade_ab.svg", "A/B",
+        items.append(icon_toggle(ab_ref, *LAMPS["AB"][0], "crossfade_ab.svg", "A/B",
                                  "A/B snapshots of the whole strip: grey is A, orange is B. Flipping saves the side you leave "
                                  "(units, settings, Out, Character) and loads the other; B starts as a copy of A"))
-    exprs = []
-    caps = [(sx0 + 5, KNOB_Y + 12 * k, f"SLOT{i + 1}_K{k + 1}", 0.0, 100.0)
-            for i in range(SLOTS) for k in range(3) for sx0 in (X0 + i * (SLOT_W + GAP),)]
-    caps.append((RIGHT_X, METER_Y + METER_H + 1, "OUTPUT_GAIN", -24.0, 24.0))
-    if amount_ref is not None:
-        caps.append((CHAR_X + 2, 13, "CHARACTER_AMOUNT", 0.0, 100.0))
-    for kx, ky, ident, lo, hi in caps:
-        its, rules = knob_overlay((kx, ky, 9, 9), (4.5, 3.55), 2.05, ident, lo, hi)
-        items += its
-        exprs += [obj(1728, "panel_expression", {"expression#6274": v("String", e), "panel_item#6275": ref(t),
-                   "attribute_id#6316": v("Int16", 6309)}) for e, t in rules]
+    pictures, rules = retro.overlay(retro_conf(), retro_ranges())
+    items += pictures
+    exprs = [obj(1728, "panel_expression", {"expression#6274": v("String", e), "panel_item#6275": ref(t),
+              "attribute_id#6316": v("Int16", 6309)}) for e, t in rules]
     grid = obj(1681, "grid_panel_item", {
         "layout_settings#6226": v("NullObject"), "items#6221": v("ObjectList", owned(*items)),
         "border_style#6228": v("Byte", 0), "title#6242": v("String", ""),
         "show_title#6243": v("Bool", False), "title_color#6522": v("Byte", 6),
-        "brightness#6245": v("Byte", 1),
+        "brightness#6245": v("Byte", 0),
     })
     return obj(1680, "panel", {
         "name#6211": v("String", "Main"), "root_item#6212": v("Object", grid),
@@ -509,7 +532,7 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
     object_ids = {id(item): index for index, item in enumerate(iter_owned_objects(body), 1)}
     for wrapper, key, target in bindings:
         wrapper[key] = object_ids[id(target)]
-    revision = hashlib.sha1(f"{identity['uuid']}/v68".encode("utf-8")).hexdigest()
+    revision = hashlib.sha1(f"{identity['uuid']}/v69".encode("utf-8")).hexdigest()
     meta = metadata({**project, "presentation": project["presentation"]}, revision)
     from devices.common import help_ids
     return help_ids.apply({

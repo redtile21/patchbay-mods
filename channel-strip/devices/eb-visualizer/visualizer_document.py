@@ -19,7 +19,7 @@ from gen_shaders import COLS, GROUPS, TILE_H, TILE_W, TRAILS
 
 owned, settings, proxy, nitro_port, metadata = u.owned, u.settings, u.proxy, u.nitro_port, u.metadata
 PANEL_HEIGHT = 53
-REVISION = 9
+REVISION = 10
 
 
 def stack():
@@ -202,9 +202,11 @@ def document(project, binaries, shaders):
     field_d = drawing([wire(field, 0), wire(field, 1)], "FIELD_DRAWING", shaders["field"])
 
     # Layout (grid units): the buttons on the left, then four places, each a title over a framed display.
-    TOP, H = 6, PANEL_HEIGHT - 7
-    xs = [RAIL_W + 2 + k * (PLACE_W + 1) for k in range(PLACES)]
-    width = xs[-1] + PLACE_W + 1
+    # The hardware look (common/retro.py): a steel faceplate over everything, with a glass window over each place (its
+    # title shows at the top of the glass) and a framed recess for the buttons.
+    TOP, H = 6, PANEL_HEIGHT - 8
+    xs = [RAIL_W + 3 + k * (PLACE_W + 2) for k in range(PLACES)]
+    width = xs[-1] + PLACE_W + 4
 
     def spectrum():
         item = u.spectrum_display(ref(analyser), (15.0, 135.0), (-84.0, -12.0))
@@ -243,7 +245,6 @@ def document(project, binaries, shaders):
     frames = [(x - .3, TOP - .3, x + PLACE_W + .3, TOP + H + .3) for x in xs]
     backdrop = drawing([], "BACKDROP", u.backdrop_shader(width, frames))
     items.append(shader_item(ref(backdrop), 0, 0, width, PANEL_HEIGHT))
-    items.append(label("DISPLAYS", 1, 1, RAIL_W))
     for i, (name, ident, on, title) in enumerate(DISPLAYS):
         button = obj(1702, "toggle_button_panel_item", {
             "layout_settings#6226": v("Object", grid_layout(1, TOP + 1 + 7 * i, RAIL_W, 6)),
@@ -260,10 +261,15 @@ def document(project, binaries, shaders):
         rule(full, blocked(i))
         items.append(full)
         for k in range(min(i + 1, PLACES)):
-            for item in (label(name, xs[k], 1, PLACE_W), *build(name, xs[k])):
+            for item in (label(name, xs[k], 2, PLACE_W), *build(name, xs[k])):
                 item["fields"]["is_visible#6309"] = v("Bool", on and sum(d[2] for d in DISPLAYS[:i]) == k)
                 rule(item, visible(i, k))
                 items.append(item)
+    from devices.common import retro
+    face, _ = retro.overlay({"width": width, "knobs": {},
+                             "extra_windows": [(x, 2, PLACE_W, TOP + H - 2) for x in xs],
+                             "choosers": {"BUTTONS": {"rect": (1, TOP, RAIL_W, 43), "caption": "DISPLAYS"}}}, [])
+    items.extend(face)
     grid = obj(1681, "grid_panel_item", {
         "layout_settings#6226": v("NullObject"), "items#6221": v("ObjectList", owned(*items)),
         "border_style#6228": v("Byte", 0), "title#6242": v("String", ""),

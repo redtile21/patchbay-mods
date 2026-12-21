@@ -17,7 +17,10 @@ spec["retro"] = {
   "lamps": {IDENT: {"rect": (x, y, w, h), "at": (cx, cy), "caption"}},             # rect is what can be clicked
                                               # "caption_at": (x, y) puts the caption's left end beside the lamp
   "grooves": [(x0, y0, x1, y1)], "text": [(cx, y, height, text)],
+  "glass": [(x, y, w, h)],                    # thin-framed windows with a light shadow (a strip of text close to a knob)
+  "screws": [(cx, cy)],                       # in place of the four corners
 }
+A knob's "scale": False leaves out its marks (only the well); size 3 is a size 1 knob in a 9 x 9 item.
 All positions are in grid units (one is 4 interface pixels).
 """
 from __future__ import annotations
@@ -44,7 +47,9 @@ PAINT = np.array([47, 57, 63], float)
 # Bitwig's knob sizes: item width and height, the arc's centre in the item, the arc's inner and outer radius. Measured on
 # screenshots (1: EB Gain 1.0; 2: EB TableShaper). knob_style as those devices use it.
 KNOBS = {1: dict(w=13, h=12, cx=6.5, cy=3.5, arc=(2.98, 3.50), style=3),
-         2: dict(w=19, h=15, cx=9.3, cy=5.45, arc=(5.0, 5.5), style=2)}
+         2: dict(w=19, h=15, cx=9.3, cy=5.45, arc=(5.0, 5.5), style=2),
+         # knob_size 1 in a 9 x 9 item, no title room (EB BlackStrip's slot knobs: metal_knob.knob_overlay's centre)
+         3: dict(w=9, h=9, cx=4.5, cy=3.55, arc=(2.98, 3.50), style=3, native=1)}
 
 _TEXT = dict(GLYPHS)
 _TEXT.update({str(d): s for d, s in DIGITS.items()})
@@ -191,7 +196,7 @@ def detent_angles(n):
     return [-SWEEP / 2 + SWEEP * j / (n - 1) for j in range(n)]
 
 
-def _dial(p, cx, cy, size, marks, detents=None):
+def _dial(p, cx, cy, size, marks, detents=None, scale=True):
     """The scale on the plate and the well that shows Bitwig's value arc."""
     k = KNOBS[size]
     a0, a1 = k["arc"]
@@ -200,7 +205,7 @@ def _dial(p, cx, cy, size, marks, detents=None):
     d, th = p.disc(cx, cy)
     # scale: eleven marks, the ends and the middle longer
     r0 = well + .42
-    for longer in (False, True):
+    for longer in ((False, True) if scale else ()):
         paths = []
         angles = [(a, True) for a in detent_angles(len(detents))] if detents else \
                  [(-SWEEP / 2 + SWEEP * i / 10, i in (0, 5, 10)) for i in range(11)]
@@ -213,7 +218,7 @@ def _dial(p, cx, cy, size, marks, detents=None):
         p.paint(CREAM if longer else (168, 166, 154), p.lines(paths, .26 if longer else .19) * .9)
     r_text = r0 + .95 * big ** .5
     h = 1.75
-    for text, a in (zip(detents, detent_angles(len(detents))) if detents else zip(marks, (-SWEEP / 2, 0, SWEEP / 2))):
+    for text, a in () if not scale else (zip(detents, detent_angles(len(detents))) if detents else zip(marks, (-SWEEP / 2, 0, SWEEP / 2))):
         if not text:
             continue
         sx, sy = math.sin(math.radians(a)), -math.cos(math.radians(a))
@@ -242,7 +247,7 @@ def _knob_png(size):
     sh = np.hypot(p.x - cx - .12 * big, p.y - cy - .42 * big)
     p.paint((0, 0, 0), .55 * (1 - _smooth(sh, skirt * .86, skirt * 1.17)) * (d < well * 1.6))
     # fluted black skirt
-    flutes = 12 if size == 1 else 18
+    flutes = 18 if size == 2 else 12
     edge = skirt - .10 * big * (.5 + .5 * np.cos(th * flutes)) ** 2
     lit = np.cos(th + 2.15)                          # light from the upper left
     ridge = np.sin(th * flutes)
@@ -315,13 +320,22 @@ def _face(conf):
         inside = p.cover(b)
         p.paint((0, 0, 0), inside * .75 * np.exp(-np.clip(p.y - y, 0, 9) / .55))
         p.paint((0, 0, 0), inside * .5 * np.exp(-np.clip(p.x - x, 0, 9) / .4))
+    for x, y, ww, wh in conf.get("glass", ()):
+        # a shallow recess: light catching its lower lip, a fine dark line round it, a soft shadow under the top edge
+        b = p.box(x, y, ww, wh, .45)
+        p.paint((112, 124, 130), .55 * p.cover(p.box(x - .16, y - .05, ww + .32, wh + .30, .55)))
+        p.paint((18, 22, 25), .8 * p.cover(p.box(x - .16, y - .16, ww + .32, wh + .32, .55)))
+        p.cut(p.cover(b))
+        inside = p.cover(b)
+        p.paint((0, 0, 0), inside * .30 * np.exp(-np.clip(p.y - y, 0, 9) / .3))
     for cx, y, h, text in conf.get("text", ()):
         _engrave(p, text, cx, y, h, (176, 172, 158))
     for k in conf["knobs"].values():
         g_ = KNOBS[k["size"]]
         cx, cy = k["x"] + g_["cx"], k["y"] + g_["cy"]
-        _dial(p, cx, cy, k["size"], k.get("marks", ("", "", "")), k.get("detents"))
-        _engrave(p, k["caption"], cx, k["caption_y"], k.get("caption_h", 2.4))
+        _dial(p, cx, cy, k["size"], k.get("marks", ("", "", "")), k.get("detents"), k.get("scale", True))
+        if k.get("caption"):
+            _engrave(p, k["caption"], cx, k["caption_y"], k.get("caption_h", 2.4))
     for l in conf.get("lamps", {}).values():
         cx, cy = l["at"]
         _lamp(p, cx, cy, False)
@@ -331,11 +345,13 @@ def _face(conf):
             _engrave(p, l["caption"], cx, l.get("caption_y", cy + 2.75), 2.1)
     for c in conf.get("choosers", {}).values():
         x, y, ww, wh = c["rect"]
-        _engrave(p, c["caption"], x + ww / 2, y - 3.3, 2.1)
+        if c.get("caption"):
+            _engrave(p, c["caption"], x + ww / 2, y - 3.3, 2.1)
         p.paint((100, 112, 118), .7 * p.cover(p.box(x - .30, y - .16, ww + .60, wh + .66, .75)))
         p.paint((11, 13, 15), p.cover(p.box(x - .32, y - .32, ww + .64, wh + .64, .75)))
         p.cut(p.cover(p.box(x + .06, y + .06, ww - .12, wh - .12, .45)))
-    for cx, cy, a in ((1.9, 1.9, 35), (w - 1.9, 1.9, -20), (1.9, H - 1.9, -50), (w - 1.9, H - 1.9, 70)):
+    corners = ((1.9, 1.9), (w - 1.9, 1.9), (1.9, H - 1.9), (w - 1.9, H - 1.9))
+    for (cx, cy), a in zip(conf.get("screws", corners), (35, -20, -50, 70, 10, -65)):
         _screw(p, cx, cy, a)
     return p.png(few_colours=True)
 
