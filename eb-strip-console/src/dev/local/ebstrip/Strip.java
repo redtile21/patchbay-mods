@@ -334,6 +334,8 @@ final class Strip {
         {"ATTACK", "SUSTAIN", "OUTPUT"},                // Transient
         {"INPUT_GAIN", "CEILING", "SOFTNESS"},          // Clipper
     };
+    /** The 0.9 devices' names for knobs 1.0 renamed: Bitwig 6.1.7 to 6.1.9 still get the 0.9.2 devices from the Launcher. */
+    private static final Map<String, String> KNOB_PARAMS_0_9 = Map.of("LP_HZ", "LPF", "HP_HZ", "HPF", "FREQ_HZ", "FREQ");
     private static final String[] KNOB_KINDS = {"Gain", "EQ", "Compressor", "Saturation", "Limiter", "Gate", "De-esser", "Transient", "Clipper"};
     private static final double ENHANCE_DB = 6.0;
     private static final ThreadLocal<Boolean> SYNCING = ThreadLocal.withInitial(() -> false);
@@ -358,6 +360,10 @@ final class Strip {
                     if (low instanceof bitwig.obf.Az l && high instanceof bitwig.obf.Az h) { w.units[n][k] = l; w.enhanceHigh[n] = h; }
                 } else if (findByIdentifier((OnC) device, id) instanceof bitwig.obf.Az x) {
                     w.units[n][k] = x;
+                } else if (KNOB_PARAMS_0_9.containsKey(id)
+                        && findByIdentifier((OnC) device, KNOB_PARAMS_0_9.get(id)) instanceof bitwig.obf.Az old) {
+                    w.units[n][k] = old;   // a 0.9 unit
+                    id = KNOB_PARAMS_0_9.get(id);
                 }
                 bitwig.obf.Az u = w.units[n][k];
                 if (u != null) {
@@ -779,7 +785,7 @@ final class Strip {
 
     // ---- A/B snapshots of the whole strip ----
 
-    private static final String[] STRIP_PARAMS = {"OUTPUT_GAIN", "CHARACTER", "CHARACTER_AMOUNT", "CHARACTER_INPUT", "OVERSAMPLING"};
+    private static final String[] STRIP_PARAMS = {"OUTPUT_GAIN", "MATCH", "CHARACTER", "CHARACTER_AMOUNT", "CHARACTER_INPUT", "OVERSAMPLING"};   // MATCH: 0.9 strips
 
     private record Snapshot(String[] types, List<Map<String, Object>> units, Map<String, Object> strip) {}
 
@@ -1065,16 +1071,18 @@ final class Strip {
 
     // ---- remember each slot's settings per unit type, so swapping away and back keeps them ----
 
+    // 1.0 names, then the 0.9 devices' names for what 1.0 renamed (a name the loaded unit doesn't have is skipped)
     private static final Map<String, Set<String>> UNIT_PARAMS = Map.of(
         "eb gain", Set.of("GAIN", "PAN", "WIDTH", "BASS_HZ", "INVERT_L", "INVERT_R", "MONO", "DC_FILTER"),
         "eb eq", Set.of("HP_HZ", "LOW_GAIN", "LOW_HZ", "LOW_Q", "LM_GAIN", "LM_HZ", "LM_Q", "HM_GAIN", "HM_HZ", "HM_Q",
-                        "HIGH_GAIN", "HIGH_HZ", "HIGH_Q", "LP_HZ", "LOW_SHAPE", "HIGH_SHAPE", "HP_SLOPE", "LP_SLOPE", "MODE", "AIR"),
+                        "HIGH_GAIN", "HIGH_HZ", "HIGH_Q", "LP_HZ", "LOW_SHAPE", "HIGH_SHAPE", "HP_SLOPE", "LP_SLOPE", "MODE", "AIR",
+                        "HPF", "LOW_FREQ", "LM_FREQ", "HM_FREQ", "HIGH_FREQ", "LPF"),
         "eb compressor", Set.of("INPUT_GAIN", "THRESHOLD", "RATIO", "ATTACK", "RELEASE", "MAKEUP", "KNEE", "MIX", "SC_HPF",
                                 "STEREO_LINK", "DETECTOR", "MODE", "AUTO_MAKEUP"),
         "eb saturation", Set.of("DRIVE", "BIAS", "TONE", "MIX", "OUTPUT", "TYPE", "AUTO_GAIN", "OVERSAMPLING"),
         "eb limiter", Set.of("INPUT_GAIN", "CEILING", "RELEASE", "LOOKAHEAD", "STEREO_LINK", "MODE", "AUTO_RELEASE", "TRUE_PEAK"),
-        "eb gate", Set.of("THRESHOLD", "RANGE", "HYSTERESIS", "ATTACK", "HOLD", "RELEASE", "SC_HZ", "RATIO", "MODE"),
-        "eb de-esser", Set.of("FREQ_HZ", "THRESHOLD", "RANGE", "RELEASE", "MODE", "DETECT", "LISTEN"),
+        "eb gate", Set.of("THRESHOLD", "RANGE", "HYSTERESIS", "ATTACK", "HOLD", "RELEASE", "SC_HZ", "RATIO", "MODE", "SC_HPF"),
+        "eb de-esser", Set.of("FREQ_HZ", "THRESHOLD", "RANGE", "RELEASE", "MODE", "DETECT", "LISTEN", "FREQ"),
         "eb transient", Set.of("ATTACK", "SUSTAIN", "OUTPUT", "MIX", "CEILING", "SPEED"),
         "eb clipper", Set.of("INPUT_GAIN", "CEILING", "SOFTNESS", "TILT", "DELTA", "AUTO_GAIN", "OVERSAMPLING"));
 
