@@ -133,6 +133,10 @@ save and recall, so this is an alternative look, not a fix.
 
 **Native features you can switch on in the document**
 
+- **A mod's view that embeds Bitwig's device-chain widget** (`HcT.upb(chain)`, as EB Strip Console's expanded view and
+  All Lanes View) gets Bitwig's lane bar and insert (+) buttons with it. The bar takes the colour of the track that owns
+  the chain: the widget has no colour setting and a container's slot chains have no colour of their own, so a retro
+  view can't recolour it without hooking Bitwig's drawing (looked into for EB BlackStrip 1.0, 2026-12-21; not done).
 - **Header window icon** (the small square that opens a device's expanded view, as on Polysynth): give the device
   contents a `maximized_panel` reference to a second panel and set `is_allowed_to_show_maximized_panel`. A mod can
   hook the click to open its own window instead.
@@ -266,6 +270,27 @@ Rules:
   Bitwig's GrandLPF"), model it in `ref.py`, then write our Nitro. Don't paste Bitwig's code into a device.
 - Decompiled Nitro is pseudo-source: it shows what compiles, but our devices still go through the blueprint's
   preflight and the traps above.
+
+## Grid modules (`.bwmodule`)
+
+First found 2026-12-16 for the Grid versions of EB WaveFilter and EB TableShaper; the patterns and their sources are in
+[solved-problems.md: Grid modules](solved-problems.md#grid-modules-bwmodule), the design in
+`Patchbay-devices/EB WaveFilter/grid/DESIGN.md`.
+
+- **The Grid runs at 4x the project rate.** A jack carries 4 stereo frames per call (`f32<2>[4]`); a device's DSP
+  dropped in unchanged would run its frequencies 4x off. Convert down and up around it (`EB WaveFilter/grid/gen_grid.py`).
+- **A native atom's `PARENT` channel count is 8 channels in a Grid.** Set STEREO (3) or MONO (2) explicitly.
+- **Poly Grid:** every polyphonic atom runs per voice; big tables go in `mono` state, written by one voice. Work
+  that comes in bursts (a rebuild) lines up across the voices of a chord, and a shared work allowance that is too small
+  makes every voice lag (EB WaveFilter Grid, [solved-problems.md](solved-problems.md#grid-modules-bwmodule)). Measure before guessing: a
+  bypassed-DSP build tells state cost from work cost.
+- **A module can't report latency.** A latency marker inside one made Bitwig's delay compensation loop and overflow
+  (live, 2026-12-16). Keep Mix inside the module so it stays in phase.
+- **The blueprint's module gate can't pass on macOS** (GRID001) and rejects project-rate ports (GRID002). Run it, fix
+  everything else it finds, and say which two remain.
+- A module file named like a device (`EB WaveFilter.bwmodule` beside `EB WaveFilter.bwdevice`) shares its README row
+  and preview in the Launcher: give the file a different name (`EB WaveFilter Grid.bwmodule`); the name in Bitwig
+  (`device_name`) can stay.
 
 ## SkSL display shaders
 
