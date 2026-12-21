@@ -2,7 +2,7 @@
 
 Lessons from building **EB BlackStrip**, a channel strip made of eleven native (Nitro) devices and a Patchbay mod
 that drives them, **EB WaveFilter**, and more mods (Arrangements, Clip Panel, Default Tracks, Save New Version,
-WigTable), with an LLM coding agent doing most of the work. Start from the task index, [README.md](README.md); solved
+WigTable), and the devices EB Enhance, EB TableShaper and EB Visualizer, with an LLM coding agent doing most of the work. Start from the task index, [README.md](README.md); solved
 problems are listed one per line in [solved-problems.md](solved-problems.md). Point your agent at this file next to the official
 guides; it covers what those guides don't: what broke, why, and the habits that made the work go faster.
 
@@ -69,6 +69,12 @@ These are the habits that saved the most round trips. Put them in your agent's i
     or the default is wrong. Warnings name what to do, in the user's words.
 16. **Check the contract, not the design.** When a mod writes what a device reads, test against what the device does
     now ([contracts.md](contracts.md)); the two drift apart when one is redesigned.
+17. **Read what Bitwig saved before writing a generator for it.** Before a script writes a file format (a preset, a
+    saved state), have the user save the real thing from Bitwig and decode it. Stepped knobs are saved as class 393 /
+    `value#816`, not as the dropdown's 247 / `value#627` that a guess would have used (EB presets, 2026-12-21).
+18. **Every Bitwig gets the newest mod; not every Bitwig gets the newest devices.** Before renaming a device
+    parameter that a mod reads, see [Mods and devices reach different Bitwig
+    versions](#mods-and-devices-reach-different-bitwig-versions).
 
 ## Device documents (`.bwdevice`)
 
@@ -133,10 +139,6 @@ save and recall, so this is an alternative look, not a fix.
 
 **Native features you can switch on in the document**
 
-- **A mod's view that embeds Bitwig's device-chain widget** (`HcT.upb(chain)`, as EB Strip Console's expanded view and
-  All Lanes View) gets Bitwig's lane bar and insert (+) buttons with it. The bar takes the colour of the track that owns
-  the chain: the widget has no colour setting and a container's slot chains have no colour of their own, so a retro
-  view can't recolour it without hooking Bitwig's drawing (looked into for EB BlackStrip 1.0, 2026-12-21; not done).
 - **Header window icon** (the small square that opens a device's expanded view, as on Polysynth): give the device
   contents a `maximized_panel` reference to a second panel and set `is_allowed_to_show_maximized_panel`. A mod can
   hook the click to open its own window instead.
@@ -376,6 +378,10 @@ not for automation: during playback, nothing should write into the document.
     document still exists. Closing them after the dispose still crashed.
 - Open a dialog at the end of the current UI event, and close any older view first. Otherwise reopening it took
   two clicks.
+- **A mod's view that embeds Bitwig's device-chain widget** (`HcT.upb(chain)`, as EB Strip Console's expanded view and
+  All Lanes View) gets Bitwig's lane bar and insert (+) buttons with it. The bar takes the colour of the track that owns
+  the chain: the widget has no colour setting and a container's slot chains have no colour of their own, so a retro
+  view can't recolour it without hooking Bitwig's drawing (looked into for EB BlackStrip 1.0, 2026-12-21; not done).
 
 **Storing your own data in the project**
 
@@ -480,6 +486,22 @@ Two traps in that check, both found when the base build moved to 6.1.10 (fixed i
 - **`[J` is `long[]`, not class `J`.** Stripping the `[` from a primitive array type gave a class name, and 6.1.10
   happens to have a class `J`.
 
+### Mods and devices reach different Bitwig versions
+
+A mod is translated by Patchbay's maps, so one build runs on every Bitwig that has a map (6.1.7 and later for ours). A
+`.bwdevice` isn't translated: it is compiled for one Bitwig version, and the Launcher gives each user the newest
+`Bitwig-<version>/` folder at or below their Bitwig. Nothing in the Launcher limits a mod to some Bitwig versions
+(PUBLISHING.md has only `built_against` and `requires`). So:
+
+- **The newest mod meets older devices.** Since EB BlackStrip 1.0, Bitwig 6.1.7 to 6.1.9 get the 0.9.2 devices and the
+  1.0 mod. A mod that reads a renamed parameter must fall back to the old name while an older folder serves it
+  ([contracts.md](contracts.md#eb-strip-console--the-eb-blackstrip-devices-parameter-identifiers); EB Strip Console
+  1.0.0 missed it, 1.0.1 fixed it).
+- **A device can only be built for a Bitwig whose compiler inputs you have** (the blueprint's
+  `local/host-tools/<platform>-bitwig-<version>/`). Only 6.1.10 is on this Mac, so an older folder stays as it was.
+- **Say both in the README.** "Works with Bitwig 6.1.7 or later" for the mod; which devices each Bitwig gets for the
+  devices. "Needs 6.1.10" for the whole thing was wrong, and confused users who run the mod on 6.1.7.
+
 ### Porting the sources to a new Bitwig build
 
 When the Mac's Bitwig is updated, the sources stop compiling: every obfuscated name changes. Don't rename by text
@@ -501,8 +523,24 @@ running the same Bitwig version, but that hasn't been tested on Windows yet.
 
 ## Design and UX that worked
 
-- **Look native.** Use Bitwig's own widgets (knobs, choosers, toggles) and draw only displays yourself. Keep one
-  palette, one meter style and one font across every device.
+- **Native controls, own look.** Use Bitwig's own widgets (knobs, choosers, toggles) for everything the user touches:
+  they bring automation, modulation rings and help. Draw displays yourself, and since EB 1.0 a hardware faceplate over
+  everything (`channel-strip/devices/common/retro.py`, [solved-problems: panels and
+  displays](solved-problems.md#devices-panels-and-displays)). Keep one palette, one meter style and one font across
+  every device.
+- **The EB hardware look (1.0), as the user asked for it** (EB BlackStrip's units, EB Enhance; Analog Obsession
+  plugins were the reference):
+  - Signal flows left to right: the input meter at the left, the controls in the order the signal meets them, the
+    output meter at the right. Group the controls of one stage.
+  - Meters: warm amber edgewise needles (`edgewise()` in `eb-unit/retro.sksl`). Meters at opposite ends of a panel
+    swing; a pair side by side keeps its needles horizontal. Drop a meter that repeats another display (EB Compressor's
+    analogue meter went; its curve with the level history stayed).
+  - Stepped knobs for a few choices (clicking between detents, names printed around them, no number pop-up); keep a
+    dropdown where it is small or has many choices. Toggles as jewel lamps.
+  - Spectra: EB Visualizer's level-coloured spectrum, tinted warm, on every unit with a spectrum display.
+  - No large flat areas of black: they read as blocky. Break them with glass windows, grooves and engraved text.
+  - Keep a device narrow: EB Compressor's Mode and Detector dropdowns became stepped knobs beside the others. On EB EQ
+    every knob and selector sits to the right of the display.
 - **Toggles, not Off/On dropdowns**, and icon toggles where Bitwig has a fitting icon.
 - **A shared frame**: every option in a titled cell, every display with captions naming its meters (IN, GR, OUT).
   Users read a family of devices faster when they all follow one layout.
@@ -524,6 +562,8 @@ Our own step-by-step procedure (names, where mods and devices go, GitHub release
   library under `Presets/<your folder>/`.
 - README images must be PNG, JPEG or GIF and referenced by relative path (`images/x.png`): Patchbay's reader shows
   those and nothing from the web. Take screenshots at the size you want them shown.
+- Say which Bitwig versions the mod runs on and which devices each Bitwig gets, separately
+  ([above](#mods-and-devices-reach-different-bitwig-versions)).
 - Be honest about versions. A mod written against a Bitwig build that isn't one of Patchbay's reference builds
   (6.1.3 and 6.1.4 as of loader 0.36) runs only on that exact build until it's ported to a reference build. Retarget
   it before release (see [above](#windows-and-other-bitwig-builds)), and say in the README which platforms were

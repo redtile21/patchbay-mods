@@ -41,7 +41,8 @@ Launcher's [PUBLISHING.md](https://github.com/arius77R/patchbay-launcher/blob/ma
 2. **Version:** bump `mod.version` in `<mod-id>/mod.json`. Check `author`, `name`, `requires` (every framework,
    including those used only through `registrations`) and `built_against` (`windows 6.1.4` after `retarget-mod.py`).
 3. **Docs:** update the mod's `README.md` (what it does, what's new if it matters, which platforms were tested
-   live). Every image it shows is a PNG/JPEG/GIF in `images/`, referenced by relative path. For a new mod, add a row to
+   live). Give the Bitwig versions the mod runs on (every Bitwig Patchbay has a map for) apart from those its devices
+   are built for ([field notes](building-bitwig-devices-and-mods.md#mods-and-devices-reach-different-bitwig-versions)). Every image it shows is a PNG/JPEG/GIF in `images/`, referenced by relative path. For a new mod, add a row to
    the root `README.md` table.
 4. **Package:** `sh package-mod.sh <mod-id>` (EB Strip Console: `sh eb-strip-console/release.sh`; set `PATCHBAY` to the
    Patchbay folder with the mod kit when it isn't at `~/Desktop/Bitwig Patchbay`, or javac can't find `bml.api`). It builds,
@@ -152,7 +153,12 @@ each lesson where the next project will find it ([docs/README.md](README.md#keep
 - a Bitwig or Patchbay gotcha → [the field notes](building-bitwig-devices-and-mods.md);
 - a UI lesson → [bitwig-ui-cheatsheet.md](bitwig-ui-cheatsheet.md);
 - a convention two projects share → [contracts.md](contracts.md);
+- a habit that would have saved a round trip → the field notes' [Rules for the agent](building-bitwig-devices-and-mods.md#rules-for-the-agent);
+- how a device should look or be laid out → the field notes' [Design and UX that worked](building-bitwig-devices-and-mods.md#design-and-ux-that-worked);
+- a step a new project should take from the start → [new-project.md](new-project.md) (and the skill, if it changes its order);
 - a release step that was missing or wrong → this file.
+
+A gotcha that only one project can hit goes in its own `NOTES.md` or `DESIGN.md`.
 
 List them in a short "Lessons" note to the user, and commit them with the release or in a follow-up docs PR.
 
