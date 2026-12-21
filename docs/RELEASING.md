@@ -43,7 +43,8 @@ Launcher's [PUBLISHING.md](https://github.com/arius77R/patchbay-launcher/blob/ma
 3. **Docs:** update the mod's `README.md` (what it does, what's new if it matters, which platforms were tested
    live). Every image it shows is a PNG/JPEG/GIF in `images/`, referenced by relative path. For a new mod, add a row to
    the root `README.md` table.
-4. **Package:** `sh package-mod.sh <mod-id>` (EB Strip Console: `sh eb-strip-console/release.sh`). It builds,
+4. **Package:** `sh package-mod.sh <mod-id>` (EB Strip Console: `sh eb-strip-console/release.sh`; set `PATCHBAY` to the
+   Patchbay folder with the mod kit when it isn't at `~/Desktop/Bitwig Patchbay`, or javac can't find `bml.api`). It builds,
    retargets and writes `releases/<mod-id>-<version>.zip`, removing the older ZIP. It must end in `PACKAGE_OK`.
 5. **Check offline:** `sh tools/check-offline.sh <mod-id>` ends in `CHECK_OFFLINE_OK` (Patchbay's preparation with
    the mods the Launcher enables, no warnings, every target `MAPPED`), and `python3 check-launcher.py <mod-id>` passes.
