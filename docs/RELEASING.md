@@ -102,7 +102,8 @@ Run these in the Patchbay-devices checkout (EB BlackStrip's units: build them in
    282 × 280). Ask the user for the screenshot if you can't take it.
 7. **Manual ZIP:** `releases/EB-<Name>-<version>.zip` with one top folder `EB <Name>/` holding `Devices/`,
    `Presets/EB <Name>/`, `README.md` and `LICENSE.txt`. Remove the previous version's ZIP, unless it holds the only builds for an older Bitwig
-   folder (`EB-BlackStrip-0.9.2.zip`: the 6.1.7 devices).
+   folder (`EB-BlackStrip-0.9.2.zip`: the 6.1.7 devices). EB BlackStrip's, when the mod itself didn't change:
+   `sh eb-strip-console/release.sh --devices <version>`; without `--devices` it rebuilds the released mod ZIP too.
 8. **Check:** `python3 check-launcher.py --devices-only --github` (run from patchbay-mods) passes. It looks at
    `~/Developer/Patchbay-devices` unless you add `--devices ~/dev/Patchbay-devices`, and it checks `.bwdevice` files only:
    compare Grid modules, and the device inside each ZIP, with the tested copies yourself.
