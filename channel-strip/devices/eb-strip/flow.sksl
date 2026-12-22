@@ -344,7 +344,7 @@ float inum(float2 p, float cx, float y, float h, float val) {
     return lit;
 }
 
-// The knob's value in the unit's own scale: x = value, y = mode (0 one decimal, 1 whole number, 2 Hz, 3 off).
+// The knob's value in the unit's own scale (its range in spec.py: test_dsp.py readouts()): x = value, y = mode (0 one decimal, 1 whole number, 2 Hz, 3 off).
 float2 readout(float kind, float row, float p) {
     if (kind < 1.5) {
         if (row < .5) return float2(-24. + 48. * p, 0.);
@@ -353,7 +353,7 @@ float2 readout(float kind, float row, float p) {
     }
     if (kind < 2.5) {
         if (row < .5) return p > .995 ? float2(0., 3.) : float2(20. * pow(1000., p), 2.);
-        if (row < 1.5) return p < .005 ? float2(0., 3.) : float2(20. * pow(1000., p), 2.);
+        if (row < 1.5) return p < .005 ? float2(0., 3.) : float2(10. * pow(2000., p), 2.);
         return float2(6. * p, 0.);
     }
     if (kind < 3.5) {
@@ -362,12 +362,12 @@ float2 readout(float kind, float row, float p) {
         return float2(24. * p, 0.);
     }
     if (kind < 4.5) {
-        if (row < .5) return float2(36. * p, 0.);
+        if (row < .5) return float2(-36. + 72. * p, 0.);
         if (row < 1.5) return float2(-6. + 12. * p, 0.);
         return float2(100. * p, 1.);
     }
     if (kind < 5.5) {
-        if (row < .5) return float2(24. * p, 0.);
+        if (row < .5) return float2(-24. + 48. * p, 0.);
         if (row < 1.5) return float2(-12. + 12. * p, 0.);
         return float2(1. + 999. * p, 1.);
     }
@@ -377,7 +377,7 @@ float2 readout(float kind, float row, float p) {
         return float2(5. + 1995. * p, 1.);
     }
     if (kind < 7.5) {                                   // de-esser: frequency, threshold, range
-        if (row < .5) return float2(2000. + 10000. * p, 2.);
+        if (row < .5) return float2(2000. * pow(6., p), 2.);
         if (row < 1.5) return float2(-60. + 60. * p, 0.);
         return float2(24. * p, 0.);
     }
@@ -386,7 +386,7 @@ float2 readout(float kind, float row, float p) {
         if (row < 1.5) return float2(-100. + 200. * p, 1.);
         return float2(-24. + 30. * p, 0.);
     }
-    if (row < .5) return float2(24. * p, 0.);           // clipper: input, ceiling, softness
+    if (row < .5) return float2(-24. + 48. * p, 0.);    // clipper: input, ceiling, softness
     if (row < 1.5) return float2(-12. + 12. * p, 0.);
     return float2(100. * p, 1.);
 }

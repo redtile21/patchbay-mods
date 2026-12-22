@@ -459,10 +459,12 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
         ms = modsrc(modsrc_binary, [wire(k) for k in knobs[index - 1]] + [wire(a) for a in anchors[index - 1]])
         msources.append(ms)
         msources += [mod_source(f"Slot {index} Knob {k}", f"SLOT{index}_M{k}", [wire(ms, k - 1)]) for k in (1, 2, 3)]
+        # Keeps the strip awake (Bitwig's own default for a display): the knobs' values reach this drawing through the
+        # tap, so in a sleeping strip (nothing playing) they stood still while a knob turned.
         drawing = obj(5512, "", {
             "settings#6194": settings([wire(tp, 1), wire(tp, 2)] + [connection() for _ in range(7)]),
             "channel_count#607": v("Byte", 0), "name#374": v("String", ""),
-            "prevent_parent_from_sleeping#11002": v("Bool", False),
+            "prevent_parent_from_sleeping#11002": v("Bool", True),
             "preset_identifier#701": v("String", f"SLOT{index}_DRAWING"), "#16316": v("WideString", shader)})
         placeholders.append(ph)
         drys.append(dry)
@@ -532,7 +534,7 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
     object_ids = {id(item): index for index, item in enumerate(iter_owned_objects(body), 1)}
     for wrapper, key, target in bindings:
         wrapper[key] = object_ids[id(target)]
-    revision = hashlib.sha1(f"{identity['uuid']}/v70".encode("utf-8")).hexdigest()
+    revision = hashlib.sha1(f"{identity['uuid']}/v71".encode("utf-8")).hexdigest()
     meta = metadata({**project, "presentation": project["presentation"]}, revision)
     from devices.common import help_ids
     return help_ids.apply({

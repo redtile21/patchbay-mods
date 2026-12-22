@@ -1,4 +1,4 @@
-"""Checks EB BlackStrip's own stages (ref.py). Run: uv run -q --with numpy python test_dsp.py"""
+"""Checks EB BlackStrip's own stages (ref.py). Run: uv run -q --with numpy --with skia-python python test_dsp.py"""
 import math
 import numpy as np
 import ref
@@ -100,7 +100,41 @@ def learn():
     assert ref.learn(si * 1e4, si, SR, [25])[0][1] == 24 and ref.learn(si, si * 0, SR, [25]) == []
 
 
+def readouts():
+    """The values flow.sksl draws under the slot knobs, against the ranges in the units' spec.py (the mod maps a knob's
+    0..100 % linearly onto its unit's parameter; *_HZ parameters hold ln(Hz))."""
+    import ast, re
+    from pathlib import Path
+    import skia
+    here = Path(__file__).resolve().parent
+    java = (here.parents[2] / "eb-strip-console/src/dev/local/ebstrip/Strip.java").read_text()
+    rows = [re.findall(r'"(\w+)"', r) for r in re.search(r"KNOB_PARAMS = \{(.*?)\n    \};", java, re.S)[1].strip().splitlines()]
+    kinds = re.findall(r'"([^"]+)"', re.search(r"KNOB_KINDS = \{(.*?)\}", java)[1])
+    tap_kinds = ast.literal_eval(re.search(r"^KINDS = (\(.*?\))", (here / "strip_document.py").read_text(), re.S | re.M)[1])
+    src = (here / "flow.sksl").read_text()
+    fn = src[src.index("float2 readout("):src.index("half4 labels(")]
+    eff = skia.RuntimeEffect.MakeForShader("uniform float3 q;\n" + fn + "half4 main(float2 c) { float2 r = readout(q.x, q.y, q.z); return half4(half(r.x / 65536. + .5), half(r.y / 8.), 0., 1.); }")
+    eff = eff[0] if isinstance(eff, tuple) else eff
+    info = skia.ImageInfo.Make(1, 1, skia.ColorType.kRGBA_F32_ColorType, skia.AlphaType.kPremul_AlphaType)
+    bad = []
+    for kind, params in zip(kinds, rows, strict=True):
+        ns = {}
+        exec((here.parent / f"eb-{kind.lower().replace('-', '')}" / "spec.py").read_text(), ns)
+        ranges = {d[1]: d[2:4] for d in ns["SPEC"]["decimals"]} | {"ENHANCE": (0.0, 6.0)}
+        for row, name in enumerate(params):
+            for p in (.02, .25, .5, .75, .98):
+                lo, hi = ranges[name]; want = lo + p * (hi - lo)
+                if name.endswith("_HZ"): want = math.exp(want)
+                b = skia.RuntimeShaderBuilder(eff); b.setUniform("q", skia.V3(tap_kinds.index(kind), row, p))
+                px = np.zeros((1, 1, 4), np.float32); s = skia.Surface.MakeRasterDirect(info, px)
+                s.getCanvas().drawPaint(skia.Paint(Shader=b.makeShader(), BlendMode=skia.BlendMode.kSrc)); s.flushAndSubmit()
+                got = (float(px[0, 0, 0]) - .5) * 65536
+                if abs(got - want) > .02 + abs(want) * .001: bad.append(f"{kind} {name} at {p:.0%}: {got:.2f}, unit has {want:.2f}")
+    print("\n".join(bad) or f"readouts: {sum(map(len, rows))} knob values match their units' ranges")
+    assert not bad
+
+
 if __name__ == "__main__":
-    for f in (character, delay, truepeak, loudness, learn):
+    for f in (character, delay, truepeak, loudness, learn, readouts):
         f()
     print("TESTS_OK")
