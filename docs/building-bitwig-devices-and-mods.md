@@ -89,7 +89,9 @@ Python helpers write it as JSON; `bwmodule-parser to-json file.bwdevice` (built 
 - An object is owned in exactly one place. Owning the same object twice (for example, an input proxy both embedded
   and listed) loads but passes no audio. Embed once, reference elsewhere.
 - The first entry of the device's `panels` list is the face. Others are popups or the maximized panel.
-- Keep each device's UUID and every parameter identifier stable across versions, or saved projects and presets break.
+- Keep each device's UUID and every parameter identifier stable across versions, or saved projects and presets break. **The
+  exception: when a parameter changes type (dropdown to stepped knob), it must get a new identifier.** Under the old one,
+  opening a project saved with the earlier version crashes Bitwig (`tools/check-saved-types.py` finds it; solved-problems.md).
 - Bump the device revision on each build you hand over. **Edit only the revision field.** A global search-and-replace
   of a value such as `Byte 3` also changed an unrelated enum field (a knob style) to an invalid value, and every device
   failed with "Unknown enum value".
@@ -302,7 +304,8 @@ First found 2026-12-16 for the Grid versions of EB WaveFilter and EB TableShaper
   BitwigStudio.log). So an update shows up as the new layout and DSP with the old shaders, and changing the identifier
   makes it blank, not new (6.1.10: EB Visualizer rev 7 to 8, and the restore code in bitwig.jar). Saved presets probably
   carry the shaders too: regenerate them. The cure is to delete the device and add it again. Test updates both ways,
-  and tell users at release. If a display looks wrong after an update, check this first.
+  and tell users at release. **EB Strip Console 1.0.3 keeps the new device's own code for every EB device**; the rest of this
+  still holds for users without it. If a display looks wrong after an update, check this first.
 
 - A display shader reads the three audio outputs of its Nitro unit (`audioLow`, `audioMedium`, `audioHigh`) and
   nothing else. Everything it shows must come through them.

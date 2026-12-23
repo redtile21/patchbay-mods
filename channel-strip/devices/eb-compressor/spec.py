@@ -14,7 +14,7 @@ SPEC = {
         ("Sidechain HPF", "SC_HPF", 0.0, 300.0, 0.0, 0, "Detector high-pass in Hz (12 dB/oct), below 20 is off", "sc_hpf"),
         ("Stereo Link", "STEREO_LINK", 0.0, 100.0, 100.0, 0, "Detector stereo link in percent", "stereo_link"),
     ],
-    "integer_choices": {"MODE": 0.08, "DETECTOR": 0.08}, "cols": 4, "revision": 36,
+    "integer_choices": {"MODE": 0.08, "DETECTOR": 0.08}, "cols": 4, "revision": 37, "stepped_suffix": "_STEP",
     # The hardware look (common/retro.py): positions in grid units
     "retro": {
         "width": 145,

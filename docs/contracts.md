@@ -19,6 +19,12 @@ the F1 help (`eb.<device>.<identifier>` keys).
   `UNIT_PARAMS`, which skips names a unit doesn't have), and keep the old help entries
   (`channel-strip/help/help_text_0_9.py`, merged where the new help has none). EB Strip Console 1.0.0 missed this:
   the EQ's LPF/HPF and the De-esser's Freq knobs didn't link on 6.1.7 to 6.1.9 until 1.0.1.
+- **EB Strip Console 1.0.3 keeps every EB device's own drawing code when an old project opens.** It knows an EB device by its shader
+  text: at least one drawing must start with `// EB ` or hold `// Shared EB unit frame`. It also hands old switch values to the
+  `_STEP` parameters; a new `_STEP` name must be added to `SWITCHES` in `Restore.java`.
+- **Since EB BlackStrip 1.0.3 and EB Enhance 1.0.1 the stepped knobs' identifiers end in `_STEP`** (`MODE_STEP`, `AIR_STEP`,
+  `HP_SLOPE_STEP`, `SPEED_STEP` ...); 1.0.0 to 1.0.2 and 0.9 have the names without it. The F1 help keys keep the old names. The
+  mod doesn't read stepped knobs yet (they are `yTK`, not `rdG`), so its A/B and slot memory skip them on every 1.0 device.
 - Check against the old files, not memory: decode the older folder's `.bwdevice` files and confirm every fallback
   identifier is there.
 

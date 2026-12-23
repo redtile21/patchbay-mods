@@ -187,4 +187,38 @@ public final class StripHooks {
             // never let the watcher reach Bitwig's code
         }
     }
+
+    // ---- opening projects and presets saved with an older version of a device (Restore) ----
+
+    @Hook(target = com.bitwig.flt.document.core.master.device.AHT.class,
+          method = "sxw(LQR;Ljava/util/Map;Ljava/util/Set;LXDY;)V", at = At.ENTRY, id = "restore-item")
+    public static void restoreItem(@Arg(1) java.util.Map components, @Arg(2) java.util.Set done, @Arg(3) bitwig.obf.XDY saved) {
+        try {
+            Restore.item(components, done, saved);
+        } catch (Throwable t) {
+            Restore.failed(t);
+        }
+    }
+
+    @Hook(target = bitwig.obf.Ryk.class, method = "sxw(LXDY;LQR;)V", at = At.REPLACE_CALL,
+          callOwner = bitwig.obf.Ryk.class, call = "Cwy(Ljava/lang/String;)V", occurrence = 1, id = "restore-drawing")
+    public static void restoreDrawing(bitwig.obf.Ryk drawing, String code) {
+        setCode(drawing, code);
+    }
+
+    @Hook(target = bitwig.obf.Ryk.class, method = "cJ_()V", at = At.REPLACE_CALL,
+          callOwner = bitwig.obf.Ryk.class, call = "Cwy(Ljava/lang/String;)V", occurrence = 1, id = "restore-new-drawing")
+    public static void restoreNewDrawing(bitwig.obf.Ryk drawing, String code) {
+        setCode(drawing, code);
+    }
+
+    private static void setCode(bitwig.obf.Ryk drawing, String code) {
+        String chosen = code;
+        try {
+            chosen = Restore.code(drawing, code);
+        } catch (Throwable t) {
+            Restore.failed(t);
+        }
+        drawing.Cwy(chosen);
+    }
 }

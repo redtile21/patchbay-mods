@@ -127,7 +127,7 @@
           "defaultNormalized": 1.0
         },
         {
-          "parameter": "SPEED",
+          "parameter": "SPEED_STEP",
           "widgetClass": 1687,
           "drawOwners": [
             "native"

@@ -14,6 +14,7 @@ from devices.common.panel_helpers import value as v
 
 
 def _key(ident):
+    ident = re.sub(r"_STEP$", "", ident)      # a stepped knob that was a dropdown (spec "stepped_suffix"): the same help
     ident = re.sub(r"^SLOT\d_", "SLOT_", ident)
     ident = re.sub(r"^MOVE_\d$", "MOVE", ident)
     return ident.lower()
@@ -33,7 +34,7 @@ REPEATS = {
 
 def _repeat(ident, device):
     """The strip's slots 2-6 and the later swap buttons repeat slot 1's help; only slot 1 is described."""
-    if ident.upper() in REPEATS.get(device, ()):
+    if re.sub(r"_STEP$", "", ident.upper()) in REPEATS.get(device, ()):
         return True
     return bool(re.match(r"^SLOT[2-9]_", ident) or re.match(r"^MOVE_([2-9]|\d\d)$", ident))
 
