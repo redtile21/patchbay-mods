@@ -704,12 +704,11 @@ final class Strip {
     private static Map<String, Object> capture(Watch w, int n) {
         Map<String, Object> values = new LinkedHashMap<>();
         List<?> devices = new ArrayList<>(w.chains[n].bDu());
-        Set<String> ids = UNIT_PARAMS.get(("eb " + w.types[n].EEN()).toLowerCase(java.util.Locale.ROOT));
+        Set<String> ids = unitParams("eb " + w.types[n].EEN());
         if (devices.isEmpty() || ids == null) return values;
         for (Map.Entry<String, Object> e : params((OnC) devices.get(0), ids).entrySet()) {
-            if (e.getValue() instanceof bitwig.obf.Az x) values.put(e.getKey(), x.nRx());
-            else if (e.getValue() instanceof rdG c) values.put(e.getKey(), c.EEN());
-            else if (e.getValue() instanceof bitwig.obf.sxs b) values.put(e.getKey(), b.t3());
+            Object value = atomValue(e.getValue());
+            if (value != null) values.put(e.getKey(), value);
         }
         return values;
     }
@@ -772,11 +771,8 @@ final class Strip {
 
     private static void apply(OnC device, Map<String, Object> values) {
         for (Map.Entry<String, Object> e : params(device, values.keySet()).entrySet()) {
-            Object saved = values.get(e.getKey());
             try {
-                if (e.getValue() instanceof bitwig.obf.Az x && saved instanceof Double d) x.d_(d);
-                else if (e.getValue() instanceof rdG c && saved instanceof String text) setChoice(c, text);
-                else if (e.getValue() instanceof bitwig.obf.sxs bt && saved instanceof Boolean on) bt.PDZ(on.booleanValue());
+                setAtom(e.getValue(), values.get(e.getKey()));
             } catch (Throwable t) {
                 MOD.log("could not set " + e.getKey(), t);
             }
@@ -789,17 +785,27 @@ final class Strip {
 
     private record Snapshot(String[] types, List<Map<String, Object>> units, Map<String, Object> strip) {}
 
+    /** The kinds of setting that A/B, slot memory and slot swaps keep. A new kind goes in these three methods only. */
+    private static boolean isSetting(Object a) {
+        return a instanceof bitwig.obf.Az || a instanceof rdG || a instanceof bitwig.obf.sxs || a instanceof bitwig.obf.yTK;
+    }
+
     private static Object atomValue(Object a) {
         if (a instanceof bitwig.obf.Az x) return x.nRx();
         if (a instanceof rdG c) return c.EEN();
         if (a instanceof bitwig.obf.sxs b) return b.t3();
+        if (a instanceof bitwig.obf.yTK s) return s.VzQ();     // a knob that clicks between choices: its position
         return null;
     }
 
-    private static void setAtom(Object a, Object value) {
+    /** Sets a value atomValue() gave; false if it isn't one this setting can take. */
+    private static boolean setAtom(Object a, Object value) {
         if (a instanceof bitwig.obf.Az x && value instanceof Double d) x.d_(d);
-        else if (a instanceof rdG c && value instanceof String text) setChoice(c, text);
+        else if (a instanceof rdG c && value instanceof String text) { setChoice(c, text); return text.equals(c.EEN()); }
         else if (a instanceof bitwig.obf.sxs b && value instanceof Boolean on) b.PDZ(on.booleanValue());
+        else if (a instanceof bitwig.obf.yTK s && value instanceof Integer step) s.Nr(step.intValue());
+        else return false;
+        return true;
     }
 
     private static Snapshot snapshot(Watch w) {
@@ -1086,7 +1092,16 @@ final class Strip {
         "eb transient", Set.of("ATTACK", "SUSTAIN", "OUTPUT", "MIX", "CEILING", "SPEED"),
         "eb clipper", Set.of("INPUT_GAIN", "CEILING", "SOFTNESS", "TILT", "DELTA", "AUTO_GAIN", "OVERSAMPLING"));
 
-    /** strip -> "slot|unit" -> identifier -> value (Double for knobs, String for choices). Lives for the session. */
+    /** A unit's settings, with the names its stepped knobs have since devices 1.0.3 (MODE_STEP for MODE ...); null if unknown. */
+    private static Set<String> unitParams(String unitName) {
+        Set<String> names = UNIT_PARAMS.get(unitName.toLowerCase(java.util.Locale.ROOT));
+        if (names == null) return null;
+        Set<String> ids = new java.util.HashSet<>(names);
+        for (String name : names) if (Restore.SWITCHES.contains(name)) ids.add(name + Restore.STEP);
+        return ids;
+    }
+
+    /** strip -> "slot|unit" -> identifier -> value (see atomValue). Lives for the session. */
     private static final Map<Object, Map<String, Map<String, Object>>> MEMORY =
         Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
@@ -1104,7 +1119,7 @@ final class Strip {
                 if (++nodes > 40000) break;
                 Object o = hit.object;
                 if (o != device && o instanceof OnC) continue;
-                if (o instanceof bitwig.obf.Az || o instanceof rdG || o instanceof bitwig.obf.sxs) {
+                if (isSetting(o)) {
                     String id = identifierOf(o, ids::contains);
                     if (id != null && !found.containsKey(id)) found.put(id, o);
                 }
@@ -1120,13 +1135,12 @@ final class Strip {
 
     private static void remember(Watch w, int n, String unitName, OnC device) {
         try {
-            Set<String> ids = UNIT_PARAMS.get(unitName.toLowerCase(java.util.Locale.ROOT));
+            Set<String> ids = unitParams(unitName);
             if (ids == null) return;
             Map<String, Object> values = new LinkedHashMap<>();
             for (Map.Entry<String, Object> e : params(device, ids).entrySet()) {
-                if (e.getValue() instanceof bitwig.obf.Az x) values.put(e.getKey(), x.nRx());
-                else if (e.getValue() instanceof rdG c) values.put(e.getKey(), c.EEN());
-                else if (e.getValue() instanceof bitwig.obf.sxs b) values.put(e.getKey(), b.t3());   // on/off switch
+                Object value = atomValue(e.getValue());
+                if (value != null) values.put(e.getKey(), value);
             }
             MEMORY.computeIfAbsent(w.strip, k -> new java.util.concurrent.ConcurrentHashMap<>()).put(n + "|" + unitName.toLowerCase(java.util.Locale.ROOT), values);
             MOD.log("slot " + n + ": remembered " + values.size() + " settings of " + unitName);
@@ -1142,15 +1156,8 @@ final class Strip {
             if (values == null) return;
             int set = 0;
             for (Map.Entry<String, Object> e : params(device, values.keySet()).entrySet()) {
-                Object saved = values.get(e.getKey());
                 try {
-                    if (e.getValue() instanceof bitwig.obf.Az x && saved instanceof Double d) { x.d_(d); set++; }
-                    else if (e.getValue() instanceof rdG c && saved instanceof String text) {
-                        // choices are set by index; step through until the label matches
-                        for (int i = 0; i < 16 && !text.equals(c.EEN()); i++) c.upb(i);
-                        if (text.equals(c.EEN())) set++;
-                    }
-                    else if (e.getValue() instanceof bitwig.obf.sxs b && saved instanceof Boolean on) { b.PDZ(on.booleanValue()); set++; }
+                    if (setAtom(e.getValue(), values.get(e.getKey()))) set++;
                 } catch (Throwable t) {
                     MOD.log("slot " + n + ": could not restore " + e.getKey(), t);
                 }

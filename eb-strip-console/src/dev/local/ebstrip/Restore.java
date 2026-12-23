@@ -23,9 +23,9 @@ import bml.api.Bml;
  */
 final class Restore {
     private static final Bml.Mod MOD = Bml.mod("eb-strip-console");
-    private static final String STEP = "_STEP";
+    static final String STEP = "_STEP";
     /** The dropdowns of 0.9 (and the stepped knobs of 1.0.0 to 1.0.2) that are now called NAME_STEP. */
-    private static final Set<String> SWITCHES = Set.of("MODE", "DETECTOR", "DETECT", "SPEED", "AIR", "LOW_SHAPE", "HIGH_SHAPE",
+    static final Set<String> SWITCHES = Set.of("MODE", "DETECTOR", "DETECT", "SPEED", "AIR", "LOW_SHAPE", "HIGH_SHAPE",
                                                        "HP_SLOPE", "LP_SLOPE");
     /** The drawings of EB devices whose saved state is being put back. */
     private static final Set<Ryk> OURS = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
