@@ -107,7 +107,9 @@ Run these in the Patchbay-devices checkout (EB BlackStrip's units: build them in
 8. **Check:** `python3 check-launcher.py --devices-only --github` (run from patchbay-mods) passes. It looks at
    `~/Developer/Patchbay-devices` unless you add `--devices ~/dev/Patchbay-devices`, and it checks `.bwdevice` files only:
    compare Grid modules, and the device inside each ZIP, with the tested copies yourself.
-9. **Ask the user to test** the build in Bitwig (inserted fresh: a project saved with the old version
+   Also run `python3 tools/check-saved-types.py <every changed .bwdevice>` (it compares them with every released version): it
+   must end in `SAVED_TYPES_OK`, or old projects crash Bitwig.
+9. **Ask the user to test** the build in Bitwig, **including opening a project saved with the previous release** (test the look on a device inserted fresh: a project saved with the old version
    shows the new panel with the old drawing code, see "Updates and saved projects" in the field notes; say so in the
    release notes).
 10. **Commit, push, PR, merge.** Merging publishes it: the Launcher reads `main`.

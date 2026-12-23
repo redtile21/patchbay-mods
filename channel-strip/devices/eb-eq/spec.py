@@ -60,7 +60,7 @@ SPEC = {
     "integer_choices": {"LOW_SHAPE": 0.08, "HIGH_SHAPE": 0.08, "HP_SLOPE": 0.08, "LP_SLOPE": 0.08, "MODE": 0.08, "AIR": 0.08},
     "shared_frame": "retro.sksl",  # eb-unit/frame.sksl and retro.sksl are prepended to panel.sksl
     "meters": {},
-    "revision": 36,
+    "revision": 37, "stepped_suffix": "_STEP",
     "glow": True,          # EB Visualizer's spectrum colours, warm (common/glow.py)
     # 1.0: the frequency knobs turn by octave and show Hz (stored as ln(Hz), as EB WaveFilter's Cutoff). New
     # identifiers, so 0.9 projects reset these six knobs to their defaults instead of reading Hz as ln(Hz).

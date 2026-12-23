@@ -197,7 +197,7 @@
           "defaultNormalized": 1.0
         },
         {
-          "parameter": "DETECTOR",
+          "parameter": "DETECTOR_STEP",
           "widgetClass": 1687,
           "drawOwners": [
             "native"
@@ -211,7 +211,7 @@
           "defaultNormalized": 0.0
         },
         {
-          "parameter": "MODE",
+          "parameter": "MODE_STEP",
           "widgetClass": 1687,
           "drawOwners": [
             "native"

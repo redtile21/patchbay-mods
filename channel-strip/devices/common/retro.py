@@ -408,8 +408,9 @@ def detent_rule(ident, n, j):
     return f"{ident}>={_num(j - .5)} && {ident}<{_num(j + .5)}"
 
 
-def overlay(conf, decimals, choices=()):
-    """The picture items over the native controls: (items, [(expression, item)])."""
+def overlay(conf, decimals, choices=(), suffix=""):
+    """The picture items over the native controls: (items, [(expression, item)]). suffix: what the stepped knobs' saved
+    names end in (spec "stepped_suffix")."""
     w = conf["width"]
     items, rules = [image_item(0, 0, w, H, _svg_picture(_face(conf), w, H))], []
     ranges = {d[1]: d[2:5] for d in decimals}
@@ -422,7 +423,7 @@ def overlay(conf, decimals, choices=()):
             for j in range(n):
                 it = image_item(k["x"], k["y"], g["w"], g["h"], _pointer_svg(k["size"], j, n), visible=j == default)
                 items.append(it)
-                rules.append((detent_rule(ident, n, j), it))
+                rules.append((detent_rule(ident + suffix, n, j), it))
             continue
         lo, hi, default = ranges[ident]
         start = round((default - lo) / (hi - lo) * (STEPS - 1))

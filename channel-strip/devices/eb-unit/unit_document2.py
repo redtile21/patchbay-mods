@@ -59,7 +59,9 @@ def geometry(spec):
 
 def integer_parameter(name, identifier, items, default, pixel_step=0.08):
     """A choice as an integer parameter 0 .. n-1: Bitwig gives its knob a detent per step (as Polarity's Halftime Bars).
-    Its pop-up could only show the number, so the stepped knob has none; the faceplate prints the names."""
+    Its pop-up could only show the number, so the stepped knob has none; the faceplate prints the names.
+    Never give it the identifier a released dropdown had: Bitwig saves the two as different types and crashes on opening a
+    project that holds the other one. A spec whose choices were dropdowns sets "stepped_suffix", added to the saved name."""
     return obj(394, "integer_value_atom", {
         "settings#6194": settings(), "channel_count#607": v("Byte", 0), "oversampling#608": v("Byte", 0),
         "preset_identifier#701": v("String", identifier), "name#374": v("String", name), "short_name#821": v("String", name),
@@ -121,7 +123,7 @@ def retro_panel(spec, knob_refs, choice_refs, drawing_atom, backdrop_ref, toggle
             **common(*conf["lamps"][t[1]]["rect"]), "tooltip_text#6867": v("String", t[3]), "data_model#6220": target,
             "title#6241": v("String", t[0]), "icon_name#6239": v("String", t[6]), "style#6240": v("Byte", 2),
             "label_style#6267": v("Byte", 1), "color#7527": v("Int16", TITLE_COLOR)}))
-    pictures, rules = retro.overlay(conf, spec["decimals"], spec["choices"])
+    pictures, rules = retro.overlay(conf, spec["decimals"], spec["choices"], spec.get("stepped_suffix", ""))
     items += pictures
     expressions = [obj(1728, "panel_expression", {"expression#6274": v("String", e), "panel_item#6275": ref(t),
                                                   "attribute_id#6316": v("Int16", 6309)}) for e, t in rules] + list(extra_expressions)
@@ -432,7 +434,7 @@ def document(spec, project, binary, shader, history=None, glow=None):
                 vt["engine_domain#295"] = v("Byte", spec["log_engine_domain"])
         if d[1] in spec.get("units", {}):
             vt["unit#296"] = v("Byte", spec["units"][d[1]])
-    chs = [integer_parameter(c[0], c[1], c[2], c[3], spec["integer_choices"][c[1]]) if c[1] in spec.get("integer_choices", {})
+    chs = [integer_parameter(c[0], c[1] + spec.get("stepped_suffix", ""), c[2], c[3], spec["integer_choices"][c[1]]) if c[1] in spec.get("integer_choices", {})
            else indexed_parameter(c[0], c[1], c[2], c[3]) for c in spec["choices"]]
     tgs = [boolean_parameter(t[0], t[1], t[2]) for t in spec.get("toggles", [])]
     n_dec = len(decs)

@@ -143,6 +143,39 @@ def ident(cp):
     return fields(cp)["identifier#697"]["value"]
 
 
+STEP = "_STEP"      # what a stepped knob's saved name ends in, when it was a dropdown (spec.py "stepped_suffix")
+
+
+def param(cp):
+    """The parameter's name in spec.py and in the recipes below."""
+    return ident(cp).removesuffix(STEP)
+
+
+def renamed(u, built):
+    """A unit saved before the stepped knobs were renamed (devices 1.0.0 to 1.0.2), as the renamed device saves it."""
+    u = copy.deepcopy(u)
+    names = {ident(cp) for cp in children(fields(built))}
+    for cp in children(fields(u)):
+        if ident(cp) not in names and ident(cp) + STEP in names:
+            fields(cp)["identifier#697"]["value"] += STEP
+    fields(u)["revision#13648"]["value"] = fields(built)["revision#13648"]["value"]
+    # the unused helper the shared drawing code has gained since: take the built shader if that is the only difference
+    for a, b in zip(children(fields(u)), children(fields(built))):
+        fa, fb = fields(a), fields(b)
+        if "#16331" in fa and "#16331" in fb and fb["#16331"]["value"].replace(UNUMBER, "") == fa["#16331"]["value"]:
+            fa["#16331"] = fb["#16331"]
+    return u
+
+
+def _unumber():
+    frame = (HERE.parent / "devices/eb-unit/retro.sksl").read_text()
+    start = frame.index("// Unsigned number with one decimal")
+    return frame[start:frame.index("\n}\n", start) + 3]
+
+
+UNUMBER = _unumber()
+
+
 def decode(path):
     return json.loads(subprocess.run([str(PARSER), "to-json", str(path)], check=True, capture_output=True, text=True).stdout)
 
@@ -181,7 +214,7 @@ def unit_state(unit, shell):
             kids.append(entry(247, i, **{"value#627": {"type": "Byte", "value": defaults[i]},
                                          "is_legacy_preset_with_index_as_value#2003": {"type": "Bool", "value": False}}))
         elif o["class_id"] == 394:     # a stepped knob (integer_value_atom): saved as its index
-            kids.append(entry(393, i, **{"value#816": {"type": "Byte", "value": defaults[i]}}))
+            kids.append(entry(393, i, **{"value#816": {"type": "Byte", "value": defaults[i.removesuffix(STEP)]}}))
         elif o["class_id"] == 87:      # a toggle
             kids.append(entry(127, i, **{"#303": {"type": "Bool", "value": defaults[i]}}))
         elif i:
@@ -222,7 +255,7 @@ def build_unit(template, unit, values):
     if unknown:
         raise KeyError(f"{unit}: no parameter {sorted(unknown)}")
     for cp in children(fields(u)):
-        i = ident(cp)
+        i = param(cp)
         if i in defaults:
             set_value(cp, values.get(i, defaults[i]), choices.get(i))
     return u, {**defaults, **values}
@@ -323,7 +356,7 @@ def main(out_dir=HERE):
     units = {unit: unit_state(unit, shell) for unit in UNIT_DIRS}
     for n, u in saved.items():
         name = fields(u)["#154"]["value"]
-        if u != units[name[3:]]:
+        if renamed(u, units[name[3:]]) != units[name[3:]]:
             raise SystemExit(f"{name} in templates/Init.bwpreset isn't the built device at its defaults: save a new Init")
         print(f"checked {name}: made exactly as Bitwig saved it")
     strip = {fields(cp)["identifier#697"]["value"]: fields(cp)["#16331"]["value"] for cp in children(meta) if "#16331" in fields(cp)}
