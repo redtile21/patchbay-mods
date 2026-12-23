@@ -24,7 +24,8 @@ the F1 help (`eb.<device>.<identifier>` keys).
   `_STEP` parameters; a new `_STEP` name must be added to `SWITCHES` in `Restore.java`.
 - **Since EB BlackStrip 1.0.3 and EB Enhance 1.0.1 the stepped knobs' identifiers end in `_STEP`** (`MODE_STEP`, `AIR_STEP`,
   `HP_SLOPE_STEP`, `SPEED_STEP` ...); 1.0.0 to 1.0.2 and 0.9 have the names without it. The F1 help keys keep the old names. The
-  mod doesn't read stepped knobs yet (they are `yTK`, not `rdG`), so its A/B and slot memory skip them on every 1.0 device.
+  mod's A/B, slot memory and slot swaps keep them from 1.0.4 on (`yTK` atoms; earlier versions skipped them on every 1.0 device).
+  A new unit parameter must be added to `UNIT_PARAMS` in `Strip.java`, or A/B leaves it alone.
 - Check against the old files, not memory: decode the older folder's `.bwdevice` files and confirm every fallback
   identifier is there.
 
