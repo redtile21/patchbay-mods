@@ -334,6 +334,11 @@ Read Patchbay's `writing.md` for the API. Lessons:
   dropdown by `SLOTn_TYPE`, not by walk order.
 - Reflection walks over an object's fields work for finding owners (device → track → document root), with a
   visited set, both down and up.
+- **While a project loads, setters run before the object has a device or track.** A search upward then fails. Don't
+  remember that as "not ours": look again a little later (EB Strip Console's `armLater`). Before 1.0.5 it gave up on every
+  strip of a reopened project. Test with a saved project after a Bitwig restart, not only with a fresh device.
+- When a mod links itself to a loaded project, compare first and write only what differs. Otherwise opening a project
+  marks it as changed and adds undo steps.
 - Look at how Bitwig does a thing before doing it yourself: deleting a device through the chain's own delete method
   removes it from the saved list. A lower-level "remove" only hid it on screen, and it came back on reload.
 

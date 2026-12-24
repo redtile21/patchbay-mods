@@ -117,7 +117,7 @@ final class HelpText {
         TEXT.put("eb.limiter.panel_drawing.desc", "The IN and OUT meters' needles move at a VU meter's speed over -40 to +6 dB, red above 0; the figure above each is the peak of the last few seconds, red over 0 dB. The curve shows input against output, flattening at the ceiling (CEIL, the dashed line). The red ladder (GR) is the gain reduction from the top down, with its held value lit and in dB above.");
         TEXT.put("eb.limiter.panel_drawing.title", "Transfer curve and meters");
         TEXT.put("eb.limiter.release.desc", "How fast the limiter recovers after a peak, in ms.");
-        TEXT.put("eb.limiter.stereo_link.desc", "How much the two channels share the same gain reduction: 100 % keeps the stereo image steady.");
+        TEXT.put("eb.limiter.stereo_link.desc", "How much the two channels share the same gain reduction: 100 % keeps the stereo image steady, 0 % limits each side on its own. The ceiling holds at every setting.");
         TEXT.put("eb.limiter.title", "EB Limiter");
         TEXT.put("eb.limiter.true_peak.desc", "Also limits the peaks between samples (true peak), which can otherwise go over the ceiling after conversion or encoding.");
         TEXT.put("eb.saturation.auto_gain.desc", "Keeps the output at the input's level (measured over about 0.3 s), whatever the drive and type, so you hear the change in tone rather than in loudness.");

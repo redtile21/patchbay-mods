@@ -34,6 +34,8 @@ internal names change with every build: the files below always hold the current 
 | Shortcut key (Cmd on macOS, Ctrl elsewhere) and key names | `wigtable/src/dev/redtile21/wigtable/bitwig/Platform.java` | Never test the Ctrl bit: on macOS Ctrl-click is a right-click. |
 | Keys inside a panel (Undo, Delete, arrows) | `wigtable/src/dev/redtile21/wigtable/bitwig/EditorKeys.java` | Re-take focus after a click. |
 | Replacing a file that holds the user's work (a backup, a default, a preset) | `arrangements/src/dev/local/arrangements/Backup.java` (`keepUnrelated`), `default-tracks/src/dev/local/defaulttracks/TrackPresetFiles.java` (`save`), `wigtable/src/dev/redtile21/wigtable/core/AppliedCopies.java` (`differs`) | Write a temporary file and check it before replacing. An empty or failed result never replaces a good one. Before overwriting, check that what's there is what the new content came from (a shared ID, equal bytes); if not, keep a copy or ask. |
+| Linking to a device in a project that is still loading | `eb-strip-console/src/dev/local/ebstrip/Strip.java` (`armLater`, `inStep`) | Its values are set before it has a track: look again after 0.5 s, 1 s, 2 s ...; write only what differs. |
+| Finding many of a device's parameters by identifier | `eb-strip-console/src/dev/local/ebstrip/Strip.java` (`find`, `FIELDS`) | One search for all of them, with each class's fields cached. |
 | Devices in a chain the mod manages that aren't the mod's | `eb-strip-console/src/dev/local/ebstrip/Strip.java` (`unitsIn`) | Pick out the mod's own devices by registry name first, and only ever replace or remove those. |
 
 ## Mods: panel UI

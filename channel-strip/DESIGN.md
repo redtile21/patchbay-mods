@@ -81,8 +81,10 @@ Java mod built against Bitwig's obfuscated classes (compile jar in `eb-strip-con
 | `TrackSelection.java` | resolves the selected track for those actions |
 
 How it works:
-- **Auto-arm:** the first time a strip's dropdown, View button or macro knob is touched, the mod follows Bitwig's own
-  references upward from that atom to the strip, track and project, and starts watching that strip. No action needed.
+- **Auto-arm:** a strip in a project, preset or copy is linked shortly after it loads (`armLater`; its dropdowns get their
+  values before the strip has a track, so the mod looks again until it is found). A strip's dropdown, arrows, A/B or
+  window button link it too. The mod follows Bitwig's own references upward from that atom to the strip, track and
+  project. Linking writes nothing when the knobs, anchors and mappings already agree with the units.
 - **Swap:** when `SLOTn_TYPE` changes, the mod removes the slot's device and inserts the registered "EB <Unit>"
   (`chain.Gef(utt.byf(uuid), …)`) inside one undo step.
 - **Macro knobs:** strip parameters `SLOTn_K1..3` (0 to 100) are linked to the loaded unit's parameters; moving either
