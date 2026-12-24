@@ -112,6 +112,7 @@ final class Strip {
         final double[][] lo = new double[7][3], hi = new double[7][3];
         final boolean[] changed = new boolean[7]; // the slot's dropdown was set since the slot was last checked
         final Object[] linked = new Object[7];  // the unit the knobs were last linked to
+        final int[] linkTurn = new int[7];      // counts the links, so that a pending second look knows it is out of date
         final Object[][] sources = new Object[7][3];   // the strip's modulation sources SLOTn_Mk (one per knob)
         final bitwig.obf.Az[][] anchors = new bitwig.obf.Az[7][3]; // SLOTn_Ak: the knob value its unit already has
         final boolean[][] modulated = new boolean[7][3]; // knob drives its unit through a modulation mapping
@@ -314,7 +315,13 @@ final class Strip {
     private static final ThreadLocal<Boolean> SYNCING = ThreadLocal.withInitial(() -> false);
 
     /** Finds the parameters of slot n's loaded unit that the strip's knobs drive; with {@code reset}, the knobs take the unit's values. */
-    static void relink(Watch w, int n, boolean reset) {
+    static void relink(Watch w, int n, boolean reset) { relink(w, n, reset, FIRST_LOOK); }
+
+    /** With {@code retry} ms until another look if something couldn't be read or wasn't there yet (0: no more). */
+    private static void relink(Watch w, int n, boolean reset, long retry) {
+        boolean incomplete = false;
+        missed = false;
+        w.linkTurn[n]++;
         try {
             for (int k = 0; k < 3; k++) { w.units[n][k] = null; w.knobIds[n][k] = null; w.modulated[n][k] = false; }
             w.enhanceHigh[n] = null;
@@ -346,6 +353,7 @@ final class Strip {
                     w.lo[n][k] = Math.min(range.Nr(), range.Dmn());
                     w.hi[n][k] = Math.max(range.Nr(), range.Dmn());
                 } else {
+                    incomplete = true;
                     MOD.log("slot " + n + " knob " + (k + 1) + ": no parameter " + id + " in " + kind);
                 }
             }
@@ -363,11 +371,26 @@ final class Strip {
                 for (int k = 0; k < 3; k++) if (w.units[n][k] != null) unitToKnob(w, n, k, w.units[n][k]);
             }
         } catch (Throwable t) {
+            incomplete = true;
             MOD.log("could not link the knobs of slot " + n, t);
         } finally {
             indexKnobs();
+            if ((incomplete || missed) && retry > 0) lookAgain(w, n, reset, retry);
         }
     }
+
+    /** A project that is still loading changes under the search: link this slot again shortly, unless something else did. */
+    private static void lookAgain(Watch w, int n, boolean reset, long delay) {
+        int turn = w.linkTurn[n];
+        dqY.qXe().sxw(() -> {
+            synchronized (WATCHES) { if (!WATCHES.contains(w)) return; }
+            if (w.linkTurn[n] != turn) return;
+            MOD.log("slot " + n + ": linking its knobs again");
+            relink(w, n, reset, delay < LAST_RELINK ? delay * 2 : 0);
+        }, delay);
+    }
+
+    private static final long LAST_RELINK = 4000;
 
     /** Which slot and knob a parameter belongs to: Bitwig reports every knob it moves, so finding ours has to be quick. */
     private record Link(Watch w, int n, int k) {}
@@ -956,7 +979,9 @@ final class Strip {
             if (n <= 5) ids.add("MOVE_" + n);
             for (int k = 1; k <= 3; k++) for (String part : new String[]{"_K", "_M", "_A"}) ids.add("SLOT" + n + part + k);
         }
+        missed = false;
         Map<String, Object> items = find(strip, ids);
+        if (missed && items.size() < ids.size()) { MOD.log("arm: the strip is still changing"); return null; }
         Watch w = new Watch(c, strip);
         for (int n = 1; n <= 6; n++) {
             if (!(items.get("SLOT" + n + "_TYPE") instanceof rdG type) || !(items.get("SLOT" + n + "_CHAIN") instanceof IXS chain)) { MOD.log("arm: slot " + n + " incomplete"); return null; }
@@ -1340,18 +1365,25 @@ final class Strip {
         return found;
     }
 
+    /** Set when a search had to leave something out because Bitwig kept changing it: look again later. (Bitwig's main thread only.) */
+    private static boolean missed;
+
     private static List<Hit> children(Hit hit) { return children(hit, false); }
 
     private static List<Hit> children(Hit hit, boolean unrestricted) {
         List<Hit> out = new ArrayList<>();
         Object o = hit.object;
         if (o instanceof Collection<?> items) {
+            List<?> now = Copies.of(items);
+            if (now == null) { missed = true; return out; }
             int i = 0;
-            for (Object item : items) out.add(new Hit(item, hit.path + "[" + i++ + "]"));
+            for (Object item : now) out.add(new Hit(item, hit.path + "[" + i++ + "]"));
             return out;
         }
         if (o instanceof Map<?, ?> map) {
-            for (Map.Entry<?, ?> e : map.entrySet()) out.add(new Hit(e.getValue(), hit.path + "{" + e.getKey() + "}"));
+            List<? extends Map.Entry<?, ?>> now = Copies.of(map.entrySet());
+            if (now == null) { missed = true; return out; }
+            for (Map.Entry<?, ?> e : now) if (e != null) out.add(new Hit(e.getValue(), hit.path + "{" + e.getKey() + "}"));
             return out;
         }
         if (o instanceof Object[] items) {
