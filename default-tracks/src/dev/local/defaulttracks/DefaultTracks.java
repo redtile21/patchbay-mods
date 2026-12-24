@@ -55,6 +55,7 @@ public final class DefaultTracks {
             LI root = document.stE().nRx();
             if (!(root instanceof tTS rootTracks)) {
                 MOD.log("unexpected track container " + Names.of(root));
+                Notifications.toast("Default Tracks: could not create the track (see the log)");
                 return;
             }
             Place place = placeAfterSelection(root, menuSelection, window);
@@ -201,6 +202,7 @@ public final class DefaultTracks {
             List<Object> devices = new ArrayList<>(savedTrack.LQO().bDu());
             if (devices.isEmpty()) {
                 MOD.log("the saved Default Audio Track has no devices; bounced track left as is");
+                Notifications.toast("Default Tracks: the saved Default Audio Track has no devices to add");
                 return;
             }
             nB3 changes = rootTracks.cc_();

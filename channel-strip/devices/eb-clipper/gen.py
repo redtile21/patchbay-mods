@@ -18,6 +18,7 @@ import halfband as hb  # noqa: E402
 
 import ref  # noqa: E402
 
+V = "f32<2>"          # left and right together through the half-bands and the EQ; the curve takes each channel
 I = "        "
 J = I + "    "
 MAGIC = 715345
@@ -36,7 +37,7 @@ def lin(terms):
     for i, (c, name) in enumerate(terms):
         mag = fx(abs(c))
         if i == 0:
-            out += ("0.0 - " if c < 0 else "") + f"{mag} * {name}"
+            out += ("-" if c < 0 else "") + f"{mag} * {name}"
         else:
             out += (" - " if c < 0 else " + ") + f"{mag} * {name}"
     return out
@@ -51,8 +52,8 @@ HB_STATES = [("wu0", 0), ("wu1", 1), ("wd1", 1), ("wd0", 0), ("dd1", 1), ("dd0",
 
 
 def ec_decl(P):
-    return ("".join(f"    f32 {P}{v} = 0.0;\n" for v in STATE_F)
-            + "".join(hb.decl(f"{P}{s}", "f32", stage_coefs(st)) for s, st in HB_STATES))
+    return ("".join(f"    {V} {P}{v} = 0.0;\n" for v in STATE_F)
+            + "".join(hb.decl(f"{P}{s}", V, stage_coefs(st)) for s, st in HB_STATES))
 
 
 def ec_clear(P, ind):
@@ -72,12 +73,12 @@ def eq_code(P, which, res, q, out, ind):
 def up_path(P, q, src, ind):
     """Quality q's oversampled input: (code, the samples). The wet and the dry path share it."""
     T = f"{P}q{q}"
-    code = hb.up(f"{P}wu0", src, ind, "f32", f"{T}u0", stage_coefs(0))
+    code = hb.up(f"{P}wu0", src, ind, V, f"{T}u0", stage_coefs(0))
     samples = [f"{T}u0_e", f"{T}u0_o"]
     if q == 1:
         new = []
         for j, v in enumerate(samples):
-            code += hb.up(f"{P}wu1", v, ind, "f32", f"{T}u1{j}", stage_coefs(1))
+            code += hb.up(f"{P}wu1", v, ind, V, f"{T}u1{j}", stage_coefs(1))
             new += [f"{T}u1{j}_e", f"{T}u1{j}_o"]
         samples = new
     return code, samples
@@ -88,10 +89,10 @@ def down_path(P, q, samples, which, shaped, ind):
     T = f"{P}q{q}{which}"
     code, samples = shaped(samples)
     if q == 1:
-        code += hb.down(f"{P}{which}d1", samples[0], samples[1], ind, "f32", f"{T}d10", stage_coefs(1))
-        code += hb.down(f"{P}{which}d1", samples[2], samples[3], ind, "f32", f"{T}d11", stage_coefs(1))
+        code += hb.down(f"{P}{which}d1", samples[0], samples[1], ind, V, f"{T}d10", stage_coefs(1))
+        code += hb.down(f"{P}{which}d1", samples[2], samples[3], ind, V, f"{T}d11", stage_coefs(1))
         samples = [f"{T}d10", f"{T}d11"]
-    code += hb.down(f"{P}{which}d0", samples[0], samples[1], ind, "f32", f"{T}d0", stage_coefs(0))
+    code += hb.down(f"{P}{which}d0", samples[0], samples[1], ind, V, f"{T}d0", stage_coefs(0))
     return code, f"{T}d0"
 
 
@@ -100,7 +101,8 @@ def adaa_shaped(P, q):
         code, outs = "", []
         for i, v in enumerate(samples):
             y = f"{P}q{q}y{i}"
-            code += f"{J}f32 {y} = ad1({v}, {P}wp, cl_c, cl_t, cl_w);\n{J}{P}wp = {v};\n"
+            lr = ", ".join(f"ad1({v}[{k}], {P}wp[{k}], cl_c, cl_t, cl_w)" for k in (0, 1))
+            code += f"{J}{V} {y} = <{lr}>;\n{J}{P}wp = {v};\n"
             outs.append(y)
         return code, outs
     return f
@@ -111,17 +113,17 @@ def mean_shaped(P, q):
         code, outs = "", []
         for i, v in enumerate(samples):
             y = f"{P}q{q}m{i}"
-            code += f"{J}f32 {y} = 0.5 * ({v} + {P}dp);\n{J}{P}dp = {v};\n"
+            code += f"{J}{V} {y} = 0.5 * ({v} + {P}dp);\n{J}{P}dp = {v};\n"
             outs.append(y)
         return code, outs
     return f
 
 
-def engine_channel(e, ch, xin):
-    """Engine e ('a'/'b'), channel ch ('l'/'r'): sets {P}wet and {P}dry."""
-    P = f"{e}{ch}_"
+def engine(e, xin):
+    """Engine e ('a'/'b'), both channels: sets {P}wet and {P}dry."""
+    P = f"{e}_"
     E = f"e{e}_"
-    c = f"{I}// ---- engine {e.upper()}, channel {ch}\n"
+    c = f"{I}// ---- engine {e.upper()}\n"
     for q in (0, 1):
         ucode, samples = up_path(P, q, xin, J)
         wcode, wres = down_path(P, q, samples, "w", adaa_shaped(P, q), J)
@@ -132,12 +134,11 @@ def engine_channel(e, ch, xin):
 
 
 def main():
-    decl = "".join(ec_decl(f"{e}{ch}_") for e in "ab" for ch in "lr")
-    clear_funcs = "".join(f"    void clear_{e}()\n    {{\n" + ec_clear(f"{e}l_", I) + ec_clear(f"{e}r_", I) + "    }\n\n"
+    decl = "".join(ec_decl(f"{e}_") for e in "ab")
+    clear_funcs = "".join(f"    void clear_{e}()\n    {{\n" + ec_clear(f"{e}_", I) + "    }\n\n"
                           for e in "ab")
-    pre_decl = "".join(f"{I}f32 {e}{ch}_wet = 0.0;\n{I}f32 {e}{ch}_dry = 0.0;\n" for e in "ab" for ch in "lr")
-    engines = "".join(f"{I}if (act == {i} || xf < {ref.XF})\n{I}{{\n" + engine_channel(e, "l", "vt_l")
-                      + engine_channel(e, "r", "vt_r") + f"{I}}}\n" for i, e in enumerate("ab"))
+    pre_decl = "".join(f"{I}{V} {e}_wet = 0.0;\n{I}{V} {e}_dry = 0.0;\n" for e in "ab")
+    engines = "".join(f"{I}if (act == {i} || xf < {ref.XF})\n{I}{{\n" + engine(e, "vt") + f"{I}}}\n" for i, e in enumerate("ab"))
     smooth_vars = (("si", "ing_in"), ("sc", "cdb_in"), ("ss", "soft_in"), ("st", "tl_in"))
     tol = fx(ref.ADAA_TOL)
     src = f"""// GENERATED by gen.py from ref.py (the model test_dsp.py checks): edit those, not this file.
@@ -427,6 +428,7 @@ component eb_clipper
         zpre_l = pb1 * v_l - pa1 * vt_l;
         f32 vt_r = pb0 * v_r + zpre_r;
         zpre_r = pb1 * v_r - pa1 * vt_r;
+        f32<> vt = <vt_l, vt_r>;
 
         // Quality changed (and no crossfade running): set up the other engine from cleared state and fade to it
         i32 cur_q = ea_q;
@@ -452,24 +454,24 @@ component eb_clipper
         }}
 
 {pre_decl}{engines}
-        f32 yc_l = al_wet;
-        f32 yc_r = ar_wet;
-        f32 vd_l = al_dry;
-        f32 vd_r = ar_dry;
-        f32 ow_l = bl_wet;
-        f32 ow_r = br_wet;
-        f32 od_l = bl_dry;
-        f32 od_r = br_dry;
+        f32 yc_l = a_wet[0];
+        f32 yc_r = a_wet[1];
+        f32 vd_l = a_dry[0];
+        f32 vd_r = a_dry[1];
+        f32 ow_l = b_wet[0];
+        f32 ow_r = b_wet[1];
+        f32 od_l = b_dry[0];
+        f32 od_r = b_dry[1];
         if (act == 1)
         {{
-            yc_l = bl_wet;
-            yc_r = br_wet;
-            vd_l = bl_dry;
-            vd_r = br_dry;
-            ow_l = al_wet;
-            ow_r = ar_wet;
-            od_l = al_dry;
-            od_r = ar_dry;
+            yc_l = b_wet[0];
+            yc_r = b_wet[1];
+            vd_l = b_dry[0];
+            vd_r = b_dry[1];
+            ow_l = a_wet[0];
+            ow_r = a_wet[1];
+            od_l = a_dry[0];
+            od_r = a_dry[1];
         }}
         if (xf < {ref.XF})
         {{
