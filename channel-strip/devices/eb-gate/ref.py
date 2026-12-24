@@ -6,7 +6,7 @@ Changes from 0.9:
   rippled every half cycle, which made the gain ripple in Expander mode and the gate chatter).
 - Expander ratio 1:R (0.9: fixed 1:2).
 - SC HPF is given in ln(Hz) (a log knob), off at 10 Hz and below. It filters each channel and the louder one counts
-  (1.0.1; 1.0.0 filtered the mono sum, so a sound out of phase between the channels closed the gate).
+  (1.0.4; before, it filtered the mono sum, so a sound out of phase between the channels closed the gate).
 """
 from __future__ import annotations
 import math

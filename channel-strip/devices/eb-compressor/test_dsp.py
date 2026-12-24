@@ -229,12 +229,24 @@ def test_opto():
 
 
 def test_link():
-    print("link: 0 % averages the channels, 100 % follows the louder")
-    s = np.sin(2 * np.pi * 1000 * np.arange(int(0.5 * SR)) / SR)
-    x = np.stack([0.5 * s, 0.05 * s], 1)
-    _, g100, _ = ref.process(x, stereo_link=100.0, attack=1.0)
-    _, g0, _ = ref.process(x, stereo_link=0.0, attack=1.0)
-    check(g100[-1] < g0[-1] - 1.0, f"100 %: {g100[-1]:.1f} dB, 0 %: {g0[-1]:.1f} dB")
+    print("link: 0 % compresses each channel on its own, 100 % moves both with the louder")
+    s = np.sin(2 * np.pi * 1000 * np.arange(int(0.4 * SR)) / SR)
+    loud, quiet = 0.5 * s, 0.2 * s
+    late = slice(int(0.35 * SR), None)
+    alone = lambda v, **kw: ref.process(np.stack([v, v], 1), attack=1.0, **kw)[0][:, 0]
+    move = lambda y, x: db(np.abs(y[late]).max()) - db(np.abs(x[late]).max())
+    for mode in range(4):
+        y, _, _ = ref.process(np.stack([loud, quiet], 1), stereo_link=0.0, attack=1.0, mode=mode)
+        e = max(np.abs(y[:, 0] - alone(loud, mode=mode)).max(), np.abs(y[:, 1] - alone(quiet, mode=mode)).max())
+        check(e < 1e-9, f"mode {mode}, 0 %: each channel as if it were alone (difference {e:.1e})")
+    got = []
+    for link in (0.0, 50.0, 100.0):
+        y, g, _ = ref.process(np.stack([loud, quiet], 1), stereo_link=link, attack=1.0)
+        got.append((move(y[:, 0], loud), move(y[:, 1], quiet)))
+    print("    loud, quiet channel: " + "; ".join(f"{a:+.2f}, {b:+.2f} dB" for a, b in got) + " at 0, 50, 100 %")
+    check(max(abs(a - got[2][0]) for a, _ in got) < 0.02, "the louder channel is compressed alike at every Link")
+    check(abs(got[2][1] - got[2][0]) < 0.02, "100 %: both move together")
+    check(got[0][1] > got[1][1] + 0.5 > got[2][1] + 1.0, "the quiet one is held less as Link goes down")
 
 
 def test_history():

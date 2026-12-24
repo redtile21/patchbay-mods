@@ -16,9 +16,9 @@ What changed from 0.9.x, and why:
 - **True peak from real samples.** 0.9.x extrapolated the next sample (2c - m1). The detector now runs an 8x
   windowed-sinc interpolator (12 taps a phase) over the input; it is TP_DELAY samples late, which the gain path's
   delay takes off the lookahead budget. Each sample's need covers the inter-sample peaks on both sides of it.
-- **Stereo Link works per channel** (1.0.1). Each channel has its own need, envelope and gain; Link moves the level a
+- **Stereo Link works per channel** (1.0.4). Each channel has its own need, envelope and gain; Link moves the level a
   channel answers to from its own peak (0 %) to the louder channel's (100 %), so it is never below its own peak and the
-  ceiling holds at every setting. 1.0.0 answered to a mix of the louder channel and the average with one gain: a
+  ceiling holds at every setting. Before, it answered to a mix of the louder channel and the average with one gain: a
   hard-left sound at +6 dB passed a -1 dB ceiling by 2.4 dB at 50 % and 5.9 dB at 0 %, and was clipped there. 100 %
   is unchanged.
 - **Smoothed Input Gain and Ceiling** (three 7 ms one-poles on the dB value; field notes: stepped automation into a

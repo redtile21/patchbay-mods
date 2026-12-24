@@ -72,6 +72,13 @@ component eb_compressor
     i32 c_am_m = -1;
     f32 am_db = 0.0;
     f32 gr_db = 0.0;
+    // the right channel's own
+    f32 gr_db_r = 0.0;
+    f32 opto_mem_r = 0.0;
+    f32 c_att_r = -1.0;
+    f32 c_rel_r = -1.0;
+    f32 att_c_r = 0.0;
+    f32 rel_c_r = 0.0;
     // meters and readouts (0.9's), the log10s once a block
     f32 in_env = 0.0;
     f32 out_env = 0.0;
@@ -272,6 +279,10 @@ component eb_compressor
             c_att = -1.0;
             c_rel = -1.0;
             gr_db = 0.0;
+            gr_db_r = 0.0;
+            opto_mem_r = 0.0;
+            c_att_r = -1.0;
+            c_rel_r = -1.0;
             in_env = 0.0;
             out_env = 0.0;
             in_vu = 0.0;
@@ -358,7 +369,15 @@ component eb_compressor
             b = sqrt(rms_pw[1]);
         }
         f32 lk = bound(p_lk, 0.0, 100.0) * 0.01;
-        f32 level = lk * fmax(a, b) + (1.0 - lk) * (a + b) * 0.5;
+        // Stereo Link: each channel answers to its own level at 0 %, to the louder one's at 100 %
+        f32 level = lk * fmax(a, b) + (1.0 - lk) * a;
+        f32 level_r = lk * fmax(a, b) + (1.0 - lk) * b;
+        // the right channel's own reduction, worked out only while it differs from the left's
+        i32 split = 0;
+        if (level_r != level || gr_db_r != gr_db || opto_mem_r != opto_mem)
+        {
+            split = 1;
+        }
         f32 x_db = 20.0 * log10(fmax(0.000001, level));
         f32 gr_target = gcomp(x_db, s_thr3, s_rat3, s_kn3, md);
 
@@ -399,15 +418,69 @@ component eb_compressor
         {
             gr_db = rel_c * gr_db + (1.0 - rel_c) * gr_target;
         }
+        if (split == 1)
+        {
+            f32 x_db_r = 20.0 * log10(fmax(0.000001, level_r));
+            f32 gr_target_r = gcomp(x_db_r, s_thr3, s_rat3, s_kn3, md);
 
-        f32<> wet = x * dbgain(gr_db + s_mk3);
+            f32 att_ms_r = bound(p_att, 0.1, 100.0);
+            f32 rel_ms_r = bound(p_rel, 10.0, 2000.0);
+            opto_mem_r = opto_mem_r + om_k * (bound(0.0 - gr_db_r / 12.0, 0.0, 1.0) - opto_mem_r);
+            if (p_mode == 1)
+            {
+                att_ms_r = fmax(att_ms_r, 10.0);
+                rel_ms_r = rel_ms_r * (0.4 + 2.6 * opto_mem_r) * (1.0 + 1.5 * bound((gr_db_r + 3.0) * 0.5, 0.0, 1.0));
+            }
+            if (p_mode == 2)
+            {
+                att_ms_r = fmax(0.02, att_ms_r * 0.2);
+                rel_ms_r = rel_ms_r * 0.6;
+            }
+            if (p_mode == 3)
+            {
+                att_ms_r = fmax(att_ms_r, 5.0);
+                rel_ms_r = rel_ms_r * 1.5;
+            }
+            if (att_ms_r != c_att_r)
+            {
+                c_att_r = att_ms_r;
+                att_c_r = exp(-1.0 / (att_ms_r * 0.001 * sr));
+            }
+            if (rel_ms_r != c_rel_r)
+            {
+                c_rel_r = rel_ms_r;
+                rel_c_r = exp(-1.0 / (rel_ms_r * 0.001 * sr));
+            }
+            if (gr_target_r < gr_db_r)
+            {
+                gr_db_r = att_c_r * gr_db_r + (1.0 - att_c_r) * gr_target_r;
+            }
+            else
+            {
+                gr_db_r = rel_c_r * gr_db_r + (1.0 - rel_c_r) * gr_target_r;
+            }
+        }
+        else
+        {
+            gr_db_r = gr_db;
+            opto_mem_r = opto_mem;
+        }
+
+        f32 gn = dbgain(gr_db + s_mk3);
+        f32 gn_r = gn;
+        if (split == 1)
+        {
+            gn_r = dbgain(gr_db_r + s_mk3);
+        }
+        f32<> wet = <x[0] * gn, x[1] * gn_r>;
         f32 c = s_c03 + bound(0.0 - gr_db / 20.0, 0.0, 1.0) * s_c13;
-        if (c > 0.000001)
+        f32 c_r = s_c03 + bound(0.0 - gr_db_r / 20.0, 0.0, 1.0) * s_c13;
+        if (c > 0.000001 || c_r > 0.000001)
         {
             // colour: a little soft saturation that grows with the reduction (FET, Vari-Mu)
             f32 wl = wet[0];
             f32 wr = wet[1];
-            wet = <wl * (1.0 - c) + soft(wl) * c, wr * (1.0 - c) + soft(wr) * c>;
+            wet = <wl * (1.0 - c) + soft(wl) * c, wr * (1.0 - c_r) + soft(wr) * c_r>;
         }
         f32 m = s_mix3;
         f32<> y = x * (1.0 - m) + wet * m;
@@ -421,7 +494,7 @@ component eb_compressor
         in_vu = in_vu + vu_k * (in_env - in_vu);
         out_vu = out_vu + vu_k * (out_env - out_vu);
         f32 hold_len = 5.0 * sr;
-        f32 gr_now = 0.0 - gr_db;
+        f32 gr_now = 0.0 - fmin(gr_db, gr_db_r);      // the most reduction
         if (pin >= in_pk)
         {
             in_pk = pin;
