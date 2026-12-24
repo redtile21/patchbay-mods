@@ -128,7 +128,7 @@ HELP = {
                             "for it. At 96 kHz and above Lookahead reaches as far as that delay allows (3.3 ms at 96 "
                             "kHz).",
     "eb.limiter.stereo_link": "How much the two channels share the same gain reduction: 100 % keeps the stereo image "
-                              "steady.",
+                              "steady, 0 % limits each side on its own. The ceiling holds at every setting.",
     "eb.limiter.mode": "Transparent limits cleanly. Punchy soft-clips the peaks first, so more of the punch survives. "
                        "Loud clips harder and releases faster.",
     "eb.limiter.auto_release": "Program-dependent release: short peaks recover fast, while sustained limiting recovers "

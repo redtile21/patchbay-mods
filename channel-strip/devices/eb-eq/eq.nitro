@@ -175,6 +175,7 @@ component eb_eq
     f32 vu_in = 0.0;
     f32 vu_out = 0.0;
     f32 vu_k = 0.0;
+    f32 meter_k = 0.9998;
     f32<4> disp_a = 0.0;
     f32<4> disp_b = 0.0;
     // ref.bell_q: Console narrows as the gain grows, Passive is broad.
@@ -293,6 +294,7 @@ component eb_eq
             srinit = sr;
             glide = 1.0 - exp(-1.0 / (0.007 * sr));
             vu_k = 1.0 - exp(-1.0 / (0.065 * sr));
+            meter_k = exp(-1.0 / (0.104 * sr));      // the same fall time at every sample rate (0.9998 a sample at 48 kHz)
             in_env = 0.0;
             out_env = 0.0;
             vu_in = 0.0;
@@ -693,8 +695,8 @@ component eb_eq
         ic2_lp2 = 2.0 * v2_lp2 - ic2_lp2;
         s = c_lp2_m0 * s + c_lp2_m1 * v1_lp2 + c_lp2_m2 * v2_lp2;
         out = s;
-        in_env = fmax(fmax(fabs(x[0]), fabs(x[1])), in_env * 0.9998);
-        out_env = fmax(fmax(fabs(s[0]), fabs(s[1])), out_env * 0.9998);
+        in_env = fmax(fmax(fabs(x[0]), fabs(x[1])), in_env * meter_k);
+        out_env = fmax(fmax(fabs(s[0]), fabs(s[1])), out_env * meter_k);
         vu_in = vu_in + vu_k * (in_env - vu_in);
         vu_out = vu_out + vu_k * (out_env - vu_out);
         disp_n = disp_n + 1;

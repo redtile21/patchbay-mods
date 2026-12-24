@@ -65,12 +65,21 @@ def hpf():
     assert g_off[-1] > -1 and g_on[-1] < -39
 
 
+def hpf_stereo():
+    # SC HPF must not depend on how the channels relate: in phase, out of phase and one side only all open the gate.
+    m = tone(1000, 0.4, 10 ** (-30 / 20))[:, 0]
+    for name, x in (("in phase", [m, m]), ("out of phase", [m, -m]), ("left only", [m, 0 * m])):
+        _, g = ref.process(np.stack(x, 1), SR, dict(mode=1, threshold=-20.0, release=20.0, sc_hpf=math.log(100.0)))
+        print(f"sc hpf 100 Hz, 1 kHz {name}: {g[-1]:.2f} dB")
+        assert abs(g[-1] - (-10.0)) < 0.3        # 1:2, 10 dB below the threshold
+
+
 def nonfinite():
     x = tone(1000, 0.1); x[100] = np.nan; x[200] = np.inf
     y, g = ref.process(x, SR)
     assert np.all(np.isfinite(y)) and np.all(np.isfinite(g))
 
 
-for t in (ripple, ratio, lookahead, latency, hpf, nonfinite):
+for t in (ripple, ratio, lookahead, latency, hpf, hpf_stereo, nonfinite):
     t()
 print("TESTS_OK")

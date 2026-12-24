@@ -92,7 +92,7 @@ Run these in the Patchbay-devices checkout (EB BlackStrip's units: build them in
    EB BlackStrip's units: build with `sh channel-strip/build-devices.sh` (blueprint checkout at
    `~/dev/bitwig-devices-blueprint`), then run its preflight on each device in that checkout:
    `scripts/device_preflight.py` for the hybrid-profile units, `scripts/modulator_preflight.py` for those whose
-   manifest selects `source-document` (De-esser, EQ, BlackStrip, Visualizer), each with
+   manifest selects `source-document` (De-esser, EQ, Gain, Gate, BlackStrip, Visualizer), each with
    `--project-file <device>/bitwig-project.macos-6.1.10.json --compiler-inputs local/host-tools/macos-arm64-bitwig-6.1.10/compiler-inputs.json`.
    All must PASS. The source-document gate's Nitro lints are only advisory: keep them clean too.
 5. **README:** the device's own `README.md` gets the version and how to install. For a new device, add a row to the

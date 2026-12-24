@@ -100,6 +100,7 @@ component eb_compressor
     f32 in_vu = 0.0;
     f32 out_vu = 0.0;
     f32 vu_k = 0.0;
+    f32 meter_k = 0.999;
     f32 in_pk = 0.0;
     f32 out_pk = 0.0;
     f32 gr_pk = 0.0;
@@ -251,6 +252,7 @@ component eb_compressor
             in_vu = 0.0;
             out_vu = 0.0;
             vu_k = 1.0 - exp(-1.0 / ({fx(VU_S)} * sr));
+            meter_k = exp(-1.0 / (0.0208 * sr));      // the same fall time at every sample rate (0.999 a sample at 48 kHz)
             in_pk = 0.0;
             out_pk = 0.0;
             gr_pk = 0.0;
@@ -361,8 +363,8 @@ component eb_compressor
         // meters and readouts (0.9's envelopes and 5 s holds), packed once a block
         f32 pin = fmax(fabs(x[0]), fabs(x[1]));
         f32 pout = fmax(fabs(y[0]), fabs(y[1]));
-        in_env = fmax(pin, in_env * 0.999);
-        out_env = fmax(pout, out_env * 0.999);
+        in_env = fmax(pin, in_env * meter_k);
+        out_env = fmax(pout, out_env * meter_k);
         in_vu = in_vu + vu_k * (in_env - in_vu);
         out_vu = out_vu + vu_k * (out_env - out_vu);
         f32 hold_len = 5.0 * sr;

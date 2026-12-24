@@ -16,6 +16,11 @@ What changed from 0.9.x, and why:
 - **True peak from real samples.** 0.9.x extrapolated the next sample (2c - m1). The detector now runs an 8x
   windowed-sinc interpolator (12 taps a phase) over the input; it is TP_DELAY samples late, which the gain path's
   delay takes off the lookahead budget. Each sample's need covers the inter-sample peaks on both sides of it.
+- **Stereo Link works per channel** (1.0.1). Each channel has its own need, envelope and gain; Link moves the level a
+  channel answers to from its own peak (0 %) to the louder channel's (100 %), so it is never below its own peak and the
+  ceiling holds at every setting. 1.0.0 answered to a mix of the louder channel and the average with one gain: a
+  hard-left sound at +6 dB passed a -1 dB ceiling by 2.4 dB at 50 % and 5.9 dB at 0 %, and was clipped there. 100 %
+  is unchanged.
 - **Smoothed Input Gain and Ceiling** (three 7 ms one-poles on the dB value; field notes: stepped automation into a
   nonlinearity zips). Coefficients are computed only when a control or the sample rate changes.
 """
@@ -32,6 +37,7 @@ TAPS = 12                    # interpolator taps per phase
 TP_DELAY = TAPS // 2         # the detector looks at input sample t - TP_DELAY
 TP_OVER = 8                  # interpolated points per sample interval (8x: a 4x grid misses peaks by up to 0.26 dB at 15 kHz)
 SMOOTH_MS = 7.0
+METER_TAU = 0.104            # s, the meters' decay: 0.9998 a sample at 48 kHz, now the same time at every rate (EB Clipper's)
 TP_MARGIN_DB = 0.1           # threshold below the ceiling when True Peak is on: a BS.1770 meter then reads at most the ceiling
                              # (test_dsp.py `truepeak`; without it bright material read 0.09 dB over)
 
@@ -83,42 +89,79 @@ def sclip(v, k, lim):
     return math.copysign(k + (lim - k) * th((m - k) / (lim - k)), v)
 
 
-class Limiter:
-    def __init__(self, sr):
-        self.sr = sr
-        self.first = True
-        self.wp = 0
-        self.dl = np.zeros((BUF, 2))
+class Gain:
+    """One channel's gain: needs -> window minimum -> release -> box average."""
+
+    def __init__(self):
         self.gt = np.ones(BUF)        # needed gain per detector sample
         self.eb = np.ones(BUF)        # released envelope, input to the box average
         self.gd = np.ones(BUF)        # box-averaged gain, delayed before it is applied
-        self.hist = np.zeros((TAPS, 2))   # last TAPS input samples, newest first
-        self.prev_iv = np.zeros(2)     # peak of the interval before the current detector sample
         self.dq = deque()             # (ring position, value), values increasing from front to back
         self.sum = 0.0
         self.n = -1
         self.fast = 1.0
         self.slow = 1.0
-        self.sm_in = [0.0] * 3
-        self.sm_ce = [0.0] * 3
-        self.clamped = 0              # samples where the safety clamp changed the output (test metric)
-        self.pre_clamp_peak = 0.0
 
-    def age(self, pos):
-        a = self.wp - pos
-        return a + BUF if a < 0 else a
-
-    def rebuild(self, n):
+    def rebuild(self, wp, n):
         self.dq.clear()
         self.sum = 0.0
         for back in range(n - 1, -1, -1):
-            pos = (self.wp - back) % BUF
+            pos = (wp - back) % BUF
             v = self.gt[pos]
             while self.dq and self.dq[-1][1] >= v:
                 self.dq.pop()
             self.dq.append((pos, v))
             self.sum += self.eb[pos]
         self.n = n
+
+    def tick(self, wp, need, n, rel_ms, auto_release, sr):
+        self.gt[wp] = need
+        if n != self.n:
+            # Lookahead moved (or the first sample): rebuild the queue and the sum over the last n samples. The new
+            # sample's envelope isn't known yet; count the previous one in its place and fix it below.
+            self.eb[wp] = self.eb[(wp - 1) % BUF]
+            self.rebuild(wp, n)
+        else:
+            while self.dq and self.dq[-1][1] >= need:
+                self.dq.pop()
+            self.dq.append((wp, need))
+            self.sum -= self.eb[(wp - n) % BUF]
+            self.eb[wp] = self.eb[(wp - 1) % BUF]
+            self.sum += self.eb[wp]
+        while (wp - self.dq[0][0]) % BUF >= n:
+            self.dq.popleft()
+        gmin = self.dq[0][1]
+        if auto_release:
+            rf = math.exp(-1.0 / (0.25 * rel_ms * 0.001 * sr))
+            self.fast = min(gmin, rf * self.fast + (1.0 - rf) * gmin)
+            sa = math.exp(-1.0 / (0.05 * sr))
+            sr2 = math.exp(-1.0 / (3.0 * rel_ms * 0.001 * sr))
+            k = sa if gmin < self.slow else sr2
+            self.slow = k * self.slow + (1.0 - k) * gmin
+            env = min(self.fast, self.slow)
+        else:
+            rel = math.exp(-1.0 / (rel_ms * 0.001 * sr))
+            self.fast = min(gmin, rel * self.fast + (1.0 - rel) * gmin)
+            self.slow = self.fast
+            env = self.fast
+        self.sum += env - self.eb[wp]
+        self.eb[wp] = env
+        self.gd[wp] = self.sum / n
+
+
+class Limiter:
+    def __init__(self, sr):
+        self.sr = sr
+        self.first = True
+        self.wp = 0
+        self.dl = np.zeros((BUF, 2))
+        self.ch = [Gain(), Gain()]    # one gain per channel; they are the same at Stereo Link 100 %
+        self.hist = np.zeros((TAPS, 2))   # last TAPS input samples, newest first
+        self.prev_iv = np.zeros(2)     # peak of the interval before the current detector sample
+        self.sm_in = [0.0] * 3
+        self.sm_ce = [0.0] * 3
+        self.clamped = 0              # samples where the safety clamp changed the output (test metric)
+        self.pre_clamp_peak = 0.0
 
     def tick(self, x, p):
         """x: stereo sample; p: dict input_gain, ceiling, release, lookahead, stereo_link, mode, auto_release,
@@ -157,61 +200,29 @@ class Limiter:
             b = max(b, iv[1], self.prev_iv[1])
             self.prev_iv = iv
         lk = bound(p["stereo_link"], 0.0, 100.0) * 0.01
-        peak = lk * max(a, b) + (1.0 - lk) * (a + b) * 0.5
+        top = max(a, b)
         thr = ceil_lin * (dbgain(-TP_MARGIN_DB) if p["true_peak"] else 1.0)
-        need = thr / peak if peak > thr else 1.0
 
         lat = min(latency_samples(sr), BUF - 1)
         n = int(max(1.0, min(math.floor(bound(p["lookahead"], 0.0, 5.0) * 0.001 * sr), lat - TP_DELAY + 1)))
         self.wp = (self.wp + 1) % BUF
         self.dl[self.wp] = v
-        self.gt[self.wp] = need
-        if n != self.n:
-            # Lookahead moved (or the first sample): rebuild the queue and the sum over the last n samples. The new
-            # sample's envelope isn't known yet; count the previous one in its place and fix it below.
-            self.eb[self.wp] = self.eb[(self.wp - 1) % BUF]
-            self.rebuild(n)
-        else:
-            while self.dq and self.dq[-1][1] >= need:
-                self.dq.pop()
-            self.dq.append((self.wp, need))
-            self.sum -= self.eb[(self.wp - n) % BUF]
-            self.eb[self.wp] = self.eb[(self.wp - 1) % BUF]
-            self.sum += self.eb[self.wp]
-        while self.age(self.dq[0][0]) >= n:
-            self.dq.popleft()
-        gmin = self.dq[0][1]
-
         rel_ms = bound(p["release"], 1.0, 1000.0) * (0.5 if p["mode"] == 2 else 1.0)
-        if p["auto_release"]:
-            rf = math.exp(-1.0 / (0.25 * rel_ms * 0.001 * sr))
-            self.fast = min(gmin, rf * self.fast + (1.0 - rf) * gmin)
-            sa = math.exp(-1.0 / (0.05 * sr))
-            sr2 = math.exp(-1.0 / (3.0 * rel_ms * 0.001 * sr))
-            k = sa if gmin < self.slow else sr2
-            self.slow = k * self.slow + (1.0 - k) * gmin
-            env = min(self.fast, self.slow)
-        else:
-            rel = math.exp(-1.0 / (rel_ms * 0.001 * sr))
-            self.fast = min(gmin, rel * self.fast + (1.0 - rel) * gmin)
-            self.slow = self.fast
-            env = self.fast
-        self.sum += env - self.eb[self.wp]
-        self.eb[self.wp] = env
-        g = self.sum / n
-        self.gd[self.wp] = g
+        for own, g in zip((a, b), self.ch):
+            level = lk * top + (1.0 - lk) * own          # never below the channel's own peak
+            g.tick(self.wp, thr / level if level > thr else 1.0, n, rel_ms, p["auto_release"], sr)
 
         # Sample t - TP_DELAY leaves the audio delay at t - TP_DELAY + lat; the box average is at or below its need
         # from t to t + n - 1, so the gain is read (lat - TP_DELAY - (n - 1)) samples late.
         gdel = lat - TP_DELAY - (n - 1)
-        gain = self.gd[(self.wp - gdel) % BUF]
+        gain = np.array([g.gd[(self.wp - gdel) % BUF] for g in self.ch])
         y = self.dl[(self.wp - lat) % BUF] * gain
         self.pre_clamp_peak = max(self.pre_clamp_peak, float(np.abs(y).max()))
         yc = np.clip(y, -ceil_lin, ceil_lin)
         if np.any(np.abs(yc - y) > 1e-9):
             self.clamped += 1
-        self.gain = gain
-        self.peak = peak
+        self.gain = float(gain.min())       # the most reduction: what the meters and the history show
+        self.gains = gain
         return yc
 
 

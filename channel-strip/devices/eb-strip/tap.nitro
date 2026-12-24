@@ -11,6 +11,8 @@ component eb_tap
     audio_outport f32<4> display;
     audio_outport f32<4> display2;
 
+    f32 p_sr = 0.0;
+    f32 meter_k = 0.9995;
     f32 in_env = 0.0;
     f32 out_env = 0.0;
     i32 disp_n = 0;
@@ -19,13 +21,19 @@ component eb_tap
 
     process
     {
+        f32 sr = EC.samplerate;
+        if (sr != p_sr)
+        {
+            p_sr = sr;
+            meter_k = exp(-1.0 / (0.0417 * sr));      // the same fall time at every sample rate (0.9995 a sample at 48 kHz)
+        }
         f32<> x = prev;
         f32<> y = in;
         out = y;
         f32 pin = fmax(fabs(x[0]), fabs(x[1]));
         f32 pout = fmax(fabs(y[0]), fabs(y[1]));
-        in_env = fmax(pin, in_env * 0.9995);
-        out_env = fmax(pout, out_env * 0.9995);
+        in_env = fmax(pin, in_env * meter_k);
+        out_env = fmax(pout, out_env * meter_k);
         f32 kd = cast(kind, f32);
         f32 v1 = k1;
         f32 v2 = k2;

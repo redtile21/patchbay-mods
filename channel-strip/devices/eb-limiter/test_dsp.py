@@ -1,5 +1,5 @@
 """Offline checks of the EB Limiter model (ref.py).
-Run: uv run --with numpy python test_dsp.py [latency|interp|ceiling|truepeak|old|zipper|lookahead|nonfinite|all]"""
+Run: uv run --with numpy python test_dsp.py [latency|interp|ceiling|truepeak|old|zipper|lookahead|link|nonfinite|all]"""
 import math
 import sys
 
@@ -188,6 +188,33 @@ def t_lookahead():
     check("clamped under 0.1 % of samples", lim.clamped < len(x) * 0.001, f"({lim.clamped})")
 
 
+def t_link():
+    print("link: the ceiling holds at every Stereo Link; 0 % leaves a quiet channel alone")
+    n = int(0.6 * SR)
+    s = np.sin(2 * np.pi * 997 * np.arange(n) / SR) * ref.dbgain(6.0)
+    late = slice(n // 2, n)
+    d = drums(1.0) * ref.dbgain(12.0)
+    wide = np.stack([d[:, 0], 0.4 * np.roll(d[:, 1], 5000)], axis=1)        # different peaks in each channel
+    for nm, x in (("hard left", np.stack([s, 0 * s], 1)), ("right 12 dB down", np.stack([s, 0.251 * s], 1)),
+                  ("different drums", wide)):
+        for link in (0.0, 50.0, 100.0):
+            for tp in (False, True):
+                y, _, lim = ref.run(x, SR, stereo_link=link, true_peak=tp)
+                check(f"{nm}, Link {link:g}, True Peak {tp}", lim.clamped == 0,
+                      f"(pre-clamp peak {db(lim.pre_clamp_peak):+.3f} dBFS, clamped {lim.clamped})")
+    x = np.stack([s, 0.1 * s], 1)
+    drop = []
+    for link in (0.0, 50.0, 100.0):
+        y, _, _ = ref.run(x, SR, stereo_link=link, true_peak=False)
+        drop.append([db(np.abs(y[late, c]).max()) - db(np.abs(x[late, c]).max()) for c in (0, 1)])
+    print("    a quiet right channel (-14 dB) moves by " + ", ".join(f"{r:+.2f}" for _, r in drop) + " dB at Link 0, 50, 100 %")
+    check("the loud channel is limited alike at every Link", max(abs(l - drop[2][0]) for l, _ in drop) < 0.01)
+    check("0 % leaves it alone, 100 % moves it with the left", abs(drop[0][1]) < 0.01 and abs(drop[2][1] - drop[2][0]) < 0.01)
+    # Link swept while the channels differ: smooth, and still under the ceiling
+    y, _, lim = ref.run(wide, SR, stereo_link=np.repeat(np.linspace(100.0, 0.0, len(wide) // 256 + 1), 256)[:len(wide)], true_peak=False)
+    check("Link swept 100 to 0 %", lim.clamped == 0, f"(clamped {lim.clamped})")
+
+
 def t_nonfinite():
     print("nonfinite: NaN and infinite input become silence; the limiter recovers")
     x = drums(0.5) * 0.5
@@ -199,7 +226,7 @@ def t_nonfinite():
 
 
 TESTS = {"latency": t_latency, "interp": t_interp, "ceiling": t_ceiling, "truepeak": t_truepeak, "old": t_old,
-         "zipper": t_zipper, "lookahead": t_lookahead, "nonfinite": t_nonfinite}
+         "zipper": t_zipper, "lookahead": t_lookahead, "link": t_link, "nonfinite": t_nonfinite}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or ["all"]

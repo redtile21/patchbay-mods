@@ -115,7 +115,7 @@ for c in CHOICES:
     w(f"    i32 p_{c} = -1;")
 w("    i32 disp_n = 0;")
 w("    // the meter needles: input and output followers smoothed as a VU meter, 99 % in 300 ms (display only)")
-w("    f32 in_env = 0.0;\n    f32 out_env = 0.0;\n    f32 vu_in = 0.0;\n    f32 vu_out = 0.0;\n    f32 vu_k = 0.0;")
+w("    f32 in_env = 0.0;\n    f32 out_env = 0.0;\n    f32 vu_in = 0.0;\n    f32 vu_out = 0.0;\n    f32 vu_k = 0.0;\n    f32 meter_k = 0.9998;")
 w("    f32<4> disp_a = 0.0;")
 w("    f32<4> disp_b = 0.0;")
 w("""    // ref.bell_q: Console narrows as the gain grows, Passive is broad.
@@ -198,6 +198,7 @@ w(f"""        i32 snap = 0;
             srinit = sr;
             glide = 1.0 - exp(-1.0 / ({fx(ref.SMOOTH)} * sr));
             vu_k = 1.0 - exp(-1.0 / (0.065 * sr));
+            meter_k = exp(-1.0 / (0.104 * sr));      // the same fall time at every sample rate (0.9998 a sample at 48 kHz)
             in_env = 0.0;
             out_env = 0.0;
             vu_in = 0.0;
@@ -302,8 +303,8 @@ for n in SECTIONS:
     w(f"        ic2_{n} = 2.0 * v2_{n} - ic2_{n};")
     w(f"        s = c_{n}_m0 * s + c_{n}_m1 * v1_{n} + c_{n}_m2 * v2_{n};")
 w("        out = s;")
-w("""        in_env = fmax(fmax(fabs(x[0]), fabs(x[1])), in_env * 0.9998);
-        out_env = fmax(fmax(fabs(s[0]), fabs(s[1])), out_env * 0.9998);
+w("""        in_env = fmax(fmax(fabs(x[0]), fabs(x[1])), in_env * meter_k);
+        out_env = fmax(fmax(fabs(s[0]), fabs(s[1])), out_env * meter_k);
         vu_in = vu_in + vu_k * (in_env - vu_in);
         vu_out = vu_out + vu_k * (out_env - vu_out);""")
 w(f"""        disp_n = disp_n + 1;

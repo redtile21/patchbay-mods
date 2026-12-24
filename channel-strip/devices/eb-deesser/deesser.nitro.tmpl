@@ -20,6 +20,9 @@ component eb_deesser
     f32 vu_in = 0.0;
     f32 vu_out = 0.0;
     f32 vu_k = 0.0;
+    f32 sib_k = 0.9995;
+    f32 out_k = 0.9998;
+    f32 in_k = 0.999;
     f32 vu_sr = 0.0;
     f32 out_pk = 0.0;
     f32 t_out = 0.0;
@@ -241,17 +244,21 @@ component eb_deesser
         f32<> y = o + (hp - o) * s_lis;
         out = y;
 
-        sib_env = fmax(det + s_rel * (lin - det), sib_env * 0.9995);
         f32 pout = fmax(fabs(y[0]), fabs(y[1]));
 
         // Meters: decaying envelopes, five-second peak holds, gain change held for the number.
-        out_env = fmax(pout, out_env * 0.9998);
-        in_env = fmax(full, in_env * 0.999);
         if (sr != vu_sr)
         {
             vu_sr = sr;
             vu_k = 1.0 - exp(-1.0 / (0.065 * sr));
+            // the same fall times at every sample rate (0.9995, 0.9998 and 0.999 a sample at 48 kHz)
+            sib_k = exp(-1.0 / (0.0417 * sr));
+            out_k = exp(-1.0 / (0.104 * sr));
+            in_k = exp(-1.0 / (0.0208 * sr));
         }
+        sib_env = fmax(det + s_rel * (lin - det), sib_env * sib_k);
+        out_env = fmax(pout, out_env * out_k);
+        in_env = fmax(full, in_env * in_k);
         vu_in = vu_in + vu_k * (in_env - vu_in);
         vu_out = vu_out + vu_k * (out_env - vu_out);
         f32 hold_len = 5.0 * sr;

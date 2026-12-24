@@ -5,7 +5,8 @@ Changes from 0.9:
 - Detector: the peak is held for HOLD_S before it decays, so a steady bass note gives a steady level (0.9's 5 ms decay
   rippled every half cycle, which made the gain ripple in Expander mode and the gate chatter).
 - Expander ratio 1:R (0.9: fixed 1:2).
-- SC HPF is given in ln(Hz) (a log knob), off at 10 Hz and below.
+- SC HPF is given in ln(Hz) (a log knob), off at 10 Hz and below. It filters each channel and the louder one counts
+  (1.0.1; 1.0.0 filtered the mono sum, so a sound out of phase between the channels closed the gate).
 """
 from __future__ import annotations
 import math
@@ -31,7 +32,7 @@ def process(x, sr, p=None, lat=LAT, hold_s=HOLD_S):
     dl = np.zeros((max(lat, 1), 2), dtype=np.float32)
     wp = 0
     env = f(0); hc = 0.0; g = f(0); is_open = 0; hold_n = 0.0
-    hp1 = hp1x = hp2 = hp2x = f(0)
+    hp1 = hp1x = hp2 = hp2x = np.zeros(2, dtype=f)
     hz = math.exp(q["sc_hpf"])
     a_hp = f(math.exp(-2 * math.pi * min(hz, 500.0) / sr))
     dec = f(math.exp(-1.0 / (DECAY_S * sr)))
@@ -45,10 +46,9 @@ def process(x, sr, p=None, lat=LAT, hold_s=HOLD_S):
             s[:] = 0
         det = f(max(abs(s[0]), abs(s[1])))
         if hz > HPF_OFF:
-            m = f(0.5) * (s[0] + s[1])
-            hp1 = a_hp * (hp1 + m - hp1x); hp1x = m
+            hp1 = a_hp * (hp1 + s - hp1x); hp1x = s
             hp2 = a_hp * (hp2 + hp1 - hp2x); hp2x = hp1
-            det = f(abs(hp2))
+            det = f(np.abs(hp2).max())
         if det >= env:
             env = det; hc = hold_len
         elif hc > 0:
