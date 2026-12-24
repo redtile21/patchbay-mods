@@ -345,6 +345,7 @@ component eb_saturation
     i32 act = 0;
     i32 xf = {ref.XF};
     i32 dry_n = 0;      // samples the dry path has run for (up to {ref.DRY_WARM}); 0: Mix is at 100 % and it rests
+    f32 rest_n = 0.0;   // samples Mix has been at 100 %
 {decl}
     // smoothing (three one-poles each), cached coefficients, filters after the engines, meters
     f32 sm_a = 0.0;
@@ -659,23 +660,36 @@ component eb_saturation
             c_tone = -1000.0;
             c_out = -1000.0;
             dry_n = 0;
+            rest_n = {ref.DRY_HOLD} * sr;
             if (mi_in < 100.0)
             {{
                 dry_n = {ref.DRY_WARM};
             }}
         }}
 
-        // At Mix 100 % the dry path rests. When Mix leaves 100 %, its filters run for {ref.DRY_WARM} samples before Mix moves.
+        // After {ref.DRY_HOLD} s at Mix 100 % the dry path rests (not sooner: Mix modulated in rhythm keeps its timing). When Mix leaves 100 %, its filters run for {ref.DRY_WARM} samples before Mix moves.
         f32 mi_go = mi_in;
         if (mi_in >= 100.0 && sm3 > 99.97)
         {{
-            sm1 = 100.0;
-            sm2 = 100.0;
-            sm3 = 100.0;
-            dry_n = 0;
+            if (rest_n < {ref.DRY_HOLD} * sr)
+            {{
+                rest_n = rest_n + 1.0;
+                if (dry_n > 0 && dry_n < {ref.DRY_WARM})
+                {{
+                    dry_n = dry_n + 1;
+                }}
+            }}
+            else
+            {{
+                sm1 = 100.0;
+                sm2 = 100.0;
+                sm3 = 100.0;
+                dry_n = 0;
+            }}
         }}
         else
         {{
+            rest_n = 0.0;
             if (dry_n == 0)
             {{
                 if (ea_type != 6)

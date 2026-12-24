@@ -40,6 +40,14 @@ component eb_eq
     f32 t_hp_m2 = 0.0;
     f32<2> ic1_hp = 0.0;
     f32<2> ic2_hp = 0.0;
+    f32 a1_hp = 0.0;
+    f32 a2_hp = 0.0;
+    f32 a3_hp = 0.0;
+    i32 on_hp = 1;        // 0: resting, it changes nothing
+    i32 set_hp = 0;       // 1: its coefficients have arrived
+    i32 id_hp = 0;        // 1: its targets change nothing
+    f32 idle_hp = 0.0;    // samples for which they have
+    i32 warm_hp = 0;      // samples it still runs unheard after a rest
     f32 c_hp2_g = 0.1;
     f32 t_hp2_g = 0.1;
     f32 c_hp2_k = 1.0;
@@ -52,6 +60,14 @@ component eb_eq
     f32 t_hp2_m2 = 0.0;
     f32<2> ic1_hp2 = 0.0;
     f32<2> ic2_hp2 = 0.0;
+    f32 a1_hp2 = 0.0;
+    f32 a2_hp2 = 0.0;
+    f32 a3_hp2 = 0.0;
+    i32 on_hp2 = 1;        // 0: resting, it changes nothing
+    i32 set_hp2 = 0;       // 1: its coefficients have arrived
+    i32 id_hp2 = 0;        // 1: its targets change nothing
+    f32 idle_hp2 = 0.0;    // samples for which they have
+    i32 warm_hp2 = 0;      // samples it still runs unheard after a rest
     f32 c_lo_g = 0.1;
     f32 t_lo_g = 0.1;
     f32 c_lo_k = 1.0;
@@ -64,6 +80,14 @@ component eb_eq
     f32 t_lo_m2 = 0.0;
     f32<2> ic1_lo = 0.0;
     f32<2> ic2_lo = 0.0;
+    f32 a1_lo = 0.0;
+    f32 a2_lo = 0.0;
+    f32 a3_lo = 0.0;
+    i32 on_lo = 1;        // 0: resting, it changes nothing
+    i32 set_lo = 0;       // 1: its coefficients have arrived
+    i32 id_lo = 0;        // 1: its targets change nothing
+    f32 idle_lo = 0.0;    // samples for which they have
+    i32 warm_lo = 0;      // samples it still runs unheard after a rest
     f32 c_lo2_g = 0.1;
     f32 t_lo2_g = 0.1;
     f32 c_lo2_k = 1.0;
@@ -76,6 +100,14 @@ component eb_eq
     f32 t_lo2_m2 = 0.0;
     f32<2> ic1_lo2 = 0.0;
     f32<2> ic2_lo2 = 0.0;
+    f32 a1_lo2 = 0.0;
+    f32 a2_lo2 = 0.0;
+    f32 a3_lo2 = 0.0;
+    i32 on_lo2 = 1;        // 0: resting, it changes nothing
+    i32 set_lo2 = 0;       // 1: its coefficients have arrived
+    i32 id_lo2 = 0;        // 1: its targets change nothing
+    f32 idle_lo2 = 0.0;    // samples for which they have
+    i32 warm_lo2 = 0;      // samples it still runs unheard after a rest
     f32 c_lm_g = 0.1;
     f32 t_lm_g = 0.1;
     f32 c_lm_k = 1.0;
@@ -88,6 +120,14 @@ component eb_eq
     f32 t_lm_m2 = 0.0;
     f32<2> ic1_lm = 0.0;
     f32<2> ic2_lm = 0.0;
+    f32 a1_lm = 0.0;
+    f32 a2_lm = 0.0;
+    f32 a3_lm = 0.0;
+    i32 on_lm = 1;        // 0: resting, it changes nothing
+    i32 set_lm = 0;       // 1: its coefficients have arrived
+    i32 id_lm = 0;        // 1: its targets change nothing
+    f32 idle_lm = 0.0;    // samples for which they have
+    i32 warm_lm = 0;      // samples it still runs unheard after a rest
     f32 c_hm_g = 0.1;
     f32 t_hm_g = 0.1;
     f32 c_hm_k = 1.0;
@@ -100,6 +140,14 @@ component eb_eq
     f32 t_hm_m2 = 0.0;
     f32<2> ic1_hm = 0.0;
     f32<2> ic2_hm = 0.0;
+    f32 a1_hm = 0.0;
+    f32 a2_hm = 0.0;
+    f32 a3_hm = 0.0;
+    i32 on_hm = 1;        // 0: resting, it changes nothing
+    i32 set_hm = 0;       // 1: its coefficients have arrived
+    i32 id_hm = 0;        // 1: its targets change nothing
+    f32 idle_hm = 0.0;    // samples for which they have
+    i32 warm_hm = 0;      // samples it still runs unheard after a rest
     f32 c_hi_g = 0.1;
     f32 t_hi_g = 0.1;
     f32 c_hi_k = 1.0;
@@ -112,6 +160,14 @@ component eb_eq
     f32 t_hi_m2 = 0.0;
     f32<2> ic1_hi = 0.0;
     f32<2> ic2_hi = 0.0;
+    f32 a1_hi = 0.0;
+    f32 a2_hi = 0.0;
+    f32 a3_hi = 0.0;
+    i32 on_hi = 1;        // 0: resting, it changes nothing
+    i32 set_hi = 0;       // 1: its coefficients have arrived
+    i32 id_hi = 0;        // 1: its targets change nothing
+    f32 idle_hi = 0.0;    // samples for which they have
+    i32 warm_hi = 0;      // samples it still runs unheard after a rest
     f32 c_air_g = 0.1;
     f32 t_air_g = 0.1;
     f32 c_air_k = 1.0;
@@ -124,6 +180,14 @@ component eb_eq
     f32 t_air_m2 = 0.0;
     f32<2> ic1_air = 0.0;
     f32<2> ic2_air = 0.0;
+    f32 a1_air = 0.0;
+    f32 a2_air = 0.0;
+    f32 a3_air = 0.0;
+    i32 on_air = 1;        // 0: resting, it changes nothing
+    i32 set_air = 0;       // 1: its coefficients have arrived
+    i32 id_air = 0;        // 1: its targets change nothing
+    f32 idle_air = 0.0;    // samples for which they have
+    i32 warm_air = 0;      // samples it still runs unheard after a rest
     f32 c_lp_g = 0.1;
     f32 t_lp_g = 0.1;
     f32 c_lp_k = 1.0;
@@ -136,6 +200,14 @@ component eb_eq
     f32 t_lp_m2 = 0.0;
     f32<2> ic1_lp = 0.0;
     f32<2> ic2_lp = 0.0;
+    f32 a1_lp = 0.0;
+    f32 a2_lp = 0.0;
+    f32 a3_lp = 0.0;
+    i32 on_lp = 1;        // 0: resting, it changes nothing
+    i32 set_lp = 0;       // 1: its coefficients have arrived
+    i32 id_lp = 0;        // 1: its targets change nothing
+    f32 idle_lp = 0.0;    // samples for which they have
+    i32 warm_lp = 0;      // samples it still runs unheard after a rest
     f32 c_lp2_g = 0.1;
     f32 t_lp2_g = 0.1;
     f32 c_lp2_k = 1.0;
@@ -148,6 +220,14 @@ component eb_eq
     f32 t_lp2_m2 = 0.0;
     f32<2> ic1_lp2 = 0.0;
     f32<2> ic2_lp2 = 0.0;
+    f32 a1_lp2 = 0.0;
+    f32 a2_lp2 = 0.0;
+    f32 a3_lp2 = 0.0;
+    i32 on_lp2 = 1;        // 0: resting, it changes nothing
+    i32 set_lp2 = 0;       // 1: its coefficients have arrived
+    i32 id_lp2 = 0;        // 1: its targets change nothing
+    f32 idle_lp2 = 0.0;    // samples for which they have
+    i32 warm_lp2 = 0;      // samples it still runs unheard after a rest
     f32 p_hp_hz = -999.0;
     f32 p_low_gain = -999.0;
     f32 p_low_hz = -999.0;
@@ -302,24 +382,64 @@ component eb_eq
             snap = 1;
             ic1_hp = 0.0;
             ic2_hp = 0.0;
+            on_hp = 1;
+            set_hp = 0;
+            idle_hp = 2.0 * sr;
+            warm_hp = 0;
             ic1_hp2 = 0.0;
             ic2_hp2 = 0.0;
+            on_hp2 = 1;
+            set_hp2 = 0;
+            idle_hp2 = 2.0 * sr;
+            warm_hp2 = 0;
             ic1_lo = 0.0;
             ic2_lo = 0.0;
+            on_lo = 1;
+            set_lo = 0;
+            idle_lo = 2.0 * sr;
+            warm_lo = 0;
             ic1_lo2 = 0.0;
             ic2_lo2 = 0.0;
+            on_lo2 = 1;
+            set_lo2 = 0;
+            idle_lo2 = 2.0 * sr;
+            warm_lo2 = 0;
             ic1_lm = 0.0;
             ic2_lm = 0.0;
+            on_lm = 1;
+            set_lm = 0;
+            idle_lm = 2.0 * sr;
+            warm_lm = 0;
             ic1_hm = 0.0;
             ic2_hm = 0.0;
+            on_hm = 1;
+            set_hm = 0;
+            idle_hm = 2.0 * sr;
+            warm_hm = 0;
             ic1_hi = 0.0;
             ic2_hi = 0.0;
+            on_hi = 1;
+            set_hi = 0;
+            idle_hi = 2.0 * sr;
+            warm_hi = 0;
             ic1_air = 0.0;
             ic2_air = 0.0;
+            on_air = 1;
+            set_air = 0;
+            idle_air = 2.0 * sr;
+            warm_air = 0;
             ic1_lp = 0.0;
             ic2_lp = 0.0;
+            on_lp = 1;
+            set_lp = 0;
+            idle_lp = 2.0 * sr;
+            warm_lp = 0;
             ic1_lp2 = 0.0;
             ic2_lp2 = 0.0;
+            on_lp2 = 1;
+            set_lp2 = 0;
+            idle_lp2 = 2.0 * sr;
+            warm_lp2 = 0;
             p_hp_hz = -999.0;
             p_low_gain = -999.0;
             p_low_hz = -999.0;
@@ -387,6 +507,44 @@ component eb_eq
                     t_hp_m2 = -1.0;
                 }
             }
+            id_hp = 0;
+            if (t_hp_m0 == 1.0 && t_hp_m1 == 0.0 && t_hp_m2 == 0.0)
+            {
+                id_hp = 1;
+            }
+            if (id_hp == 0)
+            {
+                idle_hp = 0.0;
+            }
+            set_hp = 0;
+            if (on_hp == 0 && id_hp == 0)
+            {
+                on_hp = 1;
+                ic1_hp = 0.0;
+                ic2_hp = 0.0;
+                c_hp_g = t_hp_g;
+                c_hp_k = t_hp_k;
+                warm_hp = 256;
+            }
+            id_hp2 = 0;
+            if (t_hp2_m0 == 1.0 && t_hp2_m1 == 0.0 && t_hp2_m2 == 0.0)
+            {
+                id_hp2 = 1;
+            }
+            if (id_hp2 == 0)
+            {
+                idle_hp2 = 0.0;
+            }
+            set_hp2 = 0;
+            if (on_hp2 == 0 && id_hp2 == 0)
+            {
+                on_hp2 = 1;
+                ic1_hp2 = 0.0;
+                ic2_hp2 = 0.0;
+                c_hp2_g = t_hp2_g;
+                c_hp2_k = t_hp2_k;
+                warm_hp2 = 256;
+            }
         }
         if (v_low_gain != p_low_gain || v_low_hz != p_low_hz || v_low_q != p_low_q || v_low_shape != p_low_shape)
         {
@@ -429,6 +587,44 @@ component eb_eq
                 t_lo2_m1 = kq / A * (A * A - 1.0);
                 t_lo2_m2 = 0.0;
             }
+            id_lo = 0;
+            if (t_lo_m0 == 1.0 && t_lo_m1 == 0.0 && t_lo_m2 == 0.0)
+            {
+                id_lo = 1;
+            }
+            if (id_lo == 0)
+            {
+                idle_lo = 0.0;
+            }
+            set_lo = 0;
+            if (on_lo == 0 && id_lo == 0)
+            {
+                on_lo = 1;
+                ic1_lo = 0.0;
+                ic2_lo = 0.0;
+                c_lo_g = t_lo_g;
+                c_lo_k = t_lo_k;
+                warm_lo = 256;
+            }
+            id_lo2 = 0;
+            if (t_lo2_m0 == 1.0 && t_lo2_m1 == 0.0 && t_lo2_m2 == 0.0)
+            {
+                id_lo2 = 1;
+            }
+            if (id_lo2 == 0)
+            {
+                idle_lo2 = 0.0;
+            }
+            set_lo2 = 0;
+            if (on_lo2 == 0 && id_lo2 == 0)
+            {
+                on_lo2 = 1;
+                ic1_lo2 = 0.0;
+                ic2_lo2 = 0.0;
+                c_lo2_g = t_lo2_g;
+                c_lo2_k = t_lo2_k;
+                warm_lo2 = 256;
+            }
         }
         if (v_lm_gain != p_lm_gain || v_lm_hz != p_lm_hz || v_lm_q != p_lm_q)
         {
@@ -446,6 +642,25 @@ component eb_eq
                 t_lm_m1 = kq / A * (A * A - 1.0);
                 t_lm_m2 = 0.0;
             }
+            id_lm = 0;
+            if (t_lm_m0 == 1.0 && t_lm_m1 == 0.0 && t_lm_m2 == 0.0)
+            {
+                id_lm = 1;
+            }
+            if (id_lm == 0)
+            {
+                idle_lm = 0.0;
+            }
+            set_lm = 0;
+            if (on_lm == 0 && id_lm == 0)
+            {
+                on_lm = 1;
+                ic1_lm = 0.0;
+                ic2_lm = 0.0;
+                c_lm_g = t_lm_g;
+                c_lm_k = t_lm_k;
+                warm_lm = 256;
+            }
         }
         if (v_hm_gain != p_hm_gain || v_hm_hz != p_hm_hz || v_hm_q != p_hm_q)
         {
@@ -462,6 +677,25 @@ component eb_eq
                 t_hm_m0 = 1.0;
                 t_hm_m1 = kq / A * (A * A - 1.0);
                 t_hm_m2 = 0.0;
+            }
+            id_hm = 0;
+            if (t_hm_m0 == 1.0 && t_hm_m1 == 0.0 && t_hm_m2 == 0.0)
+            {
+                id_hm = 1;
+            }
+            if (id_hm == 0)
+            {
+                idle_hm = 0.0;
+            }
+            set_hm = 0;
+            if (on_hm == 0 && id_hm == 0)
+            {
+                on_hm = 1;
+                ic1_hm = 0.0;
+                ic2_hm = 0.0;
+                c_hm_g = t_hm_g;
+                c_hm_k = t_hm_k;
+                warm_hm = 256;
             }
         }
         if (v_high_gain != p_high_gain || v_high_hz != p_high_hz || v_high_q != p_high_q || v_high_shape != p_high_shape)
@@ -492,6 +726,25 @@ component eb_eq
                 t_hi_m1 = kq / A * (A * A - 1.0);
                 t_hi_m2 = 0.0;
             }
+            id_hi = 0;
+            if (t_hi_m0 == 1.0 && t_hi_m1 == 0.0 && t_hi_m2 == 0.0)
+            {
+                id_hi = 1;
+            }
+            if (id_hi == 0)
+            {
+                idle_hi = 0.0;
+            }
+            set_hi = 0;
+            if (on_hi == 0 && id_hi == 0)
+            {
+                on_hi = 1;
+                ic1_hi = 0.0;
+                ic2_hi = 0.0;
+                c_hi_g = t_hi_g;
+                c_hi_k = t_hi_k;
+                warm_hi = 256;
+            }
         }
         if (v_air != p_air)
         {
@@ -508,6 +761,25 @@ component eb_eq
                 t_air_m0 = A * A;
                 t_air_m1 = kq * (1.0 - A) * A;
                 t_air_m2 = 1.0 - A * A;
+            }
+            id_air = 0;
+            if (t_air_m0 == 1.0 && t_air_m1 == 0.0 && t_air_m2 == 0.0)
+            {
+                id_air = 1;
+            }
+            if (id_air == 0)
+            {
+                idle_air = 0.0;
+            }
+            set_air = 0;
+            if (on_air == 0 && id_air == 0)
+            {
+                on_air = 1;
+                ic1_air = 0.0;
+                ic2_air = 0.0;
+                c_air_g = t_air_g;
+                c_air_k = t_air_k;
+                warm_air = 256;
             }
         }
         if (v_lp_hz != p_lp_hz || v_lp_slope != p_lp_slope)
@@ -547,6 +819,44 @@ component eb_eq
                     t_lp_m2 = 1.0;
                 }
             }
+            id_lp = 0;
+            if (t_lp_m0 == 1.0 && t_lp_m1 == 0.0 && t_lp_m2 == 0.0)
+            {
+                id_lp = 1;
+            }
+            if (id_lp == 0)
+            {
+                idle_lp = 0.0;
+            }
+            set_lp = 0;
+            if (on_lp == 0 && id_lp == 0)
+            {
+                on_lp = 1;
+                ic1_lp = 0.0;
+                ic2_lp = 0.0;
+                c_lp_g = t_lp_g;
+                c_lp_k = t_lp_k;
+                warm_lp = 256;
+            }
+            id_lp2 = 0;
+            if (t_lp2_m0 == 1.0 && t_lp2_m1 == 0.0 && t_lp2_m2 == 0.0)
+            {
+                id_lp2 = 1;
+            }
+            if (id_lp2 == 0)
+            {
+                idle_lp2 = 0.0;
+            }
+            set_lp2 = 0;
+            if (on_lp2 == 0 && id_lp2 == 0)
+            {
+                on_lp2 = 1;
+                ic1_lp2 = 0.0;
+                ic2_lp2 = 0.0;
+                c_lp2_g = t_lp2_g;
+                c_lp2_k = t_lp2_k;
+                warm_lp2 = 256;
+            }
         }
         f32 gl = glide;
         if (snap == 1)
@@ -554,146 +864,506 @@ component eb_eq
             gl = 1.0;
         }
         f32<2> s = x;
-        c_hp_g = c_hp_g + gl * (t_hp_g - c_hp_g);
-        c_hp_k = c_hp_k + gl * (t_hp_k - c_hp_k);
-        c_hp_m0 = c_hp_m0 + gl * (t_hp_m0 - c_hp_m0);
-        c_hp_m1 = c_hp_m1 + gl * (t_hp_m1 - c_hp_m1);
-        c_hp_m2 = c_hp_m2 + gl * (t_hp_m2 - c_hp_m2);
-        f32 a1_hp = 1.0 / (1.0 + c_hp_g * (c_hp_g + c_hp_k));
-        f32 a2_hp = c_hp_g * a1_hp;
-        f32 a3_hp = c_hp_g * a2_hp;
-        f32<2> v3_hp = s - ic2_hp;
-        f32<2> v1_hp = a1_hp * ic1_hp + a2_hp * v3_hp;
-        f32<2> v2_hp = ic2_hp + a2_hp * ic1_hp + a3_hp * v3_hp;
-        ic1_hp = 2.0 * v1_hp - ic1_hp;
-        ic2_hp = 2.0 * v2_hp - ic2_hp;
-        s = c_hp_m0 * s + c_hp_m1 * v1_hp + c_hp_m2 * v2_hp;
-        c_hp2_g = c_hp2_g + gl * (t_hp2_g - c_hp2_g);
-        c_hp2_k = c_hp2_k + gl * (t_hp2_k - c_hp2_k);
-        c_hp2_m0 = c_hp2_m0 + gl * (t_hp2_m0 - c_hp2_m0);
-        c_hp2_m1 = c_hp2_m1 + gl * (t_hp2_m1 - c_hp2_m1);
-        c_hp2_m2 = c_hp2_m2 + gl * (t_hp2_m2 - c_hp2_m2);
-        f32 a1_hp2 = 1.0 / (1.0 + c_hp2_g * (c_hp2_g + c_hp2_k));
-        f32 a2_hp2 = c_hp2_g * a1_hp2;
-        f32 a3_hp2 = c_hp2_g * a2_hp2;
-        f32<2> v3_hp2 = s - ic2_hp2;
-        f32<2> v1_hp2 = a1_hp2 * ic1_hp2 + a2_hp2 * v3_hp2;
-        f32<2> v2_hp2 = ic2_hp2 + a2_hp2 * ic1_hp2 + a3_hp2 * v3_hp2;
-        ic1_hp2 = 2.0 * v1_hp2 - ic1_hp2;
-        ic2_hp2 = 2.0 * v2_hp2 - ic2_hp2;
-        s = c_hp2_m0 * s + c_hp2_m1 * v1_hp2 + c_hp2_m2 * v2_hp2;
-        c_lo_g = c_lo_g + gl * (t_lo_g - c_lo_g);
-        c_lo_k = c_lo_k + gl * (t_lo_k - c_lo_k);
-        c_lo_m0 = c_lo_m0 + gl * (t_lo_m0 - c_lo_m0);
-        c_lo_m1 = c_lo_m1 + gl * (t_lo_m1 - c_lo_m1);
-        c_lo_m2 = c_lo_m2 + gl * (t_lo_m2 - c_lo_m2);
-        f32 a1_lo = 1.0 / (1.0 + c_lo_g * (c_lo_g + c_lo_k));
-        f32 a2_lo = c_lo_g * a1_lo;
-        f32 a3_lo = c_lo_g * a2_lo;
-        f32<2> v3_lo = s - ic2_lo;
-        f32<2> v1_lo = a1_lo * ic1_lo + a2_lo * v3_lo;
-        f32<2> v2_lo = ic2_lo + a2_lo * ic1_lo + a3_lo * v3_lo;
-        ic1_lo = 2.0 * v1_lo - ic1_lo;
-        ic2_lo = 2.0 * v2_lo - ic2_lo;
-        s = c_lo_m0 * s + c_lo_m1 * v1_lo + c_lo_m2 * v2_lo;
-        c_lo2_g = c_lo2_g + gl * (t_lo2_g - c_lo2_g);
-        c_lo2_k = c_lo2_k + gl * (t_lo2_k - c_lo2_k);
-        c_lo2_m0 = c_lo2_m0 + gl * (t_lo2_m0 - c_lo2_m0);
-        c_lo2_m1 = c_lo2_m1 + gl * (t_lo2_m1 - c_lo2_m1);
-        c_lo2_m2 = c_lo2_m2 + gl * (t_lo2_m2 - c_lo2_m2);
-        f32 a1_lo2 = 1.0 / (1.0 + c_lo2_g * (c_lo2_g + c_lo2_k));
-        f32 a2_lo2 = c_lo2_g * a1_lo2;
-        f32 a3_lo2 = c_lo2_g * a2_lo2;
-        f32<2> v3_lo2 = s - ic2_lo2;
-        f32<2> v1_lo2 = a1_lo2 * ic1_lo2 + a2_lo2 * v3_lo2;
-        f32<2> v2_lo2 = ic2_lo2 + a2_lo2 * ic1_lo2 + a3_lo2 * v3_lo2;
-        ic1_lo2 = 2.0 * v1_lo2 - ic1_lo2;
-        ic2_lo2 = 2.0 * v2_lo2 - ic2_lo2;
-        s = c_lo2_m0 * s + c_lo2_m1 * v1_lo2 + c_lo2_m2 * v2_lo2;
-        c_lm_g = c_lm_g + gl * (t_lm_g - c_lm_g);
-        c_lm_k = c_lm_k + gl * (t_lm_k - c_lm_k);
-        c_lm_m0 = c_lm_m0 + gl * (t_lm_m0 - c_lm_m0);
-        c_lm_m1 = c_lm_m1 + gl * (t_lm_m1 - c_lm_m1);
-        c_lm_m2 = c_lm_m2 + gl * (t_lm_m2 - c_lm_m2);
-        f32 a1_lm = 1.0 / (1.0 + c_lm_g * (c_lm_g + c_lm_k));
-        f32 a2_lm = c_lm_g * a1_lm;
-        f32 a3_lm = c_lm_g * a2_lm;
-        f32<2> v3_lm = s - ic2_lm;
-        f32<2> v1_lm = a1_lm * ic1_lm + a2_lm * v3_lm;
-        f32<2> v2_lm = ic2_lm + a2_lm * ic1_lm + a3_lm * v3_lm;
-        ic1_lm = 2.0 * v1_lm - ic1_lm;
-        ic2_lm = 2.0 * v2_lm - ic2_lm;
-        s = c_lm_m0 * s + c_lm_m1 * v1_lm + c_lm_m2 * v2_lm;
-        c_hm_g = c_hm_g + gl * (t_hm_g - c_hm_g);
-        c_hm_k = c_hm_k + gl * (t_hm_k - c_hm_k);
-        c_hm_m0 = c_hm_m0 + gl * (t_hm_m0 - c_hm_m0);
-        c_hm_m1 = c_hm_m1 + gl * (t_hm_m1 - c_hm_m1);
-        c_hm_m2 = c_hm_m2 + gl * (t_hm_m2 - c_hm_m2);
-        f32 a1_hm = 1.0 / (1.0 + c_hm_g * (c_hm_g + c_hm_k));
-        f32 a2_hm = c_hm_g * a1_hm;
-        f32 a3_hm = c_hm_g * a2_hm;
-        f32<2> v3_hm = s - ic2_hm;
-        f32<2> v1_hm = a1_hm * ic1_hm + a2_hm * v3_hm;
-        f32<2> v2_hm = ic2_hm + a2_hm * ic1_hm + a3_hm * v3_hm;
-        ic1_hm = 2.0 * v1_hm - ic1_hm;
-        ic2_hm = 2.0 * v2_hm - ic2_hm;
-        s = c_hm_m0 * s + c_hm_m1 * v1_hm + c_hm_m2 * v2_hm;
-        c_hi_g = c_hi_g + gl * (t_hi_g - c_hi_g);
-        c_hi_k = c_hi_k + gl * (t_hi_k - c_hi_k);
-        c_hi_m0 = c_hi_m0 + gl * (t_hi_m0 - c_hi_m0);
-        c_hi_m1 = c_hi_m1 + gl * (t_hi_m1 - c_hi_m1);
-        c_hi_m2 = c_hi_m2 + gl * (t_hi_m2 - c_hi_m2);
-        f32 a1_hi = 1.0 / (1.0 + c_hi_g * (c_hi_g + c_hi_k));
-        f32 a2_hi = c_hi_g * a1_hi;
-        f32 a3_hi = c_hi_g * a2_hi;
-        f32<2> v3_hi = s - ic2_hi;
-        f32<2> v1_hi = a1_hi * ic1_hi + a2_hi * v3_hi;
-        f32<2> v2_hi = ic2_hi + a2_hi * ic1_hi + a3_hi * v3_hi;
-        ic1_hi = 2.0 * v1_hi - ic1_hi;
-        ic2_hi = 2.0 * v2_hi - ic2_hi;
-        s = c_hi_m0 * s + c_hi_m1 * v1_hi + c_hi_m2 * v2_hi;
-        c_air_g = c_air_g + gl * (t_air_g - c_air_g);
-        c_air_k = c_air_k + gl * (t_air_k - c_air_k);
-        c_air_m0 = c_air_m0 + gl * (t_air_m0 - c_air_m0);
-        c_air_m1 = c_air_m1 + gl * (t_air_m1 - c_air_m1);
-        c_air_m2 = c_air_m2 + gl * (t_air_m2 - c_air_m2);
-        f32 a1_air = 1.0 / (1.0 + c_air_g * (c_air_g + c_air_k));
-        f32 a2_air = c_air_g * a1_air;
-        f32 a3_air = c_air_g * a2_air;
-        f32<2> v3_air = s - ic2_air;
-        f32<2> v1_air = a1_air * ic1_air + a2_air * v3_air;
-        f32<2> v2_air = ic2_air + a2_air * ic1_air + a3_air * v3_air;
-        ic1_air = 2.0 * v1_air - ic1_air;
-        ic2_air = 2.0 * v2_air - ic2_air;
-        s = c_air_m0 * s + c_air_m1 * v1_air + c_air_m2 * v2_air;
-        c_lp_g = c_lp_g + gl * (t_lp_g - c_lp_g);
-        c_lp_k = c_lp_k + gl * (t_lp_k - c_lp_k);
-        c_lp_m0 = c_lp_m0 + gl * (t_lp_m0 - c_lp_m0);
-        c_lp_m1 = c_lp_m1 + gl * (t_lp_m1 - c_lp_m1);
-        c_lp_m2 = c_lp_m2 + gl * (t_lp_m2 - c_lp_m2);
-        f32 a1_lp = 1.0 / (1.0 + c_lp_g * (c_lp_g + c_lp_k));
-        f32 a2_lp = c_lp_g * a1_lp;
-        f32 a3_lp = c_lp_g * a2_lp;
-        f32<2> v3_lp = s - ic2_lp;
-        f32<2> v1_lp = a1_lp * ic1_lp + a2_lp * v3_lp;
-        f32<2> v2_lp = ic2_lp + a2_lp * ic1_lp + a3_lp * v3_lp;
-        ic1_lp = 2.0 * v1_lp - ic1_lp;
-        ic2_lp = 2.0 * v2_lp - ic2_lp;
-        s = c_lp_m0 * s + c_lp_m1 * v1_lp + c_lp_m2 * v2_lp;
-        c_lp2_g = c_lp2_g + gl * (t_lp2_g - c_lp2_g);
-        c_lp2_k = c_lp2_k + gl * (t_lp2_k - c_lp2_k);
-        c_lp2_m0 = c_lp2_m0 + gl * (t_lp2_m0 - c_lp2_m0);
-        c_lp2_m1 = c_lp2_m1 + gl * (t_lp2_m1 - c_lp2_m1);
-        c_lp2_m2 = c_lp2_m2 + gl * (t_lp2_m2 - c_lp2_m2);
-        f32 a1_lp2 = 1.0 / (1.0 + c_lp2_g * (c_lp2_g + c_lp2_k));
-        f32 a2_lp2 = c_lp2_g * a1_lp2;
-        f32 a3_lp2 = c_lp2_g * a2_lp2;
-        f32<2> v3_lp2 = s - ic2_lp2;
-        f32<2> v1_lp2 = a1_lp2 * ic1_lp2 + a2_lp2 * v3_lp2;
-        f32<2> v2_lp2 = ic2_lp2 + a2_lp2 * ic1_lp2 + a3_lp2 * v3_lp2;
-        ic1_lp2 = 2.0 * v1_lp2 - ic1_lp2;
-        ic2_lp2 = 2.0 * v2_lp2 - ic2_lp2;
-        s = c_lp2_m0 * s + c_lp2_m1 * v1_lp2 + c_lp2_m2 * v2_lp2;
+        if (on_hp == 1)
+        {
+            if (set_hp == 0)
+            {
+                f32 gm_hp = gl;
+                if (warm_hp > 0)
+                {
+                    gm_hp = 0.0;
+                }
+                f32 n0_hp = c_hp_m0 + gm_hp * (t_hp_m0 - c_hp_m0);
+                f32 n1_hp = c_hp_m1 + gm_hp * (t_hp_m1 - c_hp_m1);
+                f32 n2_hp = c_hp_m2 + gm_hp * (t_hp_m2 - c_hp_m2);
+                f32 n3_hp = c_hp_g + gl * (t_hp_g - c_hp_g);
+                f32 n4_hp = c_hp_k + gl * (t_hp_k - c_hp_k);
+                if (warm_hp == 0 && n0_hp == c_hp_m0 && n1_hp == c_hp_m1 && n2_hp == c_hp_m2 && n3_hp == c_hp_g && n4_hp == c_hp_k)
+                {
+                    set_hp = 1;      // the glide has stopped: these values hold until a control moves
+                }
+                if (warm_hp > 0)
+                {
+                    warm_hp = warm_hp - 1;
+                }
+                c_hp_m0 = n0_hp;
+                c_hp_m1 = n1_hp;
+                c_hp_m2 = n2_hp;
+                c_hp_g = n3_hp;
+                c_hp_k = n4_hp;
+                a1_hp = 1.0 / (1.0 + c_hp_g * (c_hp_g + c_hp_k));
+                a2_hp = c_hp_g * a1_hp;
+                a3_hp = c_hp_g * a2_hp;
+            }
+            f32<2> v3_hp = s - ic2_hp;
+            f32<2> v1_hp = a1_hp * ic1_hp + a2_hp * v3_hp;
+            f32<2> v2_hp = ic2_hp + a2_hp * ic1_hp + a3_hp * v3_hp;
+            ic1_hp = 2.0 * v1_hp - ic1_hp;
+            ic2_hp = 2.0 * v2_hp - ic2_hp;
+            s = c_hp_m0 * s + c_hp_m1 * v1_hp + c_hp_m2 * v2_hp;
+            if (id_hp == 1)
+            {
+                idle_hp = idle_hp + 1.0;
+                if (idle_hp > 2.0 * sr)
+                {
+                    // at 0 dB (or switched off), long since arrived: it rests until its targets change something
+                    on_hp = 0;
+                    c_hp_m0 = 1.0;
+                    c_hp_m1 = 0.0;
+                    c_hp_m2 = 0.0;
+                }
+            }
+        }
+        if (on_hp2 == 1)
+        {
+            if (set_hp2 == 0)
+            {
+                f32 gm_hp2 = gl;
+                if (warm_hp2 > 0)
+                {
+                    gm_hp2 = 0.0;
+                }
+                f32 n0_hp2 = c_hp2_m0 + gm_hp2 * (t_hp2_m0 - c_hp2_m0);
+                f32 n1_hp2 = c_hp2_m1 + gm_hp2 * (t_hp2_m1 - c_hp2_m1);
+                f32 n2_hp2 = c_hp2_m2 + gm_hp2 * (t_hp2_m2 - c_hp2_m2);
+                f32 n3_hp2 = c_hp2_g + gl * (t_hp2_g - c_hp2_g);
+                f32 n4_hp2 = c_hp2_k + gl * (t_hp2_k - c_hp2_k);
+                if (warm_hp2 == 0 && n0_hp2 == c_hp2_m0 && n1_hp2 == c_hp2_m1 && n2_hp2 == c_hp2_m2 && n3_hp2 == c_hp2_g && n4_hp2 == c_hp2_k)
+                {
+                    set_hp2 = 1;      // the glide has stopped: these values hold until a control moves
+                }
+                if (warm_hp2 > 0)
+                {
+                    warm_hp2 = warm_hp2 - 1;
+                }
+                c_hp2_m0 = n0_hp2;
+                c_hp2_m1 = n1_hp2;
+                c_hp2_m2 = n2_hp2;
+                c_hp2_g = n3_hp2;
+                c_hp2_k = n4_hp2;
+                a1_hp2 = 1.0 / (1.0 + c_hp2_g * (c_hp2_g + c_hp2_k));
+                a2_hp2 = c_hp2_g * a1_hp2;
+                a3_hp2 = c_hp2_g * a2_hp2;
+            }
+            f32<2> v3_hp2 = s - ic2_hp2;
+            f32<2> v1_hp2 = a1_hp2 * ic1_hp2 + a2_hp2 * v3_hp2;
+            f32<2> v2_hp2 = ic2_hp2 + a2_hp2 * ic1_hp2 + a3_hp2 * v3_hp2;
+            ic1_hp2 = 2.0 * v1_hp2 - ic1_hp2;
+            ic2_hp2 = 2.0 * v2_hp2 - ic2_hp2;
+            s = c_hp2_m0 * s + c_hp2_m1 * v1_hp2 + c_hp2_m2 * v2_hp2;
+            if (id_hp2 == 1)
+            {
+                idle_hp2 = idle_hp2 + 1.0;
+                if (idle_hp2 > 2.0 * sr)
+                {
+                    // at 0 dB (or switched off), long since arrived: it rests until its targets change something
+                    on_hp2 = 0;
+                    c_hp2_m0 = 1.0;
+                    c_hp2_m1 = 0.0;
+                    c_hp2_m2 = 0.0;
+                }
+            }
+        }
+        if (on_lo == 1)
+        {
+            if (set_lo == 0)
+            {
+                f32 gm_lo = gl;
+                if (warm_lo > 0)
+                {
+                    gm_lo = 0.0;
+                }
+                f32 n0_lo = c_lo_m0 + gm_lo * (t_lo_m0 - c_lo_m0);
+                f32 n1_lo = c_lo_m1 + gm_lo * (t_lo_m1 - c_lo_m1);
+                f32 n2_lo = c_lo_m2 + gm_lo * (t_lo_m2 - c_lo_m2);
+                f32 n3_lo = c_lo_g + gl * (t_lo_g - c_lo_g);
+                f32 n4_lo = c_lo_k + gl * (t_lo_k - c_lo_k);
+                if (warm_lo == 0 && n0_lo == c_lo_m0 && n1_lo == c_lo_m1 && n2_lo == c_lo_m2 && n3_lo == c_lo_g && n4_lo == c_lo_k)
+                {
+                    set_lo = 1;      // the glide has stopped: these values hold until a control moves
+                }
+                if (warm_lo > 0)
+                {
+                    warm_lo = warm_lo - 1;
+                }
+                c_lo_m0 = n0_lo;
+                c_lo_m1 = n1_lo;
+                c_lo_m2 = n2_lo;
+                c_lo_g = n3_lo;
+                c_lo_k = n4_lo;
+                a1_lo = 1.0 / (1.0 + c_lo_g * (c_lo_g + c_lo_k));
+                a2_lo = c_lo_g * a1_lo;
+                a3_lo = c_lo_g * a2_lo;
+            }
+            f32<2> v3_lo = s - ic2_lo;
+            f32<2> v1_lo = a1_lo * ic1_lo + a2_lo * v3_lo;
+            f32<2> v2_lo = ic2_lo + a2_lo * ic1_lo + a3_lo * v3_lo;
+            ic1_lo = 2.0 * v1_lo - ic1_lo;
+            ic2_lo = 2.0 * v2_lo - ic2_lo;
+            s = c_lo_m0 * s + c_lo_m1 * v1_lo + c_lo_m2 * v2_lo;
+            if (id_lo == 1)
+            {
+                idle_lo = idle_lo + 1.0;
+                if (idle_lo > 2.0 * sr)
+                {
+                    // at 0 dB (or switched off), long since arrived: it rests until its targets change something
+                    on_lo = 0;
+                    c_lo_m0 = 1.0;
+                    c_lo_m1 = 0.0;
+                    c_lo_m2 = 0.0;
+                }
+            }
+        }
+        if (on_lo2 == 1)
+        {
+            if (set_lo2 == 0)
+            {
+                f32 gm_lo2 = gl;
+                if (warm_lo2 > 0)
+                {
+                    gm_lo2 = 0.0;
+                }
+                f32 n0_lo2 = c_lo2_m0 + gm_lo2 * (t_lo2_m0 - c_lo2_m0);
+                f32 n1_lo2 = c_lo2_m1 + gm_lo2 * (t_lo2_m1 - c_lo2_m1);
+                f32 n2_lo2 = c_lo2_m2 + gm_lo2 * (t_lo2_m2 - c_lo2_m2);
+                f32 n3_lo2 = c_lo2_g + gl * (t_lo2_g - c_lo2_g);
+                f32 n4_lo2 = c_lo2_k + gl * (t_lo2_k - c_lo2_k);
+                if (warm_lo2 == 0 && n0_lo2 == c_lo2_m0 && n1_lo2 == c_lo2_m1 && n2_lo2 == c_lo2_m2 && n3_lo2 == c_lo2_g && n4_lo2 == c_lo2_k)
+                {
+                    set_lo2 = 1;      // the glide has stopped: these values hold until a control moves
+                }
+                if (warm_lo2 > 0)
+                {
+                    warm_lo2 = warm_lo2 - 1;
+                }
+                c_lo2_m0 = n0_lo2;
+                c_lo2_m1 = n1_lo2;
+                c_lo2_m2 = n2_lo2;
+                c_lo2_g = n3_lo2;
+                c_lo2_k = n4_lo2;
+                a1_lo2 = 1.0 / (1.0 + c_lo2_g * (c_lo2_g + c_lo2_k));
+                a2_lo2 = c_lo2_g * a1_lo2;
+                a3_lo2 = c_lo2_g * a2_lo2;
+            }
+            f32<2> v3_lo2 = s - ic2_lo2;
+            f32<2> v1_lo2 = a1_lo2 * ic1_lo2 + a2_lo2 * v3_lo2;
+            f32<2> v2_lo2 = ic2_lo2 + a2_lo2 * ic1_lo2 + a3_lo2 * v3_lo2;
+            ic1_lo2 = 2.0 * v1_lo2 - ic1_lo2;
+            ic2_lo2 = 2.0 * v2_lo2 - ic2_lo2;
+            s = c_lo2_m0 * s + c_lo2_m1 * v1_lo2 + c_lo2_m2 * v2_lo2;
+            if (id_lo2 == 1)
+            {
+                idle_lo2 = idle_lo2 + 1.0;
+                if (idle_lo2 > 2.0 * sr)
+                {
+                    // at 0 dB (or switched off), long since arrived: it rests until its targets change something
+                    on_lo2 = 0;
+                    c_lo2_m0 = 1.0;
+                    c_lo2_m1 = 0.0;
+                    c_lo2_m2 = 0.0;
+                }
+            }
+        }
+        if (on_lm == 1)
+        {
+            if (set_lm == 0)
+            {
+                f32 gm_lm = gl;
+                if (warm_lm > 0)
+                {
+                    gm_lm = 0.0;
+                }
+                f32 n0_lm = c_lm_m0 + gm_lm * (t_lm_m0 - c_lm_m0);
+                f32 n1_lm = c_lm_m1 + gm_lm * (t_lm_m1 - c_lm_m1);
+                f32 n2_lm = c_lm_m2 + gm_lm * (t_lm_m2 - c_lm_m2);
+                f32 n3_lm = c_lm_g + gl * (t_lm_g - c_lm_g);
+                f32 n4_lm = c_lm_k + gl * (t_lm_k - c_lm_k);
+                if (warm_lm == 0 && n0_lm == c_lm_m0 && n1_lm == c_lm_m1 && n2_lm == c_lm_m2 && n3_lm == c_lm_g && n4_lm == c_lm_k)
+                {
+                    set_lm = 1;      // the glide has stopped: these values hold until a control moves
+                }
+                if (warm_lm > 0)
+                {
+                    warm_lm = warm_lm - 1;
+                }
+                c_lm_m0 = n0_lm;
+                c_lm_m1 = n1_lm;
+                c_lm_m2 = n2_lm;
+                c_lm_g = n3_lm;
+                c_lm_k = n4_lm;
+                a1_lm = 1.0 / (1.0 + c_lm_g * (c_lm_g + c_lm_k));
+                a2_lm = c_lm_g * a1_lm;
+                a3_lm = c_lm_g * a2_lm;
+            }
+            f32<2> v3_lm = s - ic2_lm;
+            f32<2> v1_lm = a1_lm * ic1_lm + a2_lm * v3_lm;
+            f32<2> v2_lm = ic2_lm + a2_lm * ic1_lm + a3_lm * v3_lm;
+            ic1_lm = 2.0 * v1_lm - ic1_lm;
+            ic2_lm = 2.0 * v2_lm - ic2_lm;
+            s = c_lm_m0 * s + c_lm_m1 * v1_lm + c_lm_m2 * v2_lm;
+            if (id_lm == 1)
+            {
+                idle_lm = idle_lm + 1.0;
+                if (idle_lm > 2.0 * sr)
+                {
+                    // at 0 dB (or switched off), long since arrived: it rests until its targets change something
+                    on_lm = 0;
+                    c_lm_m0 = 1.0;
+                    c_lm_m1 = 0.0;
+                    c_lm_m2 = 0.0;
+                }
+            }
+        }
+        if (on_hm == 1)
+        {
+            if (set_hm == 0)
+            {
+                f32 gm_hm = gl;
+                if (warm_hm > 0)
+                {
+                    gm_hm = 0.0;
+                }
+                f32 n0_hm = c_hm_m0 + gm_hm * (t_hm_m0 - c_hm_m0);
+                f32 n1_hm = c_hm_m1 + gm_hm * (t_hm_m1 - c_hm_m1);
+                f32 n2_hm = c_hm_m2 + gm_hm * (t_hm_m2 - c_hm_m2);
+                f32 n3_hm = c_hm_g + gl * (t_hm_g - c_hm_g);
+                f32 n4_hm = c_hm_k + gl * (t_hm_k - c_hm_k);
+                if (warm_hm == 0 && n0_hm == c_hm_m0 && n1_hm == c_hm_m1 && n2_hm == c_hm_m2 && n3_hm == c_hm_g && n4_hm == c_hm_k)
+                {
+                    set_hm = 1;      // the glide has stopped: these values hold until a control moves
+                }
+                if (warm_hm > 0)
+                {
+                    warm_hm = warm_hm - 1;
+                }
+                c_hm_m0 = n0_hm;
+                c_hm_m1 = n1_hm;
+                c_hm_m2 = n2_hm;
+                c_hm_g = n3_hm;
+                c_hm_k = n4_hm;
+                a1_hm = 1.0 / (1.0 + c_hm_g * (c_hm_g + c_hm_k));
+                a2_hm = c_hm_g * a1_hm;
+                a3_hm = c_hm_g * a2_hm;
+            }
+            f32<2> v3_hm = s - ic2_hm;
+            f32<2> v1_hm = a1_hm * ic1_hm + a2_hm * v3_hm;
+            f32<2> v2_hm = ic2_hm + a2_hm * ic1_hm + a3_hm * v3_hm;
+            ic1_hm = 2.0 * v1_hm - ic1_hm;
+            ic2_hm = 2.0 * v2_hm - ic2_hm;
+            s = c_hm_m0 * s + c_hm_m1 * v1_hm + c_hm_m2 * v2_hm;
+            if (id_hm == 1)
+            {
+                idle_hm = idle_hm + 1.0;
+                if (idle_hm > 2.0 * sr)
+                {
+                    // at 0 dB (or switched off), long since arrived: it rests until its targets change something
+                    on_hm = 0;
+                    c_hm_m0 = 1.0;
+                    c_hm_m1 = 0.0;
+                    c_hm_m2 = 0.0;
+                }
+            }
+        }
+        if (on_hi == 1)
+        {
+            if (set_hi == 0)
+            {
+                f32 gm_hi = gl;
+                if (warm_hi > 0)
+                {
+                    gm_hi = 0.0;
+                }
+                f32 n0_hi = c_hi_m0 + gm_hi * (t_hi_m0 - c_hi_m0);
+                f32 n1_hi = c_hi_m1 + gm_hi * (t_hi_m1 - c_hi_m1);
+                f32 n2_hi = c_hi_m2 + gm_hi * (t_hi_m2 - c_hi_m2);
+                f32 n3_hi = c_hi_g + gl * (t_hi_g - c_hi_g);
+                f32 n4_hi = c_hi_k + gl * (t_hi_k - c_hi_k);
+                if (warm_hi == 0 && n0_hi == c_hi_m0 && n1_hi == c_hi_m1 && n2_hi == c_hi_m2 && n3_hi == c_hi_g && n4_hi == c_hi_k)
+                {
+                    set_hi = 1;      // the glide has stopped: these values hold until a control moves
+                }
+                if (warm_hi > 0)
+                {
+                    warm_hi = warm_hi - 1;
+                }
+                c_hi_m0 = n0_hi;
+                c_hi_m1 = n1_hi;
+                c_hi_m2 = n2_hi;
+                c_hi_g = n3_hi;
+                c_hi_k = n4_hi;
+                a1_hi = 1.0 / (1.0 + c_hi_g * (c_hi_g + c_hi_k));
+                a2_hi = c_hi_g * a1_hi;
+                a3_hi = c_hi_g * a2_hi;
+            }
+            f32<2> v3_hi = s - ic2_hi;
+            f32<2> v1_hi = a1_hi * ic1_hi + a2_hi * v3_hi;
+            f32<2> v2_hi = ic2_hi + a2_hi * ic1_hi + a3_hi * v3_hi;
+            ic1_hi = 2.0 * v1_hi - ic1_hi;
+            ic2_hi = 2.0 * v2_hi - ic2_hi;
+            s = c_hi_m0 * s + c_hi_m1 * v1_hi + c_hi_m2 * v2_hi;
+            if (id_hi == 1)
+            {
+                idle_hi = idle_hi + 1.0;
+                if (idle_hi > 2.0 * sr)
+                {
+                    // at 0 dB (or switched off), long since arrived: it rests until its targets change something
+                    on_hi = 0;
+                    c_hi_m0 = 1.0;
+                    c_hi_m1 = 0.0;
+                    c_hi_m2 = 0.0;
+                }
+            }
+        }
+        if (on_air == 1)
+        {
+            if (set_air == 0)
+            {
+                f32 gm_air = gl;
+                if (warm_air > 0)
+                {
+                    gm_air = 0.0;
+                }
+                f32 n0_air = c_air_m0 + gm_air * (t_air_m0 - c_air_m0);
+                f32 n1_air = c_air_m1 + gm_air * (t_air_m1 - c_air_m1);
+                f32 n2_air = c_air_m2 + gm_air * (t_air_m2 - c_air_m2);
+                f32 n3_air = c_air_g + gl * (t_air_g - c_air_g);
+                f32 n4_air = c_air_k + gl * (t_air_k - c_air_k);
+                if (warm_air == 0 && n0_air == c_air_m0 && n1_air == c_air_m1 && n2_air == c_air_m2 && n3_air == c_air_g && n4_air == c_air_k)
+                {
+                    set_air = 1;      // the glide has stopped: these values hold until a control moves
+                }
+                if (warm_air > 0)
+                {
+                    warm_air = warm_air - 1;
+                }
+                c_air_m0 = n0_air;
+                c_air_m1 = n1_air;
+                c_air_m2 = n2_air;
+                c_air_g = n3_air;
+                c_air_k = n4_air;
+                a1_air = 1.0 / (1.0 + c_air_g * (c_air_g + c_air_k));
+                a2_air = c_air_g * a1_air;
+                a3_air = c_air_g * a2_air;
+            }
+            f32<2> v3_air = s - ic2_air;
+            f32<2> v1_air = a1_air * ic1_air + a2_air * v3_air;
+            f32<2> v2_air = ic2_air + a2_air * ic1_air + a3_air * v3_air;
+            ic1_air = 2.0 * v1_air - ic1_air;
+            ic2_air = 2.0 * v2_air - ic2_air;
+            s = c_air_m0 * s + c_air_m1 * v1_air + c_air_m2 * v2_air;
+            if (id_air == 1)
+            {
+                idle_air = idle_air + 1.0;
+                if (idle_air > 2.0 * sr)
+                {
+                    // at 0 dB (or switched off), long since arrived: it rests until its targets change something
+                    on_air = 0;
+                    c_air_m0 = 1.0;
+                    c_air_m1 = 0.0;
+                    c_air_m2 = 0.0;
+                }
+            }
+        }
+        if (on_lp == 1)
+        {
+            if (set_lp == 0)
+            {
+                f32 gm_lp = gl;
+                if (warm_lp > 0)
+                {
+                    gm_lp = 0.0;
+                }
+                f32 n0_lp = c_lp_m0 + gm_lp * (t_lp_m0 - c_lp_m0);
+                f32 n1_lp = c_lp_m1 + gm_lp * (t_lp_m1 - c_lp_m1);
+                f32 n2_lp = c_lp_m2 + gm_lp * (t_lp_m2 - c_lp_m2);
+                f32 n3_lp = c_lp_g + gl * (t_lp_g - c_lp_g);
+                f32 n4_lp = c_lp_k + gl * (t_lp_k - c_lp_k);
+                if (warm_lp == 0 && n0_lp == c_lp_m0 && n1_lp == c_lp_m1 && n2_lp == c_lp_m2 && n3_lp == c_lp_g && n4_lp == c_lp_k)
+                {
+                    set_lp = 1;      // the glide has stopped: these values hold until a control moves
+                }
+                if (warm_lp > 0)
+                {
+                    warm_lp = warm_lp - 1;
+                }
+                c_lp_m0 = n0_lp;
+                c_lp_m1 = n1_lp;
+                c_lp_m2 = n2_lp;
+                c_lp_g = n3_lp;
+                c_lp_k = n4_lp;
+                a1_lp = 1.0 / (1.0 + c_lp_g * (c_lp_g + c_lp_k));
+                a2_lp = c_lp_g * a1_lp;
+                a3_lp = c_lp_g * a2_lp;
+            }
+            f32<2> v3_lp = s - ic2_lp;
+            f32<2> v1_lp = a1_lp * ic1_lp + a2_lp * v3_lp;
+            f32<2> v2_lp = ic2_lp + a2_lp * ic1_lp + a3_lp * v3_lp;
+            ic1_lp = 2.0 * v1_lp - ic1_lp;
+            ic2_lp = 2.0 * v2_lp - ic2_lp;
+            s = c_lp_m0 * s + c_lp_m1 * v1_lp + c_lp_m2 * v2_lp;
+            if (id_lp == 1)
+            {
+                idle_lp = idle_lp + 1.0;
+                if (idle_lp > 2.0 * sr)
+                {
+                    // at 0 dB (or switched off), long since arrived: it rests until its targets change something
+                    on_lp = 0;
+                    c_lp_m0 = 1.0;
+                    c_lp_m1 = 0.0;
+                    c_lp_m2 = 0.0;
+                }
+            }
+        }
+        if (on_lp2 == 1)
+        {
+            if (set_lp2 == 0)
+            {
+                f32 gm_lp2 = gl;
+                if (warm_lp2 > 0)
+                {
+                    gm_lp2 = 0.0;
+                }
+                f32 n0_lp2 = c_lp2_m0 + gm_lp2 * (t_lp2_m0 - c_lp2_m0);
+                f32 n1_lp2 = c_lp2_m1 + gm_lp2 * (t_lp2_m1 - c_lp2_m1);
+                f32 n2_lp2 = c_lp2_m2 + gm_lp2 * (t_lp2_m2 - c_lp2_m2);
+                f32 n3_lp2 = c_lp2_g + gl * (t_lp2_g - c_lp2_g);
+                f32 n4_lp2 = c_lp2_k + gl * (t_lp2_k - c_lp2_k);
+                if (warm_lp2 == 0 && n0_lp2 == c_lp2_m0 && n1_lp2 == c_lp2_m1 && n2_lp2 == c_lp2_m2 && n3_lp2 == c_lp2_g && n4_lp2 == c_lp2_k)
+                {
+                    set_lp2 = 1;      // the glide has stopped: these values hold until a control moves
+                }
+                if (warm_lp2 > 0)
+                {
+                    warm_lp2 = warm_lp2 - 1;
+                }
+                c_lp2_m0 = n0_lp2;
+                c_lp2_m1 = n1_lp2;
+                c_lp2_m2 = n2_lp2;
+                c_lp2_g = n3_lp2;
+                c_lp2_k = n4_lp2;
+                a1_lp2 = 1.0 / (1.0 + c_lp2_g * (c_lp2_g + c_lp2_k));
+                a2_lp2 = c_lp2_g * a1_lp2;
+                a3_lp2 = c_lp2_g * a2_lp2;
+            }
+            f32<2> v3_lp2 = s - ic2_lp2;
+            f32<2> v1_lp2 = a1_lp2 * ic1_lp2 + a2_lp2 * v3_lp2;
+            f32<2> v2_lp2 = ic2_lp2 + a2_lp2 * ic1_lp2 + a3_lp2 * v3_lp2;
+            ic1_lp2 = 2.0 * v1_lp2 - ic1_lp2;
+            ic2_lp2 = 2.0 * v2_lp2 - ic2_lp2;
+            s = c_lp2_m0 * s + c_lp2_m1 * v1_lp2 + c_lp2_m2 * v2_lp2;
+            if (id_lp2 == 1)
+            {
+                idle_lp2 = idle_lp2 + 1.0;
+                if (idle_lp2 > 2.0 * sr)
+                {
+                    // at 0 dB (or switched off), long since arrived: it rests until its targets change something
+                    on_lp2 = 0;
+                    c_lp2_m0 = 1.0;
+                    c_lp2_m1 = 0.0;
+                    c_lp2_m2 = 0.0;
+                }
+            }
+        }
         out = s;
         in_env = fmax(fmax(fabs(x[0]), fabs(x[1])), in_env * meter_k);
         out_env = fmax(fmax(fabs(s[0]), fabs(s[1])), out_env * meter_k);

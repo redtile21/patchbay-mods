@@ -235,6 +235,8 @@ def t_dry_rest():
     mix = np.where(np.arange(4000) < 1000, 100.0, 40.0)
     go = ref.mix_go(mix)
     check("Mix waits DRY_WARM samples, then follows", np.all(go[:1000 + w - 1] == 100) and np.all(go[1000 + w + 1:] == 40))
+    gate = np.where((np.arange(int(3 * SR)) // 6000) % 2 == 0, 40.0, 100.0)
+    check("Mix switched on and off 100 % in rhythm isn't held back", np.array_equal(ref.mix_go(gate), gate))
 
 
 TESTS = {"dry_rest": t_dry_rest, "latency": t_latency, "flat": t_flat, "alias": t_alias, "nyquist": t_nyquist, "character": t_character,

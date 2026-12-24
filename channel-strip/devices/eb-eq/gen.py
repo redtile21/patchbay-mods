@@ -1,7 +1,8 @@
 """Write eq.nitro (EB EQ 1.0) from ref.py's formulas: `python3 gen.py`.
 
 Ten sections in ref.ORDER, each a trapezoidal SVF (ref.SVF) whose coefficients glide to targets that are recomputed
-only when their controls change. The frequency ports arrive as ln(Hz) (the knobs' LOG domain, spec log_params).
+only when their controls change. A section that changes nothing (0 dB, filter off) rests; one whose glide has stopped
+skips the glide. A resting one first runs unheard for WARM samples, from cleared state, before its gain moves. The frequency ports arrive as ln(Hz) (the knobs' LOG domain, spec log_params).
 The display codes are 0.9's (panel.sksl), now written every DISPLAY_EVERY samples instead of every sample.
 """
 from pathlib import Path
@@ -10,6 +11,8 @@ import ref
 HERE = Path(__file__).resolve().parent
 MAGIC = 715531
 DISPLAY_EVERY = 32
+HOLD = 2.0                # s a section must change nothing before it rests (gains modulated in rhythm keep their timing)
+WARM = 256                # samples a section runs before its gain glides away from 0 dB again
 SECTIONS = ref.ORDER
 CO = ("g", "k", "m0", "m1", "m2")
 
@@ -48,6 +51,21 @@ def eq_design(n, ind, kind, gain, freq_hz, q):
         setv(n, ind, "t * sqrt(A)", "kq", "A * A", "kq * (1.0 - A) * A", "1.0 - A * A")
 
 
+def awake(ns, ind="            "):
+    """After new targets: which sections change nothing (id), and start a resting one that now does (see rest below)."""
+    for n in ns:
+        w(f"{ind}id_{n} = 0;")
+        w(f"{ind}if (t_{n}_m0 == 1.0 && t_{n}_m1 == 0.0 && t_{n}_m2 == 0.0)")
+        w(f"{ind}{{\n{ind}    id_{n} = 1;\n{ind}}}")
+        w(f"{ind}if (id_{n} == 0)\n{ind}{{\n{ind}    idle_{n} = 0.0;\n{ind}}}")
+        w(f"{ind}set_{n} = 0;")
+        w(f"{ind}if (on_{n} == 0 && id_{n} == 0)")
+        w(f"{ind}{{")
+        w(f"{ind}    on_{n} = 1;\n{ind}    ic1_{n} = 0.0;\n{ind}    ic2_{n} = 0.0;")
+        w(f"{ind}    c_{n}_g = t_{n}_g;\n{ind}    c_{n}_k = t_{n}_k;\n{ind}    warm_{n} = {WARM};")
+        w(f"{ind}}}")
+
+
 def pass_filter(side, high, hz, slope, on):
     """ref.bands()' high-pass / low-pass: identity when off; one-pole, one or two Butterworth sections."""
     w(f"            {ident_lines(side)}")
@@ -76,6 +94,7 @@ def pass_filter(side, high, hz, slope, on):
     setv(side, "                    ", "t", "1.0 / q1", *m)
     w("                }")
     w("            }")
+    awake((side, side + "2"))
 
 
 def ident_lines(n):
@@ -109,6 +128,12 @@ for n in SECTIONS:
         w(f"    f32 t_{n}_{c} = {v};")
     w(f"    f32<2> ic1_{n} = 0.0;")
     w(f"    f32<2> ic2_{n} = 0.0;")
+    w(f"    f32 a1_{n} = 0.0;\n    f32 a2_{n} = 0.0;\n    f32 a3_{n} = 0.0;")
+    w(f"    i32 on_{n} = 1;        // 0: resting, it changes nothing")
+    w(f"    i32 set_{n} = 0;       // 1: its coefficients have arrived")
+    w(f"    i32 id_{n} = 0;        // 1: its targets change nothing")
+    w(f"    f32 idle_{n} = 0.0;    // samples for which they have")
+    w(f"    i32 warm_{n} = 0;      // samples it still runs unheard after a rest")
 for n, _ in PORTS:
     w(f"    f32 p_{n} = -999.0;")
 for c in CHOICES:
@@ -207,6 +232,10 @@ w(f"""        i32 snap = 0;
 for n in SECTIONS:
     w(f"            ic1_{n} = 0.0;")
     w(f"            ic2_{n} = 0.0;")
+    w(f"            on_{n} = 1;")
+    w(f"            set_{n} = 0;")
+    w(f"            idle_{n} = {HOLD} * sr;")
+    w(f"            warm_{n} = 0;")
 for n, _ in PORTS:
     w(f"            p_{n} = -999.0;")
 for c in CHOICES:
@@ -246,6 +275,7 @@ w("            {")
 w("                // Passive: boosting the low shelf also cuts just above it")
 eq_design("lo2", "                ", "bell", "(-0.4 * v_low_gain)", "low_f * 2.5", "0.9")
 w("            }")
+awake(("lo", "lo2"))
 w("        }")
 for b, fq in (("lm", "lm_f"), ("hm", "hm_f")):
     w(f"        if (v_{b}_gain != p_{b}_gain || v_{b}_hz != p_{b}_hz || v_{b}_q != p_{b}_q)")
@@ -255,6 +285,7 @@ for b, fq in (("lm", "lm_f"), ("hm", "hm_f")):
     w("            {")
     eq_design(b, "                ", "bell", f"v_{b}_gain", fq, f"bq(v_{b}_q, v_{b}_gain, mdf)")
     w("            }")
+    awake((b,))
     w("        }")
 w("        if (v_high_gain != p_high_gain || v_high_hz != p_high_hz || v_high_q != p_high_q || v_high_shape != p_high_shape)")
 w("        {")
@@ -267,6 +298,7 @@ w("            else")
 w("            {")
 eq_design("hi", "                ", "bell", "v_high_gain", "high_f", "bq(v_high_q, v_high_gain, mdf)")
 w("            }")
+awake(("hi",))
 w("        }")
 w("        if (v_air != p_air)")
 w("        {")
@@ -277,6 +309,7 @@ w("            {")
 w(f"                // Air: a broad high shelf at {int(ref.AIR_F)} Hz")
 eq_design("air", "                ", "high", "(2.0 * cast(v_air, f32))", f"fmin({fx(ref.AIR_F)}, 0.42 * sr)", fx(ref.AIR_Q))
 w("            }")
+awake(("air",))
 w("        }")
 w("        if (v_lp_hz != p_lp_hz || v_lp_slope != p_lp_slope)")
 w("        {")
@@ -291,17 +324,48 @@ w("            gl = 1.0;")
 w("        }")
 w("        f32<2> s = x;")
 for n in SECTIONS:
-    for c in CO:
-        w(f"        c_{n}_{c} = c_{n}_{c} + gl * (t_{n}_{c} - c_{n}_{c});")
-    w(f"        f32 a1_{n} = 1.0 / (1.0 + c_{n}_g * (c_{n}_g + c_{n}_k));")
-    w(f"        f32 a2_{n} = c_{n}_g * a1_{n};")
-    w(f"        f32 a3_{n} = c_{n}_g * a2_{n};")
-    w(f"        f32<2> v3_{n} = s - ic2_{n};")
-    w(f"        f32<2> v1_{n} = a1_{n} * ic1_{n} + a2_{n} * v3_{n};")
-    w(f"        f32<2> v2_{n} = ic2_{n} + a2_{n} * ic1_{n} + a3_{n} * v3_{n};")
-    w(f"        ic1_{n} = 2.0 * v1_{n} - ic1_{n};")
-    w(f"        ic2_{n} = 2.0 * v2_{n} - ic2_{n};")
-    w(f"        s = c_{n}_m0 * s + c_{n}_m1 * v1_{n} + c_{n}_m2 * v2_{n};")
+    w(f"        if (on_{n} == 1)")
+    w("        {")
+    w(f"            if (set_{n} == 0)")
+    w("            {")
+    w(f"                f32 gm_{n} = gl;")
+    w(f"                if (warm_{n} > 0)")
+    w("                {")
+    w(f"                    gm_{n} = 0.0;")
+    w("                }")
+    w(f"                f32 n0_{n} = c_{n}_m0 + gm_{n} * (t_{n}_m0 - c_{n}_m0);")
+    w(f"                f32 n1_{n} = c_{n}_m1 + gm_{n} * (t_{n}_m1 - c_{n}_m1);")
+    w(f"                f32 n2_{n} = c_{n}_m2 + gm_{n} * (t_{n}_m2 - c_{n}_m2);")
+    w(f"                f32 n3_{n} = c_{n}_g + gl * (t_{n}_g - c_{n}_g);")
+    w(f"                f32 n4_{n} = c_{n}_k + gl * (t_{n}_k - c_{n}_k);")
+    w(f"                if (warm_{n} == 0 && n0_{n} == c_{n}_m0 && n1_{n} == c_{n}_m1 && n2_{n} == c_{n}_m2 && n3_{n} == c_{n}_g && n4_{n} == c_{n}_k)")
+    w("                {")
+    w(f"                    set_{n} = 1;      // the glide has stopped: these values hold until a control moves")
+    w("                }")
+    w(f"                if (warm_{n} > 0)\n                {{\n                    warm_{n} = warm_{n} - 1;\n                }}")
+    for c, v in (("m0", 0), ("m1", 1), ("m2", 2), ("g", 3), ("k", 4)):
+        w(f"                c_{n}_{c} = n{v}_{n};")
+    w(f"                a1_{n} = 1.0 / (1.0 + c_{n}_g * (c_{n}_g + c_{n}_k));")
+    w(f"                a2_{n} = c_{n}_g * a1_{n};")
+    w(f"                a3_{n} = c_{n}_g * a2_{n};")
+    w("            }")
+    w(f"            f32<2> v3_{n} = s - ic2_{n};")
+    w(f"            f32<2> v1_{n} = a1_{n} * ic1_{n} + a2_{n} * v3_{n};")
+    w(f"            f32<2> v2_{n} = ic2_{n} + a2_{n} * ic1_{n} + a3_{n} * v3_{n};")
+    w(f"            ic1_{n} = 2.0 * v1_{n} - ic1_{n};")
+    w(f"            ic2_{n} = 2.0 * v2_{n} - ic2_{n};")
+    w(f"            s = c_{n}_m0 * s + c_{n}_m1 * v1_{n} + c_{n}_m2 * v2_{n};")
+    w(f"            if (id_{n} == 1)")
+    w("            {")
+    w(f"                idle_{n} = idle_{n} + 1.0;")
+    w(f"                if (idle_{n} > {HOLD} * sr)")
+    w("                {")
+    w("                    // at 0 dB (or switched off), long since arrived: it rests until its targets change something")
+    w(f"                    on_{n} = 0;")
+    w(f"                    c_{n}_m0 = 1.0;\n                    c_{n}_m1 = 0.0;\n                    c_{n}_m2 = 0.0;")
+    w("                }")
+    w("            }")
+    w("        }")
 w("        out = s;")
 w("""        in_env = fmax(fmax(fabs(x[0]), fabs(x[1])), in_env * meter_k);
         out_env = fmax(fmax(fabs(s[0]), fabs(s[1])), out_env * meter_k);
