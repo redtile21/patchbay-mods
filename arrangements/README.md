@@ -72,7 +72,14 @@ back and saves again), and it replaces earlier exports with the same names. The 
 
 Every save also writes `<Project>.arrangements` next to the project file, with every arrangement in it. If the
 project is saved while the mod is off, Bitwig drops the arrangements that aren't showing; the next time it's opened
-with the mod, the Arrangements block offers **Restore from Backup**.
+with the mod, the Arrangements block offers **Restore from Backup**. Restore before you make new arrangements: New,
+Duplicate and renaming remind you once.
+
+- **Restore never changes what's on the timelines.** The arrangement you see stays the one showing, with its name.
+- Arrangements made since the backup are kept.
+- When a save or a restore would replace a backup that holds other arrangements, a copy stays next to the project as
+  `<Project> (kept <date> <time>).arrangements`. To use one, rename it to `<Project>.arrangements` (move the current one
+  away first) and run **Restore from Backup** from the Play menu. Delete the copies when you no longer need them.
 
 ## Trash
 

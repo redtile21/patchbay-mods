@@ -46,6 +46,8 @@ public final class EditorSession {
     private String status = "Right-click a Wavetable oscillator, module or LFO and choose Edit Wavetable.";
     /** A file the user already agreed to overwrite (or saved), so later saves to it don't ask again. */
     private File confirmed;
+    /** The applied copy that is open, when its original has changed since: Apply loads this copy, and Save asks. */
+    private File olderCopy;
     private final Set<EditorView> views = Collections.newSetFromMap(new WeakHashMap<>());
 
     private EditorSession() {
@@ -298,6 +300,7 @@ public final class EditorSession {
             setTargets(atoms);
             EditorModel.TableMode kind = startNew(modeFor(atoms));
             confirmed = null;
+            olderCopy = null;
             setStatus("New " + kind.label + " table: " + model.table().frameCount() + " frames of "
                     + model.table().frameSize() + " samples, " + (kind == EditorModel.TableMode.FILTER
                     ? "every frame flat (all bands pass)" : kind == EditorModel.TableMode.SHAPER
@@ -310,6 +313,7 @@ public final class EditorSession {
         List<cZl> keep = targets;
         whenDiscardAllowed(keep, () -> {
             confirmed = null;
+            olderCopy = null;
             String n = f.getName().toLowerCase(java.util.Locale.ROOT);
             try {
                 if (n.endsWith(".wav")) {
@@ -432,6 +436,7 @@ public final class EditorSession {
     private void openCurrentTable(List<cZl> atoms) {
         setTargets(atoms);
         confirmed = null;
+        olderCopy = null;
         File f = atoms.isEmpty() ? null : DeviceWavetables.currentFile(atoms.get(0));
         if (f == null || !f.isFile()) {
             startNew(modeFor(atoms));
@@ -483,6 +488,10 @@ public final class EditorSession {
             return;
         }
         File src = model.source();
+        if (!model.dirty() && src != null && olderCopy != null && olderCopy.isFile()) {
+            load(olderCopy); // unchanged, but not what its original holds now: load the table that shows
+            return;
+        }
         if (!model.dirty() && src != null && src.isFile()) {
             load(src); // unchanged: load the file as it is, even Bitwig's own
             return;
@@ -515,7 +524,9 @@ public final class EditorSession {
         }
         File target = newName ? model.newNameTarget(folder) : model.saveTarget(folder);
         if (target.exists() && !target.equals(confirmed)) {
-            ask("'" + target.getName() + "' already exists.",
+            ask(olderCopy != null && target.equals(model.source())
+                            ? "'" + target.getName() + "' has changed since this copy was applied."
+                            : "'" + target.getName() + "' already exists.",
                     "Overwrite", () -> write(target, thenApply, format),
                     "Save as New Name", () -> write(model.newNameTarget(folder), thenApply, format),
                     "Cancel", () -> setStatus("Not saved."));
@@ -533,6 +544,7 @@ public final class EditorSession {
             }
             model.saveTo(file, format);
             confirmed = file;
+            olderCopy = null;
             WigTableMod.log("saved " + file);
             if (thenApply) {
                 load(file);
@@ -549,7 +561,14 @@ public final class EditorSession {
     private String opened(File f, boolean readOnly) {
         File original = AppliedCopies.original(f);
         if (original != null) {
+            boolean differs = AppliedCopies.differs(f, original);
             model.treatAsCopyOf(original);
+            if (differs) {
+                confirmed = null;
+                olderCopy = f;
+                return "Opened " + f.getName() + ", an older copy: " + original.getName()
+                        + " has changed since. Save asks before replacing it.";
+            }
             confirmed = original;
             return "Opened " + f.getName() + ", the applied copy of " + original.getName() + "; Save writes "
                     + original.getName() + ".";
@@ -566,9 +585,8 @@ public final class EditorSession {
             // under the same name changes the display but not the sound. So every Apply loads a copy under a name it
             // hasn't seen. Bitwig's own tables never change, so they load as they are.
             if (folder != null && !EditorModel.isBitwigContent(file)) {
-                File original = AppliedCopies.original(file);
-                loaded = AppliedCopies.copy(original != null && original.isFile() ? original : file,
-                        new File(folder, AppliedCopies.SUBFOLDER));
+                loaded = AppliedCopies.copy(file, new File(folder, AppliedCopies.SUBFOLDER));
+                if (file.equals(olderCopy)) olderCopy = loaded; // the same table; the older file may be pruned
             }
             DeviceWavetables.load(atom, loaded);
             WigTableMod.log("applied " + loaded + " to " + DeviceWavetables.describe(atom));

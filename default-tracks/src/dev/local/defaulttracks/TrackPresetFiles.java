@@ -73,18 +73,6 @@ final class TrackPresetFiles {
             Notifications.toast("Default Tracks: could not create the folder " + dir);
             return;
         }
-        if (target.exists()) {
-            // the previous default is kept, in case the new one was saved by mistake. Copied, not moved: Windows
-            // won't move a file Bitwig still has open, and a failed backup mustn't stop the save.
-            try {
-                File keep = new File(dir, ".previous");
-                keep.mkdirs();
-                Files.copy(target.toPath(), new File(keep, kind.presetName + EXT).toPath(), StandardCopyOption.REPLACE_EXISTING);
-            } catch (Exception e) {
-                DefaultTracks.MOD.log("could not keep the previous " + target.getName(), e);
-            }
-        }
-
         nB3 doc = nB3.uLg();      // a new, unopened project
         doc.VWV(source.xnp());
         AtomicBoolean written = new AtomicBoolean();
@@ -96,13 +84,24 @@ final class TrackPresetFiles {
             if (pending != null) pending.cancel(false);
             try {
                 int n = doc.eZk().J3n();
-                if (n == 0) DefaultTracks.MOD.log("the copy of the track is empty; saving it anyway");
-                jkG.oUy().PDZ(doc, target);
-                if (!target.isFile()) {
-                    DefaultTracks.MOD.log("Bitwig reported no error but " + target + " was not written");
-                    Notifications.toast("Default Tracks: could not save to " + dir + " (see the log)");
+                if (n == 0) {
+                    DefaultTracks.MOD.log("the copy of the track is empty; nothing saved");
+                    notSaved(kind);
                     return;
                 }
+                // Written beside the saved default and checked first, so a failed write can't damage it.
+                File keep = new File(dir, ".previous");
+                File temp = new File(keep.isDirectory() || keep.mkdirs() ? keep : dir, kind.presetName + ".new" + EXT);
+                Files.deleteIfExists(temp.toPath());
+                jkG.oUy().PDZ(doc, temp);
+                if (!isProject(temp)) {
+                    DefaultTracks.MOD.log("Bitwig reported no error but " + temp + " holds no project");
+                    Files.deleteIfExists(temp.toPath());
+                    notSaved(kind);
+                    return;
+                }
+                keepPrevious(target, keep);
+                replace(temp, target);
                 DefaultTracks.MOD.log("saved " + kind.presetName + " (" + n + " track) to " + target);
                 // plug-in states live in separate files; put them inside the preset like a saved project does
                 Thread t = new Thread(() -> embedPluginStates(target), "Default track plug-in states");
@@ -111,7 +110,7 @@ final class TrackPresetFiles {
                 Notifications.toast("Default Tracks: saved as the Default " + kind.label + " Track");
             } catch (Throwable t) {
                 DefaultTracks.MOD.log("writing " + target + " failed", t);
-                Notifications.toast("Default Tracks: could not save to " + dir + " (see the log)");
+                notSaved(kind);
             }
         };
         // copying can finish later (plug-in states come from the audio engine): write when it reports back
@@ -121,8 +120,11 @@ final class TrackPresetFiles {
 
             @Override
             public void sxw(Exception e) {
-                DefaultTracks.MOD.log("copying the track failed", e);
-                FD.PDZ(write);
+                DefaultTracks.MOD.log("copying the track failed; nothing saved", e);
+                if (!written.compareAndSet(false, true)) return;
+                java.util.concurrent.ScheduledFuture<?> pending = fallback.get();
+                if (pending != null) pending.cancel(false);
+                FD.PDZ(() -> notSaved(kind));
             }
         }, null);
         // In case the copy never reports back. Long enough for big plug-in states (8 s could write a preset whose
@@ -132,6 +134,32 @@ final class TrackPresetFiles {
                 if (!written.get()) DefaultTracks.MOD.log("copying the track didn't report back in 30 s; writing it anyway");
                 FD.sxw(write);
             }, 30, java.util.concurrent.TimeUnit.SECONDS));
+        }
+    }
+
+    private static void notSaved(Kind kind) {
+        Notifications.toast("Default Tracks: could not save the track; your Default " + kind.label
+                + " Track is unchanged (see the log)");
+    }
+
+    /**
+     * Keeps the default about to be replaced, in case the new one was saved by mistake. Copied, not moved: Windows
+     * won't move a file Bitwig still has open, and a failed backup mustn't stop the save.
+     */
+    private static void keepPrevious(File target, File keep) {
+        if (!target.exists()) return;
+        try {
+            Files.copy(target.toPath(), new File(keep, target.getName()).toPath(), StandardCopyOption.REPLACE_EXISTING);
+        } catch (Exception e) {
+            DefaultTracks.MOD.log("could not keep the previous " + target.getName(), e);
+        }
+    }
+
+    /** Whether the file starts like a Bitwig project and holds more than the 40-character header. */
+    private static boolean isProject(File file) throws java.io.IOException {
+        if (!file.isFile() || file.length() <= 40) return false;
+        try (java.io.InputStream in = Files.newInputStream(file.toPath())) {
+            return new String(in.readNBytes(4), StandardCharsets.US_ASCII).equals("BtWg");
         }
     }
 

@@ -128,6 +128,7 @@ final class Strip {
         final bitwig.obf.Az[][] units = new bitwig.obf.Az[7][3];   // the loaded unit's parameters they drive
         final bitwig.obf.Az[] enhanceHigh = new bitwig.obf.Az[7];  // the EQ's high band, driven with its low band by Enhance
         final double[][] lo = new double[7][3], hi = new double[7][3];
+        final boolean[] changed = new boolean[7]; // the slot's dropdown was set since the slot was last checked
         final Object[] linked = new Object[7];  // the unit the knobs were last linked to
         final Object[][] sources = new Object[7][3];   // the strip's modulation sources SLOTn_Mk (one per knob)
         final bitwig.obf.Az[][] anchors = new bitwig.obf.Az[7][3]; // SLOTn_Ak: the knob value its unit already has
@@ -318,6 +319,9 @@ final class Strip {
         String id = identifierOf(atom);
         if (id != null && id.matches("SLOT[1-6]_TYPE"))
             MOD.log(id + " set to " + atom.EEN() + (ours ? "" : failedBefore ? " (strip not found earlier; ignored)" : " (strip not found)"));
+        synchronized (WATCHES) {
+            for (Watch w : WATCHES) for (int n = 1; n <= 6; n++) if (w.types[n] == atom) w.changed[n] = true;
+        }
         if (ours) onChangesEnded();
     }
 
@@ -348,7 +352,7 @@ final class Strip {
             String kind = w.types[n].EEN();
             int row = -1;
             for (int i = 0; i < KNOB_KINDS.length; i++) if (KNOB_KINDS[i].equals(kind)) row = i;
-            List<?> devices = new ArrayList<>(w.chains[n].bDu());
+            List<OnC> devices = unitsIn(w, n);
             w.linked[n] = devices.isEmpty() ? null : devices.get(0);
             if (!devices.isEmpty()) pushOversampling(w, n);
             if (row < 0 || devices.isEmpty()) return;
@@ -595,8 +599,9 @@ final class Strip {
     private static void pushOversampling(Watch w, int n) {
         try {
             if (!(w.os instanceof bitwig.obf.sxs strip) || w.chains[n] == null) return;
-            List<?> devices = new ArrayList<>(w.chains[n].bDu());
-            if (devices.isEmpty() || !(devices.get(0) instanceof OnC unit)) return;
+            List<OnC> devices = unitsIn(w, n);
+            if (devices.isEmpty()) return;
+            OnC unit = devices.get(0);
             if (findByIdentifier(unit, "OVERSAMPLING") instanceof bitwig.obf.sxs b && b.t3() != strip.t3()) b.PDZ(strip.t3());
         } catch (Throwable t) {
             MOD.log("could not pass 2x to slot " + n, t);
@@ -703,7 +708,7 @@ final class Strip {
     /** The current settings of the unit loaded in slot n (empty for a bypassed slot). */
     private static Map<String, Object> capture(Watch w, int n) {
         Map<String, Object> values = new LinkedHashMap<>();
-        List<?> devices = new ArrayList<>(w.chains[n].bDu());
+        List<OnC> devices = unitsIn(w, n);
         Set<String> ids = unitParams("eb " + w.types[n].EEN());
         if (devices.isEmpty() || ids == null) return values;
         for (Map.Entry<String, Object> e : params((OnC) devices.get(0), ids).entrySet()) {
@@ -729,7 +734,7 @@ final class Strip {
                 nB3 changes = w.c.root.cc_();
                 changes.sxw("Swap slots " + a + " and " + b, false);
                 try {
-                    List<?> da = new ArrayList<>(w.chains[a].bDu()), db = new ArrayList<>(w.chains[b].bDu());
+                    List<OnC> da = unitsIn(w, a), db = unitsIn(w, b);
                     if (!da.isEmpty() && !db.isEmpty()) {
                         apply((OnC) da.get(0), vb);
                         apply((OnC) db.get(0), va);
@@ -831,7 +836,7 @@ final class Strip {
             for (int n = 1; n <= 6; n++) {
                 String want = snap.types[n];
                 if (want.equals(w.types[n].EEN())) {
-                    List<?> devices = new ArrayList<>(w.chains[n].bDu());
+                    List<OnC> devices = unitsIn(w, n);
                     if (!devices.isEmpty()) apply((OnC) devices.get(0), snap.units.get(n));
                 } else {
                     // a different unit: the swap that follows the dropdown restores these settings
@@ -993,26 +998,25 @@ final class Strip {
         try {
             List<Watch> copy;
             synchronized (WATCHES) { copy = new ArrayList<>(WATCHES); }
-            Map<UUID, String> names = null;
             for (Watch w : copy) {
                 try {
                     for (int n = 1; n <= 6; n++) {
                         String want = w.types[n].EEN();
-                        List<?> devices = new ArrayList<>(w.chains[n].bDu());
-                        String have = "Bypass";
-                        if (!devices.isEmpty()) {
-                            if (names == null) names = registry();
-                            have = names.getOrDefault(((OnC) devices.get(0)).sxw(), "?");
-                        }
+                        boolean changed = w.changed[n];
+                        w.changed[n] = false;
+                        // Only the strip's own units: a device the user put in the slot is never replaced or removed.
+                        List<OnC> devices = unitsIn(w, n);
                         String wantDevice = "Bypass".equals(want) ? "Bypass" : "EB " + want;
-                        if (devices.size() > 1) {
-                            if (names == null) names = registry();
-                            devices = tidy(w, n, devices, wantDevice, names);
-                            have = devices.isEmpty() ? "Bypass" : names.getOrDefault(((OnC) devices.get(0)).sxw(), "?");
-                        }
+                        if (devices.size() > 1) devices = tidy(w, n, devices, wantDevice);
+                        String have = devices.isEmpty() ? "Bypass" : unitName(devices.get(0));
                         if (wantDevice.equalsIgnoreCase(have)) {
                             Object first = devices.isEmpty() ? null : devices.get(0);
                             if (first != w.linked[n]) relink(w, n, false);
+                            continue;
+                        }
+                        // The user's own device stands in this slot instead of a unit: add one only when asked to.
+                        if (devices.isEmpty() && !changed && !w.chains[n].bDu().isEmpty()) {
+                            if (w.linked[n] != null) relink(w, n, false);
                             continue;
                         }
                         swap(w, n, devices, have, wantDevice);
@@ -1029,11 +1033,12 @@ final class Strip {
 
     /**
      * A slot holds one unit. Projects saved before the delete fix kept every unit a slot ever had; keep the newest one
-     * that matches the dropdown (or none) and delete the rest, as one undo step.
+     * that matches the dropdown (or none) and delete the rest, as one undo step. {@code devices} are the strip's own
+     * units only (see {@link #unitsIn}).
      */
-    private static List<?> tidy(Watch w, int n, List<?> devices, String wantDevice, Map<UUID, String> names) {
+    private static List<OnC> tidy(Watch w, int n, List<OnC> devices, String wantDevice) {
         Object keep = null;
-        for (Object d : devices) if (wantDevice.equalsIgnoreCase(names.getOrDefault(((OnC) d).sxw(), "?"))) keep = d;
+        for (OnC d : devices) if (wantDevice.equalsIgnoreCase(unitName(d))) keep = d;
         IXS chain = w.chains[n];
         nB3 changes = w.c.root.cc_();
         changes.sxw("Slot " + n + ": remove leftover units", false);
@@ -1045,10 +1050,10 @@ final class Strip {
         }
         MOD.log("slot " + n + ": removed " + removed + " leftover units");
         relink(w, n, false);
-        return new ArrayList<>(chain.bDu());
+        return unitsIn(w, n);
     }
 
-    private static void swap(Watch w, int n, List<?> devices, String haveDevice, String wantDevice) {
+    private static void swap(Watch w, int n, List<OnC> devices, String haveDevice, String wantDevice) {
         HCJ unit = null;
         if (!"Bypass".equals(wantDevice)) {
             for (Object candidate : nkx.sxw()) {
@@ -1060,12 +1065,15 @@ final class Strip {
         nB3 changes = w.c.root.cc_();
         changes.sxw("Slot " + n + ": " + wantDevice, false);
         try {
-            if (!devices.isEmpty()) remember(w, n, haveDevice, (OnC) devices.get(0));
+            if (!devices.isEmpty()) remember(w, n, haveDevice, devices.get(0));
+            // The new unit takes the old one's place, so devices the user added keep theirs.
+            int at = devices.isEmpty() ? -1 : new ArrayList<Object>(chain.bDu()).indexOf(devices.get(0));
             for (Object d : devices) if (chain.bDu().contains(d)) chain.sxw((OnC) d);  // Bitwig's own delete (MgQ only hid it)
             if (unit != null) {
-                chain.PDZ(OnC.VWV(unit.sxw()), chain.bDu().size(), false, null);
-                List<?> now = new ArrayList<>(chain.bDu());
-                if (!now.isEmpty()) recall(w, n, wantDevice, (OnC) now.get(now.size() - 1));
+                int size = chain.bDu().size();
+                chain.PDZ(OnC.VWV(unit.sxw()), at < 0 ? size : Math.min(at, size), false, null);
+                List<OnC> now = unitsIn(w, n);
+                if (!now.isEmpty()) recall(w, n, wantDevice, now.get(0));
             }
         } finally {
             changes.sxw(false);
@@ -1166,6 +1174,31 @@ final class Strip {
         } catch (Throwable t) {
             MOD.log("could not restore slot " + n + " settings", t);
         }
+    }
+
+    /** The devices the slot dropdowns offer, lower case. Anything else in a slot is the user's own. */
+    private static final Set<String> UNITS = Set.of("eb gain", "eb eq", "eb compressor", "eb saturation", "eb limiter",
+            "eb gate", "eb de-esser", "eb transient", "eb clipper", "eb visualizer");
+    /** Identities of the strip's units seen so far (they don't change while Bitwig runs). */
+    private static final Map<UUID, String> UNIT_NAMES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The device's name when it's one of the strip's units, else null. */
+    private static String unitName(OnC device) {
+        UUID id = device.sxw();
+        if (id == null) return null;
+        String name = UNIT_NAMES.get(id);
+        if (name != null) return name;
+        name = registry().get(id);
+        if (name == null || !UNITS.contains(name.toLowerCase(java.util.Locale.ROOT))) return null;
+        UNIT_NAMES.put(id, name);
+        return name;
+    }
+
+    /** The strip's own units in slot n, in order; devices the user put there are left out. */
+    private static List<OnC> unitsIn(Watch w, int n) {
+        List<OnC> units = new ArrayList<>();
+        for (Object d : new ArrayList<Object>(w.chains[n].bDu())) if (d instanceof OnC u && unitName(u) != null) units.add(u);
+        return units;
     }
 
     private static Map<UUID, String> registry() {

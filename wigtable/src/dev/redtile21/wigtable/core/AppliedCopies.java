@@ -26,10 +26,14 @@ public final class AppliedCopies {
     private AppliedCopies() {
     }
 
-    /** Copies {@code file} (and its sidecar) to the next free {@code <name> #n.wt} in {@code folder}; prunes old ones. */
+    /**
+     * Copies {@code file} (and its sidecar) to the next free {@code <name> #n.wt} in {@code folder}; prunes old ones.
+     * A copy of a copy is numbered with its table's own name.
+     */
     public static File copy(File file, File folder) throws IOException {
         if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("couldn't create " + folder);
-        String base = EditorModel.baseName(file);
+        File of = original(file);
+        String base = EditorModel.baseName(of != null ? of : file);
         int next = 1;
         for (Copy c : copiesOf(base, folder)) next = Math.max(next, c.number + 1);
         File out = new File(folder, base + " #" + next + ".wt");
@@ -48,6 +52,23 @@ public final class AppliedCopies {
         if (dir == null || !(dir.getName().equalsIgnoreCase(SUBFOLDER) || dir.getName().equalsIgnoreCase(OLD_SUBFOLDER)) || dir.getParentFile() == null) return null;
         Matcher m = COPY.matcher(f.getName());
         return m.matches() ? new File(dir.getParentFile(), m.group(1) + ".wt") : null;
+    }
+
+    /**
+     * True when {@code original} is there but isn't what {@code copy} was made from any more (its table or its sidecar
+     * changed since, or it's another table of that name), so saving the copy over it would lose work.
+     */
+    public static boolean differs(File copy, File original) {
+        if (!original.isFile()) return false;
+        try {
+            if (Files.mismatch(copy.toPath(), original.toPath()) != -1) return true;
+            File a = Sidecar.fileFor(copy);
+            File b = Sidecar.fileFor(original);
+            if (a.isFile() != b.isFile()) return true;
+            return a.isFile() && Files.mismatch(a.toPath(), b.toPath()) != -1;
+        } catch (IOException e) {
+            return true; // can't tell: ask before overwriting
+        }
     }
 
     private static void prune(String base, File folder) {

@@ -1097,7 +1097,16 @@ public final class CoreTests {
                 "an applied copy carries the sidecar");
         check(wt.equals(AppliedCopies.original(c2)) && AppliedCopies.original(wt) == null,
                 "a copy leads back to its table; the table itself is no copy");
-        for (int i = 0; i < 12; i++) AppliedCopies.copy(wt, folder);
+        check(!AppliedCopies.differs(c1, wt), "a fresh copy matches its table");
+        check(!AppliedCopies.differs(c1, new File(lib, "Gone.wt")), "a missing original has nothing to lose");
+        Sidecar.write(wt, new Sidecar.Data(new java.util.TreeSet<>(List.of(0, 5)), Morph.Mode.CROSSFADE, true));
+        check(AppliedCopies.differs(c1, wt), "changed keyframes count as a change");
+        java.nio.file.Files.write(wt.toPath(), new byte[] {1, 2, 4});
+        check(AppliedCopies.differs(c1, wt), "a changed original is noticed");
+        File again = AppliedCopies.copy(c1, folder);
+        check(again.getName().equals("Steps #3.wt") && wt.equals(AppliedCopies.original(again))
+                && !AppliedCopies.differs(c1, again), "applying an old copy again keeps its contents and its name");
+        for (int i = 0; i < 11; i++) AppliedCopies.copy(wt, folder);
         String[] left = folder.list((d, n) -> n.endsWith(".wt"));
         check(left.length == AppliedCopies.KEEP && new File(folder, "Steps #14.wt").isFile()
                 && !new File(folder, "Steps #6.wt").exists(), "only the newest copies are kept");

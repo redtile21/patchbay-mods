@@ -154,6 +154,9 @@ contents, and restart Bitwig.
 
 - Change a slot's unit with its dropdown. The strip remembers each slot's last settings per unit type for the
   session, so switching Compressor → Limiter → Compressor brings your compressor settings back.
+- A device of your own (a plug-in, a Bitwig device) in a slot stays there: the dropdown only swaps the strip's own units.
+  With a unit and your device in one slot, the new unit takes the old one's place. A second EB unit in a slot is still
+  removed: a slot holds one.
 - Turn the slot's three knobs, or open the unit itself (click the slot in the device chain, or use the expanded view)
   for all its controls.
 - Click **L** (Learn) after a change so louder doesn't sound better, then set **Out** for the level you want.

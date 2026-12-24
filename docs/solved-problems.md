@@ -33,6 +33,8 @@ internal names change with every build: the files below always hold the current 
 | F1 help texts for our own devices | `eb-strip-console/src/dev/local/ebstrip/HelpText.java`, or a `<Device>.help.properties` file read by SenPi's Framework Device Help (`Patchbay-devices/EB WaveFilter/source/help.py`) | The second needs a Device Help build that runs on 6.1.10 (not released yet). |
 | Shortcut key (Cmd on macOS, Ctrl elsewhere) and key names | `wigtable/src/dev/redtile21/wigtable/bitwig/Platform.java` | Never test the Ctrl bit: on macOS Ctrl-click is a right-click. |
 | Keys inside a panel (Undo, Delete, arrows) | `wigtable/src/dev/redtile21/wigtable/bitwig/EditorKeys.java` | Re-take focus after a click. |
+| Replacing a file that holds the user's work (a backup, a default, a preset) | `arrangements/src/dev/local/arrangements/Backup.java` (`keepUnrelated`), `default-tracks/src/dev/local/defaulttracks/TrackPresetFiles.java` (`save`), `wigtable/src/dev/redtile21/wigtable/core/AppliedCopies.java` (`differs`) | Write a temporary file and check it before replacing. An empty or failed result never replaces a good one. Before overwriting, check that what's there is what the new content came from (a shared ID, equal bytes); if not, keep a copy or ask. |
+| Devices in a chain the mod manages that aren't the mod's | `eb-strip-console/src/dev/local/ebstrip/Strip.java` (`unitsIn`) | Pick out the mod's own devices by registry name first, and only ever replace or remove those. |
 
 ## Mods: panel UI
 

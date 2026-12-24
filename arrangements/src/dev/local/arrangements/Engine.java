@@ -70,6 +70,7 @@ final class Engine {
         if (clean.isEmpty() || clean.equals(active.name())) return;
         Index after = index.copy();
         after.arrangements.set(index.position(active.id()), active.renamed(clean));
+        if (Backup.askFirst(project, "rename")) return;
         writeIndex(project, after, "Rename Arrangement");
     }
 
@@ -101,6 +102,7 @@ final class Engine {
     /** A new, empty arrangement after the active one; the current one is parked. */
     static void create(nB3 project) {
         if (recording(project, "making a new arrangement")) return;
+        if (Backup.askFirst(project, "new")) return;
         Index index = index(project);
         int slot = index.freeSlot();
         if (slot < 0) { toast("all " + Fields.SLOTS + " arrangements are in use"); return; }
@@ -132,6 +134,7 @@ final class Engine {
      */
     static void duplicate(nB3 project) {
         if (recording(project, "duplicating an arrangement")) return;
+        if (Backup.askFirst(project, "duplicate")) return;
         Index index = index(project);
         int slot = index.freeSlot();
         if (slot < 0) { toast("all " + Fields.SLOTS + " arrangements are in use"); return; }

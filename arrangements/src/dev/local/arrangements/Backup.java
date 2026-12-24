@@ -29,6 +29,9 @@ import java.util.Map;
  * owner &lt;uuid or "-"&gt; TAB &lt;track name&gt;     ("global" for the global track)
  * slot &lt;n&gt;
  * TAB &lt;key TAB data&gt;
+ * live                                  (what was on the owner's timelines)
+ * TAB &lt;key TAB data&gt;
+ * timelines all                         (since 0.5.4: "live" was written for every owner, the global track too)
  * </pre>
  * Every value line starts with a TAB, so the data's own TABs are kept.
  */
@@ -99,6 +102,7 @@ final class Backup {
                 try { Trash.keepDeletedTracks(project, file, read(previousFile)); }
                 catch (Throwable t) { Fields.MOD.log("comparing with the previous backup failed: " + t); }
             }
+            keepUnrelated(target, Index.parse(index));
             String text = format(project, index);
             File temp = new File(target.getParentFile(), target.getName() + ".tmp");
             Files.writeString(temp.toPath(), text, StandardCharsets.UTF_8);
@@ -111,6 +115,38 @@ final class Backup {
         }
     }
 
+    /**
+     * Before the backup is replaced: a copy of it when this project's arrangements don't come from it (the project
+     * lost its list and started a new one without restoring, or another project had this name), or when it can't be
+     * read. Otherwise the only record of the lost arrangements would go. Throws when the copy can't be made, so the
+     * old backup stays.
+     */
+    private static void keepUnrelated(File target, Index now) throws IOException {
+        if (!target.isFile()) return;
+        try {
+            Contents old = read(target);
+            if (RestorePlan.related(old.index(), now)) return;
+            if (old.index().arrangements.size() < 2 && old.parkedItems() == 0) return; // nothing but what was showing
+        } catch (Throwable t) {
+            Fields.MOD.log("the previous backup can't be read, so a copy of it is kept: " + t);
+        }
+        File copy = keepCopy(target);
+        Engine.toast("the previous backup has other arrangements; it's kept as " + copy.getName());
+    }
+
+    /** Copies the backup beside itself: {@code <Project> (kept 2026-12-23 14.05.12).arrangements}. */
+    static File keepCopy(File backup) throws IOException {
+        String name = backup.getName().substring(0, backup.getName().length() - ".arrangements".length());
+        String when = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm.ss"));
+        for (int n = 1; ; n++) {
+            File copy = new File(backup.getParentFile(), name + " (kept " + when + (n > 1 ? " " + n : "") + ").arrangements");
+            if (copy.exists()) continue;
+            Files.copy(backup.toPath(), copy.toPath());
+            Fields.MOD.log("kept a copy of the backup: " + copy);
+            return copy;
+        }
+    }
+
     private static String format(nB3 project, String index) {
         StringBuilder out = new StringBuilder(HEADER).append('\n');
         out.append("saved ").append(Instant.now()).append('\n');
@@ -118,28 +154,29 @@ final class Backup {
         lines(out, index);
         Map<hjh, String> ids = Owners.ids(project);
         long wholeBytes = 0;
+        boolean allLive = true;
         for (hjh owner : Owners.all(project)) {
             StringBuilder slots = new StringBuilder();
             // What's on the track's timelines now (the arrangement showing), as switching stores it, so a track
             // deleted before the next save can get it back. (dev.6 kept the whole track; reading that back crashed
-            // Bitwig, because devices read that way miss what Bitwig sets up when it loads them.)
-            if (owner instanceof bitwig.obf.fwd) {
-                try {
-                    Map<String, List<String>> live = new LinkedHashMap<>();
-                    for (Timelines.Slot s : Timelines.of(owner)) {
-                        for (bitwig.obf.Rxc event : Timelines.events(s)) {
-                            live.computeIfAbsent(s.key(), k -> new ArrayList<>()).add(Codec.write(event));
-                        }
+            // Bitwig, because devices read that way miss what Bitwig sets up when it loads them.) The global track's
+            // (tempo, time signature, cue markers) too, since 0.5.4: Restore needs it after a switch.
+            try {
+                Map<String, List<String>> live = new LinkedHashMap<>();
+                for (Timelines.Slot s : Timelines.of(owner)) {
+                    for (bitwig.obf.Rxc event : Timelines.events(s)) {
+                        live.computeIfAbsent(s.key(), k -> new ArrayList<>()).add(Codec.write(event));
                     }
-                    if (!live.isEmpty()) {
-                        String text = Codec.format(live);
-                        wholeBytes += text.length();
-                        slots.append("live\n");
-                        lines(slots, text);
-                    }
-                } catch (Throwable t) {
-                    Fields.MOD.log("keeping " + Owners.label(owner) + "'s timeline in the backup failed: " + t);
                 }
+                if (!live.isEmpty()) {
+                    String text = Codec.format(live);
+                    wholeBytes += text.length();
+                    slots.append("live\n");
+                    lines(slots, text);
+                }
+            } catch (Throwable t) {
+                allLive = false;
+                Fields.MOD.log("keeping " + Owners.label(owner) + "'s timeline in the backup failed: " + t);
             }
             for (int n = 0; n < Fields.SLOTS; n++) {
                 String value = Fields.slot(n).VWV(owner);
@@ -151,6 +188,7 @@ final class Backup {
             String id = owner instanceof wli ? "global" : ids.getOrDefault(owner, "-");
             out.append("owner ").append(id).append('\t').append(clean(Owners.label(owner))).append('\n').append(slots);
         }
+        if (allLive) out.append(ALL_TIMELINES).append('\n');
         Fields.MOD.log("backup: timelines " + wholeBytes / 1024 + " KB");
         return out.toString();
     }
@@ -171,10 +209,13 @@ final class Backup {
         String live() { return slots.get(LIVE); }
     }
 
+    private static final String ALL_TIMELINES = "timelines all";
+
     static final int WHOLE = -1;
     static final int LIVE = -2;
 
-    record Contents(String saved, Index index, String indexText, List<Owner> owners) {
+    /** {@code allLive}: "live" was written for every owner, so an owner without one had empty timelines. */
+    record Contents(String saved, Index index, String indexText, List<Owner> owners, boolean allLive) {
         int parkedItems() {
             int n = 0;
             for (Owner o : owners) for (Map.Entry<Integer, String> e : o.slots().entrySet()) if (e.getKey() >= 0) n += Codec.count(Codec.parse(e.getValue()));
@@ -188,6 +229,7 @@ final class Backup {
         int version = Integer.parseInt(lines.get(0).substring("arrangements-backup ".length()).trim());
         if (version > 1) throw new IOException("this backup was written by a newer Arrangements mod (format " + version + ")");
         String saved = "";
+        boolean allLive = false;
         StringBuilder index = new StringBuilder();
         List<Owner> owners = new ArrayList<>();
         StringBuilder value = null;
@@ -203,6 +245,7 @@ final class Backup {
             value = null;
             slot = NONE;
             if (line.startsWith("saved ")) saved = line.substring(6).trim();
+            else if (line.equals(ALL_TIMELINES)) allLive = true;
             else if (line.equals("index")) value = index;
             else if (line.startsWith("owner ")) {
                 String[] parts = line.substring(6).split("\t", 2);
@@ -221,7 +264,7 @@ final class Backup {
         }
         if (owner != null && slot != NONE && value != null) owner.slots().put(slot, value.toString());
         String indexText = index.toString();
-        return new Contents(saved, Index.parse(indexText), indexText, owners);
+        return new Contents(saved, Index.parse(indexText), indexText, owners, allLive);
     }
 
     private static final int NONE = Integer.MIN_VALUE;
@@ -252,7 +295,32 @@ final class Backup {
         return c != null && (c.index().arrangements.size() > 1 || c.parkedItems() > 0) ? c : null;
     }
 
-    /** Restores the backup next to the project, in one Undo step. Tracks are matched by identity, then by name. */
+    /**
+     * True when the project lost its arrangements and this is the first try at {@code what}: says so instead. The same
+     * action again within half a minute goes ahead (the next save then keeps a copy of the backup, see
+     * {@link #keepUnrelated}).
+     */
+    static boolean askFirst(nB3 project, String what) {
+        Contents backup;
+        try { backup = offered(Owners.openOf(project)); } catch (Throwable t) { return false; }
+        if (backup == null) return false;
+        long now = System.currentTimeMillis();
+        String asking = what + "@" + System.identityHashCode(project);
+        if (asking.equals(asked) && now - askedAt < 30_000) { asked = null; return false; }
+        asked = asking;
+        askedAt = now;
+        Engine.toast("this project lost its arrangements: choose Restore from Backup first to get "
+                + backup.index().arrangements.size() + " back, or do this again to start new ones");
+        return true;
+    }
+
+    private static String asked;
+    private static long askedAt;
+
+    /**
+     * Restores the backup next to the project, in one Undo step. Tracks are matched by identity, then by name. The
+     * timelines aren't touched: see {@link RestorePlan} for which arrangement ends up where.
+     */
     static void restore(aCy open) {
         File file = Owners.file(open);
         nB3 project = Owners.projectOf(open);
@@ -263,6 +331,24 @@ final class Backup {
         Contents backup;
         try { backup = read(backupFile); }
         catch (Throwable t) { Fields.MOD.log("reading the backup failed", t); Engine.toast("the backup couldn't be read: " + t.getMessage()); return; }
+
+        String listNow = project.Vyi() == null ? "" : Fields.index().VWV(project.Vyi());
+        boolean hasList = listNow != null && !listNow.isBlank();
+        RestorePlan plan = RestorePlan.of(backup.index(), hasList ? Index.parse(listNow) : null);
+        if (plan == null) {
+            Engine.toast("no room to restore: this project and its backup have more than " + Fields.SLOTS
+                    + " arrangements together; delete some first");
+            return;
+        }
+        if (hasList) {
+            // The next save replaces the backup with the project as restored: keep it as it was.
+            try { keepCopy(backupFile); }
+            catch (Throwable t) {
+                Fields.MOD.log("keeping a copy of the backup failed", t);
+                Engine.toast("not restored: a copy of the backup couldn't be written first (see the log)");
+                return;
+            }
+        }
 
         List<hjh> owners = Owners.all(project);
         Map<hjh, String> ids = Owners.ids(project);
@@ -291,27 +377,49 @@ final class Backup {
             boolean lost = target == null;
             if (lost) { target = global; missing++; }
             for (Map.Entry<Integer, String> slot : o.slots().entrySet()) {
-                if (slot.getKey() < 0) continue; // the whole track: only for a deleted track (Trash)
+                int to = slot.getKey();
+                if (to == LIVE) to = plan.liveSlot; // what was showing then, unless it still is
+                if (to < 0 || plan.kept.containsKey(to)) continue; // (the whole track is never read back, see WHOLE)
                 Map<String, List<String>> into = planned.computeIfAbsent(target, k -> new LinkedHashMap<>())
-                        .computeIfAbsent(slot.getKey(), k -> new LinkedHashMap<>());
+                        .computeIfAbsent(to, k -> new LinkedHashMap<>());
                 for (Map.Entry<String, List<String>> e : Codec.parse(slot.getValue()).entrySet()) {
                     String key = lost ? "missing track " + clean(o.name()) + "|" + e.getKey() : e.getKey();
                     into.computeIfAbsent(key, k -> new ArrayList<>()).addAll(e.getValue());
                 }
             }
         }
+        // Every value first: kept slots are read from the project before anything is written to it.
+        boolean anyLive = backup.owners().stream().anyMatch(o -> o.live() != null);
+        boolean unrecorded = false;
+        Map<hjh, String[]> values = new LinkedHashMap<>();
+        for (hjh owner : owners) {
+            Map<Integer, Map<String, List<String>>> slots = planned.getOrDefault(owner, Map.of());
+            String[] value = new String[Fields.SLOTS];
+            for (int n = 0; n < Fields.SLOTS; n++) {
+                Integer now = plan.kept.get(n);
+                Map<String, List<String>> data = slots.get(n);
+                value[n] = now != null ? Fields.slot(now).VWV(owner) : data == null ? "" : Codec.format(data);
+                if (value[n] == null) value[n] = "";
+            }
+            // Backups before 0.5.4 don't have the global track's timelines (and the oldest have none): what the
+            // project itself has stored for that arrangement since is the best there is.
+            boolean recorded = backup.allLive() || (anyLive && !(owner instanceof wli));
+            if (plan.liveSlot >= 0 && !recorded) {
+                if (plan.liveSlotNow >= 0) {
+                    String now = Fields.slot(plan.liveSlotNow).VWV(owner);
+                    value[plan.liveSlot] = now == null ? "" : now;
+                } else unrecorded = true;
+            }
+            values.put(owner, value);
+        }
         Engine.Journal journal = new Engine.Journal();
         project.sxw("Restore Arrangements from Backup", false);
         try {
             for (hjh owner : owners) {
-                Map<Integer, Map<String, List<String>>> slots = planned.getOrDefault(owner, Map.of());
-                for (int n = 0; n < Fields.SLOTS; n++) {
-                    Map<String, List<String>> data = slots.get(n);
-                    journal.set(Fields.slot(n), owner, data == null ? "" : Codec.format(data));
-                }
+                for (int n = 0; n < Fields.SLOTS; n++) journal.set(Fields.slot(n), owner, values.get(owner)[n]);
             }
-            journal.set(Fields.index(), global, backup.index().format());
-            Marker.write(project, backup.index(), journal);
+            journal.set(Fields.index(), global, plan.index.format());
+            Marker.write(project, plan.index, journal);
         } catch (Throwable t) {
             journal.rollBack(t);
             Fields.MOD.log("restoring the backup failed", t);
@@ -321,8 +429,15 @@ final class Backup {
             project.sxw(false);
         }
         Fields.MOD.log("restored " + backupFile + " (saved " + backup.saved() + "): " + matchedById + " track(s) by identity, "
-                + matchedByName + " by name, " + missing + " missing");
+                + matchedByName + " by name, " + missing + " missing; showing " + plan.index.active().name() + ", " + plan.added
+                + " arrangement(s) kept that the backup didn't have");
+        if (unrecorded) {
+            Fields.MOD.log("this older backup doesn't hold everything " + backup.index().active().name()
+                    + " had on the timelines (tempo, time signature, cue markers)");
+        }
         Engine.toast("restored " + backup.index().arrangements.size() + " arrangements from the backup"
+                + (plan.added > 0 ? "; " + plan.added + " newer one(s) kept" : "")
+                + (unrecorded ? "; tempo, time signature and cue markers of " + backup.index().active().name() + " weren't in it" : "")
                 + (missing > 0 ? "; " + missing + " track(s) no longer exist, their content is kept as unplaced" : ""));
         Engine.check(project);
     }

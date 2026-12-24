@@ -583,7 +583,8 @@ added.
 same name would change the display but not the sound. So every Apply loads a numbered copy,
 `Wavetables/WigTable/Applied/<name> #n.wt`. The newest 8 copies of each table are kept, so a project saved with a
 recent copy still finds it. When you later open one of these copies (from the device or the browser), WigTable edits
-the original instead, and Save writes the original.
+the original instead, and Save writes the original. If the original has changed since that copy was made, WigTable says
+so: Apply loads the copy you see, and Save asks before it replaces the newer original.
 
 **Undoing an Apply.** Apply is a normal device change in Bitwig: **Cmd+Z** in Bitwig (not in the editor) puts the
 previous table back.
