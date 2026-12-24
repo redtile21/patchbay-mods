@@ -104,7 +104,8 @@ Run these in the Patchbay-devices checkout (EB BlackStrip's units: build them in
    `Presets/EB <Name>/`, `README.md` and `LICENSE.txt`. Remove the previous version's ZIP, unless it holds the only builds for an older Bitwig
    folder (`EB-BlackStrip-0.9.2.zip`: the 6.1.7 devices). EB BlackStrip's, when the mod itself didn't change:
    `sh eb-strip-console/release.sh --devices <version>`; without `--devices` it rebuilds the released mod ZIP too.
-8. **Check:** `python3 check-launcher.py --devices-only --github` (run from patchbay-mods) passes. It looks at
+8. **Check:** `python3 tools/check.py` and `python3 tools/check.py ../Patchbay-devices` end in `CHECKS_OK`, and
+   `python3 check-launcher.py --devices-only --github` (run from patchbay-mods) passes. It looks at
    `~/Developer/Patchbay-devices` unless you add `--devices ~/dev/Patchbay-devices`, and it checks `.bwdevice` files only:
    compare Grid modules, and the device inside each ZIP, with the tested copies yourself.
    Also run `python3 tools/check-saved-types.py <every changed .bwdevice>` (it compares them with every released version): it

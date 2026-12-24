@@ -170,6 +170,8 @@ The first four were verified on macOS 6.1.10 with EB WaveFilter (2026-12-14; det
 
 | Problem | Solved in | Notes |
 |---|---|---|
+| Running every suite and checking the generated files with one command | `python3 tools/check.py [../Patchbay-devices] [names]`, `checks.json` in each repository | Works on a temporary copy; `--list` shows the checks. Add a new project's generator and suite to `checks.json`. |
+| Resting an unheard path (a dry path at Mix 100 %) | `channel-strip/devices/eb-saturation/gen.py` (`dry_n`), `t_dry_rest` in its `test_dsp.py` | Clear its filters, run them for 512 samples with Mix still held at 100 %, then let Mix move. Measure before keeping such a change: skipping the Limiter's true-peak filters by level was slower on drums. |
 | Checking a rebuilt device against the released one | `Patchbay-devices/EB Enhance/source/test_dsp.py` | Both versions' Nitro code as C in one test (clang's vector types do `f32<2>` arithmetic), the old one from git. To compare a voicing, take the limiter out of both: it reacts to sample peaks, so a half-sample shift alone changes its output by 0.25 dB. |
 | Running a unit that uses Bitwig's FFT offline | `channel-strip/devices/eb-visualizer/test_dsp.py` | nitro2c.py (EB TableShaper) plus a C stand-in for STFFT: frame and hop, square root of Hann, scaled by 1/N. |
 | The offline check Bitwig will run, without touching the Launcher's install | `sh tools/check-offline.sh <mod-id>` (`--install` copies the build into the Launcher's install) |
