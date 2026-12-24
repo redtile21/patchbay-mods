@@ -245,7 +245,7 @@ def process(x, sr=48000.0, **params):
     y = tv_filter(yc, *post)
     mk = dbgain(-ing) if p["autogain"] else 1.0
     if p["delta"]:
-        vd = _switched(dry_engine, v, quality, n)
+        vd = tv_filter(_switched(dry_engine, vt, quality, n), *post)     # from the same oversampled input as the wet path
         return (vd - y) * mk
     return y * mk
 

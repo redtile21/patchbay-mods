@@ -223,7 +223,21 @@ def t_nonfinite():
     check("finite output", np.isfinite(out).all())
 
 
-TESTS = {"latency": t_latency, "flat": t_flat, "alias": t_alias, "nyquist": t_nyquist, "character": t_character,
+def t_dry_rest():
+    print("dry_rest: at Mix 100 % the dry path rests; its filters start clean DRY_WARM samples before Mix moves")
+    print("          (the error as heard: times the dry share while Mix glides from 100 % to 0 %):")
+    x = np.random.default_rng(3).standard_normal(int(0.5 * SR)) * 0.25
+    s, w = 9000, ref.DRY_WARM
+    share = 1 - 0.01 * ref.smooth(ref.mix_go(np.where(np.arange(len(x)) < s, 100.0, 0.0)), len(x), SR)[s + w:]
+    for q in (0, 1):
+        e = (ref.dry_channel(x, q)[s + w:] - ref.dry_channel(x[s:], q)[w:]) * share
+        check(f"{'4x' if q else '2x'}: warmed against always running {db(np.max(np.abs(e))):.1f} dBFS", db(np.max(np.abs(e))) < -80)
+    mix = np.where(np.arange(4000) < 1000, 100.0, 40.0)
+    go = ref.mix_go(mix)
+    check("Mix waits DRY_WARM samples, then follows", np.all(go[:1000 + w - 1] == 100) and np.all(go[1000 + w + 1:] == 40))
+
+
+TESTS = {"dry_rest": t_dry_rest, "latency": t_latency, "flat": t_flat, "alias": t_alias, "nyquist": t_nyquist, "character": t_character,
          "peak": t_peak, "zipper": t_zipper, "autogain": t_autogain, "precision": t_precision, "nonfinite": t_nonfinite}
 
 if __name__ == "__main__":

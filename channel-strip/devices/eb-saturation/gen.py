@@ -66,6 +66,12 @@ def ec_clear(P, ind):
             + "".join(hb.reset(f"{P}{s}", ind, stage_coefs(st)) for s, st in HB_STATES))
 
 
+def dry_clear(P, ind):
+    names = ["dp1", "dp2"] + [f"dz{i}" for i in range(6)]
+    return ("".join(f"{ind}{P}{v} = 0.0;\n" for v in names)
+            + "".join(hb.reset(f"{P}{s}", ind, stage_coefs(st)) for s, st in HB_STATES if s[0] == "d"))
+
+
 def eq_code(P, which, res, q, out, ind):
     taps = ref.EQ[q]
     regs = [f"{P}{which}z{i}" for i in range(len(taps) - 1)]
@@ -171,7 +177,9 @@ def engine_channel(e, ch, xin):
         wcode, wres = os_path(P, q, f"{P}d", "w", adaa_shaped(P, q, f"{E}tab"), J)
         dcode, dres = os_path(P, q, xin, "d", mean_shaped(P, q), J)
         c += f"{I}if ({E}q == {q})\n{I}{{\n{wcode}{eq_code(P, 'w', wres, q, f'{P}wet', J)}"
-        c += f"{dcode}{eq_code(P, 'd', dres, q, f'{P}dry', J)}{I}}}\n"
+        dcode += eq_code(P, "d", dres, q, f"{P}dry", J)
+        # Mix 100 % leaves the dry path out of the sound, except in Exciter, which is built on it
+        c += f"{J}if (dry_n > 0 || {E}type == 6)\n{J}{{\n" + "".join(f"    {l}\n" for l in dcode.splitlines()) + f"{J}}}\n{I}}}\n"
     c += f"""{I}{P}wet = {P}wet - {P}bo;
 {I}if ({E}type == 0)
 {I}{{
@@ -291,6 +299,8 @@ def main():
     decl = "".join(ec_decl(f"{e}{ch}_") for e in "ab" for ch in "lr")
     clear_funcs = "".join(f"    void clear_{e}()\n    {{\n" + ec_clear(f"{e}l_", I) + ec_clear(f"{e}r_", I) + "    }\n\n"
                           for e in "ab")
+    clear_funcs += "".join(f"    void clear_dry_{e}()\n    {{\n" + dry_clear(f"{e}l_", I) + dry_clear(f"{e}r_", I) + "    }\n\n"
+                           for e in "ab")
     engines = "".join(f"{I}if (act == {i} || xf < {ref.XF})\n{I}{{\n" + engine_channel(e, "l", "x0") + engine_channel(e, "r", "x1")
                       + f"{I}}}\n" for i, e in enumerate("ab"))
     # the engines' results are used after their if blocks: declared before them
@@ -334,6 +344,7 @@ component eb_saturation
     i32 eb_tab = 0;
     i32 act = 0;
     i32 xf = {ref.XF};
+    i32 dry_n = 0;      // samples the dry path has run for (up to {ref.DRY_WARM}); 0: Mix is at 100 % and it rests
 {decl}
     // smoothing (three one-poles each), cached coefficients, filters after the engines, meters
     f32 sm_a = 0.0;
@@ -647,10 +658,44 @@ component eb_saturation
 {"".join(f"            {p}{k} = {v};{chr(10)}" for p, v in (("sd", "dr_in"), ("sb", "bi_in"), ("st", "to_in"), ("sm", "mi_in"), ("so", "ou_in")) for k in (1, 2, 3))}            c_drive = -1000.0;
             c_tone = -1000.0;
             c_out = -1000.0;
+            dry_n = 0;
+            if (mi_in < 100.0)
+            {{
+                dry_n = {ref.DRY_WARM};
+            }}
+        }}
+
+        // At Mix 100 % the dry path rests. When Mix leaves 100 %, its filters run for {ref.DRY_WARM} samples before Mix moves.
+        f32 mi_go = mi_in;
+        if (mi_in >= 100.0 && sm3 > 99.97)
+        {{
+            sm1 = 100.0;
+            sm2 = 100.0;
+            sm3 = 100.0;
+            dry_n = 0;
+        }}
+        else
+        {{
+            if (dry_n == 0)
+            {{
+                if (ea_type != 6)
+                {{
+                    clear_dry_a();
+                }}
+                if (eb_type != 6)
+                {{
+                    clear_dry_b();
+                }}
+            }}
+            if (dry_n < {ref.DRY_WARM})
+            {{
+                dry_n = dry_n + 1;
+                mi_go = 100.0;
+            }}
         }}
 
         // smoothing: three one-poles of {ref.SMOOTH * 1000:g} ms (Bitwig steps automation every 128-512 samples)
-{"".join(f"        {p}1 = {p}1 + sm_a * ({v} - {p}1);{chr(10)}        {p}2 = {p}2 + sm_a * ({p}1 - {p}2);{chr(10)}        {p}3 = {p}3 + sm_a * ({p}2 - {p}3);{chr(10)}" for p, v in (("sd", "dr_in"), ("sb", "bi_in"), ("st", "to_in"), ("sm", "mi_in"), ("so", "ou_in")))}        // coefficients only when their control moved
+{"".join(f"        {p}1 = {p}1 + sm_a * ({v} - {p}1);{chr(10)}        {p}2 = {p}2 + sm_a * ({p}1 - {p}2);{chr(10)}        {p}3 = {p}3 + sm_a * ({p}2 - {p}3);{chr(10)}" for p, v in (("sd", "dr_in"), ("sb", "bi_in"), ("st", "to_in"), ("sm", "mi_go"), ("so", "ou_in")))}        // coefficients only when their control moved
         if (sd3 != c_drive)
         {{
             c_drive = sd3;
