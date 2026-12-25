@@ -11,6 +11,7 @@
      "dir": "channel-strip/devices/eb-{}", "run": "python test_dsp.py", "with": ["numpy", "scipy"], "ok": "TESTS_OK"},
     {"name": "strip", "dir": "channel-strip/devices/eb-strip", "run": "python test_dsp.py", "with": ["numpy", "scipy", "skia-python"], "ok": "TESTS_OK"},
     {"name": "strip console", "dir": "eb-strip-console", "run": "sh -c 'javac -d build/test src/dev/local/ebstrip/Copies.java test/dev/local/ebstrip/CopiesTest.java && java -cp build/test dev.local.ebstrip.CopiesTest'", "ok": "COPIES_TESTS_OK"},
+    {"name": "save new version", "dir": "save-new-version", "run": "sh -c 'javac -d build/test src/dev/local/savenewversion/VersionName.java test/dev/local/savenewversion/VersionNameTest.java && java -cp build/test dev.local.savenewversion.VersionNameTest'", "ok": "VERSION_NAME_TESTS_OK"},
     {"name": "wigtable", "dir": "wigtable", "run": "sh run-tests.sh", "in_place": "wigtable/src"},
     {"name": "arrangements", "dir": "arrangements", "run": "sh run-tests.sh", "in_place": "arrangements/build/classes/dev"}
   ]

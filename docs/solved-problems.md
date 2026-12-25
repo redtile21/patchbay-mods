@@ -37,6 +37,7 @@ internal names change with every build: the files below always hold the current 
 | Linking to a device in a project that is still loading | `eb-strip-console/src/dev/local/ebstrip/Strip.java` (`armLater`, `inStep`) | Its values are set before it has a track: look again after 0.5 s, 1 s, 2 s ...; write only what differs. |
 | Finding many of a device's parameters by identifier | `eb-strip-console/src/dev/local/ebstrip/Strip.java` (`find`, `FIELDS`) | One search for all of them, with each class's fields cached. |
 | Devices in a chain the mod manages that aren't the mod's | `eb-strip-console/src/dev/local/ebstrip/Strip.java` (`unitsIn`) | Pick out the mod's own devices by registry name first, and only ever replace or remove those. |
+| Knowing how Bitwig's save ended, and why it failed | `arrangements/src/dev/local/arrangements/Export.java`, `save-new-version/src/dev/local/savenewversion/SaveNewVersion.java` | Pass a `jQN` callback; its text is Bitwig's own reason (recording, already saving, licence). Return to the UI thread with `asyncExec`. `Bml.Mod.log(text, null)` throws, so call `log(text)` when there is no exception |
 
 ## Mods: panel UI
 
