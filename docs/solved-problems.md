@@ -87,6 +87,8 @@ Model every DSP part in `ref.py` first ([field notes: Testing DSP](building-bitw
 | Zipper noise from stepped automation into a nonlinearity | Bitwig sends parameter values in steps of 128–512 samples. Smooth every control that feeds a curve (Drive, Bias, Tone), not just the obvious ones: on a hard fold a Drive sweep's steps alone were at −51 dB, one 10 ms one-pole left −68 dB, three 7 ms one-poles −84 dB (a smooth ramp's level). `Patchbay-devices/EB TableShaper` (`ref.smooth`). |
 | Oversampling input that reaches nearly Nyquist (synth saws have harmonics to 23 kHz) | The first half-band must be steep: HIIR's `design(8, 0.04)` is flat only to ~21 kHz, so images of 21–24 kHz content survive and a nonlinearity mixes them down (a C7 saw stayed at −57 dB even at 8x). `Patchbay-devices/EB TableShaper/source/halfband.py` has HIIR's designer in Python (`design`) and uses `design(16, 0.01)` for stage 0 only. Test with a saw whose harmonics reach 23.9 kHz, not 20 kHz. |
 | A safety limiter that aliases | A tanh knee at the base rate bends every overshoot past it; after oversampling filters a fold on a high note overshoots to ~1.5, and a 0 dBFS knee turned −83 dB of aliasing into −48 dB. Put the knee well above normal peaks (TableShaper: +6 dBFS) or run it oversampled. |
+| A room whose size follows a knob, without clicks or pitch slides | `Patchbay-devices/EB Sphere` (`source/ref.py` `room_run`, `sphere.nitro.tmpl`) | Whole-sample taps, latched every 1024 samples and crossfaded from the old set to the new; moving the taps instead bends the pitch. Live 2026-12-24. |
+| A reverb that sounds like a short delay | `Patchbay-devices/EB Sphere` (DESIGN.md, milestone 4) | The wall echoes had 10-13 dB more energy than the tail, and came too late. Squeeze them into about 45 ms, lift the tail, and test the balance offline. Give the tail's gain a steep curve (2.2) or the knob's low half already buries drums. |
 
 ## Devices: panels and displays
 
@@ -116,6 +118,8 @@ The EB hardware look (EB BlackStrip 1.0, EB Enhance 1.0) and the displays inside
 | A .wt dropped on a device makes a Polymer | `Patchbay-devices/EB TableShaper` (DESIGN.md, milestone 3) | Only the table view takes the drop; anywhere else on the device Bitwig makes a new Polymer. Say so in the table view's tooltip and help. |
 | F1 help callouts | [field notes](building-bitwig-devices-and-mods.md) (F1 help); EB WaveFilter's sections | A callout shows only inside a group with a help ID below the root. |
 | Everything else about document graphs, Nitro and shaders | [field notes](building-bitwig-devices-and-mods.md) and the blueprint's `docs/AUTHORING.md` | |
+| Dragging one point in two directions (an XY pad) | `Patchbay-devices/EB Sphere` (`source/sphere_document.py` `plot`, `point`) | A native display (1804) holding one point (1806) with a parameter on each axis, over your own drawing. It works under a retro faceplate's window. Give each 1804 its own `help_id`, or `help_ids.py` calls it a spectrum. Live 2026-12-23. |
+| A 3D scene with a trail in a device panel | `Patchbay-devices/EB Sphere` (`source/view.nitro`, `panel.sksl`, `render_panel.py`) | One drawing in several windows, told apart by their shape, ray cast in SkSL; a small Nitro unit of its own packs position, level and eight trail points into 12 floats. `sdseg` of a line with no length divides by zero and blacks out the window: guard it. Live 2026-12-24. |
 
 ## Grid modules (`.bwmodule`)
 
@@ -148,6 +152,7 @@ The first four were verified on macOS 6.1.10 with EB WaveFilter (2026-12-14; det
 | A strip preset with units its template doesn't hold | `channel-strip/presets/make_presets.py` (`unit_state`) | A nested device's saved state is its parameters' values and its drawings' shader code, in the order of the device's components, so it can be made from the built `.bwdevice`. Prove it each run: the units that are in the template must come out exactly as Bitwig saved them. |
 | F1 help for controls only an older device version has | `channel-strip/help/help_text_0_9.py`, merged by `eb-strip-console/gen_help.py` | Entries used only where the current help has none, so the new text wins. |
 | How a preset saves a stepped knob | `channel-strip/presets/make_presets.py` (`unit_state`); Inits saved 2026-12-21 | Bitwig saves an `integer_value_atom` (class 394) as class 393 with the choice index in `value#816` (Byte), not as a dropdown's class 247 / `value#627`. Seen in EB EQ, Compressor, Limiter and Enhance Inits; builders handle both. |
+| Presets without saving a template from Bitwig first | `Patchbay-devices/EB Sphere` (`presets/make_presets.py`) | A saved preset differs between EB devices only in name, UUID, revision, tags and the list of knob values and drawings, so another device's saved Init is the shell. It proves itself each run by making EB BlackStrip Lite's saved Init exactly. The made presets load in Bitwig (live 2026-12-24). |
 
 ## Wavetables
 
