@@ -111,7 +111,20 @@ display.
 ![F1 help for EB Compressor](images/help.png)
 
 **Presets** (in the browser under EB BlackStrip): Default, Vocal, Drum Bus, Bass, Acoustic, Mix Bus, Master. They
-also set up the strip's remote control pages.
+also set up the strip's remote control pages. Four units have their own:
+
+| Unit | Presets |
+|---|---|
+| EB Compressor | Vocal Leveler, Drum Punch, Parallel Smash, Bass Control, Mix Glue, Warm Bus |
+| EB EQ | Vocal Presence, Low End Weight, Drum Crack, Mud Cut, Mix Polish, Telephone |
+| EB Saturation | Tape Warmth, Tube Vocal, Drum Crunch, Bass Growl, Console Bus, Top Shine |
+| EB Limiter | Clean Master, Loud Master, Punchy Drums, Peak Catcher, Safety Net |
+
+The first three units' presets come out about as loud as the sound went in, so you compare the sound. They are made for tracks
+peaking around -6 dBFS: with quieter or louder tracks, move the Threshold, Drive or Input.
+
+**Remote controls**: every EB device you add opens with its main controls on remote-control pages. To use your own,
+change the pages and save them as the device's default.
 
 ## Install
 
@@ -127,7 +140,7 @@ the devices for your Bitwig by itself: 1.0 on 6.1.10 or later, 0.9.2 on 6.1.7 to
 2. **The devices.** In **Sources → Devices**, add `redtile21/Patchbay-devices`. In **Devices**, install the eleven EB
    devices. The Launcher adds their folder to Patchbay's Device Folders.
 3. **The presets.** The Launcher doesn't handle presets. Download `EB-BlackStrip-1.0.3.zip` (step 2 below) and copy
-   its `Presets/EB BlackStrip` folder into your Bitwig library's presets folder.
+   the folders inside its `Presets` folder into your Bitwig library's presets folder.
 4. Press **Load**. In Bitwig, find **EB BlackStrip** in the device browser and drop it on a track.
 
 ### By hand
@@ -143,7 +156,7 @@ Two downloads, from [patchbay-mods/channel-strip/releases](https://github.com/re
    Menus, Notifications, Nitro Devices), which come with Patchbay.
 2. **The devices.** Unpack `EB-BlackStrip-1.0.3.zip` somewhere permanent, for example your Documents folder. In
    Patchbay, open **Device Folders** under Tools and add its `Devices` folder.
-3. **The presets.** Copy the `Presets/EB BlackStrip` folder into your Bitwig library's presets folder
+3. **The presets.** Copy the folders inside `Presets` into your Bitwig library's presets folder
    (`~/Documents/Bitwig Studio/Library/Presets/` by default; Bitwig's Settings > Locations shows yours).
 4. Press **Load** in Patchbay. In Bitwig, find **EB BlackStrip** in the device browser and drop it on a track.
 

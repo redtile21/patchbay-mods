@@ -2,8 +2,8 @@ import java.io.File;
 import java.lang.reflect.Method;
 
 /**
- * Reads remote-control page files with Bitwig 6.1.10's own reader (macOS), as Bitwig does for a new device; run by
- * gen_remote_pages.py. Arguments: file=slots ... Names are the obfuscated ones of 6.1.10, so a new Bitwig needs new ones.
+ * Reads remote-control page files and presets with Bitwig 6.1.10's own reader (macOS), as Bitwig does for a new device
+ * or a loaded preset; run by gen_remote_pages.py and channel-strip/presets/make_unit_presets.py. Arguments: file=slots ... Names are the obfuscated ones of 6.1.10, so a new Bitwig needs new ones.
  *   java -DinstallationRoot="/Applications/Bitwig Studio.app" -cp "test:<bitwig.jar>:<libs.jar>" test/ReadPages.java ...
  */
 public class ReadPages {
@@ -16,11 +16,22 @@ public class ReadPages {
             int eq = arg.lastIndexOf('=');
             File file = new File(arg.substring(0, eq));
             try {
+                if (file.getName().endsWith(".bwpreset")) {     // a preset: its name, and the paths in its remote-control pages
+                    Object preset = Class.forName("SQp").getMethod("sxw", File.class).invoke(null, file);
+                    java.util.Set<String> texts = new java.util.HashSet<>();
+                    int found = count(preset, 0, java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()), texts);
+                    String name = file.getName().substring(0, file.getName().length() - ".bwpreset".length());
+                    if (!texts.contains(name) || found != Integer.parseInt(arg.substring(eq + 1))) {
+                        bad++;
+                        System.out.println("WRONG " + file + " slots=" + found + " named: " + texts.contains(name));
+                    }
+                    continue;
+                }
                 Object doc = Class.forName("nao").getMethod("sxw", File.class).invoke(null, file);
                 Method id = doc.getClass().getMethod("cyM"), pages = doc.getClass().getMethod("VWV");
                 id.setAccessible(true);
                 pages.setAccessible(true);
-                int slots = count(pages.invoke(doc), 0, java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+                int slots = count(pages.invoke(doc), 0, java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()), new java.util.HashSet<>());
                 boolean ok = file.getParentFile().getName().equals(id.invoke(doc)) && slots == Integer.parseInt(arg.substring(eq + 1));
                 if (!ok) { bad++; System.out.println("WRONG " + id.invoke(doc) + " slots=" + slots + " " + arg); }
             } catch (Throwable t) {
@@ -35,19 +46,22 @@ public class ReadPages {
     }
 
     /** Parameter paths found in the object. */
-    private static int count(Object o, int depth, java.util.Set<Object> seen) throws Exception {
-        if (o instanceof String s) return s.startsWith("CONTENTS/") ? 1 : 0;
-        if (o == null || o instanceof Number || o instanceof Boolean || o instanceof Enum || depth > 7 || !seen.add(o)) return 0;
+    private static int count(Object o, int depth, java.util.Set<Object> seen, java.util.Set<String> texts) throws Exception {
+        if (o instanceof String s) {
+            texts.add(s);
+            return s.startsWith("CONTENTS/") ? 1 : 0;
+        }
+        if (o == null || o instanceof Number || o instanceof Boolean || o instanceof Enum || depth > 14 || !seen.add(o)) return 0;
         int n = 0;
         if (o instanceof Iterable<?> list) {
-            for (Object x : list) n += count(x, depth + 1, seen);
+            for (Object x : list) n += count(x, depth + 1, seen, texts);
             return n;
         }
         for (Class<?> c = o.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
             for (java.lang.reflect.Field f : c.getDeclaredFields()) {
                 if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) || f.getType().isPrimitive()) continue;
                 try { f.setAccessible(true); } catch (RuntimeException hidden) { continue; }
-                n += count(f.get(o), depth + 1, seen);
+                n += count(f.get(o), depth + 1, seen, texts);
             }
         }
         return n;

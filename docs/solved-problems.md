@@ -30,6 +30,7 @@ internal names change with every build: the files below always hold the current 
 | Files dropped onto a panel (Finder, Explorer, Bitwig's browser) | `wigtable/src/dev/redtile21/wigtable/bitwig/FileDrop.java` | Bitwig's own drop area. |
 | Reading and loading a device's wavetable | `wigtable/src/dev/redtile21/wigtable/bitwig/DeviceWavetables.java` | |
 | Bitwig keeps playing an old wavetable after the file changed | `wigtable/src/dev/redtile21/wigtable/core/AppliedCopies.java` | The engine caches by file name: give each load a new name. |
+| Factory presets without saving an Init in Bitwig | `channel-strip/presets/make_unit_presets.py` | Made from the built device; measured with its own DSP code (`test_unit_presets.py`). |
 | Default remote-control pages for our own devices | `eb-strip-console/gen_remote_pages.py`, `src/dev/local/ebstrip/RemoteControls.java` | Pages made from the built devices; the user's own saved default still wins. |
 | Checking a file with Bitwig's own reader, without starting Bitwig | `eb-strip-console/test/ReadPages.java` | Needs `-DinstallationRoot`; names are 6.1.10's. |
 | F1 help texts for our own devices | `eb-strip-console/src/dev/local/ebstrip/HelpText.java`, or a `<Device>.help.properties` file read by SenPi's Framework Device Help (`Patchbay-devices/EB WaveFilter/source/help.py`) | The second needs a Device Help build that runs on 6.1.10 (not released yet). |

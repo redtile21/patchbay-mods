@@ -131,12 +131,12 @@ def document(name):
         "meta_nonce": "0" * 32, "body_nonce": "0" * 32}
 
 
-def read_with_bitwig():
+def read_with_bitwig(paths):
     """Bitwig's own reader on every file (test/ReadPages.java)."""
     home = os.environ.get("JDK25") or subprocess.run(["/usr/libexec/java_home", "-v", "25"], capture_output=True, text=True).stdout.strip() \
         or os.environ.get("JAVA_HOME", "")
     jars = BITWIG / "Contents/Java"
-    files = [f"{p}={len(re.findall('CONTENTS/', json.dumps(decode(p)['body'])))}" for p in sorted(OUT.glob("*/*.bwremotecontrols"))]
+    files = [f"{p}={len(re.findall('CONTENTS/', json.dumps(decode(p)['body'])))}" for p in sorted(paths)]
     r = subprocess.run([str(Path(home) / "bin/java"), f"-DinstallationRoot={BITWIG}", "-Djava.awt.headless=true", "-cp",
                         f"{jars / 'bitwig.jar'}:{jars / 'libs.jar'}", str(HERE / "test/ReadPages.java"), *files], capture_output=True, text=True)
     print(r.stdout.strip()[-3000:])
@@ -161,7 +161,7 @@ def main():
             assert decode(path)["body"] == doc["body"], name
             index.append(f"{uuid}  {name}: {', '.join(t for t, _ in PAGES[name])}")
     (OUT / "index.txt").write_text("Default remote-control pages of the EB devices, written by gen_remote_pages.py\n" + "\n".join(index) + "\n")
-    read_with_bitwig()
+    read_with_bitwig(OUT.glob("*/*.bwremotecontrols"))
     print(f"REMOTE_PAGES_OK {len(index)} devices")
 
 
