@@ -28,18 +28,18 @@ HELP = {
                                   "red above 0. The figure above each is the peak of the last five seconds, red over 0 dB.",
 
     # ---------------- EB EQ ----------------
-    "eb.eq.hp_hz": "High-pass filter frequency, 10 Hz to 20 kHz, evenly by octave. At 10 Hz the filter is off. Low-Pass "
-                   "below it in the same column is the low-pass filter, off at 20 kHz.",
+    "eb.eq.hp_hz": "High-pass filter frequency, 10 Hz to 20 kHz, evenly by octave. At 10 Hz the filter is off. LP, "
+                   "to the right of the bands, is the low-pass filter, off at 20 kHz.",
     "eb.eq.lp_hz": "Low-pass filter frequency, 20 Hz to 20 kHz, evenly by octave. At 20 kHz the filter is off.",
-    "eb.eq.hp_slope": "Filter slope: 6, 12 or 24 dB per octave. The upper chooser sets the high-pass, the lower one the "
-                      "low-pass.",
+    "eb.eq.hp_slope": "Filter slope: 6, 12 or 24 dB per octave. Each filter has its own, below its "
+                      "frequency.",
     "eb.eq.lp_slope": "Low-pass slope: 6, 12 or 24 dB per octave.",
     "eb.eq.low_gain": "Boost or cut of the band, in dB. The four bands (LOW, LOW-MID, HIGH-MID, HIGH) each have Gain, "
                       "Freq and Q in their own column; the LOW column is described here.",
     "eb.eq.low_hz": "Frequency of the band: the corner of a shelf or the centre of a bell. The frequency knobs turn evenly by octave.",
     "eb.eq.low_q": "Width of a bell (higher is narrower), or the slope of a shelf.",
     "eb.eq.low_shape": "The LOW and HIGH bands can be a shelf (everything below or above the frequency) or a bell "
-                       "(around it), each with the chooser under its column; the two mid bands are always bells.",
+                       "(around it): LOW SHAPE and HIGH SHAPE choose, below the filters' slopes. The two mid bands are always bells.",
     "eb.eq.lm_gain": "Boost or cut of the low-mid bell, in dB.",
     "eb.eq.lm_hz": "Centre frequency of the low-mid bell.",
     "eb.eq.lm_q": "Width of the low-mid bell: higher is narrower.",
@@ -53,12 +53,16 @@ HELP = {
     "eb.eq.mode": "Clean: exact curves. Console: bells narrow as you boost or cut, and shelves get a small bump. "
                   "Passive: broad curves, and a low shelf boost also dips just above its frequency.",
     "eb.eq.air": "A broad high shelf at 14 kHz (+2, +4 or +6 dB) on top of the four bands, for open, airy highs.",
+    "eb.eq.output": "Level after the EQ, -24 to +24 dB. Use it to match the loudness after a boost or cut, so that you compare "
+                    "the tone and not the level. The OUT meter shows it; the curve and the spectrum stay where they are.",
     "eb.eq.spectrum.title": "Response and spectrum",
-    "eb.eq.spectrum.desc": "The output spectrum (white, with a warm colour rising behind it for each frequency's level: "
-                          "dark brown is quiet, cream is loud) with the EQ's response curve on top: a yellow line for the filters and a "
-                           "coloured line and point for each band.",
+    "eb.eq.spectrum.desc": "The spectrum after the bands and filters, before OUTPUT (white, with a warm colour rising behind it for each frequency's level: "
+                          "dark brown is quiet, cream is loud; when something would rise out of the window, the whole spectrum turns down to "
+                          "fit) with the EQ's response curve on top: a yellow line for the filters and a "
+                           "coloured line and point for each band. The line at the top gives the frequency, gain and Q of the band you moved "
+                          "last, or a filter's frequency and slope. A modulated band takes that line only when it starts to move.",
     "eb.eq.panel_drawing.title": "Response curve",
-    "eb.eq.panel_drawing.desc": "The EQ's overall response, drawn over the output spectrum. The IN and OUT meters' needles move "
+    "eb.eq.panel_drawing.desc": "The EQ's overall response, drawn over the spectrum. The IN and OUT meters' needles move "
                                "at a VU meter's speed over -40 to +6 dB, red above 0.",
 
     # ---------------- EB Compressor ----------------
@@ -183,7 +187,8 @@ HELP = {
                          "sibilance. Turn it off again afterwards.",
     "eb.deesser.spectrum.title": "Spectrum",
     "eb.deesser.spectrum.desc": "The output spectrum (white), with the de-esser's response drawn on top. The warm colour "
-                                "rising behind it is each frequency's level: dark brown is quiet, then amber, cream is loud.",
+                                "rising behind it is each frequency's level: dark brown is quiet, then amber, cream is loud. "
+                                "When something would rise out of the window, the whole spectrum turns down to fit.",
     "eb.deesser.panel_drawing.title": "Response and meters",
     "eb.deesser.panel_drawing.desc": DISPLAY_UNIT + "The response, drawn over the output spectrum, shows the band being "
                                      "turned down (orange) and by how much right now; the dashed line is the frequency (KHZ) "
@@ -287,7 +292,7 @@ HELP = {
     "eb.visualizer.show_bands.title": "Bands button",
     "eb.visualizer.show_bands.desc": "Shows the stereo field in eight bands.",
     "eb.visualizer.spectrum.title": "Spectrum",
-    "eb.visualizer.spectrum.desc": "The live spectrum (white). The colour rising behind it is each frequency's level: blue is quiet, then teal and yellow, red is loud. The white mark at the bottom is the strongest tone from 40 Hz to 5 kHz; its note (C3 is middle C) and frequency in Hz are at the top right.",
+    "eb.visualizer.spectrum.desc": "The live spectrum (white). When something would rise out of the window, the whole line turns down to fit; the colours and the note stay true. The colour rising behind it is each frequency's level: blue is quiet, then teal and yellow, red is loud. The white mark at the bottom is the strongest tone from 40 Hz to 5 kHz; its note (C3 is middle C) and frequency in Hz are at the top right.",
     "eb.visualizer.spectrogram.title": "Spectrogram",
     "eb.visualizer.spectrogram.desc": "The last four seconds, newest at the right, with low frequencies at the bottom and high at the top: 72 bands, seven to an octave, so single harmonics show as lines. Colour is level, as in the spectrum: blue is quiet, then teal and yellow, red is loud. High frequencies are lifted 3 dB an octave so they show.",
     "eb.visualizer.waveform.title": "Waveform",

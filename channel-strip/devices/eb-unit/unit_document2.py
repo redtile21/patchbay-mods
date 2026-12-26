@@ -12,6 +12,7 @@ from pathlib import Path
 from devices.common.document_graph import iter_owned_objects
 from devices.common.panel_helpers import connection, grid_layout, obj, value as v
 from devices.common.metal_knob import knob_overlay
+from devices.common import spectrum_feed
 
 _spec = importlib.util.spec_from_file_location("eb_gain_doc", Path(__file__).resolve().parents[1] / "eb-gain" / "demo_document.py")
 _g = importlib.util.module_from_spec(_spec)
@@ -300,23 +301,22 @@ def main_panel(spec, g, knob_refs, choice_refs, drawing_ref, in_vu, out_vu, disp
 # Nitro component with four or more audio outputs faults on Windows (blueprint preflight NITRO014). The display's dB
 # axis moves down by that lift instead (20 * log10(50)), so the spectrum and the EQ points sit where they did.
 SPECTRUM_LIFT_DB = 33.9794
-# EB EQ: its curve (panel.sksl) and band points use a symmetric gain axis, 0 dB in the middle; the spectrum keeps the
-# true-dBFS range it always showed. The native display has one y axis (the spectrum's), so the points are moved by the
-# difference. Both spans must be equal.
+# EB EQ: its curve (panel.sksl) and band points use a symmetric gain axis, 0 dB in the middle. The native display has one y
+# axis, the spectrum's, so the points are placed on that: the same height in the window.
 EQ_RANGE = (-30.0, 30.0)
-EQ_SPECTRUM_RANGE = (-42.0 - SPECTRUM_LIFT_DB, 18.0 - SPECTRUM_LIFT_DB)
-EQ_POINT_OFFSET = EQ_RANGE[0] - EQ_SPECTRUM_RANGE[0]
-assert abs((EQ_RANGE[1] - EQ_RANGE[0]) - (EQ_SPECTRUM_RANGE[1] - EQ_SPECTRUM_RANGE[0])) < 1e-9
+EQ_SPECTRUM_RANGE = spectrum_feed.RANGE
+EQ_POINT_SCALE = (EQ_SPECTRUM_RANGE[1] - EQ_SPECTRUM_RANGE[0]) / (EQ_RANGE[1] - EQ_RANGE[0])
+EQ_POINT_OFFSET = EQ_RANGE[0] * EQ_POINT_SCALE - EQ_SPECTRUM_RANGE[0]
 
 
 def eq_display(analyser_ref, ref):
-    """Native display: log frequency axis, spectrum of the output, band lines and EQ points.
+    """Native display: log frequency axis, spectrum (common/spectrum_feed.py tilts it), band lines and EQ points.
     Returns (display item, panel expressions). Frequencies are drawn in semitone units (A4 = 69 at 440 Hz)."""
     def stack():
         return v("Object", obj(1803, "stack_panel_item_layout_settings", {"width#6217": v("Byte", 1), "height#6218": v("Byte", 1)}))
     common = lambda: {"layout_settings#6226": stack(), "is_visible#6309": v("Bool", True), "is_enabled#6310": v("Bool", True)}
     spectrum = obj(1852, "display_spectrum_panel_item", {**common(), "analyzer_component#6574": analyser_ref,
-                   "graph_style#6575": v("Byte", 1), "color#6577": v("Byte", 0), "tilt_spectrum#11093": v("Double", 4.5)})
+                   "graph_style#6575": v("Byte", 1), "color#6577": v("Byte", 0), "tilt_spectrum#11093": v("Double", 0.0)})
     axes = obj(1805, "display_axes_panel_item", {**common(), "show_x_axis#6888": v("Bool", True), "show_y_axis#6889": v("Bool", True),
                "clip_x_axis_lines#6890": v("Bool", False), "clip_y_axis_lines#6891": v("Bool", False),
                "show_x_axis_label#6516": v("Bool", True), "show_y_axis_label#6517": v("Bool", False),
@@ -338,7 +338,7 @@ def eq_display(analyser_ref, ref):
         line(tip + " frequency", col, note(fp))
         pt = obj(1806, "display_point_panel_item", {**common(), "offset_x#6500": v("Double", 60.0), "offset_y#6501": v("Double", 0.0),
                  "is_interactive#6499": v("Bool", False), "show_modulated_value#6730": v("Bool", False)})
-        items.append(pt); exprs.append((note(fp), pt, 6500)); exprs.append((f"{gp} - {EQ_POINT_OFFSET:.4f}", pt, 6501))
+        items.append(pt); exprs.append((note(fp), pt, 6500)); exprs.append((f"{EQ_POINT_SCALE:.4f} * {gp} - {EQ_POINT_OFFSET:.4f}", pt, 6501))
     disp = obj(1804, "display_panel_item", {**common(), "items#6221": v("ObjectList", owned(*items)),
                "brightness#6245": v("Byte", 3), "x_min#6504": v("Double", 15.0), "x_max#6505": v("Double", 135.0),
                "x_domain#6506": v("Byte", 2), "x_unit#6507": v("Byte", 4), "y_min#6508": v("Double", EQ_SPECTRUM_RANGE[0]),
@@ -375,14 +375,14 @@ half4 main(float2 fragCoord) {{
 """
 
 
-def spectrum_display(analyser_ref, x_range, y_range):
+def spectrum_display(analyser_ref, x_range, y_range, tilt=4.5):
     """Native display with only the spectrum and axes; the unit's shader draws its curves on top.
-    y_range is in true dBFS: the analyser reads the audio as it is."""
+    y_range is in true dBFS. tilt: dB an octave; 0 when common/spectrum_feed.py has tilted what the analyser reads."""
     def stack():
         return v("Object", obj(1803, "stack_panel_item_layout_settings", {"width#6217": v("Byte", 1), "height#6218": v("Byte", 1)}))
     common = lambda: {"layout_settings#6226": stack(), "is_visible#6309": v("Bool", True), "is_enabled#6310": v("Bool", True)}
     spectrum = obj(1852, "display_spectrum_panel_item", {**common(), "analyzer_component#6574": analyser_ref,
-                   "graph_style#6575": v("Byte", 1), "color#6577": v("Byte", 0), "tilt_spectrum#11093": v("Double", 4.5)})
+                   "graph_style#6575": v("Byte", 1), "color#6577": v("Byte", 0), "tilt_spectrum#11093": v("Double", tilt)})
     axes = obj(1805, "display_axes_panel_item", {**common(), "show_x_axis#6888": v("Bool", True), "show_y_axis#6889": v("Bool", True),
                "clip_x_axis_lines#6890": v("Bool", False), "clip_y_axis_lines#6891": v("Bool", False),
                "show_x_axis_label#6516": v("Bool", True), "show_y_axis_label#6517": v("Bool", False),
@@ -395,9 +395,11 @@ def spectrum_display(analyser_ref, x_range, y_range):
                "top_margin_visible#10291": v("Bool", False), "bottom_margin_visible#10292": v("Bool", False)})
 
 
-def document(spec, project, binary, shader, history=None, glow=None):
+def document(spec, project, binary, shader, history=None, glow=None, feed=None):
     """history: the compiled history split unit when spec["history"] is set (common/history.py); glow: the compiled
-    spectrum analysis when spec["glow"] is set (common/glow.py)."""
+    spectrum analysis when spec["glow"] is set (common/glow.py); feed: the compiled common/spectrum_feed.py
+    when spec["spectrum_before"] names the output trim the spectrum shouldn't follow, or spec["spectrum_fit"] is set
+    for a unit without one."""
     bindings = []
 
     def ref(target, *, list_entry=False):
@@ -462,13 +464,24 @@ def document(spec, project, binary, shader, history=None, glow=None):
     drawing = obj(5512, "", {
         "settings#6194": settings(drawing_inputs),
         "channel_count#607": v("Byte", 0), "name#374": v("String", ""),
-        "prevent_parent_from_sleeping#11002": v("Bool", False),
+        "prevent_parent_from_sleeping#11002": v("Bool", spec.get("drawing_awake", False)),
         "preset_identifier#701": v("String", "PANEL_DRAWING"), "#16316": v("WideString", shader)})
     analyser = None
     display_item, expressions = None, ()
+    heard = dsp                       # what the spectrum and its colours analyse
+    if native and feed:
+        trims = [decs[[d[1] for d in spec["decimals"]].index(spec["spectrum_before"])]] if spec.get("spectrum_before") else []
+        heard = obj(1721, "nitro_atom", {
+            "settings#6194": settings([wire(dsp, 0), *(wire(t) for t in trims)]),
+            "channel_count#607": v("Byte", 0), "oversampling#608": v("Byte", 0),
+            "fft_order#6567": v("Byte", 0), "code_storage#10421": v("ByteArray", [0, *feed]),
+            "is_code_storage_binary_ast#14616": v("Bool", True),
+            "use_code_path#11360": v("Bool", False), "code_path#11357": v("String", ""),
+            "nitro_inputs#15756": v("ObjectList", owned(nitro_port("in", 0, 2, output=False), *(nitro_port("output", 1, 1, output=False) for _ in trims))),
+            "nitro_outputs#15757": v("ObjectList", owned(nitro_port("out", 0, 2, output=True), nitro_port("plain", 1, 2, output=True)))})
     if native:
         analyser = obj(1851, "spectrum_analyser_component", {
-            "settings#6194": settings([wire(dsp, 0)]), "channel_count#607": v("Byte", 0), "name#374": v("String", "Output"),
+            "settings#6194": settings([wire(heard, 0)]), "channel_count#607": v("Byte", 0), "name#374": v("String", "Output"),
             "prevent_parent_from_sleeping#11002": v("Bool", False), "oversampling#13595": v("Byte", 0),
             "overlap#6571": v("Double", 0.5), "window_function#6573": v("Byte", 12)})
         if native_eq:
@@ -478,12 +491,13 @@ def document(spec, project, binary, shader, history=None, glow=None):
         else:
             # The old range (-42, 18) was for the output lifted by SPECTRUM_LIFT_DB; the same picture in true dBFS:
             display_item = spectrum_display(ref(analyser), spec["native_x"],
-                                            spec.get("native_y", (-42.0 - SPECTRUM_LIFT_DB, 18.0 - SPECTRUM_LIFT_DB)))
+                                            spec.get("native_y", spectrum_feed.RANGE if feed else (-42.0 - SPECTRUM_LIFT_DB, 18.0 - SPECTRUM_LIFT_DB)),
+                                            0.0 if feed else 4.5)
     glow_atoms, glow_drawing = [], None
     if native and spec.get("glow"):
         from devices.common import glow as glow_mod
         spectro = obj(1721, "nitro_atom", {
-            "settings#6194": settings([wire(dsp, 0)]),
+            "settings#6194": settings([wire(heard, 0 if heard is dsp else 1)]),
             "channel_count#607": v("Byte", 0), "oversampling#608": v("Byte", 0),
             "fft_order#6567": v("Byte", 0), "code_storage#10421": v("ByteArray", [0, *glow]),
             "is_code_storage_binary_ast#14616": v("Bool", True),
@@ -579,7 +593,7 @@ def document(spec, project, binary, shader, history=None, glow=None):
     if hist_display is not None and "retro" not in spec:
         panel["fields"]["root_item#6212"]["value"]["fields"]["items#6221"]["value"].append({"Object": hist_display})
     identity = project["identity"]
-    children = [backdrop, audio_source, compensation, *decs, *chs, *tgs, dsp] + ([latency] if latency else []) + ([drawing] if drawing else []) + ([analyser] if analyser else []) + [m for m in (in_vu, out_vu) if m] + hist_atoms + glow_atoms
+    children = [backdrop, audio_source, compensation, *decs, *chs, *tgs, dsp] + ([heard] if heard is not dsp else []) + ([latency] if latency else []) + ([drawing] if drawing else []) + ([analyser] if analyser else []) + [m for m in (in_vu, out_vu) if m] + hist_atoms + glow_atoms
     body = obj(151, "device_contents", {
         "child_components#173": v("ObjectList", owned(*children)),
         "panels#6213": v("ObjectList", owned(panel)),

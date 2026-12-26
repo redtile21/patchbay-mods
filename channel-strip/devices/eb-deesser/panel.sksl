@@ -50,7 +50,7 @@ half4 main(float2 fragCoord) {
     float grlive = gri / 240. * 24.;
 
     // The response over Bitwig's spectrum (24..176 x 24..168 design units = the spectrum item's rect):
-    // 100 Hz .. 20 kHz across, +18 dB at the top to -42 dB at the bottom, as the spectrum is drawn. Clear elsewhere.
+    // 100 Hz .. 20 kHz across, +18 dB at the top to -42 dB at the bottom (the spectrum has its own scale). Clear elsewhere.
     if (p.x >= 24. && p.x < 176. && p.y >= 24. && p.y < 168.) {
         float fx = 100. * pow(200., (p.x - 24.) / 152.);
         float yz = 24. + 18. / 60. * 144.;

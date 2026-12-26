@@ -16,6 +16,7 @@ component eb_eq
     audio_inport f32 high_hz = 8.987196820662;   // ln(Hz)
     audio_inport f32 high_q = 0.71;
     audio_inport f32 lp_hz = 9.903487552536;   // ln(Hz)
+    audio_inport f32 output = 0.0;
     value_inport i32 low_shape;
     value_inport i32 high_shape;
     value_inport i32 hp_slope;
@@ -242,12 +243,40 @@ component eb_eq
     f32 p_high_hz = -999.0;
     f32 p_high_q = -999.0;
     f32 p_lp_hz = -999.0;
+    f32 p_output = -999.0;
     i32 p_low_shape = -1;
     i32 p_high_shape = -1;
     i32 p_hp_slope = -1;
     i32 p_lp_slope = -1;
     i32 p_mode = -1;
     i32 p_air = -1;
+    f32 trim = 1.0;            // the Output knob, gliding
+    f32 trim_to = 1.0;
+    i32 shown = 0;             // the band in the window's readout
+    f32 still_0 = 0.0;      // samples since its controls moved
+    f32 seen_low_gain = 0.0;
+    f32 seen_low_hz = 0.0;
+    f32 seen_low_q = 0.0;
+    i32 seen_low_shape = 0;
+    f32 still_1 = 0.0;      // samples since its controls moved
+    f32 seen_lm_gain = 0.0;
+    f32 seen_lm_hz = 0.0;
+    f32 seen_lm_q = 0.0;
+    f32 still_2 = 0.0;      // samples since its controls moved
+    f32 seen_hm_gain = 0.0;
+    f32 seen_hm_hz = 0.0;
+    f32 seen_hm_q = 0.0;
+    f32 still_3 = 0.0;      // samples since its controls moved
+    f32 seen_high_gain = 0.0;
+    f32 seen_high_hz = 0.0;
+    f32 seen_high_q = 0.0;
+    i32 seen_high_shape = 0;
+    f32 still_4 = 0.0;      // samples since its controls moved
+    f32 seen_hp_hz = 0.0;
+    i32 seen_hp_slope = 0;
+    f32 still_5 = 0.0;      // samples since its controls moved
+    f32 seen_lp_hz = 0.0;
+    i32 seen_lp_slope = 0;
     i32 disp_n = 0;
     // the meter needles: input and output followers smoothed as a VU meter, 99 % in 300 ms (display only)
     f32 in_env = 0.0;
@@ -298,6 +327,12 @@ component eb_eq
     {
         return floor(fmin(300.0, fmax(0.0, (g + 15.0) * 10.0)) + 0.5);
     }
+    // the tenth of a frequency step fidx() rounds away, 0 to 9: the readout's third digit needs it
+    f32 fine(f32 hz)
+    {
+        f32 e = fmin(4095.0, fmax(0.0, log10(fmax(hz, 20.0) / 20.0) / 3.0 * 4095.0));
+        return fmin(9.0, floor((e - floor(e + 0.5) + 0.5) * 10.0));
+    }
     f32 qidx(f32 q)
     {
         return floor(fmin(360.0, fmax(0.0, (q - 0.4) * 100.0)) + 0.5);
@@ -318,6 +353,7 @@ component eb_eq
         p_high_hz = -999.0;
         p_high_q = -999.0;
         p_lp_hz = -999.0;
+        p_output = -999.0;
         p_low_shape = -1;
         p_high_shape = -1;
         p_hp_slope = -1;
@@ -343,6 +379,7 @@ component eb_eq
         f32 v_high_hz = high_hz;
         f32 v_high_q = high_q;
         f32 v_lp_hz = lp_hz;
+        f32 v_output = output;
         i32 v_low_shape = low_shape;
         i32 v_high_shape = high_shape;
         i32 v_hp_slope = hp_slope;
@@ -380,6 +417,12 @@ component eb_eq
             vu_in = 0.0;
             vu_out = 0.0;
             snap = 1;
+            still_0 = 0.0;
+            still_1 = 0.0;
+            still_2 = 0.0;
+            still_3 = 0.0;
+            still_4 = 0.0;
+            still_5 = 0.0;
             ic1_hp = 0.0;
             ic2_hp = 0.0;
             on_hp = 1;
@@ -454,6 +497,7 @@ component eb_eq
             p_high_hz = -999.0;
             p_high_q = -999.0;
             p_lp_hz = -999.0;
+            p_output = -999.0;
             p_low_shape = -1;
             p_high_shape = -1;
             p_hp_slope = -1;
@@ -1364,6 +1408,18 @@ component eb_eq
                 }
             }
         }
+        // Output: glides as the bands do, and ends exactly on its value (1 at 0 dB leaves the samples as they are)
+        if (v_output != p_output)
+        {
+            p_output = v_output;
+            trim_to = exp(v_output * 0.11512925464970229);
+        }
+        trim = trim + gl * (trim_to - trim);
+        if (fabs(trim_to - trim) < 0.0001 * trim_to)      // f32 steps can stall up to 0.00008 of it short (192 kHz)
+        {
+            trim = trim_to;
+        }
+        s = trim * s;
         out = s;
         in_env = fmax(fmax(fabs(x[0]), fabs(x[1])), in_env * meter_k);
         out_env = fmax(fmax(fabs(s[0]), fabs(s[1])), out_env * meter_k);
@@ -1375,6 +1431,99 @@ component eb_eq
             // 0.9's codes (panel.sksl): four floats of 24 bits
             disp_n = 0;
             f32 scale = 0.00000005960464477539;
+            still_0 = still_0 + 32.0;
+            if (v_low_gain != seen_low_gain || v_low_hz != seen_low_hz || v_low_q != seen_low_q || v_low_shape != seen_low_shape)
+            {
+                if (snap == 0 && still_0 > 0.3 * sr)
+                {
+                    shown = 0;
+                }
+                still_0 = 0.0;
+                seen_low_gain = v_low_gain;
+                seen_low_hz = v_low_hz;
+                seen_low_q = v_low_q;
+                seen_low_shape = v_low_shape;
+            }
+            still_1 = still_1 + 32.0;
+            if (v_lm_gain != seen_lm_gain || v_lm_hz != seen_lm_hz || v_lm_q != seen_lm_q)
+            {
+                if (snap == 0 && still_1 > 0.3 * sr)
+                {
+                    shown = 1;
+                }
+                still_1 = 0.0;
+                seen_lm_gain = v_lm_gain;
+                seen_lm_hz = v_lm_hz;
+                seen_lm_q = v_lm_q;
+            }
+            still_2 = still_2 + 32.0;
+            if (v_hm_gain != seen_hm_gain || v_hm_hz != seen_hm_hz || v_hm_q != seen_hm_q)
+            {
+                if (snap == 0 && still_2 > 0.3 * sr)
+                {
+                    shown = 2;
+                }
+                still_2 = 0.0;
+                seen_hm_gain = v_hm_gain;
+                seen_hm_hz = v_hm_hz;
+                seen_hm_q = v_hm_q;
+            }
+            still_3 = still_3 + 32.0;
+            if (v_high_gain != seen_high_gain || v_high_hz != seen_high_hz || v_high_q != seen_high_q || v_high_shape != seen_high_shape)
+            {
+                if (snap == 0 && still_3 > 0.3 * sr)
+                {
+                    shown = 3;
+                }
+                still_3 = 0.0;
+                seen_high_gain = v_high_gain;
+                seen_high_hz = v_high_hz;
+                seen_high_q = v_high_q;
+                seen_high_shape = v_high_shape;
+            }
+            still_4 = still_4 + 32.0;
+            if (v_hp_hz != seen_hp_hz || v_hp_slope != seen_hp_slope)
+            {
+                if (snap == 0 && still_4 > 0.3 * sr)
+                {
+                    shown = 4;
+                }
+                still_4 = 0.0;
+                seen_hp_hz = v_hp_hz;
+                seen_hp_slope = v_hp_slope;
+            }
+            still_5 = still_5 + 32.0;
+            if (v_lp_hz != seen_lp_hz || v_lp_slope != seen_lp_slope)
+            {
+                if (snap == 0 && still_5 > 0.3 * sr)
+                {
+                    shown = 5;
+                }
+                still_5 = 0.0;
+                seen_lp_hz = v_lp_hz;
+                seen_lp_slope = v_lp_slope;
+            }
+            f32 rf = low_f;
+            if (shown == 1)
+            {
+                rf = lm_f;
+            }
+            if (shown == 2)
+            {
+                rf = hm_f;
+            }
+            if (shown == 3)
+            {
+                rf = high_f;
+            }
+            if (shown == 4)
+            {
+                rf = hp_f;
+            }
+            if (shown == 5)
+            {
+                rf = lp_f;
+            }
             f32 sh_lo = cast(v_low_shape, f32);
             f32 sh_hi = cast(v_high_shape, f32);
             f32 hp_i = 0.0;
@@ -1395,7 +1544,7 @@ component eb_eq
                       (gidx(v_hm_gain) * 4096.0 + fidx(hm_f)) * scale,
                       (sh_hi * 1310720.0 + gidx(v_high_gain) * 4096.0 + fidx(high_f)) * scale>;
             disp_b = <(hp_i * 4096.0 + lp_i) * scale,
-                      (qidx(v_lm_q) * 512.0 + qidx(v_hm_q)) * scale,
+                      ((cast(shown, f32) * 10.0 + fine(rf)) * 262144.0 + qidx(v_lm_q) * 512.0 + qidx(v_hm_q)) * scale,
                       (qidx(v_low_q) * 512.0 + qidx(v_high_q)) * scale,
                       (cast(v_hp_slope, f32) * 4.0 + cast(v_lp_slope, f32) + mdf * 16.0 + cast(v_air, f32) * 64.0 + q_o * 256.0 + q_i * 65536.0) * scale>;
         }

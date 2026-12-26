@@ -12,13 +12,26 @@ SPECTRO = Path(__file__).resolve().parents[1] / "eb-visualizer" / "spectro.nitro
 LO, HI = 15.0, 135.0     # spectro.nitro's bands span the native spectrum's 10 octaves, in semitones (A4 = 69)
 
 
-def source() -> str:
-    """spectro.nitro with its switches fixed: spectrum on, spectrogram off (its 72-band columns go unused)."""
+def source(rests=False) -> str:
+    """spectro.nitro with its switches fixed: spectrum on, spectrogram off (its 72-band columns go unused).
+    rests: no analysis after 4 s below -120 dB (the window has emptied and the levels have fallen to 0 by then), for a
+    unit that stays awake in silence."""
     s = SPECTRO.read_text(encoding="utf-8")
     for a, b in (("value_inport bool spectrum = true;", "bool spectrum = true;"),
                  ("value_inport bool spectrogram = true;", "bool spectrogram = false;")):
         assert s.count(a) == 1, a
         s = s.replace(a, b)
+    if rests:
+        for a, b in (("    i32 magic = 0;\n", "    i32 magic = 0;\n    f32 quiet = 0.0;\n"),
+                     ("        if (spectrum || spectrogram)\n", """        quiet = quiet + 1.0;
+        if (fmax(fabs(l), fabs(r)) > 0.000001)
+        {
+            quiet = 0.0;
+        }
+        if (quiet < 4.0 * sr)
+""")):
+            assert s.count(a) == 1, a
+            s = s.replace(a, b)
     return s
 
 

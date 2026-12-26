@@ -16,9 +16,10 @@ SPEC = {
         ("High Freq", "HIGH_HZ", 7.313220387090301, 9.680344001221918, 8.987196820661973, 0, "High band frequency", "high_hz"),
         ("High Q", "HIGH_Q", 0.4, 4.0, 0.71, 2, "High band Q (shelf slope or bell width)", "high_q"),
         ("Low-Pass", "LP_HZ", 2.995732273553991, 9.903487552536127, 9.903487552536127, 0, "Low-pass frequency, 20 Hz to 20 kHz (off)", "lp_hz"),
+        ("Output", "OUTPUT", -24.0, 24.0, 0.0, 1, "Output level in dB, after the EQ: match the loudness after a boost or cut", "output"),
     ],
     "cols": 5,
-    "knob_pos": [(0, 0), (1, 0), (1, 1), (1, 2), (2, 0), (2, 1), (2, 2), (3, 0), (3, 1), (3, 2), (4, 0), (4, 1), (4, 2), (0, 1.5)],
+    "knob_pos": [(0, 0), (1, 0), (1, 1), (1, 2), (2, 0), (2, 1), (2, 2), (3, 0), (3, 1), (3, 2), (4, 0), (4, 1), (4, 2), (0, 1.5), (5, 2)],
     "chooser_col": [(1, 44), (4, 44), (0, 20), (0, 38)],
     # Option cells (shared frame): MODE and AIR in their own column, titles level with the band titles
     "cells": [(5, -0.5, "MODE", ["MODE"]), (5, 0.5, "AIR", ["AIR"])],
@@ -29,14 +30,14 @@ SPEC = {
     # The hardware look (common/retro.py): positions in grid units. Left to right: input, the high-pass and the low
     # bands, the curve, the high bands and the low-pass, the voicing, output.
     "retro": {
-        "width": 192,
+        "width": 194,
         "window": (14, 4, 64, 45),
-        "extra_windows": [(2, 4, 10, 45), (181, 4, 9, 45)],   # input and output meters: narrower than 0.2105 is the output
-        "grooves": [(13, 1, 13, 52), (80, 1, 80, 52), (94.5, 1, 94.5, 52), (150.5, 1, 150.5, 52), (164.5, 1, 164.5, 52), (179.5, 1, 179.5, 52)],
+        "extra_windows": [(2, 4, 10, 45), (183, 4, 9, 45)],   # input and output meters: narrower than 0.2105 is the output
+        "grooves": [(13, 1, 13, 52), (80, 1, 80, 52), (94.5, 1, 94.5, 52), (150.5, 1, 150.5, 52), (164.5, 1, 164.5, 52), (181.5, 1, 181.5, 52)],
         "knobs": {
             "HP_HZ": {"x": 81, "y": 4, "size": 1, "caption": "HP", "caption_y": 13.7, "caption_h": 2.1, "marks": ('OFF', '', '20K')},
             "HP_SLOPE": {"x": 81, "y": 20, "size": 1, "caption": "SLOPE", "caption_y": 29.7, "caption_h": 2.1, "detents": ('6', '12', '24')},
-            "LOW_SHAPE": {"x": 81, "y": 36, "size": 1, "caption": "LOW", "caption_y": 45.7, "caption_h": 2.1, "detents": ('SHELF', 'BELL')},
+            "LOW_SHAPE": {"x": 81, "y": 36, "size": 1, "caption": "LOW SHAPE", "caption_y": 45.7, "caption_h": 2.1, "detents": ('SHELF', 'BELL')},
             "LOW_GAIN": {"x": 95, "y": 4, "size": 1, "caption": "LOW", "caption_y": 13.7, "caption_h": 2.1, "marks": ('-15', '', '+15')},
             "LOW_HZ": {"x": 95, "y": 20, "size": 1, "caption": "FREQ", "caption_y": 29.7, "caption_h": 2.1, "marks": ('30', '', '450')},
             "LOW_Q": {"x": 95, "y": 36, "size": 1, "caption": "Q", "caption_y": 45.7, "caption_h": 2.1, "marks": ('.4', '', '4')},
@@ -51,16 +52,20 @@ SPEC = {
             "HIGH_Q": {"x": 137, "y": 36, "size": 1, "caption": "Q", "caption_y": 45.7, "caption_h": 2.1, "marks": ('.4', '', '4')},
             "LP_HZ": {"x": 151, "y": 4, "size": 1, "caption": "LP", "caption_y": 13.7, "caption_h": 2.1, "marks": ('20', '', 'OFF')},
             "LP_SLOPE": {"x": 151, "y": 20, "size": 1, "caption": "SLOPE", "caption_y": 29.7, "caption_h": 2.1, "detents": ('6', '12', '24')},
-            "HIGH_SHAPE": {"x": 151, "y": 36, "size": 1, "caption": "HIGH", "caption_y": 45.7, "caption_h": 2.1, "detents": ('SHELF', 'BELL')},
-            "MODE": {"x": 165, "y": 6, "size": 1, "caption": "MODE", "caption_y": 15.7, "caption_h": 2.1, "detents": ('CLEAN', 'CONSOLE', 'PASSIVE')},
-            "AIR": {"x": 165, "y": 30, "size": 1, "caption": "AIR", "caption_y": 39.7, "caption_h": 2.1, "detents": ('OFF', '+2', '+4', '+6')},
+            "HIGH_SHAPE": {"x": 151, "y": 36, "size": 1, "caption": "HIGH SHAPE", "caption_y": 45.7, "caption_h": 2.1, "detents": ('SHELF', 'BELL')},
+            "MODE": {"x": 167, "y": 6, "size": 1, "caption": "MODE", "caption_y": 15.7, "caption_h": 2.1, "detents": ('CLEAN', 'CONSOLE', 'PASSIVE')},
+            "AIR": {"x": 167, "y": 21, "size": 1, "caption": "AIR", "caption_y": 30.7, "caption_h": 2.1, "detents": ('OFF', '+2', '+4', '+6')},
+            "OUTPUT": {"x": 167, "y": 36, "size": 1, "caption": "OUTPUT", "caption_y": 45.7, "caption_h": 2.1, "marks": ('-24', '', '+24')},
         },
     },
     "native_rect": (0, 0, 64, 45),
     "integer_choices": {"LOW_SHAPE": 0.08, "HIGH_SHAPE": 0.08, "HP_SLOPE": 0.08, "LP_SLOPE": 0.08, "MODE": 0.08, "AIR": 0.08},
     "shared_frame": "retro.sksl",  # eb-unit/frame.sksl and retro.sksl are prepended to panel.sksl
     "meters": {},
-    "revision": 39, "stepped_suffix": "_STEP",
+    "revision": 42, "stepped_suffix": "_STEP",
+    "drawing_awake": True, # the window shows knob values: they must follow the knobs when nothing plays (solved-problems.md)
+    "spectrum_before": "OUTPUT",    # the spectrum stays in the window whatever the output trim does
+    "glow_rests": True,    # so the spectrum colours' analysis rests in silence instead
     "glow": True,          # EB Visualizer's spectrum colours, warm (common/glow.py)
     # 1.0: the frequency knobs turn by octave and show Hz (stored as ln(Hz), as EB WaveFilter's Cutoff). New
     # identifiers, so 0.9 projects reset these six knobs to their defaults instead of reading Hz as ln(Hz).

@@ -35,12 +35,18 @@ def main() -> int:
         glow = None
         if SPEC.get("glow"):    # EB Visualizer's spectrum colours (devices/common/glow.py)
             from devices.common import glow as glow_mod
-            (staging / "glow.nitro").write_text(glow_mod.source(), encoding="utf-8")
+            (staging / "glow.nitro").write_text(glow_mod.source(SPEC.get("glow_rests", False)), encoding="utf-8")
             compiler_profiles.compile_source(staging / "glow.nitro", staging / "glow.nitrobin", args.compiler_inputs)
             glow = (staging / "glow.nitrobin").read_bytes()
+        feed = None
+        if SPEC.get("spectrum_before"):    # the spectrum's signal, kept in its window (devices/common/spectrum_feed.py)
+            from devices.common import spectrum_feed
+            (staging / "feed.nitro").write_text(spectrum_feed.source(), encoding="utf-8")
+            compiler_profiles.compile_source(staging / "feed.nitro", staging / "feed.nitrobin", args.compiler_inputs)
+            feed = (staging / "feed.nitrobin").read_bytes()
         source = staging / "device.json"
         source.write_text(json.dumps(document(SPEC, project, compiled.read_bytes(),
-                          (HERE / sksl).read_text(encoding="utf-8") if sksl else "", glow=glow), ensure_ascii=False), encoding="utf-8")
+                          (HERE / sksl).read_text(encoding="utf-8") if sksl else "", glow=glow, feed=feed), ensure_ascii=False), encoding="utf-8")
         candidate = staging / output.name
         run([str(codec), "from-json", str(source), str(candidate)])
         candidate.replace(output)

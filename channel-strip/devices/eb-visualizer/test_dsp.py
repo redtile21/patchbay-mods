@@ -33,8 +33,8 @@ static float *st_pull(St *s) {
 """
 
 
-def c_unit(name, prefix):
-    src = (HERE / f"{name}.nitro").read_text()
+def c_unit(name, prefix, src=None):
+    src = src or (HERE / f"{name}.nitro").read_text()
     src = re.sub(r"^import .*$", "", src, flags=re.M).replace("const i32 HALF = 4096;", "").replace("HALF", "4096")
     src = re.sub(r"^\s*STFFT!.*$", "", src, flags=re.M)
     src = re.sub(r"f32\[8192\]& (\w+) = (\w+)\.pull_input_fft\(\);", r"float *\1 = st_pull(&\2);", src)
@@ -230,4 +230,47 @@ for f, i in ((60, 0), (700, 1), (8000, 2)):
 x = st(sine(1000, .5, .6)); x[5000] = np.nan
 o, n, t = run(x)
 check("recovers from NaN", np.isfinite(o[6000:]).all() and np.isfinite(n).all() and abs(o[-1, 2] + 6) < .2)
+
+# common/glow.py: the units' spectrum colours, and the variant that rests in silence (EB EQ)
+sys.path.insert(0, str(HERE.parent / "common"))
+import glow as glow_mod  # noqa: E402
+
+
+def colours(rests, x):
+    """The 32 levels (0..31) over time, and how many analyses ran."""
+    tmp = Path(tempfile.mkdtemp())
+    (tmp / "g.c").write_text("#include <stdbool.h>\n" + c_unit("spectro", "S", glow_mod.source(rests)).replace("static float *st_pull(St *s) {", "int pulls; static float *st_pull(St *s) { pulls++;") + """
+void run(int n, const float *x, float *o) { S_sr = 48000; for (int i = 0; i < n; i++, o += 8) { S_in[0] = S_in[1] = x[i]; S_process();
+    for (int k = 0; k < 4; k++) { o[k] = S_glow[k]; o[4 + k] = S_glow2[k]; } } }""")
+    subprocess.run(["clang", "-O2", "-shared", "-fPIC", "-w", "-o", str(tmp / "g.dylib"), str(tmp / "g.c")], check=True)
+    lib = ctypes.CDLL(str(tmp / "g.dylib"))
+    x, o = np.asarray(x, np.float32), np.zeros((len(x), 8), np.float32)
+    lib.run(len(x), x.ctypes.data_as(ctypes.c_void_p), o.ctypes.data_as(ctypes.c_void_p))
+    v = np.floor(o.astype(float) * 16777216 + .5).astype(int)
+    return np.stack([(v[:, b // 4] >> (5 * (b % 4))) & 31 for b in range(32)], 1), ctypes.c_int.in_dll(lib, "pulls").value
+
+
+loud = np.random.default_rng(2).standard_normal(SR) * .1 + sine(300, .3, 1)
+x = np.concatenate([loud, np.zeros(9 * SR), loud, loud])
+(a, na), (b, nb) = colours(False, x), colours(True, x)
+check("resting colours: the same until they rest", np.array_equal(a[:5 * SR], b[:5 * SR]))
+check("resting colours: dark by then, and no analysis", not b[5 * SR - 1:10 * SR].any() and nb < na * .65, f"{nb} analyses instead of {na}")
+back = [np.argmax(v[10 * SR:].any(1)) for v in (a, b)]
+check("resting colours: back as fast", back[1] < back[0] + 2100, f"{back[1] / 48:.0f} ms, always on {back[0] / 48:.0f} ms")
+check("resting colours: the same picture after", abs(a[11 * SR:].mean(0) - b[11 * SR:].mean(0)).max() < 1, f"{abs(a[11 * SR:].mean(0) - b[11 * SR:].mean(0)).max():.2f} of 31 steps")
+
+# common/spectrum_feed.py: what Bitwig's spectrum draws (EB EQ's test_dsp.py checks its levels), with this device's switch
+import nitro_c  # noqa: E402
+import spectrum_feed  # noqa: E402
+plain, fed = nitro_c.Unit(spectrum_feed.source(output=False)), nitro_c.Unit(spectrum_feed.source(output=False, show=True))
+x = st(np.concatenate([loud, 4 * loud, .01 * loud]))
+want = plain.run(x)[0]
+check("spectrum's signal: on, as the other units'", np.array_equal(fed.run(x, show=1)[0], want) and np.abs(want).max() > .1)
+half = np.arange(len(x)) < len(x) // 2
+y = fed.run(x, show=np.where(half, 1, 0))[0]
+check("spectrum's signal: nothing once switched off", np.abs(y[len(x) // 2 + SR // 2:]).max() < 1e-6)
+y = fed.run(np.concatenate([x, x]), show=np.concatenate([0 * half, 0 * half + 1]))[0]
+check("spectrum's signal: right when switched on again", np.abs(y[len(x) + SR // 2:] - want[SR // 2:]).max() < 1e-3)
+y = fed.run(st(sine(8000, 4, 1)), show=1)[0][SR // 2:]
+check("spectrum: an 8 kHz tone at +12 dBFS stays in the window", abs(20 * math.log10(np.abs(y).max()) - spectrum_feed.TOP) < 1, f"{20 * math.log10(np.abs(y).max()):.1f} dB, top {spectrum_feed.RANGE[1]:g}")
 print("TESTS_OK" if not FAILS else f"TESTS_FAILED {FAILS}")

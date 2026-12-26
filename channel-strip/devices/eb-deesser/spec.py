@@ -11,7 +11,7 @@ SPEC = {
     "cols": 2, "display_w": 52,
     "titles": {"FREQ_HZ": "Freq"},
     "knob_pos": [(0, 0), (0, 1), (0, 2), (1, 0)],
-    "knob_size": 1, "knob_w": 15, "knob_h": 12, "pitch_x": 16, "pitch_y": 12, "row0": 0, "chooser_style": 0, "revision": 17, "stepped_suffix": "_STEP",
+    "knob_size": 1, "knob_w": 15, "knob_h": 12, "pitch_x": 16, "pitch_y": 12, "row0": 0, "chooser_style": 0, "revision": 18, "stepped_suffix": "_STEP",
     "glow": True,          # EB Visualizer's spectrum colours, warm (common/glow.py)
     "integer_choices": {"MODE": 0.08, "DETECT": 0.08},
     # Option cells (shared frame): (column, row, title, controls[, width])
@@ -42,7 +42,9 @@ SPEC = {
         ("Listen", "LISTEN", False, "Hear what the detector hears: only the band above the frequency", "listen", None, "center-peak.svg"),
     ],
     "log_params": ("FREQ_HZ",), "log_domain": 7, "log_engine_domain": 7, "units": {"FREQ_HZ": 4},
-    # Output spectrum behind the response: 100 Hz .. 20 kHz (semitones, A4 = 69), -42 .. +18 dB, inside the display (20..188 design units)
+    # Output spectrum behind the response: 100 Hz .. 20 kHz (semitones, A4 = 69), inside the display (20..188 design
+    # units), kept in its window by common/spectrum_feed.py. The response has its own scale, +18 .. -42 dB.
+    "spectrum_fit": True,
     "native_display": "spectrum", "native_x": (43.35, 135.08), "native_rect": (6, 6, 38, 36),
     # A native spectrum display (stacked layers in a display item) is outside the hybrid profiles; Polarity uses the
     # source-document gate for such devices (multiband-fx-4). Its Nitro lints are advisory there: keep them clean.
