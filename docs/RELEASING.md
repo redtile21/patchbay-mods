@@ -84,7 +84,8 @@ Run these in the Patchbay-devices checkout (EB BlackStrip's units: build them in
 2. **Build** the device from its committed sources (`sh "<Device Name>/build.sh"`). Bump the device's `revision` in
    its spec whenever its parameters or panel changed, so Bitwig picks up the new file.
 3. **Presets:** regenerate them if the device changed (`presets/make_presets.py` reads a template preset the user saved
-   from Bitwig; ask for a fresh one when controls or the panel changed).
+   from Bitwig; ask for a fresh one when controls or the panel changed,
+   unless its builder makes Init from the built device, as EB Sphere's does).
 4. **Place it:** copy the build into the `Bitwig-<version>/` folder of the Bitwig it was built for, under its exact name.
    Keep the file name and UUID across versions. The Launcher gives each user the newest folder that starts at or
    before their Bitwig version (`Devices.pickBuild`), so `Bitwig-6.1.7/` serves 6.1.7 to 6.1.9 and `Bitwig-6.1.10/`
