@@ -195,6 +195,20 @@ public final class StripHooks {
         }
     }
 
+    // ---- default remote-control pages: the last place Bitwig looks for them (RemoteControls) ----
+
+    @Hook(target = com.bitwig.flt.app.OMF.class, method = "PDZ(Lcom/bitwig/flt/device/PDq;)Ljava/io/File;", at = At.REPLACE_CALL,
+          callOwner = com.bitwig.flt.app.OMF.class, call = "FUU(Lcom/bitwig/flt/device/PDq;)Ljava/io/File;", occurrence = 1, id = "remote-pages")
+    public static java.io.File remotePages(com.bitwig.flt.app.OMF app, com.bitwig.flt.device.PDq device) {
+        java.io.File bitwigs = app.FUU(device);
+        try {
+            return RemoteControls.folder(bitwigs, device.sxw());
+        } catch (Throwable t) {
+            failed(t);
+            return bitwigs;
+        }
+    }
+
     // ---- opening projects and presets saved with an older version of a device (Restore) ----
 
     @Hook(target = com.bitwig.flt.document.core.master.device.AHT.class,
