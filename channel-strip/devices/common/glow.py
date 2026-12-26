@@ -1,11 +1,12 @@
 """EB Visualizer's spectrum colouring for a unit's native spectrum, in warm tones for the hardware look.
 
-The unit gets EB Visualizer's spectro.nitro (32 bands, each one's level now) with the spectrogram off, and a drawing over
+The unit gets EB Visualizer's spectro.nitro (32 bands, each one's level now) without the spectrogram and the note, and a drawing over
 Bitwig's own spectrum that colours each frequency by its level, rising from the bottom (eb-visualizer/gen_shaders.py
 GLOW, without the strongest-tone readout). spec["glow"] = True turns it on for a unit with a native display.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 SPECTRO = Path(__file__).resolve().parents[1] / "eb-visualizer" / "spectro.nitro"
@@ -13,7 +14,7 @@ LO, HI = 15.0, 135.0     # spectro.nitro's bands span the native spectrum's 10 o
 
 
 def source(rests=False) -> str:
-    """spectro.nitro with its switches fixed: spectrum on, spectrogram off (its 72-band columns go unused).
+    """spectro.nitro with its switches fixed (spectrum on, spectrogram off) and without what only the Visualizer shows.
     rests: no analysis after 4 s below -120 dB (the window has emptied and the levels have fallen to 0 by then), for a
     unit that stays awake in silence."""
     s = SPECTRO.read_text(encoding="utf-8")
@@ -21,6 +22,8 @@ def source(rests=False) -> str:
                  ("value_inport bool spectrogram = true;", "bool spectrogram = false;")):
         assert s.count(a) == 1, a
         s = s.replace(a, b)
+    s, n = re.subn(r"// \[(columns|note)\n.*?// \1\]\n", "", s, flags=re.S)
+    assert n == 6, n
     if rests:
         for a, b in (("    i32 magic = 0;\n", "    i32 magic = 0;\n    f32 quiet = 0.0;\n"),
                      ("        if (spectrum || spectrogram)\n", """        quiet = quiet + 1.0;

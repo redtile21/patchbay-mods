@@ -62,7 +62,7 @@ SPEC = {
     "integer_choices": {"LOW_SHAPE": 0.08, "HIGH_SHAPE": 0.08, "HP_SLOPE": 0.08, "LP_SLOPE": 0.08, "MODE": 0.08, "AIR": 0.08},
     "shared_frame": "retro.sksl",  # eb-unit/frame.sksl and retro.sksl are prepended to panel.sksl
     "meters": {},
-    "revision": 42, "stepped_suffix": "_STEP",
+    "revision": 43, "stepped_suffix": "_STEP",
     "drawing_awake": True, # the window shows knob values: they must follow the knobs when nothing plays (solved-problems.md)
     "spectrum_before": "OUTPUT",    # the spectrum stays in the window whatever the output trim does
     "glow_rests": True,    # so the spectrum colours' analysis rests in silence instead

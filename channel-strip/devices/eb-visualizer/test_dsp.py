@@ -259,6 +259,24 @@ back = [np.argmax(v[10 * SR:].any(1)) for v in (a, b)]
 check("resting colours: back as fast", back[1] < back[0] + 2100, f"{back[1] / 48:.0f} ms, always on {back[0] / 48:.0f} ms")
 check("resting colours: the same picture after", abs(a[11 * SR:].mean(0) - b[11 * SR:].mean(0)).max() < 1, f"{abs(a[11 * SR:].mean(0) - b[11 * SR:].mean(0)).max():.2f} of 31 steps")
 
+# the units' version without the Visualizer's own parts, and the two transforms apart
+tmp = Path(tempfile.mkdtemp())
+(tmp / "p.c").write_text("#include <stdbool.h>\n" + c_unit("spectro", "S").replace("static float *st_pull(St *s) {", "int pulls; static float *st_pull(St *s) { pulls++;") + """
+int run(int n, const float *x, float *o) { int most = 0; S_sr = 48000; S_spectrum = S_spectrogram = 1;
+    for (int i = 0; i < n; i++, o += 8) { int was = pulls; S_in[0] = S_in[1] = x[i]; S_process(); if (pulls - was > most) most = pulls - was;
+    for (int k = 0; k < 4; k++) { o[k] = S_glow[k]; o[4 + k] = S_glow2[k]; } } return most; }""")
+subprocess.run(["clang", "-O2", "-shared", "-fPIC", "-w", "-o", str(tmp / "p.dylib"), str(tmp / "p.c")], check=True)
+lib = ctypes.CDLL(str(tmp / "p.dylib"))
+s, o = loud.astype(np.float32), np.zeros((SR, 8), np.float32)
+most = lib.run(SR, s.ctypes.data_as(ctypes.c_void_p), o.ctypes.data_as(ctypes.c_void_p))
+v = np.floor(o.astype(float) * 16777216 + .5).astype(int)
+full = np.stack([(v[:, b // 4] >> (5 * (b % 4))) & 31 for b in range(32)], 1)
+check("one transform at a time", most == 1, f"at most {most} in a sample")
+check("the units' colours are the Visualizer's", np.array_equal(full, a[:SR]) and full.any())
+o, n, t = run(st(0 * sine(2000, .5, 1), sine(2000, .5, 1)))
+g, note = glow(o[-1, 16:24])
+check("a tone only on the right shows at its level", abs(int(g.argmax()) - band(2000, 3.75)) <= 1 and g.max() == 31 and note > 0, f"level {g.max()}, note {note}")
+
 # common/spectrum_feed.py: what Bitwig's spectrum draws (EB EQ's test_dsp.py checks its levels), with this device's switch
 import nitro_c  # noqa: E402
 import spectrum_feed  # noqa: E402

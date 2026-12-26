@@ -20,7 +20,7 @@ from gen_shaders import COLS, GROUPS, TILE_H, TILE_W, TRAILS
 
 owned, settings, proxy, nitro_port, metadata = u.owned, u.settings, u.proxy, u.nitro_port, u.metadata
 PANEL_HEIGHT = 53
-REVISION = 11
+REVISION = 12
 
 
 def stack():

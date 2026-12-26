@@ -4,7 +4,8 @@ import "window/window";
 // EB Visualizer spectral analysis (STFFT use, its scaling and the 3-bit tiles: polarity's Filar and Sonogram).
 // An 8192-point FFT of each side every 2048 samples, over 10 octaves (19.4 Hz to 19.9 kHz, the native spectrum's axis):
 // each band takes its highest bin of either side, tilted 3 dB an octave around 1 kHz, -66..-6 dB as 0..1. A band
-// narrower than a bin reads between the two nearest.
+// narrower than a bin reads between the two nearest. The right side's transform runs half a step (1024 samples) before the
+// left's, so the two never load the same moment. common/glow.py drops the parts marked [columns] and [note] for the units.
 //   feed:       a new spectrogram column of 72 bands every 50 ms (the highest level since the last), as six packets, a
 //               sample each, for the sono_head units: lane 0 +-(group + 1), the sign flipping with each column, 0 when
 //               off; lanes 1 and 2 six 3-bit levels each
@@ -28,11 +29,13 @@ component eb_vis_spectro
     i32[32] first;
     i32[32] last;
     f32[32] tilt;
+// [columns
     i32[72] from;
     i32[72] upto;
     f32[72] part;
     f32[72] lift;
     f32[72] col;
+// columns]
     f32[32] now;
     f32[12] pack;
     i32 send_n = 6;
@@ -56,17 +59,21 @@ component eb_vis_spectro
         return 10.0 * log10(fmax(0.000000000001, p * 9.8696044));
     }
 
+    void right_side()
+    {
+        f32[8192]& bins_r = an_r.pull_input_fft();
+        for (i32 m = 1; m < 4096; m++)
+        {
+            power[m] = bins_r[2 * m] * bins_r[2 * m] + bins_r[2 * m + 1] * bins_r[2 * m + 1];
+        }
+    }
+
     void analyse(f32 sr)
     {
         f32[8192]& bins_l = an_l.pull_input_fft();
         for (i32 k = 1; k < 4096; k++)
         {
-            power[k] = bins_l[2 * k] * bins_l[2 * k] + bins_l[2 * k + 1] * bins_l[2 * k + 1];
-        }
-        f32[8192]& bins_r = an_r.pull_input_fft();
-        for (i32 m = 1; m < 4096; m++)
-        {
-            power[m] = fmax(power[m], bins_r[2 * m] * bins_r[2 * m] + bins_r[2 * m + 1] * bins_r[2 * m + 1]);
+            power[k] = fmax(power[k], bins_l[2 * k] * bins_l[2 * k] + bins_l[2 * k + 1] * bins_l[2 * k + 1]);
         }
         for (i32 b = 0; b < 32; b++)
         {
@@ -78,6 +85,7 @@ component eb_vis_spectro
             f32 level = bound((decibels(top) + tilt[b] + 66.0) / 60.0);
             now[b] = fmax(level, now[b] - 1024.0 / sr);
         }
+// [columns
         for (i32 c = 0; c < 72; c++)
         {
             f32 db = 0.0;
@@ -96,6 +104,8 @@ component eb_vis_spectro
             }
             col[c] = fmax(col[c], bound((db + lift[c] + 66.0) / 60.0));
         }
+// columns]
+// [note
         note_n = note_n + 1;
         if (note_n >= 4)
         {
@@ -120,6 +130,7 @@ component eb_vis_spectro
                 note = floor(6900.0 + 3986.3137138648355 * log10(hz / 440.0) + 0.5);
             }
         }
+// note]
         f32 rest = note;
         for (i32 w = 0; w < 8; w++)
         {
@@ -138,6 +149,7 @@ component eb_vis_spectro
         }
     }
 
+// [columns
     void column()
     {
         sgn = 0.0 - sgn;
@@ -153,6 +165,7 @@ component eb_vis_spectro
         }
         send_n = 0;
     }
+// columns]
 
     process
     {
@@ -164,6 +177,14 @@ component eb_vis_spectro
             p_sr = sr;
             an_l.initialize(WindowType.HANNING);
             an_r.initialize(WindowType.HANNING);
+            for (i32 h = 0; h < 1024; h++)
+            {
+                bool early = an_r.push_input_sample(0.0);
+            }
+            for (i32 z = 0; z < HALF; z++)
+            {
+                power[z] = 0.0;
+            }
             f32 per = 8192.0 / sr;
             for (i32 b = 0; b < 32; b++)
             {
@@ -193,6 +214,7 @@ component eb_vis_spectro
                 tilt[b] = 9.965784284662087 * log10(mid / 1000.0);
                 now[b] = 0.0;
             }
+// [columns
             for (i32 c = 0; c < 72; c++)
             {
                 // a band every 5/3 semitones
@@ -221,6 +243,7 @@ component eb_vis_spectro
                 lift[c] = 9.965784284662087 * log10(mid2 / 1000.0);
                 col[c] = 0.0;
             }
+// columns]
             lim_lo = cast(fmax(2.0, ceil(40.0 * per)), i32);
             lim_hi = cast(fmin(4094.0, 5000.0 * per), i32);
             for (i32 i = 0; i < 12; i++)
@@ -252,16 +275,22 @@ component eb_vis_spectro
         {
             bool ready = an_l.push_input_sample(l);
             bool ready_r = an_r.push_input_sample(r);
+            if (ready_r)
+            {
+                right_side();
+            }
             if (ready)
             {
                 analyse(sr);
             }
+// [columns
             clock = clock + 1.0;
             if (clock >= 0.05 * sr)
             {
                 clock = 0.0;
                 column();
             }
+// columns]
         }
         f32 tag = 0.0;
         f32 one = 0.0;

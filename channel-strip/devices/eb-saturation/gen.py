@@ -22,6 +22,7 @@ import ref  # noqa: E402
 I = "        "
 N = ref.N
 NT = ref.NT
+V = "f32<2>"          # left and right together; only the curves and the Tube's envelope take each channel
 MAGIC = 918204
 DISPLAY_EVERY = 16    # the meters' log10 for the display: every 16 samples (held between)
 
@@ -39,7 +40,7 @@ def lin(terms):
     for i, (c, name) in enumerate(terms):
         mag = fx(abs(c))
         if i == 0:
-            out += ("0.0 - " if c < 0 else "") + f"{mag} * {name}"
+            out += ("-" if c < 0 else "") + f"{mag} * {name}"
         else:
             out += (" - " if c < 0 else " + ") + f"{mag} * {name}"
     return out
@@ -49,7 +50,7 @@ def stage_coefs(stage):
     return hb.COEFS_FIRST if stage == 0 else hb.COEFS
 
 
-# ---- one engine, one channel
+# ---- one engine, both channels
 
 STATE_F = ["env", "tl", "pe", "de", "hbx1", "hbx2", "hby1", "hby2", "hf", "tc", "xh", "xe", "dc",
            "wp1", "wp2", "dp1", "dp2"] + [f"wz{i}" for i in range(6)] + [f"dz{i}" for i in range(6)]
@@ -57,12 +58,14 @@ HB_STATES = [("wu0", 0), ("wu1", 1), ("wd1", 1), ("wd0", 0), ("du0", 0), ("du1",
 
 
 def ec_decl(P):
-    return ("".join(f"    f32 {P}{v} = 0.0;\n" for v in STATE_F)
-            + "".join(hb.decl(f"{P}{s}", "f32", stage_coefs(st)) for s, st in HB_STATES))
+    return ("".join(f"    {V} {P}{v} = 0.0;\n" for v in STATE_F)
+            + "".join(f"    {t} {P}{v}{ch} = {'0.0' if t == 'f64' else '0'};\n" for v, t in KEPT for ch in "lr")
+            + "".join(hb.decl(f"{P}{s}", V, stage_coefs(st)) for s, st in HB_STATES))
 
 
 def ec_clear(P, ind):
     return ("".join(f"{ind}{P}{v} = 0.0;\n" for v in STATE_F)
+            + "".join(f"{ind}{P}{v}{ch} = 0;\n" for v in ("h1", "h2") for ch in "lr")
             + "".join(hb.reset(f"{P}{s}", ind, stage_coefs(st)) for s, st in HB_STATES))
 
 
@@ -84,32 +87,41 @@ def eq_code(P, which, res, q, out, ind):
 def os_path(P, q, src, which, shaped, ind):
     """Quality q's up / shaped / down for the wet (which='w') or dry ('d') path. shaped(samples) -> (code, outs)."""
     T = f"{P}q{q}{which}"
-    code = hb.up(f"{P}{which}u0", src, ind, "f32", f"{T}u0", stage_coefs(0))
+    code = hb.up(f"{P}{which}u0", src, ind, V, f"{T}u0", stage_coefs(0))
     samples = [f"{T}u0_e", f"{T}u0_o"]
     if q == 1:
         new = []
         for j, v in enumerate(samples):
-            code += hb.up(f"{P}{which}u1", v, ind, "f32", f"{T}u1{j}", stage_coefs(1))
+            code += hb.up(f"{P}{which}u1", v, ind, V, f"{T}u1{j}", stage_coefs(1))
             new += [f"{T}u1{j}_e", f"{T}u1{j}_o"]
         samples = new
     scode, samples = shaped(samples)
     code += scode
     if q == 1:
-        code += hb.down(f"{P}{which}d1", samples[0], samples[1], ind, "f32", f"{T}d10", stage_coefs(1))
-        code += hb.down(f"{P}{which}d1", samples[2], samples[3], ind, "f32", f"{T}d11", stage_coefs(1))
+        code += hb.down(f"{P}{which}d1", samples[0], samples[1], ind, V, f"{T}d10", stage_coefs(1))
+        code += hb.down(f"{P}{which}d1", samples[2], samples[3], ind, V, f"{T}d11", stage_coefs(1))
         samples = [f"{T}d10", f"{T}d11"]
-    code += hb.down(f"{P}{which}d0", samples[0], samples[1], ind, "f32", f"{T}d0", stage_coefs(0))
+    code += hb.down(f"{P}{which}d0", samples[0], samples[1], ind, V, f"{T}d0", stage_coefs(0))
     return code, f"{T}d0"
+
+
+# What ad2n keeps from one curve sample to the next, per channel: the second integral at the last two inputs, and whether
+# it is there (EB TableShaper's ad2n)
+KEPT = (("g1", "f64"), ("g2", "f64"), ("h1", "i32"), ("h2", "i32"))
 
 
 def adaa_shaped(P, q, tab):
     def f(samples):
-        code, outs = "", []
-        for i, v in enumerate(samples):
-            y = f"{P}q{q}y{i}"
-            code += f"{I}    f32 {y} = ad2({v}, {P}wp1, {P}wp2, {tab});\n{I}    {P}wp2 = {P}wp1;\n{I}    {P}wp1 = {v};\n"
-            outs.append(y)
-        return code, outs
+        J, code = I + "    ", ""
+        hist = [f"{P}wp2", f"{P}wp1", *samples]
+        for k, ch in enumerate("lr"):
+            code += "".join(f"{J}k{v} = {P}{v}{ch};\n" for v, _ in KEPT)
+            for i in range(len(samples)):
+                code += f"{J}f32 {P}q{q}y{ch}{i} = ad2n({hist[i + 2]}[{k}], {hist[i + 1]}[{k}], {hist[i]}[{k}], {tab});\n"
+            code += "".join(f"{J}{P}{v}{ch} = k{v};\n" for v, _ in KEPT)
+        outs = [f"{P}q{q}y{i}" for i in range(len(samples))]
+        code += "".join(f"{J}{V} {y} = <{P}q{q}yl{i}, {P}q{q}yr{i}>;\n" for i, y in enumerate(outs))
+        return code + f"{J}{P}wp2 = {samples[-2]};\n{J}{P}wp1 = {samples[-1]};\n", outs
     return f
 
 
@@ -118,41 +130,47 @@ def mean_shaped(P, q):
         code, outs = "", []
         for i, v in enumerate(samples):
             y = f"{P}q{q}m{i}"
-            code += f"{I}    f32 {y} = ({v} + {P}dp1 + {P}dp2) / 3.0;\n{I}    {P}dp2 = {P}dp1;\n{I}    {P}dp1 = {v};\n"
+            code += f"{I}    {V} {y} = (1.0 / 3.0) * ({v} + {P}dp1 + {P}dp2);\n{I}    {P}dp2 = {P}dp1;\n{I}    {P}dp1 = {v};\n"
             outs.append(y)
         return code, outs
     return f
 
 
-def engine_channel(e, ch, xin):
-    """Engine e ('a'/'b'), channel ch ('l'/'r'): defines {P}wet and {P}dry (base rate) from input xin."""
-    P = f"{e}{ch}_"
+def engine(e, xin):
+    """Engine e ('a'/'b'), both channels: sets {P}wet and {P}dry (base rate) from input xin."""
+    P = f"{e}_"
     E = f"e{e}_"
     J = I + "    "
-    c = f"""{I}// ---- engine {e.upper()}, channel {ch}
-{I}f32 {P}d = {xin} * dgain + bias_v;
-{I}f32 {P}bo = tval(bias_v, {E}tab);
+    c = f"""{I}// ---- engine {e.upper()}
+{I}{V} {P}bv = <bias_v, bias_v>;
+{I}{V} {P}d = dgain * {xin} + {P}bv;
+{I}f32 {P}b0 = tval(bias_v, {E}tab);
+{I}{V} {P}bo = <{P}b0, {P}b0>;
 {I}if ({E}type == 1)
 {I}{{
 {J}// Tube: the bias moves with the level (grid current), so the even harmonics grow as it's driven
-{J}f32 {P}lv = fabs({xin} * dgain);
-{J}if ({P}lv > {P}env)
+{J}{V} {P}lv = <fabs({xin}[0] * dgain), fabs({xin}[1] * dgain)>;
+{J}f32 {P}k0 = env_rel;
+{J}f32 {P}k1 = env_rel;
+{J}if ({P}lv[0] > {P}env[0])
 {J}{{
-{J}    {P}env = {P}env + env_att * ({P}lv - {P}env);
+{J}    {P}k0 = env_att;
 {J}}}
-{J}else
+{J}if ({P}lv[1] > {P}env[1])
 {J}{{
-{J}    {P}env = {P}env + env_rel * ({P}lv - {P}env);
+{J}    {P}k1 = env_att;
 {J}}}
-{J}f32 {P}bd = 0.06 * fmin({P}env, 5.0);
+{J}{V} {P}kk = <{P}k0, {P}k1>;
+{J}{P}env = {P}env + {P}kk * ({P}lv - {P}env);
+{J}{V} {P}bd = <0.06 * fmin({P}env[0], 5.0), 0.06 * fmin({P}env[1], 5.0)>;
 {J}{P}d = {P}d + {P}bd;
-{J}{P}bo = tval(bias_v + {P}bd, {E}tab);
+{J}{P}bo = <tval(bias_v + {P}bd[0], {E}tab), tval(bias_v + {P}bd[1], {E}tab)>;
 {I}}}
 {I}if ({E}type == 6)
 {I}{{
 {J}// Exciter: only the highs (above about 3 kHz) go into the curve
 {J}{P}xh = {P}xh + ex_a * ({xin} - {P}xh);
-{J}{P}d = dgain * ({xin} - {P}xh) + bias_v;
+{J}{P}d = dgain * ({xin} - {P}xh) + {P}bv;
 {I}}}
 {I}if ({E}type == 4)
 {I}{{
@@ -186,7 +204,7 @@ def engine_channel(e, ch, xin):
 {J}{P}de = {P}de + de_a0 * ({P}wet - {P}de);
 {J}{P}wet = {P}wet - {fx(0.6 / 1.6)} * ({P}wet - {P}de);
 {J}// head bump around 75 Hz, and the highs soften as it's driven harder (20 kHz down to 10 kHz)
-{J}f32 {P}hb = hb_b0 * {P}wet + hb_b1 * {P}hbx1 + hb_b2 * {P}hbx2 - hb_a1 * {P}hby1 - hb_a2 * {P}hby2;
+{J}{V} {P}hb = hb_b0 * {P}wet + hb_b1 * {P}hbx1 + hb_b2 * {P}hbx2 - hb_a1 * {P}hby1 - hb_a2 * {P}hby2;
 {J}{P}hbx2 = {P}hbx1;
 {J}{P}hbx1 = {P}wet;
 {J}{P}hby2 = {P}hby1;
@@ -296,15 +314,14 @@ def main():
     h = ref.H
     inv_h = 1.0 / h
     m = (N - 1) // 2
-    decl = "".join(ec_decl(f"{e}{ch}_") for e in "ab" for ch in "lr")
-    clear_funcs = "".join(f"    void clear_{e}()\n    {{\n" + ec_clear(f"{e}l_", I) + ec_clear(f"{e}r_", I) + "    }\n\n"
+    decl = "".join(ec_decl(f"{e}_") for e in "ab")
+    clear_funcs = "".join(f"    void clear_{e}()\n    {{\n" + ec_clear(f"{e}_", I) + "    }\n\n"
                           for e in "ab")
-    clear_funcs += "".join(f"    void clear_dry_{e}()\n    {{\n" + dry_clear(f"{e}l_", I) + dry_clear(f"{e}r_", I) + "    }\n\n"
+    clear_funcs += "".join(f"    void clear_dry_{e}()\n    {{\n" + dry_clear(f"{e}_", I) + "    }\n\n"
                            for e in "ab")
-    engines = "".join(f"{I}if (act == {i} || xf < {ref.XF})\n{I}{{\n" + engine_channel(e, "l", "x0") + engine_channel(e, "r", "x1")
-                      + f"{I}}}\n" for i, e in enumerate("ab"))
+    engines = "".join(f"{I}if (act == {i} || xf < {ref.XF})\n{I}{{\n" + engine(e, "xin") + f"{I}}}\n" for i, e in enumerate("ab"))
     # the engines' results are used after their if blocks: declared before them
-    pre_decl = "".join(f"{I}f32 {e}{ch}_wet = 0.0;\n{I}f32 {e}{ch}_dry = 0.0;\n" for e in "ab" for ch in "lr")
+    pre_decl = "".join(f"{I}{V} {e}_wet = 0.0;\n{I}{V} {e}_dry = 0.0;\n" for e in "ab")
     src = f"""// GENERATED by gen.py from ref.py (the model test_dsp.py checks): edit those, not this file.
 // EB Saturation 1.0: always oversampled (Quality off 2x, on 4x: common/halfband.py, the steep design(16, 0.01) first),
 // second-order ADAA on every curve (tables of {N} points over -{ref.R:g}..{ref.R:g}, EB TableShaper's prim and ad2), the dry
@@ -332,6 +349,10 @@ component eb_saturation
     f64 pf = 0.0;
     f64 pF = 0.0;
     f64 pG = 0.0;
+    f64 kg1 = 0.0;      // ad2n's working copies of what a channel keeps
+    f64 kg2 = 0.0;
+    i32 kh1 = 0;
+    i32 kh2 = 0;
     i32 runtime_magic = 0;
     f32 srinit = 0.0;
 
@@ -548,6 +569,68 @@ component eb_saturation
         return cast(pf, f32);
     }}
 
+    // ad2, keeping the second integrals at u1 and u0 for the next two samples (kg1, kg2 on entry: at u1 and u2, where
+    // kh1, kh2 say so): one table reading a sample instead of three. The results are ad2's, bit for bit.
+    f32 ad2n(f32 u0, f32 u1, f32 u2, i32 ofs)
+    {{
+        f64 x0 = cast(u0, f64);
+        f64 x1 = cast(u1, f64);
+        f64 x2 = cast(u2, f64);
+        f64 d02 = x0 - x2;
+        f64 ng = 0.0;
+        i32 nh = 0;
+        f32 y = 0.0;
+        if (d02 >= {fx(ref.ADAA_TOL)} || d02 <= {fx(-ref.ADAA_TOL)})
+        {{
+            if (kh1 == 0)
+            {{
+                prim(x1, ofs);
+                kg1 = pG;
+                kh1 = 1;
+            }}
+            f64 d01 = x0 - x1;
+            f64 m01 = 0.0;
+            if (d01 >= {fx(ref.ADAA_TOL)} || d01 <= {fx(-ref.ADAA_TOL)})
+            {{
+                prim(x0, ofs);
+                ng = pG;
+                nh = 1;
+                m01 = (ng - kg1) / d01;
+            }}
+            else
+            {{
+                prim(0.5 * (x0 + x1), ofs);
+                m01 = pF;
+            }}
+            f64 d12 = x1 - x2;
+            f64 m12 = 0.0;
+            if (d12 >= {fx(ref.ADAA_TOL)} || d12 <= {fx(-ref.ADAA_TOL)})
+            {{
+                if (kh2 == 0)
+                {{
+                    prim(x2, ofs);
+                    kg2 = pG;
+                }}
+                m12 = (kg1 - kg2) / d12;
+            }}
+            else
+            {{
+                prim(0.5 * (x1 + x2), ofs);
+                m12 = pF;
+            }}
+            y = cast(2.0 * (m01 - m12) / d02, f32);
+        }}
+        else
+        {{
+            y = ad2(u0, u1, u2, ofs);
+        }}
+        kg2 = kg1;
+        kh2 = kh1;
+        kg1 = ng;
+        kh1 = nh;
+        return y;
+    }}
+
     // Type -> table offset (ref.TABLE_OF)
     i32 tab_of(i32 ty)
     {{
@@ -761,24 +844,24 @@ component eb_saturation
         }}
 
 {pre_decl}{engines}
-        f32 wet_l = al_wet;
-        f32 wet_r = ar_wet;
-        f32 dry_l = al_dry;
-        f32 dry_r = ar_dry;
-        f32 ow_l = bl_wet;
-        f32 ow_r = br_wet;
-        f32 od_l = bl_dry;
-        f32 od_r = br_dry;
+        f32 wet_l = a_wet[0];
+        f32 wet_r = a_wet[1];
+        f32 dry_l = a_dry[0];
+        f32 dry_r = a_dry[1];
+        f32 ow_l = b_wet[0];
+        f32 ow_r = b_wet[1];
+        f32 od_l = b_dry[0];
+        f32 od_r = b_dry[1];
         if (act == 1)
         {{
-            wet_l = bl_wet;
-            wet_r = br_wet;
-            dry_l = bl_dry;
-            dry_r = br_dry;
-            ow_l = al_wet;
-            ow_r = ar_wet;
-            od_l = al_dry;
-            od_r = ar_dry;
+            wet_l = b_wet[0];
+            wet_r = b_wet[1];
+            dry_l = b_dry[0];
+            dry_r = b_dry[1];
+            ow_l = a_wet[0];
+            ow_r = a_wet[1];
+            od_l = a_dry[0];
+            od_r = a_dry[1];
         }}
         if (xf < {ref.XF})
         {{
