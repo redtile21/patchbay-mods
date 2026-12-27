@@ -79,4 +79,9 @@ public final class Grid {
     private static double clamp01(double v) {
         return Double.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0;
     }
+
+    /** Where level {@code v} is drawn in a view {@code h} high from {@code top} that reaches ±{@code range}. */
+    public static double levelY(double v, double top, double h, double range) {
+        return top + h / 2 - v / range * h / 2;
+    }
 }

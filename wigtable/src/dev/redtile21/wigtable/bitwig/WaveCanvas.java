@@ -217,6 +217,7 @@ final class WaveCanvas extends dXX {
         if (c != null) {
             double r = Math.max(3, Cwy(4L));
             for (int j = 0; j < c.count() - 1; j++) {
+                if (!bendable(c, j)) continue;
                 double[] h = handle(c, j);
                 iK col = c.hold(j) ? BEND_HOLD : BEND;
                 rect(g, h[0] - r * 0.7, h[1] - r * 0.7, r * 1.4, r * 1.4, col);
@@ -245,15 +246,17 @@ final class WaveCanvas extends dXX {
 
     private double py(double y) {
         double pad = pad();
-        double ih = Math.max(1, COd() - 2 * pad);
-        return pad + ih / 2 - y / range() * ih / 2;
+        return Grid.levelY(y, pad, Math.max(1, COd() - 2 * pad), range());
     }
 
     /** Where segment j's bend handle sits: its middle, on the curve. */
     private double[] handle(Curve c, int j) {
-        double mx = (c.x(j) + c.x(j + 1)) / 2;
-        double my = c.hold(j) ? c.y(j) : c.valueAt(Math.min(mx, Math.nextDown(c.x(j + 1))));
-        return new double[] {px(mx), py(my)};
+        return new double[] {px((c.x(j) + c.x(j + 1)) / 2), py(c.middle(j))};
+    }
+
+    /** Whether segment j is wide enough on screen for a handle beside its points (a curve can have thousands). */
+    private boolean bendable(Curve c, int j) {
+        return px(c.x(j + 1)) - px(c.x(j)) >= Math.max(3, Cwy(4L));
     }
 
     private double hitRadius() {
@@ -277,6 +280,7 @@ final class WaveCanvas extends dXX {
     /** The segment whose bend handle is under (x, y); −1 when none. */
     private int handleAt(Curve c, double x, double y) {
         for (int j = 0; j < c.count() - 1; j++) {
+            if (!bendable(c, j)) continue;
             double[] h = handle(c, j);
             if (Math.hypot(h[0] - x, h[1] - y) <= hitRadius()) return j;
         }
@@ -681,8 +685,6 @@ final class WaveCanvas extends dXX {
     static void drawWave(mew g, float[] f, double x, double y, double w, double h, iK colour, double width,
             double range, boolean curve) {
         int n = f.length;
-        double half = h / 2 / range;
-        double mid = y + half;
         int cols = Math.max(1, (int) Math.floor(w));
         g.Dmn(); // save
         try {
@@ -692,10 +694,10 @@ final class WaveCanvas extends dXX {
             g.Ac(); // new path
             Path p = new Path(g);
             if (n <= 2 * cols) {
-                if (curve) for (int i = 0; i < n; i++) p.to(x + w * i / Math.max(1, n - 1), mid - clamp(f[i], range) * half);
-                else for (int i = 0; i <= n; i++) p.to(x + w * i / n, mid - clamp(f[i % n], range) * half);
+                if (curve) for (int i = 0; i < n; i++) p.to(x + w * i / Math.max(1, n - 1), Grid.levelY(clamp(f[i], range), y, h, range));
+                else for (int i = 0; i <= n; i++) p.to(x + w * i / n, Grid.levelY(clamp(f[i % n], range), y, h, range));
             } else {
-                double lastY = mid - clamp(f[0], range) * half;
+                double lastY = Grid.levelY(clamp(f[0], range), y, h, range);
                 p.to(x, lastY);
                 for (int c = 0; c < cols; c++) {
                     int s0 = (int) ((long) c * n / cols);
@@ -707,8 +709,8 @@ final class WaveCanvas extends dXX {
                         if (v < lo) lo = v;
                         if (v > hi) hi = v;
                     }
-                    double yLo = mid - clamp(lo, range) * half;
-                    double yHi = mid - clamp(hi, range) * half;
+                    double yLo = Grid.levelY(clamp(lo, range), y, h, range);
+                    double yHi = Grid.levelY(clamp(hi, range), y, h, range);
                     double cx = x + c + 0.5;
                     // From the previous point, visit the nearer extreme first.
                     if (Math.abs(yLo - lastY) < Math.abs(yHi - lastY)) {
@@ -721,7 +723,7 @@ final class WaveCanvas extends dXX {
                         lastY = yLo;
                     }
                 }
-                p.to(x + w, mid - clamp(f[curve ? n - 1 : 0], range) * half);
+                p.to(x + w, Grid.levelY(clamp(f[curve ? n - 1 : 0], range), y, h, range));
             }
             g.dKC(); // stroke what is left
         } finally {
@@ -771,9 +773,7 @@ final class WaveCanvas extends dXX {
     static void fillWave(mew g, float[] f, double x, double y, double w, double h, double range, boolean toBottom,
             boolean curve) {
         int n = f.length;
-        double half = h / 2 / range;
-        double mid = y + half * range;
-        double floor = toBottom ? y + h : mid;
+        double floor = toBottom ? y + h : Grid.levelY(0, y, h, range);
         int cols = Math.max(2, Math.min(n, (int) Math.floor(w / 2)));
         g.Dmn(); // save
         try {
@@ -781,7 +781,7 @@ final class WaveCanvas extends dXX {
             g.PDZ(x, floor); // move to
             for (int c = 0; c <= cols; c++) {
                 int s = curve ? (int) Math.min(n - 1, (long) c * (n - 1) / cols) : (int) ((long) c * n / cols) % n;
-                g.sxw(x + w * c / cols, mid - clamp(f[s], range) * half); // line to
+                g.sxw(x + w * c / cols, Grid.levelY(clamp(f[s], range), y, h, range)); // line to
             }
             g.sxw(x + w, floor);
             g.oUy(WAVE_FILL);

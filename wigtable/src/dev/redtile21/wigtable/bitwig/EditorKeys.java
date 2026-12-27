@@ -5,8 +5,7 @@ import bitwig.obf.eqD; // a key (sCA: its name)
 import bitwig.obf.eqG; // a key-down event (scr()/BBg(): the key, byf(): the modifiers)
 import bitwig.obf.eqJ; // modifier keys (ymo(): bits)
 import dev.redtile21.wigtable.core.EditorModel;
-
-import java.util.Locale;
+import dev.redtile21.wigtable.core.KeyName;
 
 /**
  * Keys while the waveform or the frame strip has keyboard focus (a click on either gives it): the editor's own Undo
@@ -61,11 +60,17 @@ final class EditorKeys {
         }
     }
 
+    /** The key's name in lower case, or "". */
+    static String name(eqG e) {
+        eqD layout = e.FUU(); // the key by the keyboard's layout
+        eqD us = e.Nr(); // the key by its place on a US keyboard
+        return KeyName.of(layout == null ? null : layout.oUy, us == null ? null : us.oUy, Platform.mac());
+    }
+
     /** True when the key was used (Bitwig then does nothing else with it). */
     static boolean keyDown(eqG e, EditorModel model) {
         try {
-            eqD key = e.Nr() != null ? e.Nr() : e.FUU(); // the key as typed, else the physical key
-            String name = key == null || key.oUy == null ? "" : key.oUy.toLowerCase(Locale.ROOT);
+            String name = name(e);
             eqJ mods = e.VWV();
             int bits = mods == null ? 0 : mods.byo();
             if (!logged) {

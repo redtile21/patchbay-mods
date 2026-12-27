@@ -4,15 +4,19 @@ package dev.redtile21.wigtable.bitwig;
 import bitwig.obf.INJ; // an insert that runs when the drop lands (synchronous)
 import bitwig.obf.J1X; // a drag's data source
 import bitwig.obf.KfO; // insert options
+import bitwig.obf.MI2; // Bitwig's curve data source: the curves a drag carries
 import bitwig.obf.bV; // a wavetable reference (file + frame size + frame count)
 import bitwig.obf.dKL; // where a drag is, over a drop target
 import bitwig.obf.dKc; // a drop target
 import bitwig.obf.dpL; // a widget wrapped as a drop area (schema data_source_drop_area_widget)
 import bitwig.obf.dws; // a widget
 import bitwig.obf.epR; // a drag's data (from the system or from Bitwig), by type
+import bitwig.obf.kS; // one of Bitwig's curves
 import bitwig.obf.gTr; // Bitwig's wavetable data source: the references a drag carries
 import bitwig.obf.waJ; // an insert (what a drop does)
 import bitwig.obf.zVN; // an insertion point (where a drop goes)
+
+import dev.redtile21.wigtable.core.BwCurve;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -20,6 +24,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
+ * Dropping curves ({@code .bwcurve}, from Finder, Explorer or Bitwig's browser) replaces the selected frame, or with several
+ * adds each as a frame after it.
  * Dropping a wavetable on the WigTable panel opens it: a {@code .wt} or {@code .wav} file dragged from Finder or
  * Explorer, or a wavetable dragged from Bitwig's browser. The panel is wrapped in Bitwig's own drop area
  * ({@code dpL}), which asks this target for an insertion point while the drag is over it and runs that point's
@@ -44,9 +50,9 @@ final class FileDrop implements dKc {
     @Override
     public zVN sxw(J1X source, dKL where) {
         try {
-            List<File> outside = tables(osFiles(where));
-            boolean wavetables = source instanceof gTr || canBe(source);
-            if (outside.isEmpty() && !wavetables) return null; // not ours: no highlight, no drop
+            List<File> outside = ours(osFiles(where));
+            boolean known = source instanceof gTr || source instanceof MI2 || canBe(source) || canBeCurves(source);
+            if (outside.isEmpty() && !known) return null; // not ours: no highlight, no drop
             return new Point(outside);
         } catch (Throwable t) {
             WigTableMod.log("reading a drag over the panel failed", t);
@@ -92,6 +98,53 @@ final class FileDrop implements dKc {
         }
     }
 
+    /** Whether Bitwig can turn the drag into curves (a .bwcurve from its browser, or a curve from an editor). */
+    private static boolean canBeCurves(J1X source) {
+        try {
+            return source != null && source.PDZ(com.bitwig.flt.document.core.iface.clipboard.curve.A1A.class);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** The curves a drag inside Bitwig carries; empty when it carries none. */
+    private static List<BwCurve> curves(J1X source) {
+        List<BwCurve> out = new ArrayList<>();
+        Object data = source instanceof MI2 ? source : null;
+        if (data == null && canBeCurves(source)) {
+            try {
+                data = source.oUy(com.bitwig.flt.document.core.iface.clipboard.curve.A1A.class);
+            } catch (Throwable t) {
+                WigTableMod.log("converting a drag to curves failed on " + Names.of(source), t);
+            }
+        }
+        if (data instanceof MI2 m) {
+            for (Object o : m.pHP()) if (o instanceof kS c) out.add(CurveFiles.of(c));
+        }
+        return out;
+    }
+
+    /** The files among {@code files} that a drop takes: wavetables and curves. */
+    private static List<File> ours(List<File> files) {
+        List<File> out = tables(files);
+        for (File f : files) if (f.isFile() && CurveFiles.is(f)) out.add(f);
+        return out;
+    }
+
+    /** Curves go into the open table; otherwise the first wavetable opens. Runs on Bitwig's UI thread. */
+    private static void drop(J1X source, List<File> outside) {
+        if (!outside.isEmpty()) {
+            List<File> curves = outside.stream().filter(CurveFiles::is).toList();
+            if (curves.isEmpty()) open(outside);
+            else EditorSession.INSTANCE.addCurves(curves);
+            return;
+        }
+        List<File> tables = source instanceof MI2 ? List.of() : tables(files(source));
+        List<BwCurve> curves = tables.isEmpty() ? curves(source) : List.of();
+        if (curves.isEmpty()) open(tables);
+        else EditorSession.INSTANCE.addBitwigCurves(curves);
+    }
+
     /** The .wt and .wav files among {@code files}. */
     static List<File> tables(List<File> files) {
         List<File> out = new ArrayList<>();
@@ -125,7 +178,7 @@ final class FileDrop implements dKc {
     /** Opens the first table dropped; says so when there were more. Runs on Bitwig's UI thread. */
     private static void open(List<File> files) {
         if (files.isEmpty()) {
-            EditorSession.INSTANCE.setStatus("Nothing to open: WigTable takes .wt and .wav files.");
+            EditorSession.INSTANCE.setStatus("Nothing to open: WigTable takes .wt and .wav files, and .bwcurve files as frames.");
             return;
         }
         File first = files.get(0);
@@ -174,9 +227,9 @@ final class FileDrop implements dKc {
         @Override
         public void sxw(com.bitwig.base.async.xF done) {
             try {
-                open(outside.isEmpty() ? tables(files(source)) : outside);
+                drop(source, outside);
             } catch (Throwable t) {
-                WigTableMod.log("opening a dropped wavetable failed", t);
+                WigTableMod.log("opening a dropped file failed", t);
                 EditorSession.INSTANCE.setStatus("Couldn't open the dropped file; see the log.");
             }
         }

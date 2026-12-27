@@ -17,6 +17,7 @@ import bitwig.obf.eeF; // binds a text field to a text value
 import bitwig.obf.cGB; // a text value of our own
 import bml.panels.ViewContext;
 import dev.redtile21.wigtable.core.Curve;
+import dev.redtile21.wigtable.core.CurveInfo;
 import dev.redtile21.wigtable.core.EditorModel;
 import dev.redtile21.wigtable.core.Grid;
 import dev.redtile21.wigtable.core.Modifier;
@@ -36,8 +37,8 @@ import java.util.List;
  * The WigTable panel: what it edits and applies to, a question row when one is pending, the tool tabs (Draw,
  * Steps, Curve, Harmonics) with the grid and Snap beside them and the current tab's options under them, frame shapes and modifiers
  * (two dropdowns, and while one is open its amounts, scope, Done and Revert), the waveform (or its
- * harmonics), the frames, frame commands, key frames with morphing and processing, and the name with Save / Save as
- * New Name / Apply. One of these per place the panel is shown; they all show the one {@link EditorSession}.
+ * harmonics), the frames, frame commands, key frames with morphing and processing, and the name with Save / Save As /
+ * Apply. One of these per place the panel is shown; they all show the one {@link EditorSession}.
  */
 final class EditorView {
 
@@ -87,6 +88,8 @@ final class EditorView {
     private final dXW stepsOptions;
     private final dXW curveOptions;
     private final Dropdown curvePreset;
+    private final Amount gridX;
+    private final Amount gridY;
     private final Amount stepCount;
     private final Amount stepGlide;
     private final Amount stepCurve;
@@ -247,7 +250,8 @@ final class EditorView {
         curveOptions.gs(row(segment(toggle("Edit Points", curveEditMode), toggle("Paint", curvePaintMode)),
                 curvePreset.widget(), button("Fill Frame", this::fillFrame)));
         curveOptions.gs(row(dAK.sxw("Loop (ends level)", curveLoop), button("From Frame", this::curveFromFrame),
-                button("Delete Points", this::deletePoints), button("Straighten", this::straighten)));
+                button("Delete Points", this::deletePoints), button("Straighten", this::straighten),
+                button("Import Curve…", () -> session.importCurve(root))));
         curveOptions.t_(false);
         curveEditMode.addListener(e -> chooseCurveMode(false));
         curvePaintMode.addListener(e -> chooseCurveMode(true));
@@ -262,8 +266,8 @@ final class EditorView {
         toolsCaption = Caption.create("DRAW TOOLS");
         toolbar.sxw(card(toolsCaption, options), 1.0f);
 
-        Amount gridX = Amount.choice("Grid X", Grid.X_DIVISIONS, Grid.DEFAULT_X).width(76L);
-        Amount gridY = Amount.choice("Grid Y", Grid.Y_DIVISIONS, Grid.DEFAULT_Y).width(76L);
+        gridX = Amount.choice("Grid X", Grid.X_DIVISIONS, Grid.DEFAULT_X).width(76L);
+        gridY = Amount.choice("Grid Y", Grid.Y_DIVISIONS, Grid.DEFAULT_Y).width(76L);
         waveChoice = dropdown(waveMenu, "Choose a shape");
         filterChoice = dropdown(filterMenu, "Choose a filter");
         shaperChoice = dropdown(shaperMenu, "Choose a curve");
@@ -375,7 +379,7 @@ final class EditorView {
         applyButton = ApplyButton.create(session::apply, session::applySubtitle,
                 () -> session.link() == EditorSession.Link.LINKED);
         dock.gs(inlineCard(null, row(dwm.nRx("Name:"), fieldBox(nameField),
-                button("Save", session::save), button("Save as New", session::saveAsNewName), applyButton)));
+                button("Save", session::save), button("Save As…", session::saveAs), applyButton)));
         root.gs(doR.sxw(dock, 8, 8, 6, 0));
 
         // ----- footer: what just happened, and the main keys -----
@@ -440,7 +444,7 @@ final class EditorView {
             EditorSession.run("renaming", () -> {
                 String typed = nameValue.f_() == null ? "" : nameValue.f_().trim();
                 if (!typed.isEmpty()) shownName = typed; // before setName refreshes: the field is already right
-                model.setName(typed);
+                session.rename(typed);
             });
         });
     }
@@ -701,6 +705,7 @@ final class EditorView {
         promptRow.vnG(); // remove the old question's widgets
         if (p != null) {
             promptRow.gs(dwm.gou(p.text()));
+            if (p.name() != null) addNameField(p);
             for (int i = 0; i < p.labels().size(); i++) {
                 int index = i;
                 promptRow.gs(button(p.labels().get(i), () -> session.answer(index)));
@@ -708,6 +713,28 @@ final class EditorView {
             promptRow.dmb();
         }
         promptBand.t_(p != null);
+    }
+
+    /** Save As: the name to type, with what it means for the file beside it. Return saves. */
+    private void addNameField(EditorSession.Prompt p) {
+        cGB value = new cGB(p.name().text());
+        eef field = eef.sxw(new eeF(value));
+        field.a_(new SAo(200L)); // width
+        field.PDZ(new SAo(18L)); // height: one line
+        dwm hint = dwm.nRx(p.name().hint());
+        value.addListener(e -> EditorSession.run("naming the table", () -> {
+            String typed = value.f_() == null ? "" : value.f_();
+            p.name().set(typed.replaceAll("[\\r\\n]", ""));
+            hint.beK(p.name().hint());
+            // Return in the (multi-line) field: save, once this event is over (the answer removes the field).
+            if (typed.indexOf('\n') >= 0 || typed.indexOf('\r') >= 0) {
+                bitwig.obf.dqY.qXe().asyncExec(() -> {
+                    if (session.prompt() == p) session.answer(0);
+                });
+            }
+        }));
+        promptRow.gs(fieldBox(field));
+        promptRow.gs(hint);
     }
 
     private void frameCommand(EditorKeys.Command c) {
@@ -795,7 +822,7 @@ final class EditorView {
             settingTools = false;
         }
         if (d == WaveCanvas.Display.CURVE) {
-            session.setStatus(model.selectedCurve() != null ? CURVE_HELP
+            session.setStatus(model.selectedCurve() != null ? origin(model.selectedCurve()) + CURVE_HELP
                     : "Press on the frame to make it a curve that follows what is drawn, or choose a preset to paint. "
                     + CURVE_HELP);
         }
@@ -811,6 +838,29 @@ final class EditorView {
     }
 
     // ----- curves -----
+
+    /** Curves were added (or one replaced the frame): shows them in the Curve tab, on the grid of {@code info} when there is one it can show. */
+    void showCurves(CurveInfo info) {
+        wave.picked.clear();
+        chooseDisplay(WaveCanvas.Display.CURVE);
+        if (curvePaintMode.getBoolValue()) chooseCurveMode(false);
+        if (info == null || !info.gridOn()) return;
+        wave.gridX = Grid.valid(info.gridX(), Grid.X_DIVISIONS, wave.gridX);
+        wave.gridY = Grid.valid(info.gridY(), Grid.Y_DIVISIONS, wave.gridY);
+        gridX.set(wave.gridX);
+        gridY.set(wave.gridY);
+        EditorSettings.setGridX(wave.gridX);
+        EditorSettings.setGridY(wave.gridY);
+        wave.repaint();
+    }
+
+    /** Where the selected curve came from ("'Kick Sine' by Bill Robin (envelope).  "), or nothing. */
+    private String origin(Curve c) {
+        CurveInfo i = c.info();
+        if (i == null) return "";
+        return "From Bitwig's curve '" + cut(i.name(), 32) + "'" + (i.creator().isEmpty() ? "" : " by "
+                + cut(i.creator(), 24)) + " (" + i.kind().label() + "). ";
+    }
 
     private static final String CURVE_HELP = "Double-click adds a point (or removes one); drag points to move them "
             + "(Shift: fine; Snap: on the grid); " + Platform.cmd() + "-click or drag a box to select several; drag a diamond up or down "
