@@ -14,7 +14,7 @@ What changed from 0.9.x, and why:
 - **O(1) per sample.** The window minimum is a monotonic queue and the box average a running sum (f64), instead of a
   loop over the whole window for every sample (old audit item 14). Both are rebuilt from history when Lookahead moves.
 - **True peak from real samples.** 0.9.x extrapolated the next sample (2c - m1). The detector now runs an 8x
-  windowed-sinc interpolator (12 taps a phase) over the input; it is TP_DELAY samples late, which the gain path's
+  windowed-sinc interpolator (16 taps a phase) over the input; it is TP_DELAY samples late, which the gain path's
   delay takes off the lookahead budget. Each sample's need covers the inter-sample peaks on both sides of it.
 - **Stereo Link works per channel** (1.0.4). Each channel has its own need, envelope and gain; Link moves the level a
   channel answers to from its own peak (0 %) to the louder channel's (100 %), so it is never below its own peak and the
@@ -33,13 +33,16 @@ import numpy as np
 
 LATENCY = 320                # declared latency in samples, at every sample rate
 BUF = 4096                   # ring size: the latency fits up to 384 kHz (2560 samples)
-TAPS = 12                    # interpolator taps per phase
+TAPS = 16                    # interpolator taps per phase. 12 with a window of 7 read 20 kHz up to 2.3 dB low: noisy snares and
+                             # Punchy's and Loud's clipping passed the ceiling (audit L6). More taps than 16 don't help: a
+                             # BS.1770 meter's own filter is short, and the detector then agrees with it less near Nyquist
+TP_BETA = 3.5                # its Kaiser window: within 0.15 dB up to 20 kHz at 48 kHz
 TP_DELAY = TAPS // 2         # the detector looks at input sample t - TP_DELAY
 TP_OVER = 8                  # interpolated points per sample interval (8x: a 4x grid misses peaks by up to 0.26 dB at 15 kHz)
 SMOOTH_MS = 7.0
 METER_TAU = 0.104            # s, the meters' decay: 0.9998 a sample at 48 kHz, now the same time at every rate (EB Clipper's)
-TP_MARGIN_DB = 0.1           # threshold below the ceiling when True Peak is on: a BS.1770 meter then reads at most the ceiling
-                             # (test_dsp.py `truepeak`; without it bright material read 0.09 dB over)
+TP_MARGIN_DB = 0.2           # threshold below the ceiling when True Peak is on: a BS.1770 meter then reads at most the ceiling
+                             # (test_dsp.py `truepeak`, `bright`; 0.1 left white noise up to 0.04 dB over)
 
 
 def latency_samples(sr):
@@ -49,8 +52,8 @@ def latency_samples(sr):
 
 def tp_coefs():
     """TP_OVER - 1 phases (1/8 .. 7/8 of the way from sample t-TP_DELAY to the next) of a Kaiser windowed-sinc
-    interpolator over x[t-11 .. t]. Row p, column k multiplies x[t - k]. Each phase is normalised to unity at DC."""
-    beta = 7.0
+    interpolator over x[t-TAPS+1 .. t]. Row p, column k multiplies x[t - k]. Each phase is normalised to unity at DC."""
+    beta = TP_BETA
     rows = []
     for p in range(1, TP_OVER):
         f = p / float(TP_OVER)

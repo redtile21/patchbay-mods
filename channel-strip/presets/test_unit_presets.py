@@ -3,8 +3,8 @@
     uv run -q --with numpy --with scipy python test_unit_presets.py
 
 Loudness (BS.1770 K-weighting) of the result against the source: Compressor, EQ and Saturation presets within 1 dB; the
-Limiter's keep true peaks under 0 dBTP, also with 12 dB more going in (measured at 8x, finer than a meter's 4x; white noise and
-the clipping of Punchy and Loud pass the ceiling itself by some tenths: audit L6). Values must be inside the controls' ranges.
+Limiter's keep true peaks at or under their ceiling, also with 12 dB more going in (measured at 8x, finer than a meter's 4x).
+Values must be inside the controls' ranges.
 """
 import math
 import sys
@@ -114,7 +114,7 @@ def main():
             tp = true_peak_db(y)
             if unit == "Limiter":
                 hot = true_peak_db(np.asarray(dsp.run(4 * x, float(SR), **controls(ns["SPEC"], values))[0], float))
-                check(name, max(tp, hot) < 0.0, f"{kind:5s} true peak {tp:+.2f} dBTP, {hot:+.2f} with 12 dB more in, ceiling {values['CEILING']}, loudness {lu:+.1f} LU")
+                check(name, max(tp, hot) <= values['CEILING'], f"{kind:5s} true peak {tp:+.2f} dBTP, {hot:+.2f} with 12 dB more in, ceiling {values['CEILING']}, loudness {lu:+.1f} LU")
             else:
                 check(name, abs(lu) <= 1.0, f"{kind:5s} loudness {lu:+.1f} LU, true peak {tp:+.1f} dBTP, crest {tp - loudness(y) - true_peak_db(x) + loudness(x):+.1f} dB")
     print("TESTS_FAILED " + ", ".join(FAILS) if FAILS else "TESTS_OK")

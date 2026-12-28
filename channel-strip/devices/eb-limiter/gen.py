@@ -16,19 +16,36 @@ def f(v):
     return f"{float(v)!r}"
 
 
+def fixed(c):
+    return f"{abs(float(c)):.12f}"    # fixed point: Bitwig 6.1 Nitro rejects scientific notation (NITRO003)
+
+
+def total(cs, name):
+    """c0 * name0 + c1 * name1 ..., as Nitro source."""
+    return "".join((("-" if c < 0 else "") if k == 0 else (" - " if c < 0 else " + ")) + f"{fixed(c)} * {name}{k}"
+                   for k, c in enumerate(cs))
+
+
 def tp_lines(I):
-    """The interpolated points of the interval after detector sample h{TPD}, per channel, as their largest magnitude."""
-    out = []
-    for p, row in enumerate(ref.TP):
-        terms = ""
-        for k, c in enumerate(row):
-            mag = f"{abs(float(c)):.12f}"    # fixed point: Bitwig 6.1 Nitro rejects scientific notation (NITRO003)
-            terms += (("-" if c < 0 else "") if k == 0 else (" - " if c < 0 else " + ")) + f"{mag} * h{k}"
-        out.append(f"{I}f32<> tpp{p} = {terms};\n")
+    """The largest interpolated magnitude in the interval after detector sample h{TPD}, per channel.
+
+    Phase over-p is phase p mirrored, so with e and o the sums over the mirrored taps' sums and differences the two points
+    are e + o and e - o, and the larger magnitude is |e| + |o|: half the multiplications of a sum for each point."""
+    half, over = TAPS // 2, len(ref.TP) + 1
+    out = [f"{I}f32<> ts{k} = h{k} + h{TAPS - 1 - k};\n{I}f32<> td{k} = h{k} - h{TAPS - 1 - k};\n" for k in range(half)]
+    points = {0: [], 1: []}
+    for p in range(1, over // 2 + 1):
+        row, mirror = ref.TP[p - 1], ref.TP[p - 1][::-1]
+        assert abs(ref.TP[over - p - 1] - mirror).max() < 1e-12
+        out.append(f"{I}f32<> tpe{p} = {total((row + mirror)[:half] / 2, 'ts')};\n")
+        if 2 * p < over:
+            out.append(f"{I}f32<> tpo{p} = {total((row - mirror)[:half] / 2, 'td')};\n")
+        for ch in points:
+            points[ch].append(f"fabs(tpe{p}[{ch}])" + (f" + fabs(tpo{p}[{ch}])" if 2 * p < over else ""))
     for ch, name in ((0, "l"), (1, "r")):
-        expr = f"fabs(tpp0[{ch}])"
-        for p in range(1, len(ref.TP)):
-            expr = f"fmax({expr}, fabs(tpp{p}[{ch}]))"
+        expr = points[ch][0]
+        for q in points[ch][1:]:
+            expr = f"fmax({expr}, {q})"
         out.append(f"{I}f32 iv_{name} = {expr};\n")
     return "".join(out)
 

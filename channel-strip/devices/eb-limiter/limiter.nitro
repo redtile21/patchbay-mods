@@ -70,6 +70,10 @@ component eb_limiter
     f32<2> h9 = 0.0;
     f32<2> h10 = 0.0;
     f32<2> h11 = 0.0;
+    f32<2> h12 = 0.0;
+    f32<2> h13 = 0.0;
+    f32<2> h14 = 0.0;
+    f32<2> h15 = 0.0;
     f32 piv_l = 0.0;
     f32 piv_r = 0.0;
     f32 fast = 1.0;
@@ -246,6 +250,10 @@ component eb_limiter
             h9 = 0.0;
             h10 = 0.0;
             h11 = 0.0;
+            h12 = 0.0;
+            h13 = 0.0;
+            h14 = 0.0;
+            h15 = 0.0;
             piv_l = 0.0;
             piv_r = 0.0;
             fast = 1.0;
@@ -338,8 +346,12 @@ component eb_limiter
             rel_scale = 0.5;
         }
 
-        // Detector, 6 samples late: the sample peak of h6, or with True Peak the larger of it and the 8x
+        // Detector, 8 samples late: the sample peak of h8, or with True Peak the larger of it and the 8x
         // interpolated points in the intervals on either side of it.
+        h15 = h14;
+        h14 = h13;
+        h13 = h12;
+        h12 = h11;
         h11 = h10;
         h10 = h9;
         h9 = h8;
@@ -352,25 +364,41 @@ component eb_limiter
         h2 = h1;
         h1 = h0;
         h0 = x;
-        f32 a = fabs(h6[0]);
-        f32 b = fabs(h6[1]);
+        f32 a = fabs(h8[0]);
+        f32 b = fabs(h8[1]);
         f32 thr = ceil_lin;
         if (true_peak)
         {
-            f32<> tpp0 = -0.000193410674 * h0 + 0.001796316593 * h1 - 0.006918033186 * h2 + 0.019274515163 * h3 - 0.047001448394 * h4 + 0.129910312097 * h5 + 0.973190410475 * h6 - 0.096538868395 * h7 + 0.037714404246 * h8 - 0.015203919556 * h9 + 0.005140534596 * h10 - 0.001170812965 * h11;
-            f32<> tpp1 = -0.000529141924 * h0 + 0.004039617574 * h1 - 0.014719014388 * h2 + 0.039965618472 * h3 - 0.097098584860 * h4 + 0.285256332934 * h5 + 0.895311529372 * h6 - 0.156231183213 * h7 + 0.062447397576 * h8 - 0.024852365931 * h9 + 0.008119230134 * h10 - 0.001709435746 * h11;
-            f32<> tpp2 = -0.000971589691 * h0 + 0.006360951963 * h1 - 0.022046429641 * h2 + 0.058489271417 * h3 - 0.142111990909 * h4 + 0.454242550501 * h5 + 0.774353827215 * h6 - 0.180042252414 * h7 + 0.073086174318 * h8 - 0.028637556296 * h9 + 0.009010388179 * h10 - 0.001733344643 * h11;
-            f32<> tpp3 = -0.001424347127 * h0 + 0.008226143449 * h1 - 0.027246606237 * h2 + 0.070807877568 * h3 - 0.172795799300 * h4 + 0.622432731647 * h5 + 0.622432731647 * h6 - 0.172795799300 * h7 + 0.070807877568 * h8 - 0.027246606237 * h9 + 0.008226143449 * h10 - 0.001424347127 * h11;
-            f32<> tpp4 = -0.001733344643 * h0 + 0.009010388179 * h1 - 0.028637556296 * h2 + 0.073086174318 * h3 - 0.180042252414 * h4 + 0.774353827215 * h5 + 0.454242550501 * h6 - 0.142111990909 * h7 + 0.058489271417 * h8 - 0.022046429641 * h9 + 0.006360951963 * h10 - 0.000971589691 * h11;
-            f32<> tpp5 = -0.001709435746 * h0 + 0.008119230134 * h1 - 0.024852365931 * h2 + 0.062447397576 * h3 - 0.156231183213 * h4 + 0.895311529372 * h5 + 0.285256332934 * h6 - 0.097098584860 * h7 + 0.039965618472 * h8 - 0.014719014388 * h9 + 0.004039617574 * h10 - 0.000529141924 * h11;
-            f32<> tpp6 = -0.001170812965 * h0 + 0.005140534596 * h1 - 0.015203919556 * h2 + 0.037714404246 * h3 - 0.096538868395 * h4 + 0.973190410475 * h5 + 0.129910312097 * h6 - 0.047001448394 * h7 + 0.019274515163 * h8 - 0.006918033186 * h9 + 0.001796316593 * h10 - 0.000193410674 * h11;
-            f32 iv_l = fmax(fmax(fmax(fmax(fmax(fmax(fabs(tpp0[0]), fabs(tpp1[0])), fabs(tpp2[0])), fabs(tpp3[0])), fabs(tpp4[0])), fabs(tpp5[0])), fabs(tpp6[0]));
-            f32 iv_r = fmax(fmax(fmax(fmax(fmax(fmax(fabs(tpp0[1]), fabs(tpp1[1])), fabs(tpp2[1])), fabs(tpp3[1])), fabs(tpp4[1])), fabs(tpp5[1])), fabs(tpp6[1]));
+            f32<> ts0 = h0 + h15;
+            f32<> td0 = h0 - h15;
+            f32<> ts1 = h1 + h14;
+            f32<> td1 = h1 - h14;
+            f32<> ts2 = h2 + h13;
+            f32<> td2 = h2 - h13;
+            f32<> ts3 = h3 + h12;
+            f32<> td3 = h3 - h12;
+            f32<> ts4 = h4 + h11;
+            f32<> td4 = h4 - h11;
+            f32<> ts5 = h5 + h10;
+            f32<> td5 = h5 - h10;
+            f32<> ts6 = h6 + h9;
+            f32<> td6 = h6 - h9;
+            f32<> ts7 = h7 + h8;
+            f32<> td7 = h7 - h8;
+            f32<> tpe1 = -0.003173510051 * ts0 + 0.006064345278 * ts1 - 0.010354743433 * ts2 + 0.016693760574 * ts3 - 0.026446383163 * ts4 + 0.043312213626 * ts5 - 0.082679745691 * ts6 + 0.556584062860 * ts7;
+            f32<> tpo1 = 0.000868544939 * td0 - 0.001309393555 * td1 + 0.001924655027 * td2 - 0.002862140948 * td3 + 0.004533007037 * td4 - 0.008384564776 * td5 + 0.022691765511 * td6 - 0.419529611026 * td7;
+            f32<> tpe2 = -0.005800811346 * ts0 + 0.011125097533 * ts1 - 0.019022409870 * ts2 + 0.030667342408 * ts3 - 0.048498825056 * ts4 + 0.078972249389 * ts5 - 0.147272656554 * ts6 + 0.599830013497 * ts7;
+            f32<> tpo2 = 0.001069899744 * td0 - 0.001612943189 * td1 + 0.002369938936 * td2 - 0.003520891153 * td3 + 0.005563722757 * td4 - 0.010229432278 * td5 + 0.027043387609 * td6 - 0.302499141645 * td7;
+            f32<> tpe3 = -0.007530261004 * ts0 + 0.014473866695 * ts1 - 0.024769463767 * ts2 + 0.039932731925 * ts3 - 0.063086532363 * ts4 + 0.102377598403 * ts5 - 0.188366405148 * ts6 + 0.626968465260 * ts7;
+            f32<> tpo3 = 0.000699004103 * td0 - 0.001053792322 * td1 + 0.001548014766 * td2 - 0.002298469208 * td3 + 0.003627166762 * td4 - 0.006645282655 * td5 + 0.017332102975 * td6 - 0.158433443338 * td7;
+            f32<> tpe4 = -0.008133170809 * ts0 + 0.015644334920 * ts1 - 0.026780192145 * ts2 + 0.043174512032 * ts3 - 0.068184717754 * ts4 + 0.110526859912 * ts5 - 0.202466936250 * ts6 + 0.636219310094 * ts7;
+            f32 iv_l = fmax(fmax(fmax(fabs(tpe1[0]) + fabs(tpo1[0]), fabs(tpe2[0]) + fabs(tpo2[0])), fabs(tpe3[0]) + fabs(tpo3[0])), fabs(tpe4[0]));
+            f32 iv_r = fmax(fmax(fmax(fabs(tpe1[1]) + fabs(tpo1[1]), fabs(tpe2[1]) + fabs(tpo2[1])), fabs(tpe3[1]) + fabs(tpo3[1])), fabs(tpe4[1]));
             a = fmax(a, fmax(iv_l, piv_l));
             b = fmax(b, fmax(iv_r, piv_r));
             piv_l = iv_l;
             piv_r = iv_r;
-            thr = ceil_lin * 0.9885530946569389;
+            thr = ceil_lin * 0.9772372209558107;
         }
         f32 lk = bound(stereo_link, 0.0, 100.0) * 0.01;
         // Stereo Link: the level each channel answers to goes from its own peak (0 %) to the louder one's (100 %). It is
@@ -389,8 +417,8 @@ component eb_limiter
             need_r = thr / lev_r;
         }
 
-        // Lookahead window n (1 .. lat - 6 + 1 samples); the latency stays lat whatever n is.
-        f32 nf = fmax(1.0, fmin(floor(bound(lookahead, 0.0, 5.0) * 0.001 * sr), cast(lat - 6 + 1, f32)));
+        // Lookahead window n (1 .. lat - 8 + 1 samples); the latency stays lat whatever n is.
+        f32 nf = fmax(1.0, fmin(floor(bound(lookahead, 0.0, 5.0) * 0.001 * sr), cast(lat - 8 + 1, f32)));
         i32 n = cast(nf, i32);
         i32 prev = wp;
         wp = wrap(wp + 1);
@@ -536,7 +564,7 @@ component eb_limiter
 
         // Delayed audio (lat samples) times the box-averaged gain, read late enough that it is at or below each
         // sample's need when that sample leaves. The clamp is only a safety net.
-        i32 rp = wrap(wp - (lat - 6 - (n - 1)));
+        i32 rp = wrap(wp - (lat - 8 - (n - 1)));
         f32 g_l = gd_buf[rp];
         f32 g_r = gd_r[rp];
         gain = fmin(g_l, g_r);      // the most reduction, for the meters
