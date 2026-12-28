@@ -138,6 +138,22 @@ public final class WavImport {
         return new Result(new Wavetable(size, frames), dropped, size, declared);
     }
 
+    /**
+     * The frame size to cut {@code wav} at: what the file says; else what Bitwig's own reader takes ({@code bitwig}, 0
+     * when it can't read the file), so the frames are the ones that play; else {@code setting}. Bitwig answers 256 when
+     * nothing tells it the size, so for a file from the browser 256 counts as not knowing. For the table a device is
+     * playing ({@code playing}) it is what is heard, unless that makes more frames than a table here holds.
+     */
+    public static int frameSize(Wav wav, int bitwig, int setting, boolean playing) {
+        if (Wavetable.isValidFrameSize(wav.declaredFrameSize())) return wav.declaredFrameSize();
+        if (!Wavetable.isValidFrameSize(bitwig)) return setting;
+        if (bitwig != BITWIG_DEFAULT) return bitwig;
+        return playing && wav.samples().length / bitwig <= EditorModel.MAX_FRAMES ? bitwig : setting;
+    }
+
+    /** The frame size Bitwig takes for a WAV that doesn't say. */
+    public static final int BITWIG_DEFAULT = 256;
+
     /** One cycle of any length to {@code size} samples (linear interpolation, the cycle wrapping round). */
     static float[] stretch(float[] cycle, int size) {
         float[] out = new float[size];

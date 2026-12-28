@@ -16,8 +16,8 @@ import dev.redtile21.wigtable.core.EditorModel;
 import dev.redtile21.wigtable.core.Wavetable;
 
 /**
- * Every frame of the table side by side, the selected one lit and key frames marked with a bar along the top. Click
- * or drag across it to choose a frame.
+ * Every frame of the table side by side, the selected one lit and key frames marked with a diamond. Click a frame to
+ * choose it, Shift-click or Shift-drag for a range, drag a frame (or the range) to move it: a bar shows where it lands.
  */
 final class FrameStrip extends dXX {
 
@@ -30,6 +30,8 @@ final class FrameStrip extends dXX {
     private static final iK KEY = WaveCanvas.BAR;
 
     private EditorModel model;
+    /** While frames are dragged: the gap they would land in (before this frame), or −1. */
+    private int dropAt = -1;
 
     static FrameStrip create(EditorModel model) {
         FrameStrip s = new FrameStrip();
@@ -114,11 +116,17 @@ final class FrameStrip extends dXX {
                 }
                 if (sel) outline(g, x0, 0, cellW, h, Math.max(1.0, Cwy(2L)), WaveCanvas.WAVE);
             }
+            if (dropAt >= 0) {
+                double bar = Math.max(2, Cwy(3L));
+                double at = Math.floor(Math.min(dropAt, n) * cw) - bar / 2;
+                WaveCanvas.rect(g, Math.max(0, Math.min(w - bar, at)), 0, bar, h, DROP);
+            }
         } catch (Throwable t) {
             WigTableMod.log("painting the frame strip failed", t);
         }
     }
 
+    private static final iK DROP = new iK(1.00f, 1.00f, 1.00f);
     private static final iK NUMBER = new iK(0.55f, 0.55f, 0.58f);
     private static final iK NUMBER_SEL = new iK(0.95f, 0.95f, 0.95f);
     private static final iK IN_RANGE_WAVE = new iK(0.95f, 0.80f, 0.55f);
@@ -148,23 +156,34 @@ final class FrameStrip extends dXX {
         WaveCanvas.rect(g, x + w - t, y, t, h, colour);
     }
 
-    private void selectAt(double px, boolean extend) {
+    private int frameAt(double px) {
+        return (int) Math.floor(px / Math.max(1, vN()) * model.table().frameCount());
+    }
+
+    /** The gap nearest to {@code px}: 0 before the first frame, the frame count after the last. */
+    private int gapAt(double px) {
         int n = model.table().frameCount();
-        int f = (int) Math.floor(px / Math.max(1, vN()) * n);
-        if (extend) model.selectRange(f);
-        else model.select(f);
+        return Math.max(0, Math.min(n, (int) Math.round(px / Math.max(1, vN()) * n)));
+    }
+
+    private void drop(int gap) {
+        String what = model.hasRange() ? "frames " + (model.rangeStart() + 1) + "-" + (model.rangeEnd() + 1)
+                : "frame " + (model.selected() + 1);
+        if (!model.moveFramesTo(gap)) return;
+        EditorSession.INSTANCE.setStatus("Moved " + what + ": now " + (model.hasRange() ? "frames "
+                + (model.rangeStart() + 1) + "-" + (model.rangeEnd() + 1) : "frame " + (model.selected() + 1)) + ".");
     }
 
     @Override
     public dtg sxw(eqK button, double x, double y, eqJ mods, int clickCount) {
         if (button != eqK.sxw || model == null) return super.sxw(button, x, y, mods, clickCount);
-        return chooser(x);
+        return chooser(x, y);
     }
 
     @Override
     public dtg PDZ(eqK button, double x, double y, eqJ mods, int clickCount) {
         if (button != eqK.sxw || model == null) return super.PDZ(button, x, y, mods, clickCount);
-        return chooser(x);
+        return chooser(x, y);
     }
 
     /** Keys while the strip has keyboard focus (Left/Right step through frames): see {@link EditorKeys}. */
@@ -181,10 +200,14 @@ final class FrameStrip extends dXX {
         }
     }
 
-    private dtg chooser(double x) {
+    private dtg chooser(double x, double y) {
         return new dtg() {
             private double startEvX;
+            private double startEvY;
             private boolean extend;
+            /** Pressed inside the range: a drag moves the range, a click selects the one frame (on release). */
+            private boolean inRange;
+            private boolean moving;
 
             @Override
             public boolean jC_() {
@@ -195,23 +218,51 @@ final class FrameStrip extends dXX {
             public void sxw(dKW press) {
                 super.sxw(press);
                 startEvX = press.dKC();
+                startEvY = press.beK();
                 eqJ mods = press.byo();
                 extend = mods != null && (mods.byo() & SHIFT) != 0;
-                EditorSession.run("choosing a frame", () -> selectAt(x, extend));
+                moving = false;
+                dropAt = -1;
+                EditorSession.run("choosing a frame", () -> {
+                    int f = frameAt(x);
+                    inRange = !extend && model.hasRange() && f >= model.rangeStart() && f <= model.rangeEnd();
+                    if (extend) model.selectRange(f);
+                    else if (!inRange) model.select(f);
+                });
                 takeFocus();
             }
 
             @Override
             public void sxw(dKX release) {
                 super.sxw(release);
+                int gap = dropAt;
+                dropAt = -1;
+                EditorSession.run("moving frames", () -> {
+                    if (gap >= 0) drop(gap);
+                    else if (inRange && !moving) model.select(frameAt(x));
+                });
+                repaint();
                 takeFocus();
             }
 
             @Override
             public void sxw(dLb drag) {
                 super.sxw(drag);
-                // A drag scrubs through the frames; with Shift held at the press, it sweeps out a range.
-                EditorSession.run("choosing frames", () -> selectAt(x + drag.dKC() - startEvX, extend));
+                double dx = drag.dKC() - startEvX;
+                double dy = drag.beK() - startEvY;
+                if (extend) { // Shift: sweep out a range
+                    EditorSession.run("choosing frames", () -> model.selectRange(frameAt(x + dx)));
+                    return;
+                }
+                if (!moving && Math.abs(dx) < Cwy(5L)) return; // still a click
+                moving = true;
+                double h = COd();
+                boolean away = y + dy < -h || y + dy > 2 * h; // dragged well off the strip: let go to cancel
+                int gap = away ? -1 : gapAt(x + dx);
+                if (gap != dropAt) {
+                    dropAt = gap;
+                    repaint();
+                }
             }
         };
     }

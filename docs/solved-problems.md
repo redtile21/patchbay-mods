@@ -28,11 +28,13 @@ internal names change with every build: the files below always hold the current 
 | Class names in the log that survive Patchbay's renaming | `*/src/**/Names.java` | Don't call `Class.getName()`. |
 | The file behind a browser item (search results and folder view) | `wigtable/src/dev/redtile21/wigtable/bitwig/BrowserFiles.java` | |
 | Files dropped onto a panel (Finder, Explorer, Bitwig's browser) | `wigtable/src/dev/redtile21/wigtable/bitwig/FileDrop.java` | Bitwig's own drop area. |
+| Bitwig's own file dialog from a panel | `CurveFiles.choose` in `wigtable/src/dev/redtile21/wigtable/bitwig/CurveFiles.java` | |
+| User-assignable shortcuts that work only inside our own panel | `editorAction` in `wigtable/src/dev/redtile21/wigtable/bitwig/WavetableActions.java` | `bindOn` with our own widget classes. |
 | Reading and loading a device's wavetable | `wigtable/src/dev/redtile21/wigtable/bitwig/DeviceWavetables.java` | |
 | Bitwig keeps playing an old wavetable after the file changed | `wigtable/src/dev/redtile21/wigtable/core/AppliedCopies.java` | The engine caches by file name: give each load a new name. |
 | F1 help texts for our own devices | `eb-strip-console/src/dev/local/ebstrip/HelpText.java`, or a `<Device>.help.properties` file read by SenPi's Framework Device Help (`Patchbay-devices/EB WaveFilter/source/help.py`) | The second needs a Device Help build that runs on 6.1.10 (not released yet). |
 | Shortcut key (Cmd on macOS, Ctrl elsewhere) and key names | `wigtable/src/dev/redtile21/wigtable/bitwig/Platform.java` | Never test the Ctrl bit: on macOS Ctrl-click is a right-click. |
-| Keys inside a panel (Undo, Delete, arrows) | `wigtable/src/dev/redtile21/wigtable/bitwig/EditorKeys.java` | Re-take focus after a click. |
+| Keys inside a panel (Undo, Delete, arrows) | `wigtable/src/dev/redtile21/wigtable/bitwig/EditorKeys.java` | Re-take focus after a click. On macOS an event's US key name (`eqG.Nr()`) calls Left "next" and Right "previous": read names through `core/KeyName`. |
 
 ## Mods: panel UI
 
@@ -159,6 +161,8 @@ The first four were verified on macOS 6.1.10 with EB WaveFilter (2026-12-14; det
 | Problem | Solved in |
 |---|---|
 | Reading and writing Bitwig's `.wt` ("vawt") | `wigtable/src/dev/redtile21/wigtable/core/WtCodec.java` |
+| Reading `.bwcurve` curves, and Bitwig's bend between two points | `wigtable/src/dev/redtile21/wigtable/bitwig/CurveFiles.java` (Bitwig's own loader), `.../core/BwCurve.java`, `Drawn.bitwigShape` |
+| The frame size Bitwig cuts a `.wav` at | `DeviceWavetables.frameSize` in `wigtable/src/dev/redtile21/wigtable/bitwig/DeviceWavetables.java` |
 | WAV wavetables (Serum/Vital `clm ` chunk, any format) | `wigtable/src/dev/redtile21/wigtable/core/WavImport.java` |
 | Harmonics, band-limited resampling, morphing | `wigtable/src/dev/redtile21/wigtable/core/` (`Harmonics`, `FrameOps`, `Morph`) |
 | Filter tables for EB WaveFilter, shaper tables | `wigtable/src/dev/redtile21/wigtable/core/FilterShape.java`, `.../ShaperShape.java`; the conventions are in [contracts.md](contracts.md) |

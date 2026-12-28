@@ -10,23 +10,35 @@ import java.util.Set;
  * the first so the cycle has no jump where it wraps. Immutable: every change makes a new one. {@link #render} is exact.
  *
  * <p>Levels are samples (−1..1; an LFO table shows them as 0..1). A segment's shape is {@link Drawn#shape} with
- * curve = −bend·sign(rise), so a positive bend bulges up whichever way the segment goes.
+ * curve = −bend·sign(rise), so a positive bend bulges up whichever way the segment goes. Segments from a Bitwig curve
+ * file ({@link BwCurve}) keep Bitwig's own bend ({@link Drawn#bitwigShape}), with the same sign rule, so they render
+ * exactly as Bitwig draws them and still edit like the others.
  */
 public final class Curve implements Drawn {
 
     public static final int MIN = 2;
-    /** Enough for 64 gliding steps (two points each) and more. */
-    public static final int MAX = 256;
+    /** Enough for Bitwig's own curve files (one in use has 3,010 points). */
+    public static final int MAX = 4096;
 
     private final double[] xs;
     private final double[] ys;
     private final double[] bends;
     private final boolean[] holds;
+    /** Segments bent as Bitwig bends them ({@link Drawn#bitwigShape}); the others use {@link Drawn#shape}. */
+    private final boolean[] bitwig;
     private final boolean loop;
+    /** The Bitwig curve file it came from, or null. Edits keep it. */
+    private final CurveInfo info;
 
     public Curve(double[] xs, double[] ys, double[] bends, boolean[] holds, boolean loop) {
+        this(xs, ys, bends, holds, new boolean[holds.length], loop, null);
+    }
+
+    public Curve(double[] xs, double[] ys, double[] bends, boolean[] holds, boolean[] bitwig, boolean loop,
+            CurveInfo info) {
         int n = xs.length;
-        if (n < MIN || n > MAX || ys.length != n || bends.length != n - 1 || holds.length != n - 1) {
+        if (n < MIN || n > MAX || ys.length != n || bends.length != n - 1 || holds.length != n - 1
+                || bitwig.length != n - 1) {
             throw new IllegalArgumentException("curve: " + n + " points");
         }
         this.xs = new double[n];
@@ -41,6 +53,8 @@ public final class Curve implements Drawn {
         this.bends = new double[n - 1];
         for (int j = 0; j < n - 1; j++) this.bends[j] = clamp(bends[j], -1, 1);
         this.holds = holds.clone();
+        this.bitwig = bitwig.clone();
+        this.info = info;
         this.loop = loop;
     }
 
@@ -226,12 +240,13 @@ public final class Curve implements Drawn {
         double hi = Math.min(1, Math.max(x0, x1));
         if (hi <= lo) return this;
         int reps = Math.max(1, cycles);
-        java.util.List<double[]> pts = new java.util.ArrayList<>(); // x, y, bend, hold of the segment after it
+        java.util.List<double[]> pts = new java.util.ArrayList<>(); // x, y, then its segment: bend, hold, Bitwig's bend
         int n = xs.length;
         for (int i = 0; i < n && xs[i] < lo; i++) {
-            pts.add(new double[] {xs[i], ys[i], i < n - 1 ? bends[i] : 0, i < n - 1 && holds[i] ? 1 : 0});
+            pts.add(new double[] {xs[i], ys[i], i < n - 1 ? bends[i] : 0, i < n - 1 && holds[i] ? 1 : 0,
+                    i < n - 1 && bitwig[i] ? 1 : 0});
         }
-        if (lo > 0) pts.add(new double[] {lo, valueAt(Math.nextDown(lo)), 0, 0}); // then a jump to the preset
+        if (lo > 0) pts.add(new double[] {lo, valueAt(Math.nextDown(lo)), 0, 0, 0}); // then a jump to the preset
         double scale = (yTo - yFrom) / 2;
         double flip = Math.signum(scale) == 0 ? 1 : Math.signum(scale);
         int pn = preset.count();
@@ -240,15 +255,17 @@ public final class Curve implements Drawn {
                 double x = lo + (c + preset.x(k)) / reps * (hi - lo);
                 double y = yFrom + (preset.y(k) + 1) * scale;
                 boolean last = k == pn - 1;
-                pts.add(new double[] {x, y, last ? 0 : preset.bend(k) * flip, !last && preset.hold(k) ? 1 : 0});
+                pts.add(new double[] {x, y, last ? 0 : preset.bend(k) * flip, !last && preset.hold(k) ? 1 : 0,
+                        !last && preset.bitwig(k) ? 1 : 0});
             }
         }
         if (hi < 1) {
             int j = segmentAt(hi);
-            pts.add(new double[] {hi, valueAt(hi), holds[j] ? 0 : bends[j], holds[j] ? 1 : 0});
+            pts.add(new double[] {hi, valueAt(hi), holds[j] ? 0 : bends[j], holds[j] ? 1 : 0, bitwig[j] ? 1 : 0});
             for (int i = 0; i < n; i++) {
                 if (xs[i] <= hi) continue;
-                pts.add(new double[] {xs[i], ys[i], i < n - 1 ? bends[i] : 0, i < n - 1 && holds[i] ? 1 : 0});
+                pts.add(new double[] {xs[i], ys[i], i < n - 1 ? bends[i] : 0, i < n - 1 && holds[i] ? 1 : 0,
+                    i < n - 1 && bitwig[i] ? 1 : 0});
             }
         }
         int k = pts.size();
@@ -257,6 +274,7 @@ public final class Curve implements Drawn {
         double[] py = new double[k];
         double[] b = new double[k - 1];
         boolean[] h = new boolean[k - 1];
+        boolean[] w = new boolean[k - 1];
         for (int i = 0; i < k; i++) {
             double[] p = pts.get(i);
             px[i] = p[0];
@@ -264,10 +282,11 @@ public final class Curve implements Drawn {
             if (i < k - 1) {
                 b[i] = p[2];
                 h[i] = p[3] != 0;
+                w[i] = p[4] != 0;
             }
         }
         boolean keepsLoop = loop && Math.abs(py[0] - py[k - 1]) < 1e-9;
-        return new Curve(px, py, b, h, keepsLoop || loop && lo > 0 && hi < 1);
+        return new Curve(px, py, b, h, w, keepsLoop || loop && lo > 0 && hi < 1, info);
     }
 
     /** Ready-made curves. */
@@ -317,8 +336,18 @@ public final class Curve implements Drawn {
         return holds[segment];
     }
 
+    /** Whether the segment bends as Bitwig's curves do (it came from a {@code .bwcurve}). */
+    public boolean bitwig(int segment) {
+        return bitwig[segment];
+    }
+
     public boolean loop() {
         return loop;
+    }
+
+    /** What the {@code .bwcurve} this came from says about itself, or null. */
+    public CurveInfo info() {
+        return info;
     }
 
     // ----- rendering -----
@@ -341,12 +370,18 @@ public final class Curve implements Drawn {
         if (holds[j] || w <= 0) return ys[j];
         double t = Math.max(0, Math.min(1, (x - xs[j]) / w));
         double rise = ys[j + 1] - ys[j];
-        return ys[j] + rise * Drawn.shape(t, -bends[j] * Math.signum(rise));
+        double up = bends[j] * Math.signum(rise);
+        return ys[j] + rise * (bitwig[j] ? Drawn.bitwigShape(t, up) : Drawn.shape(t, -up));
     }
 
     /** The level at {@code x} (0..1), as {@link #render} draws it. */
     public double valueAt(double x) {
         return at(segmentAt(x), x);
+    }
+
+    /** The level in the middle of segment {@code j}, where its bend handle sits. */
+    public double middle(int j) {
+        return at(j, (xs[j] + xs[j + 1]) / 2);
     }
 
     /** The segment that {@code x} falls in. */
@@ -380,7 +415,7 @@ public final class Curve implements Drawn {
             if (which.contains(0)) y[n - 1] = y[0];
             else if (which.contains(n - 1)) y[0] = y[n - 1];
         }
-        return new Curve(x, y, bends, holds, loop);
+        return new Curve(x, y, bends, holds, bitwig, loop, info);
     }
 
     private boolean movesInX(Set<Integer> which, int i) {
@@ -396,7 +431,7 @@ public final class Curve implements Drawn {
         py[i] = y;
         if (loop && i == 0) py[n - 1] = y;
         if (loop && i == n - 1) py[0] = y;
-        return new Curve(px, py, bends, holds, loop);
+        return new Curve(px, py, bends, holds, bitwig, loop, info);
     }
 
     /** Where a point added at {@code x} would go: an index from 1 to count − 1. */
@@ -413,6 +448,7 @@ public final class Curve implements Drawn {
         double[] py = new double[n + 1];
         double[] b = new double[n];
         boolean[] h = new boolean[n];
+        boolean[] w = new boolean[n];
         for (int i = 0, k = 0; i <= n; i++) {
             if (i == at) {
                 px[i] = clamp(x, xs[at - 1], xs[at]);
@@ -426,9 +462,10 @@ public final class Curve implements Drawn {
         for (int j = 0, k = 0; j < n; j++) { // segment at−1 is split into at−1 and at
             b[j] = bends[k];
             h[j] = holds[k];
+            w[j] = bitwig[k];
             if (j != at - 1) k++;
         }
-        return new Curve(px, py, b, h, loop);
+        return new Curve(px, py, b, h, w, loop, info);
     }
 
     /** Without the points in {@code which} (never the ends); the segment left over keeps the left one's bend. */
@@ -441,6 +478,7 @@ public final class Curve implements Drawn {
         double[] py = new double[keep];
         double[] b = new double[keep - 1];
         boolean[] h = new boolean[keep - 1];
+        boolean[] w = new boolean[keep - 1];
         int k = 0;
         for (int i = 0; i < n; i++) {
             if (i != 0 && i != n - 1 && which.contains(i)) continue;
@@ -449,33 +487,35 @@ public final class Curve implements Drawn {
             if (k < keep - 1) {
                 b[k] = bends[i];
                 h[k] = holds[i];
+                w[k] = bitwig[i];
             }
             k++;
         }
-        return new Curve(px, py, b, h, loop);
+        return new Curve(px, py, b, h, w, loop, info);
     }
 
     public Curve withBend(int segment, double bend) {
         double[] b = bends.clone();
         b[segment] = bend;
-        return new Curve(xs, ys, b, holds, loop);
+        return new Curve(xs, ys, b, holds, bitwig, loop, info);
     }
 
     public Curve withHold(int segment, boolean hold) {
         boolean[] h = holds.clone();
         h[segment] = hold;
-        return new Curve(xs, ys, bends, h, loop);
+        return new Curve(xs, ys, bends, h, bitwig, loop, info);
     }
 
     /** Loop on puts the last point level with the first. */
     public Curve withLoop(boolean on) {
-        return new Curve(xs, ys, bends, holds, on);
+        return new Curve(xs, ys, bends, holds, bitwig, on, info);
     }
 
     @Override
     public boolean equals(Object o) {
         return o instanceof Curve c && Arrays.equals(xs, c.xs) && Arrays.equals(ys, c.ys)
-                && Arrays.equals(bends, c.bends) && Arrays.equals(holds, c.holds) && loop == c.loop;
+                && Arrays.equals(bends, c.bends) && Arrays.equals(holds, c.holds)
+                && Arrays.equals(bitwig, c.bitwig) && loop == c.loop && java.util.Objects.equals(info, c.info);
     }
 
     @Override

@@ -234,6 +234,22 @@ public final class DeviceWavetables {
     }
 
     /**
+     * The frame size Bitwig cuts {@code file} at, from the reader that loads it for a device (so whatever decides it
+     * there decides it here); 0 when it can't read the file as a wavetable.
+     */
+    public static int frameSize(File file) {
+        try {
+            IBR path = new IBR(file);
+            dmA reader = dmA.sxw(path.PDZ()); // the reader for the file's type
+            dmw table = reader == null ? null : reader.PDZ(path.hHo()); // reads its header
+            return table == null ? 0 : table.sxw(); // samples in one frame
+        } catch (Throwable t) {
+            WigTableMod.log("Bitwig can't read " + file.getName() + " as a wavetable (" + t + ")");
+            return 0;
+        }
+    }
+
+    /**
      * Loads {@code file} into the atom the way Bitwig does for a file picked in its browser. Runs on Bitwig's UI
      * thread; the atom opens and closes its own Undo step.
      *

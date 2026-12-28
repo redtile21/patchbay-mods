@@ -374,6 +374,29 @@ public final class EditorModel {
         return true;
     }
 
+    /**
+     * Moves the selected frame (or range) to the gap before frame {@code gap} (the frame count: the end), as one Undo
+     * step. False when it is there already.
+     */
+    public boolean moveFramesTo(int gap) {
+        int a = rangeStart();
+        int b = rangeEnd();
+        int n = table.frameCount();
+        int to = Math.max(0, Math.min(n, gap));
+        if (to >= a && to <= b + 1) return false;
+        int first = to < a ? to : to - (b - a + 1); // where the first moved frame ends up
+        List<Integer> order = new ArrayList<>(); // order[new] = old
+        for (int i = 0; i < n; i++) if (i < a || i > b) order.add(i);
+        for (int i = a; i <= b; i++) order.add(first + i - a, i);
+        boolean range = hasRange();
+        beginEdit();
+        reorder(order.stream().mapToInt(Integer::intValue).toArray());
+        selected += first - a;
+        anchor = range ? anchor + first - a : -1;
+        changed();
+        return true;
+    }
+
     /** Frames in a new order: order[new] = old; key frames and drawn frames go with them. */
     private void reorder(int[] order) {
         List<float[]> frames = new ArrayList<>(order.length);
@@ -443,6 +466,19 @@ public final class EditorModel {
         return k;
     }
 
+    /**
+     * Adds curves as new frames after the selected frame (or range), as one Undo step, and selects them. False when the
+     * table would pass {@link #MAX_FRAMES}.
+     */
+    public boolean addCurves(List<Curve> curves) {
+        if (curves.isEmpty() || table.frameCount() + curves.size() > MAX_FRAMES) return false;
+        List<float[]> frames = new ArrayList<>();
+        for (Curve c : curves) frames.add(c.render(table.frameSize()));
+        beginEdit();
+        insertFrames(rangeEnd() + 1, frames, new ArrayList<>(curves));
+        return true;
+    }
+
     /** Inserts frames at {@code at} (with how each was drawn, or null) and selects them, as one edit already begun. */
     private void insertFrames(int at, List<float[]> add, List<Drawn> how) {
         int k = add.size();
@@ -464,20 +500,19 @@ public final class EditorModel {
         return new int[] {a, b};
     }
 
-    /** Inserts a copy of the selected frame after it and selects the copy. */
+    /** Inserts a copy of the selected frame (or range) after it and selects the copy. */
     public boolean duplicateFrame() {
-        if (table.frameCount() >= MAX_FRAMES) return false;
+        int a = rangeStart();
+        int b = rangeEnd();
+        if (table.frameCount() + b - a + 1 > MAX_FRAMES) return false;
+        List<float[]> frames = new ArrayList<>();
+        List<Drawn> how = new ArrayList<>();
         beginEdit();
-        List<float[]> frames = new ArrayList<>(table.frames());
-        frames.add(selected + 1, selectedFrame().clone());
-        setFrames(table.frameSize(), frames);
-        shiftKeyframes(selected + 1, +1);
-        Drawn here = drawn.get(selected);
-        drawn = shifted(drawn, selected + 1, +1);
-        if (here != null) drawn.put(selected + 1, here);
-        selected++;
-        anchor = -1;
-        changed();
+        for (int i = a; i <= b; i++) {
+            frames.add(table.frame(i).clone());
+            how.add(drawn.get(i));
+        }
+        insertFrames(b + 1, frames, how);
         return true;
     }
 
@@ -861,9 +896,19 @@ public final class EditorModel {
 
     /** Starts a new, unsaved table from a WAV file (frame size from its clm chunk, else {@code fallbackSize}). */
     public WavImport.Result importWav(File wav, int fallbackSize) throws IOException {
-        WavImport.Result r = WavImport.toWavetable(WavImport.read(wav.toPath()), fallbackSize);
+        return importWav(wav, 0, fallbackSize, false);
+    }
+
+    /**
+     * As above, cut as {@link WavImport#frameSize} says from the size Bitwig's reader gives ({@code bitwig}, 0 for
+     * none). {@code playing}: it is the table a device plays now, so it opens unchanged rather than as unsaved work.
+     */
+    public WavImport.Result importWav(File wav, int bitwig, int setting, boolean playing) throws IOException {
+        WavImport.Wav w = WavImport.read(wav.toPath());
+        int size = WavImport.frameSize(w, bitwig, setting, playing);
+        WavImport.Result r = WavImport.toWavetable(w, size);
         replace(r.table(), null, false, baseName(wav).replaceAll("(?i)\\.wav$", ""));
-        dirty = true;
+        dirty = !playing;
         changed();
         return r;
     }
@@ -908,11 +953,47 @@ public final class EditorModel {
      */
     public File saveTarget(File folder) {
         if (source != null && !sourceReadOnly) return source;
+        return fileNamed(folder, name);
+    }
+
+    /** What a table is called until it gets a name. */
+    public static final String UNTITLED = "Untitled";
+
+    /** Never saved and never named. */
+    public boolean unnamed() {
+        return source == null && name.equalsIgnoreCase(UNTITLED);
+    }
+
+    /**
+     * The name to offer in Save As: a free one for this table. An untitled table with a frame from a Bitwig curve is
+     * offered the curve's name.
+     */
+    public String suggestedName(File folder) {
+        String base = name;
+        if (base.matches(UNTITLED + "( \\d+)?")) {
+            for (Drawn d : validDrawn().values()) {
+                if (d instanceof Curve c && c.info() != null && !c.info().name().isEmpty()) {
+                    base = c.info().name();
+                    break;
+                }
+            }
+        }
+        File plain = fileNamed(folder, base);
+        if (!plain.exists()) return baseName(plain);
+        return baseName(freeTarget(folder, base));
+    }
+
+    /** {@code <folder>/<name>.wt}, with what a file name can't hold replaced. */
+    public static File fileNamed(File folder, String name) {
         return new File(folder, safeFileName(name) + ".wt");
     }
 
     /** {@code <folder>/<name> 2.wt}, {@code <name> 3.wt}, ...: the first name not taken. */
     public File newNameTarget(File folder) {
+        return freeTarget(folder, name);
+    }
+
+    private static File freeTarget(File folder, String name) {
         String base = safeFileName(name).replaceAll(" \\d+$", "");
         for (int i = 2; i < 10_000; i++) {
             File f = new File(folder, base + " " + i + ".wt");
@@ -989,7 +1070,7 @@ public final class EditorModel {
         changed();
     }
 
-    static String baseName(File f) {
+    public static String baseName(File f) {
         String n = f.getName();
         return n.toLowerCase(Locale.ROOT).endsWith(".wt") ? n.substring(0, n.length() - 3) : n;
     }

@@ -3,6 +3,9 @@ package dev.redtile21.wigtable.bitwig;
 import bitwig.obf.cZl; // the wavetable atom (see DeviceWavetables)
 import bml.notifications.Notifications;
 import dev.redtile21.wigtable.core.AppliedCopies;
+import dev.redtile21.wigtable.core.BwCurve;
+import dev.redtile21.wigtable.core.Curve;
+import dev.redtile21.wigtable.core.CurveInfo;
 import dev.redtile21.wigtable.core.EditorModel;
 import dev.redtile21.wigtable.core.FilterShape;
 import dev.redtile21.wigtable.core.ShaperShape;
@@ -26,7 +29,38 @@ public final class EditorSession {
     public static final EditorSession INSTANCE = new EditorSession();
 
     /** A question shown in the view's prompt row until one of its answers is clicked. */
-    public record Prompt(String text, List<String> labels, List<Runnable> answers) {
+    public record Prompt(String text, List<String> labels, List<Runnable> answers, NameField name) {
+    }
+
+    /** The name typed into a question that asks for one (Save As), and the folder the file goes in. */
+    public static final class NameField {
+        private final File folder;
+        private String text;
+
+        private NameField(File folder, String text) {
+            this.folder = folder;
+            this.text = text;
+        }
+
+        public String text() {
+            return text;
+        }
+
+        public void set(String typed) {
+            text = typed == null ? "" : typed.trim();
+        }
+
+        private File file() {
+            return EditorModel.fileNamed(folder, text);
+        }
+
+        /** What Save will do with the name as it stands. */
+        public String hint() {
+            if (text.isEmpty()) return "Type a name.";
+            File f = file();
+            String n = EditorView.cut(f.getName(), 40);
+            return f.exists() ? "'" + n + "' exists: you'll be asked before it's replaced." : "New file: " + n;
+        }
     }
 
     private final EditorModel model = new EditorModel();
@@ -46,6 +80,8 @@ public final class EditorSession {
     private String status = "Right-click a Wavetable oscillator, module or LFO and choose Edit Wavetable.";
     /** A file the user already agreed to overwrite (or saved), so later saves to it don't ask again. */
     private File confirmed;
+    /** The applied copy that is open, when its original has changed since: Apply loads this copy, and Save asks. */
+    private File olderCopy;
     private final Set<EditorView> views = Collections.newSetFromMap(new WeakHashMap<>());
 
     private EditorSession() {
@@ -202,17 +238,7 @@ public final class EditorSession {
     }
 
     private void ask(String text, String l1, Runnable a1, String l2, Runnable a2, String l3, Runnable a3) {
-        List<String> labels = new ArrayList<>();
-        List<Runnable> answers = new ArrayList<>();
-        labels.add(l1);
-        answers.add(a1);
-        labels.add(l2);
-        answers.add(a2);
-        if (l3 != null) {
-            labels.add(l3);
-            answers.add(a3);
-        }
-        prompt = new Prompt(text, labels, answers);
+        prompt = new Prompt(text, List.of(l1, l2, l3), List.of(a1, a2, a3), null);
         refreshViews();
     }
 
@@ -298,6 +324,7 @@ public final class EditorSession {
             setTargets(atoms);
             EditorModel.TableMode kind = startNew(modeFor(atoms));
             confirmed = null;
+            olderCopy = null;
             setStatus("New " + kind.label + " table: " + model.table().frameCount() + " frames of "
                     + model.table().frameSize() + " samples, " + (kind == EditorModel.TableMode.FILTER
                     ? "every frame flat (all bands pass)" : kind == EditorModel.TableMode.SHAPER
@@ -310,16 +337,11 @@ public final class EditorSession {
         List<cZl> keep = targets;
         whenDiscardAllowed(keep, () -> {
             confirmed = null;
+            olderCopy = null;
             String n = f.getName().toLowerCase(java.util.Locale.ROOT);
             try {
                 if (n.endsWith(".wav")) {
-                    WavImport.Result r = model.importWav(f, EditorSettings.importFrameSize());
-                    String s = "Imported " + f.getName() + ": " + r.table().frames().size() + " frames of "
-                            + r.frameSize() + (r.declared() ? "" : " (no frame size in the file; assumed "
-                            + r.frameSize() + ")");
-                    if (r.droppedFrames() > 0) s += "; dropped " + r.droppedFrames() + " frames past "
-                            + EditorModel.MAX_FRAMES;
-                    setStatus(s + ".");
+                    setStatus(importWav(f, false));
                 } else {
                     boolean readOnly = EditorModel.isBitwigContent(f);
                     model.open(f, readOnly);
@@ -330,6 +352,98 @@ public final class EditorSession {
                 setStatus("Couldn't open " + f.getName() + ": " + t.getMessage());
             }
         });
+    }
+
+    /**
+     * Imports a .wav, cut into frames as Bitwig cuts it when it can say. {@code playing}: it is the target device's own
+     * table. What was imported, for the status line.
+     */
+    private String importWav(File f, boolean playing) throws java.io.IOException {
+        int bitwig = DeviceWavetables.frameSize(f);
+        WavImport.Result r = model.importWav(f, bitwig, EditorSettings.importFrameSize(), playing);
+        boolean known = r.declared() || r.frameSize() == bitwig;
+        String s = (playing ? "Opened " : "Imported ") + f.getName() + ": " + r.table().frames().size() + " frames of "
+                + r.frameSize() + (known ? "" : " (no frame size in the file; assumed " + r.frameSize() + ")");
+        if (r.droppedFrames() > 0) s += "; dropped " + r.droppedFrames() + " frames past " + EditorModel.MAX_FRAMES;
+        return s + (playing ? ". Save and Apply write it as a .wt; the .wav stays as it is." : ".");
+    }
+
+    // ----- curves as frames -----
+
+    /**
+     * Brings Bitwig curve files into the table, as one Undo step: one curve replaces the selected frame, several become
+     * new frames after it.
+     */
+    public void addCurves(List<File> files) {
+        readCurves(files, files.size() == 1);
+    }
+
+    /** Asks for a curve file, over {@code anchor}'s window, then makes the selected frame that curve. */
+    void importCurve(bitwig.obf.dws anchor) {
+        File lib = com.bitwig.flt.app.ZCd.z31().MdY(); // the user library
+        CurveFiles.choose(anchor, lib == null ? null : new File(lib, "Curves"), f -> addCurves(List.of(f)));
+    }
+
+    private void readCurves(List<File> files, boolean asCurrent) {
+        List<BwCurve> curves = new ArrayList<>();
+        List<String> failed = new ArrayList<>();
+        for (File f : files) {
+            try {
+                curves.add(CurveFiles.read(f));
+            } catch (Throwable t) {
+                WigTableMod.log("reading " + f + " failed", t);
+                failed.add(f.getName());
+            }
+        }
+        addCurves(curves, failed, asCurrent);
+    }
+
+    /** As above, for curves dragged inside Bitwig. */
+    void addBitwigCurves(List<BwCurve> curves) {
+        addCurves(curves, new ArrayList<>(), curves.size() == 1);
+    }
+
+    private void addCurves(List<BwCurve> from, List<String> failed, boolean asCurrent) {
+        List<Curve> curves = new ArrayList<>();
+        BwCurve one = null;
+        for (BwCurve c : from) {
+            try {
+                curves.add(c.toCurve());
+                one = c;
+            } catch (IllegalArgumentException e) {
+                WigTableMod.log("the curve " + c.name() + " can't be a frame", e);
+                failed.add(c.name());
+            }
+        }
+        String left = failed.isEmpty() ? "" : " Couldn't read " + String.join(", ", failed) + ".";
+        int room = EditorModel.MAX_FRAMES - model.table().frameCount();
+        if (curves.isEmpty()) {
+            setStatus("No curve added." + left);
+        } else if (asCurrent) {
+            Curve c = curves.get(0);
+            model.changeDrawn(null, c);
+            for (EditorView v : new ArrayList<>(views)) v.showCurves(c.info());
+            setStatus("Frame " + (model.selected() + 1) + " is now " + describe(one) + " (Undo brings the old one back).");
+        } else if (!model.addCurves(curves)) {
+            setStatus("Not added: " + curves.size() + " curve" + (curves.size() == 1 ? "" : "s") + ", but the table has "
+                    + "room for " + room + " more frame" + (room == 1 ? "" : "s") + " (" + EditorModel.MAX_FRAMES
+                    + " at most).");
+        } else {
+            CurveInfo info = curves.get(curves.size() - 1).info();
+            for (EditorView v : new ArrayList<>(views)) v.showCurves(curves.size() == 1 ? info : null);
+            setStatus((curves.size() == 1 ? "Added " + describe(one) + " as frame " + (model.selected() + 1) + "."
+                    : "Added " + curves.size() + " curves as frames " + (model.rangeStart() + 1) + "-"
+                    + (model.rangeEnd() + 1) + ".") + left);
+        }
+        announce();
+    }
+
+    /** "'Kick Sine' (envelope, 6 points)", and what a frame can't play of it. */
+    private static String describe(BwCurve c) {
+        int n = c.phase().length;
+        return "'" + EditorView.cut(c.name(), 40) + "' (" + c.kind().label() + ", " + n + " point" + (n == 1 ? "" : "s")
+                + (c.hold() >= 0 || c.loopStart() >= 0 ? "; its hold and loop marks are kept but a frame has none" : "")
+                + ")";
     }
 
     /**
@@ -345,10 +459,10 @@ public final class EditorSession {
                     : ShaperShape.LINEAR.render(size);
             List<float[]> all = new ArrayList<>();
             for (int i = 0; i < frames; i++) all.add(f.clone());
-            model.newTable(new Wavetable(size, all), "Untitled");
+            model.newTable(new Wavetable(size, all), EditorModel.UNTITLED);
         } else {
             FrameOps.Shape shape = EditorSettings.newStart();
-            if (shape == null) model.newTable(FrameOps.sineToSaw(size, frames), "Untitled");
+            if (shape == null) model.newTable(FrameOps.sineToSaw(size, frames), EditorModel.UNTITLED);
             else model.newTable(shape, size, frames);
         }
         model.setTableMode(kind);
@@ -363,8 +477,9 @@ public final class EditorSession {
         }
         // Asked from a menu, the browser or the Commander: the panel may be hidden or out of view, so say so too.
         Notifications.toast("WigTable: '" + model.name() + "' has unsaved changes. Answer in the editor "
-                + "panel: Discard Them or Keep Editing.");
-        ask("'" + model.name() + "' has unsaved changes. Discard them to open the other table?",
+                + "panel: Save First, Discard Them or Keep Editing.");
+        ask("'" + model.name() + "' has unsaved changes. Save them before opening the other table?",
+                "Save First", () -> save(new Job(false, EditorSettings.saveFormat(), then)),
                 "Discard Them", then,
                 "Keep Editing", () -> {
                     if (atoms == targets) {
@@ -373,8 +488,7 @@ public final class EditorSession {
                     }
                     setTargets(atoms);
                     setStatus("Kept your table; Apply now goes to the wavetable you just right-clicked.");
-                },
-                null, null);
+                });
         announce();
     }
 
@@ -432,18 +546,18 @@ public final class EditorSession {
     private void openCurrentTable(List<cZl> atoms) {
         setTargets(atoms);
         confirmed = null;
+        olderCopy = null;
         File f = atoms.isEmpty() ? null : DeviceWavetables.currentFile(atoms.get(0));
         if (f == null || !f.isFile()) {
             startNew(modeFor(atoms));
             setStatus("This wavetable has no file to open; started a new table instead.");
             return;
         }
-        if (!f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".wt")) {
-            startNew(modeFor(atoms));
-            setStatus("'" + f.getName() + "' isn't a .wt file; started a new table (WAV files open from the browser: right-click, Open in WigTable).");
-            return;
-        }
         try {
+            if (!f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".wt")) {
+                setStatus(importWav(f, true)); // Bitwig plays .wt and .wav tables
+                return;
+            }
             boolean readOnly = EditorModel.isBitwigContent(f);
             model.open(f, readOnly);
             setStatus(opened(f, readOnly));
@@ -464,12 +578,18 @@ public final class EditorSession {
 
     // ----- saving and applying -----
 
-    public void save() {
-        save(false, false);
+    /** One save: whether to load the file into the device afterwards, its format, and what to do once it is written. */
+    private record Job(boolean thenApply, EditorModel.SaveFormat format, Runnable after) {
     }
 
-    public void saveAsNewName() {
-        save(true, false);
+    /** Save: over the open file; a table without a name asks for one. */
+    public void save() {
+        save(new Job(false, EditorSettings.saveFormat(), null));
+    }
+
+    /** Save As: asks for a name, offering a free one. */
+    public void saveAs() {
+        askName(new Job(false, EditorSettings.saveFormat(), null), null);
     }
 
     public void apply() {
@@ -483,65 +603,145 @@ public final class EditorSession {
             return;
         }
         File src = model.source();
+        if (!model.dirty() && src != null && olderCopy != null && olderCopy.isFile()) {
+            load(olderCopy); // unchanged, but not what its original holds now: load the table that shows
+            return;
+        }
         if (!model.dirty() && src != null && src.isFile()) {
             load(src); // unchanged: load the file as it is, even Bitwig's own
             return;
         }
-        save(false, true);
+        save(new Job(true, EditorSettings.saveFormat(), null));
     }
 
-    private void save(boolean newName, boolean thenApply) {
-        save(newName, thenApply, EditorSettings.saveFormat(), false);
+    private void save(Job job) {
+        File folder = folder();
+        if (folder == null) return;
+        if (model.unnamed()) {
+            // Apply is for listening: it takes a free name instead of asking. Save asks.
+            if (job.thenApply()) write(EditorModel.fileNamed(folder, model.suggestedName(folder)), job);
+            else askName(job, null);
+            return;
+        }
+        put(model.saveTarget(folder), job);
     }
 
-    private void save(boolean newName, boolean thenApply, EditorModel.SaveFormat format, boolean loudOk) {
+    private static File folder() {
+        File folder = WigTableMod.tableFolder();
+        if (folder == null) INSTANCE.setStatus("Bitwig has no user library folder to save into.");
+        return folder;
+    }
+
+    /** Asks what to call the table ({@code offer}, or a free name), then saves it under that name. */
+    private void askName(Job job, String offer) {
+        File folder = folder();
+        if (folder == null) return;
+        NameField name = new NameField(folder, offer != null ? offer : model.suggestedName(folder));
+        List<String> labels = new ArrayList<>(List.of(job.thenApply() ? "Save and Apply" : "Save"));
+        List<Runnable> answers = new ArrayList<>(List.of(() -> putNamed(name, job)));
+        if (!job.thenApply() && job.after() == null && link() == Link.LINKED) {
+            labels.add("Save and Apply");
+            answers.add(() -> putNamed(name, new Job(true, job.format(), null)));
+        }
+        labels.add("Cancel");
+        answers.add(() -> setStatus("Not saved."));
+        prompt = new Prompt("Save as:", labels, answers, name);
+        refreshViews();
+    }
+
+    private void putNamed(NameField name, Job job) {
+        if (name.text().isEmpty()) {
+            askName(job, null);
+            setStatus("Type a name for the table first.");
+            return;
+        }
+        File target = name.file();
+        if (target.exists()) askReplace(target, job, "'" + target.getName() + "' already exists.");
+        else write(target, job);
+    }
+
+    /** Writes {@code target}, asking first when it is a file this table wasn't opened from or saved to. */
+    private void put(File target, Job job) {
+        if (target.exists() && !target.equals(confirmed)) {
+            askReplace(target, job, olderCopy != null && target.equals(model.source())
+                    ? "'" + target.getName() + "' has changed since this copy was applied."
+                    : "'" + target.getName() + "' already exists.");
+            return;
+        }
+        write(target, job);
+    }
+
+    private void askReplace(File target, Job job, String why) {
+        ask(why,
+                "Overwrite", () -> write(target, job),
+                "Choose Another Name", () -> askName(job, null),
+                "Cancel", () -> setStatus("Not saved."));
+    }
+
+    /** Writes the file; a table too loud for its format is asked about first. */
+    private void write(File file, Job job) {
         double peak = model.peak();
-        if (!loudOk && EditorModel.formatFor(model.table(), format) != Wavetable.SampleFormat.FLOAT32
-                && peak > EditorModel.INT16_LIMIT) {
+        if (peak > EditorModel.INT16_LIMIT
+                && EditorModel.formatFor(model.table(), job.format()) != Wavetable.SampleFormat.FLOAT32) {
             ask(String.format(java.util.Locale.ROOT, "'%s' peaks at %.2f; 16-bit holds up to 2.0, so saving would clip it.",
-                            model.name(), peak),
+                            EditorModel.baseName(file), peak),
                     "Normalize and Save", () -> {
                         model.normalizeTable();
-                        save(newName, thenApply, format, true);
+                        writeNow(file, job);
                     },
-                    "Save as 32-bit Float", () -> save(newName, thenApply, EditorModel.SaveFormat.FLOAT32, true),
+                    "Save as 32-bit Float", () -> writeNow(file,
+                            new Job(job.thenApply(), EditorModel.SaveFormat.FLOAT32, job.after())),
                     "Cancel", () -> setStatus("Not saved."));
             return;
         }
-        File folder = WigTableMod.tableFolder();
-        if (folder == null) {
-            setStatus("Bitwig has no user library folder to save into.");
-            return;
-        }
-        File target = newName ? model.newNameTarget(folder) : model.saveTarget(folder);
-        if (target.exists() && !target.equals(confirmed)) {
-            ask("'" + target.getName() + "' already exists.",
-                    "Overwrite", () -> write(target, thenApply, format),
-                    "Save as New Name", () -> write(model.newNameTarget(folder), thenApply, format),
-                    "Cancel", () -> setStatus("Not saved."));
-            return;
-        }
-        write(target, thenApply, format);
+        writeNow(file, job);
     }
 
-    private void write(File file, boolean thenApply, EditorModel.SaveFormat format) {
+    private void writeNow(File file, Job job) {
         try {
             File dir = file.getParentFile();
             if (dir != null && !dir.isDirectory() && !dir.mkdirs()) {
                 setStatus("Couldn't create " + dir);
                 return;
             }
-            model.saveTo(file, format);
+            model.saveTo(file, job.format());
             confirmed = file;
+            olderCopy = null;
             WigTableMod.log("saved " + file);
-            if (thenApply) {
-                load(file);
-            } else {
-                setStatus("Saved " + file.getName() + " in Wavetables/" + WigTableMod.FOLDER + ".");
-            }
         } catch (Throwable t) {
             WigTableMod.log("saving " + file + " failed", t);
             setStatus("Couldn't save " + file.getName() + ": " + t.getMessage());
+            return;
+        }
+        if (job.after() != null) job.after().run();
+        else if (job.thenApply()) load(file);
+        else setStatus("Saved " + file.getName() + where(file) + "." + deviceNote(file));
+    }
+
+    private static String where(File file) {
+        File folder = WigTableMod.tableFolder();
+        return folder != null && folder.equals(file.getParentFile()) ? " in Wavetables/" + WigTableMod.FOLDER : "";
+    }
+
+    /** After a save without Apply: says so when the device still plays an earlier version of this table. */
+    private String deviceNote(File saved) {
+        try {
+            if (targets.isEmpty() || !targetAlive()) return "";
+            File playing = DeviceWavetables.currentFile(targets.get(targetIndex));
+            File original = playing == null ? null : AppliedCopies.original(playing);
+            if (!saved.equals(original) || !AppliedCopies.differs(playing, saved)) return "";
+            return " The device still plays the version you last applied; Apply loads this one.";
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /** The Name field: a new name means a new file at the next save. */
+    void rename(String typed) {
+        File was = model.source();
+        model.setName(typed);
+        if (was != null && model.source() == null) {
+            setStatus("Renamed: Save writes a new file and leaves " + was.getName() + " as it is.");
         }
     }
 
@@ -549,7 +749,14 @@ public final class EditorSession {
     private String opened(File f, boolean readOnly) {
         File original = AppliedCopies.original(f);
         if (original != null) {
+            boolean differs = AppliedCopies.differs(f, original);
             model.treatAsCopyOf(original);
+            if (differs) {
+                confirmed = null;
+                olderCopy = f;
+                return "Opened " + f.getName() + ", an older copy: " + original.getName()
+                        + " has changed since. Save asks before replacing it.";
+            }
             confirmed = original;
             return "Opened " + f.getName() + ", the applied copy of " + original.getName() + "; Save writes "
                     + original.getName() + ".";
@@ -566,9 +773,8 @@ public final class EditorSession {
             // under the same name changes the display but not the sound. So every Apply loads a copy under a name it
             // hasn't seen. Bitwig's own tables never change, so they load as they are.
             if (folder != null && !EditorModel.isBitwigContent(file)) {
-                File original = AppliedCopies.original(file);
-                loaded = AppliedCopies.copy(original != null && original.isFile() ? original : file,
-                        new File(folder, AppliedCopies.SUBFOLDER));
+                loaded = AppliedCopies.copy(file, new File(folder, AppliedCopies.SUBFOLDER));
+                if (file.equals(olderCopy)) olderCopy = loaded; // the same table; the older file may be pruned
             }
             DeviceWavetables.load(atom, loaded);
             WigTableMod.log("applied " + loaded + " to " + DeviceWavetables.describe(atom));
