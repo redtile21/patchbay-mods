@@ -1,5 +1,6 @@
 package dev.redtile21.clippanel;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -34,12 +35,17 @@ public final class ClipPanelHooks {
 
     private static final ThreadLocal<cHg> BUILDING = new ThreadLocal<>();
 
-    private static final Map<cHg, ClipPanelView> VIEWS_BY_BROWSER =
+    /** Weak views: a view refers to its browser, so a strong one would keep its own key. Its button keeps it alive. */
+    private static final Map<cHg, WeakReference<ClipPanelView>> VIEWS_BY_BROWSER =
             Collections.synchronizedMap(new WeakHashMap<>());
-    private static final Map<cCR, ClipPanelView> VIEWS_BY_TOOLBAR =
+    private static final Map<cCR, WeakReference<ClipPanelView>> VIEWS_BY_TOOLBAR =
             Collections.synchronizedMap(new WeakHashMap<>());
 
     private ClipPanelHooks() {
+    }
+
+    private static ClipPanelView view(WeakReference<ClipPanelView> known) {
+        return known == null ? null : known.get();
     }
 
     static void log(String message) {
@@ -106,8 +112,8 @@ public final class ClipPanelHooks {
 
             // Insert our Quick Source toggle button into toolbar's horizontal dXL row
             if (insertIntoToolbar(toolbar, view.quickSourceButton())) {
-                VIEWS_BY_BROWSER.put(browser, view);
-                VIEWS_BY_TOOLBAR.put(toolbar, view);
+                VIEWS_BY_BROWSER.put(browser, new WeakReference<>(view));
+                VIEWS_BY_TOOLBAR.put(toolbar, new WeakReference<>(view));
                 if (PROBE_LOGGED.compareAndSet(false, true)) {
                     log("Clip Panel attached to Side Browser (" + bodyRows.size() + " body rows)");
                 }
@@ -124,7 +130,7 @@ public final class ClipPanelHooks {
     public static void sideBrowserDisposed(@This cHg browser) {
         try {
             if (browser == null) return;
-            ClipPanelView view = VIEWS_BY_BROWSER.remove(browser);
+            ClipPanelView view = view(VIEWS_BY_BROWSER.remove(browser));
             if (view != null) {
                 view.dispose();
             }
@@ -142,7 +148,7 @@ public final class ClipPanelHooks {
     public static void nativeQuickSourceSelected(@This cCR toolbar) {
         try {
             if (toolbar == null) return;
-            ClipPanelView view = VIEWS_BY_TOOLBAR.get(toolbar);
+            ClipPanelView view = view(VIEWS_BY_TOOLBAR.get(toolbar));
             if (view != null && view.isActive()) {
                 view.deactivate();
             }

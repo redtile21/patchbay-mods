@@ -22,6 +22,23 @@ Open / ideas:
   fallback was discussed and declined as not worth it (see "Ideas not taken").
 - Each drag of a hidden-arrangement clip adds two "Clip Panel: Drag Clip" Undo steps (staging and cleanup).
 
+## 0.1.4-dev.2 (2026-12-29, macOS 6.1.10 names)
+
+- **Rows** are built once per scan (`rebuildListRows`); `applyFilter` only shows and hides them. Hidden children take no
+  space and no gap in a `dXW`.
+- **Keys:** Bitwig asks the focused widget (`PDZ(eqG)`), then each parent, then its own shortcuts. So one handler on the
+  panel's column gets the keys of the list and of the search field. A press on a row gives the list the focus (`ju_()`),
+  taken again on release.
+- **Scroll to a row:** `dVk.sxw(widget, hGj.PDZ)` is the viewport around it, `epF.PDZ(widget, y, viewport, hGj.PDZ)` its
+  position there, `dUD.PL()` / `PDZ(long)` the scroll position and its setter (it clamps). **`dUD.sxw(double)` is not
+  "scroll by":** it starts a timed scroll at that speed, for drags near an edge.
+- **Memory:** a decoded clip refers to its track and so to the project. Keep such things in the panel, never in a static map.
+- **Peaks:** `anJ.PDZ(File)` returns only a description (file, offset, decoder); `anm` opens and closes the reader itself.
+- Tests: `sh run-tests.sh` (`ClipList`: search and stepping). Confirmed live in dev.1, except search.
+- **Search never worked, from 0.1.0 on** (found 2026-12-29). `eet` calls its filter function (`sxw(eey)`) only when a target
+  that receives the filter is set too: `pHP(ylM)`. Bitwig's own panels set both; Clip Panel set only the function. Fixed in
+  dev.2, confirmed live.
+
 ## Source names (ported to macOS 2026-12-04)
 
 The source now uses **macOS 6.1.10 names** (ported from macOS 6.1.7 in December 2026 with `tools/port-bitwig-names`), like the other mods in this repo, and builds on a Mac with `build.sh`

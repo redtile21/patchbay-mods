@@ -36,7 +36,14 @@ import bitwig.obf.eey; // search field filter factory
 import bitwig.obf.egT; // color role (egG.Gef = transparent/no tint)
 import bitwig.obf.eho; // font style (for dAx adapter)
 import bitwig.obf.epY; // drag payload
+import bitwig.obf.dKX; // mouse release
+import bitwig.obf.dUD; // scroll position (PL() = position, Rik() = shown length, PDZ(long) = set)
+import bitwig.obf.dVk; // scroll viewport (sxw(widget, orientation) = the one around a widget)
+import bitwig.obf.epF; // coordinates between widgets
+import bitwig.obf.eqD; // a key (oUy = its name)
+import bitwig.obf.eqG; // a key press
 import bitwig.obf.eqJ; // modifier keys
+import bitwig.obf.ylM; // receives the search field's filter
 import bitwig.obf.eqK; // mouse button enum
 import com.bitwig.base.geom.hGj; // orientation enum
 import com.bitwig.ramona.core.hjh; // Ramona model object
@@ -51,6 +58,11 @@ final class ClipPanelView {
     private static final int ROW_ICON_SIZE = 18;
     /** How often the panel checks whether the project changed (cheap: it reads a flag, see ProjectWatcher). */
     private static final long AUTO_REFRESH_MS = 500L;
+
+    /** Searching starts this long after the last key. */
+    private static final long SEARCH_DELAY_MS = 150L;
+    // Bitwig's modifier bits (as in WigTable's EditorKeys and Platform).
+    private static final int ANY_MODIFIER = 1 | 2 | 4 | 8;
 
     private static final ScheduledExecutorService REFRESH_EXEC = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "clip-panel-refresh");
@@ -78,8 +90,13 @@ final class ClipPanelView {
     private final dws panelRoot;
 
     private final Map<ClipKind, BcP> filterProps = new EnumMap<>(ClipKind.class);
-    private final dXW listCol;
+    private final KeyColumn listCol;
     private final dwm statusLabel;
+    /** Shown instead of rows: no clips, or none that match. New with every new list, like the rows. */
+    private dwm emptyLabel;
+    private dws emptyRow;
+    /** Shown when the project couldn't be read, with a Rescan button. */
+    private final dws failedRow;
 
     // Details pane preview + labels
     private final ClipPreviewCanvas previewCanvas;
@@ -99,6 +116,16 @@ final class ClipPanelView {
     private String searchQuery = "";
     private String selectedFingerprint = "";
     private ClipRow selectedRow;
+    /** One row per entry of {@link #allEntries}, in its order; searching only shows and hides them. */
+    private final List<ClipRow> rows = new ArrayList<>();
+    private boolean[] visible = new boolean[0];
+    private int searchToken;
+    private boolean searchPending;
+    /** The search field was typed in since the list last took the keyboard. */
+    private boolean typing;
+    private boolean keyLogged;
+    private boolean searchLogged;
+    private final ArrangementsBridge.Cache arrangementClips = new ArrangementsBridge.Cache();
     private int scanGeneration;
     private List<ClipEntry> allEntries = List.of();
     private int totalRawCount;
@@ -117,7 +144,7 @@ final class ClipPanelView {
         this.quickSourceButton = buildQuickSourceButton();
 
         // 2. Clip Panel body
-        dXW col = dXW.cyM(4);
+        dXW col = KeyColumn.create(4, this::keyDown);
 
         // Header row: "Project Clips" centered + Refresh button on right
         dXW headerRow = dXW.FUU(4);
@@ -125,18 +152,7 @@ final class ClipPanelView {
         headerRow.dmb();
         headerRow.gs(dwm.gou("Project Clips"));
         headerRow.dmb();
-        BcP refreshProp = new BcP(false);
-        dBp refreshBtn = dBp.sxw(refreshProp);
-        refreshBtn.FUU("Refresh");
-        refreshBtn.cAX("Borderless");
-        refreshProp.addListener(ev -> {
-            if (refreshProp.getBoolValue()) {
-                refreshProp.setBoolValue(false);
-                lastSnapshotKey = "";
-                refreshClips(true);
-            }
-        });
-        headerRow.gs(refreshBtn);
+        headerRow.gs(rescanButton("Refresh"));
         col.gs(doR.sxw(headerRow, 7, 7, 6, 0));
 
         // Filter icon buttons row: All / Note / Audio / Automation (native full-color icons!)
@@ -153,10 +169,11 @@ final class ClipPanelView {
         // Native search field
         eet searchField = eet.MdY();
         searchField.sxw((eey) query -> {
-            searchQuery = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-            rebuildListRows();
+            search(query == null ? "" : query.trim().toLowerCase(Locale.ROOT));
             return null;
         });
+        // The field asks for a filter only when something receives it; without this, typing does nothing.
+        searchField.pHP((ylM) filter -> { });
         col.gs(doR.sxw(searchField, 7, 7, 0, 2));
 
         // Status / summary line
@@ -164,7 +181,11 @@ final class ClipPanelView {
         col.gs(doR.sxw(statusLabel, 9, 7, 0, 2));
 
         // Dark native browser results list (matches Bitwig's results pane background egM.VNw())
-        this.listCol = dXW.cyM(1);
+        this.failedRow = doR.sxw(failedMessage(), 9, 7, 0, 2);
+        this.failedRow.t_(false);
+        col.gs(failedRow);
+        this.listCol = KeyColumn.create(1, null); // its keys are the column's (Bitwig asks the parents too)
+        addEmptyRow();
         dUp scrollPane = dUp.PDZ(doR.sxw(listCol, 4, 4, 4, 6));
         try {
             scrollPane.cyM(browser.iEL().PL());
@@ -242,7 +263,137 @@ final class ClipPanelView {
         stopAutoRefresh();
         watcher.stop();
         scanGeneration++;
+        searchToken++;
+        int kept = arrangementClips.size();
+        if (kept > 0) ClipPanelHooks.log("Clip Panel closed with its browser; let go of " + kept + " decoded clip(s)");
+        arrangementClips.clear();
         allEntries = List.of();
+        rows.clear();
+        selectedRow = null;
+    }
+
+    private dBp rescanButton(String label) {
+        BcP pressed = new BcP(false);
+        dBp button = dBp.sxw(pressed);
+        button.FUU(label);
+        button.cAX("Borderless");
+        pressed.addListener(ev -> {
+            if (pressed.getBoolValue()) {
+                pressed.setBoolValue(false);
+                lastSnapshotKey = "";
+                refreshClips(true);
+            }
+        });
+        return button;
+    }
+
+    private dws failedMessage() {
+        dXW row = dXW.FUU(4);
+        row.cyM(0.5f);
+        row.gs(dwm.nRx("Couldn't read the project's clips."));
+        row.dmb();
+        row.gs(rescanButton("Rescan"));
+        return row;
+    }
+
+    // ---------- Search ----------
+
+    /** Applies the search once typing pauses. */
+    private void search(String query) {
+        if (query.equals(searchQuery)) return;
+        searchQuery = query;
+        typing = true;
+        searchPending = true;
+        if (!searchLogged) {
+            searchLogged = true;
+            ClipPanelHooks.log("first search: " + query.length() + " character(s)");
+        }
+        int token = ++searchToken;
+        REFRESH_EXEC.schedule(() -> {
+            try {
+                dqY.qXe().asyncExec(() -> {
+                    if (token == searchToken) searchNow();
+                });
+            } catch (Throwable ignored) {
+            }
+        }, SEARCH_DELAY_MS, TimeUnit.MILLISECONDS);
+    }
+
+    private void searchNow() {
+        if (!searchPending || disposed) return;
+        searchPending = false;
+        applyFilter();
+    }
+
+    // ---------- Keys ----------
+
+    /**
+     * Up and Down move the selection, from the search field too; Enter in the search field selects the first match.
+     * All other keys are left to Bitwig. True when the key was used.
+     */
+    private boolean keyDown(eqG press) {
+        try {
+            if (!isActive()) return false;
+            eqD key = press.Nr() != null ? press.Nr() : press.FUU(); // the key as typed, else the physical key
+            String name = key == null || key.oUy == null ? "" : key.oUy.toLowerCase(Locale.ROOT);
+            boolean up = name.equals("up"), down = name.equals("down"), enter = name.equals("enter");
+            if (!up && !down && !enter) return false;
+            eqJ modifiers = press.VWV();
+            int bits = modifiers == null ? 0 : modifiers.byo();
+            if (!keyLogged) {
+                keyLogged = true;
+                ClipPanelHooks.log("first key in the list: '" + name + "', modifiers " + bits);
+            }
+            if ((bits & ANY_MODIFIER) != 0 || (enter && !typing)) return false;
+            searchNow(); // keys don't wait for the typing pause
+            int to = enter ? ClipList.step(visible, -1, 1) : ClipList.step(visible, selectedIndex(), up ? -1 : 1);
+            if (to < 0) return true;
+            ClipRow row = rows.get(to);
+            if (row != selectedRow || !detailsPane.uKt()) selectRow(row, row.entry, selectionColor());
+            focusList();
+            dqY.qXe().asyncExec(() -> reveal(row)); // after the layout: a search may just have moved the rows
+            return true;
+        } catch (Throwable t) {
+            ClipPanelHooks.logError("handling a key failed", t);
+            return false;
+        }
+    }
+
+    private int selectedIndex() {
+        return selectedRow == null ? -1 : rows.indexOf(selectedRow);
+    }
+
+    private void focusList() {
+        typing = false;
+        try {
+            listCol.ju_();
+        } catch (Throwable ignored) {
+            // not in a window
+        }
+    }
+
+    /** Scrolls the list just far enough to show the row. */
+    private void reveal(ClipRow row) {
+        if (disposed || !rows.contains(row)) return;
+        try {
+            dVk viewport = dVk.sxw(row, hGj.PDZ);
+            if (viewport == null) return; // everything fits
+            dUD scroll = viewport.upb(hGj.PDZ);
+            double top = epF.PDZ(row, 0.0, viewport, hGj.PDZ);
+            double bottom = epF.PDZ(row, (double) row.COd(), viewport, hGj.PDZ);
+            double by = top < 0 ? top : Math.max(0, bottom - scroll.Rik());
+            if (by != 0) scroll.PDZ(scroll.PL() + (long) (by < 0 ? Math.floor(by) : Math.ceil(by)));
+        } catch (Throwable t) {
+            ClipPanelHooks.logError("scrolling to a clip failed", t);
+        }
+    }
+
+    private egT selectionColor() {
+        try {
+            return browser.iEL().voz();
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     private dws buildQuickSourceButton() {
@@ -311,7 +462,7 @@ final class ClipPanelView {
             } finally {
                 updatingFilters = false;
             }
-            rebuildListRows();
+            applyFilter();
         });
     }
 
@@ -390,15 +541,22 @@ final class ClipPanelView {
         }
         Object project = currentProject();
         if (showScanning) watcher.watch(project);
-        ClipScanner.scan(project, () -> disposed || gen != scanGeneration, result -> {
+        ClipScanner.scan(project, arrangementClips, () -> disposed || gen != scanGeneration, result -> {
             if (disposed || gen != scanGeneration) return;
+            failedRow.t_(result.failed());
+            if (result.failed()) { // the last list that worked stays
+                lastSnapshotKey = "";
+                applyFilter();
+                return;
+            }
             try {
                 ClipPreviewCanvas.warmAudio(result.uniqueClips(), 3);
             } catch (Throwable t) {
                 ClipPanelHooks.logError("Warming audio previews failed", t);
             }
             String snapKey = snapshotKey(result);
-            if (!showScanning && snapKey.equals(lastSnapshotKey)) {
+            if (snapKey.equals(lastSnapshotKey)) {
+                if (showScanning) applyFilter(); // puts the count back in the status line
                 return;
             }
             this.lastSnapshotKey = snapKey;
@@ -453,16 +611,17 @@ final class ClipPanelView {
             } catch (Throwable ignored) {
             }
         }
-        updateDetailsPane(entry);
+        updateDetailsPane(entry, false);
     }
 
-    private void updateDetailsPane(ClipEntry entry) {
+    /** {@code keepPreview}: a preview that already shows this clip isn't read again. */
+    private void updateDetailsPane(ClipEntry entry, boolean keepPreview) {
         // Show the pane before painting so the canvas is "showing" when it requests its repaint.
         try {
             detailsPane.t_(entry != null);
         } catch (Throwable ignored) {
         }
-        previewCanvas.setEntry(entry);
+        if (!keepPreview || !previewCanvas.shows(entry)) previewCanvas.setEntry(entry);
         if (entry == null) {
             detailTitle.beK("Select a clip");
             detailType.beK("");
@@ -488,53 +647,70 @@ final class ClipPanelView {
         detailArrangements.beK(arrangementsLine(entry));
     }
 
+    private void addEmptyRow() {
+        emptyLabel = dwm.nRx("");
+        emptyRow = doR.sxw(emptyLabel, 6, 6, 8, 8);
+        emptyRow.t_(false);
+        listCol.gs(emptyRow);
+    }
+
+    /** New rows for {@link #allEntries}, after a scan found something new. */
     private void rebuildListRows() {
         if (disposed) return;
         try {
             listCol.vnG();
+            rows.clear();
             selectedRow = null;
-            int shown = 0;
-            ClipEntry selectedEntry = null;
-            egT selectBg = null;
-            try {
-                selectBg = browser.iEL().voz();
-            } catch (Throwable ignored) {
-            }
-            final egT finalSelectBg = selectBg;
-
+            egT selectBg = selectionColor();
             for (ClipEntry entry : allEntries) {
-                if (selectedKind != ClipKind.ALL && entry.kind() != selectedKind) continue;
-                if (!searchQuery.isEmpty()) {
-                    String n = entry.name().toLowerCase(Locale.ROOT);
-                    String tr = entry.trackName().toLowerCase(Locale.ROOT);
-                    if (!n.contains(searchQuery) && !tr.contains(searchQuery)) continue;
-                }
                 boolean isSelected = entry.fingerprint().equals(selectedFingerprint);
-                if (isSelected) selectedEntry = entry;
                 ClipRow[] holder = new ClipRow[1];
-                ClipRow row = ClipRow.create(entry, isSelected, finalSelectBg,
-                        () -> selectRow(holder[0], entry, finalSelectBg));
+                ClipRow row = ClipRow.create(entry, isSelected, selectBg, () -> {
+                    selectRow(holder[0], entry, selectBg);
+                    focusList();
+                }, this::focusList);
                 holder[0] = row;
                 if (isSelected) selectedRow = row;
                 listCol.gs(row);
+                rows.add(row);
+            }
+            addEmptyRow();
+            applyFilter();
+        } catch (Throwable t) {
+            ClipPanelHooks.logError("rebuildListRows failed", t);
+        }
+    }
+
+    /** Shows the rows that match the kind and the search, and updates the status line and the details. */
+    private void applyFilter() {
+        if (disposed) return;
+        try {
+            searchPending = false;
+            visible = new boolean[rows.size()];
+            int shown = 0;
+            ClipEntry selectedEntry = null;
+            for (int i = 0; i < visible.length; i++) {
+                ClipRow row = rows.get(i);
+                visible[i] = ClipList.matches(row.entry, selectedKind, searchQuery);
+                if (row.uKt() != visible[i]) row.t_(visible[i]);
+                if (!visible[i]) continue;
                 shown++;
+                if (row == selectedRow) selectedEntry = row.entry;
             }
-            if (shown == 0) {
-                String msg = allEntries.isEmpty()
-                        ? "No clips in project"
-                        : "No matching clips";
-                listCol.gs(doR.sxw(dwm.nRx(msg), 6, 6, 8, 8));
-            }
-            updateDetailsPane(selectedEntry);
+            boolean failed = failedRow.uKt();
+            emptyRow.t_(shown == 0 && !(failed && rows.isEmpty()));
+            emptyLabel.beK(rows.isEmpty() ? "No clips in project" : "No matching clips");
+            updateDetailsPane(selectedEntry, true);
 
             int dupRemoved = Math.max(0, totalRawCount - allEntries.size());
             String summary = shown + (shown == 1 ? " clip" : " clips");
             if (dupRemoved > 0) {
                 summary += " (" + dupRemoved + " duplicate" + (dupRemoved == 1 ? "" : "s") + " hidden)";
             }
+            if (failed) summary = rows.isEmpty() ? "" : summary + ", from the last scan that worked";
             statusLabel.beK(summary);
         } catch (Throwable t) {
-            ClipPanelHooks.logError("rebuildListRows failed", t);
+            ClipPanelHooks.logError("filtering the list failed", t);
         }
     }
 
@@ -584,18 +760,40 @@ final class ClipPanelView {
         }
     }
 
+    /** A column that takes keys: a click or an arrow key gives the list the keyboard, and Bitwig asks the parents too. */
+    private static final class KeyColumn extends dXW {
+        private java.util.function.Predicate<eqG> keys;
+
+        static KeyColumn create(int gap, java.util.function.Predicate<eqG> keys) {
+            KeyColumn column = new KeyColumn();
+            column.upb(hGj.PDZ); // vertical
+            column.H_();
+            column.VWV(gap);
+            column.keys = keys;
+            return column;
+        }
+
+        @Override
+        public boolean PDZ(eqG key) {
+            return keys != null && keys.test(key) || super.PDZ(key);
+        }
+    }
+
     /** One native-looking, selectable, draggable clip row in the Clip Panel list. */
     private static final class ClipRow extends dXW {
         private final ClipEntry entry;
         private final Runnable onSelect;
+        private final Runnable onRelease;
 
-        private ClipRow(ClipEntry entry, Runnable onSelect) {
+        private ClipRow(ClipEntry entry, Runnable onSelect, Runnable onRelease) {
             this.entry = entry;
             this.onSelect = onSelect;
+            this.onRelease = onRelease;
         }
 
-        static ClipRow create(ClipEntry entry, boolean selected, egT selectBg, Runnable onSelect) {
-            ClipRow row = new ClipRow(entry, onSelect);
+        static ClipRow create(ClipEntry entry, boolean selected, egT selectBg, Runnable onSelect,
+                              Runnable onRelease) {
+            ClipRow row = new ClipRow(entry, onSelect, onRelease);
             row.upb(hGj.sxw); // horizontal
             row.H_();         // Bitwig 2-phase widget init
             row.VWV(6);       // horizontal gap
@@ -662,6 +860,12 @@ final class ClipPanelView {
                         }
                     }
 
+                    @Override
+                    public void sxw(dKX release) {
+                        super.sxw(release);
+                        onRelease.run(); // Bitwig's own click handling can take the keyboard back after the press
+                    }
+
                     /** A fresh copy of a hidden-arrangement clip, put on its track only for this drag. */
                     private ArrangementsBridge.Staged staged;
 
@@ -669,7 +873,7 @@ final class ClipPanelView {
                     public void sxw(epY drag) {
                         Object clip = entry.clip();
                         if (clip == null) return;
-                        ArrangementsBridge.ParkedClip parked = ArrangementsBridge.parkedOf(clip);
+                        ArrangementsBridge.ParkedClip parked = entry.origin();
                         if (parked != null) {
                             // Bitwig's clip drag (PFV) needs a clip that sits on a track: stage a copy first.
                             unstagePending();

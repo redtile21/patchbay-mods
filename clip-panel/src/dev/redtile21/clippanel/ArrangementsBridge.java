@@ -4,9 +4,9 @@ import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.WeakHashMap;
 import java.util.zip.GZIPInputStream;
 
 import bitwig.obf.fuq; // clip interface
@@ -35,8 +35,8 @@ import com.bitwig.ramona.core.hjh; // Ramona model object
  * {@code cue} (cue markers, skipped).
  *
  * <p>Fields are found by their serialized name through Bitwig's schema, so when the mod isn't loaded they simply
- * don't exist and this bridge reports nothing. Nothing is ever written. Decoded clips are detached copies: they're
- * cached per (owner, slot) and only decoded again when that slot's text changes.
+ * don't exist and this bridge reports nothing. Nothing is ever written. Decoded clips are detached copies: each
+ * panel caches them per (owner, slot) ({@link Cache}) and only decoded again when that slot's text changes.
  */
 final class ArrangementsBridge {
     static final int SLOTS = 32;
@@ -82,19 +82,34 @@ final class ArrangementsBridge {
     record ParkedClip(Object clip, ClipKind kind, String name, double lengthBeats, hjh owner, String key, String line) {
     }
 
-    /** Detached clip -> where it came from. Rebuilt per slot whenever that slot is decoded again. */
-    private static final Map<Object, ParkedClip> BY_CLIP =
-            Collections.synchronizedMap(new java.util.IdentityHashMap<>());
-
-    static ParkedClip parkedOf(Object clip) {
-        return clip == null ? null : BY_CLIP.get(clip);
-    }
-
     private record Decoded(String raw, List<ParkedClip> clips) {
     }
 
-    /** owner -> slot -> last decoded text and its clips. Weak keys: tracks that go away drop their cache. */
-    private static final Map<hjh, Decoded[]> CACHE = Collections.synchronizedMap(new WeakHashMap<>());
+    /**
+     * One panel's decoded clips: owner -> slot -> last decoded text and its clips. It belongs to the panel, not to a
+     * static map: every clip refers to its owner, and so to the whole project. (Up to 0.1.3 two static maps kept every
+     * closed project in memory; a WeakHashMap doesn't help when the values refer to the keys.)
+     */
+    static final class Cache {
+        private final Map<hjh, Decoded[]> decoded = new IdentityHashMap<>();
+
+        /** Drops the clips of tracks that weren't in the last scan. */
+        void keepOnly(java.util.Collection<hjh> owners) {
+            java.util.Set<hjh> present = Collections.newSetFromMap(new IdentityHashMap<>());
+            present.addAll(owners);
+            decoded.keySet().removeIf(owner -> !present.contains(owner));
+        }
+
+        int size() {
+            int n = 0;
+            for (Decoded[] slots : decoded.values()) for (Decoded d : slots) if (d != null) n += d.clips().size();
+            return n;
+        }
+
+        void clear() {
+            decoded.clear();
+        }
+    }
 
     private static int problemsLogged;
 
@@ -148,19 +163,17 @@ final class ArrangementsBridge {
      * The Note, Audio and Automation clips parked in {@code arrangement}'s slot on {@code owner}. Cached: decodes
      * only when the slot's text changed since the last call.
      */
-    static List<ParkedClip> parkedClips(hjh owner, Arrangement arrangement) {
+    static List<ParkedClip> parkedClips(Cache cache, hjh owner, Arrangement arrangement) {
         int slot = arrangement.slot();
         if (owner == null || slot < 0 || slot >= SLOTS) return List.of();
         String raw = readText(owner, slotField(slot), SLOT_BASE_ID + slot);
         if (raw == null || raw.isEmpty()) return List.of();
 
-        Decoded[] perSlot = CACHE.computeIfAbsent(owner, k -> new Decoded[SLOTS]);
+        Decoded[] perSlot = cache.decoded.computeIfAbsent(owner, k -> new Decoded[SLOTS]);
         Decoded cached = perSlot[slot];
         if (cached != null && (cached.raw() == raw || cached.raw().equals(raw))) return cached.clips();
 
-        if (cached != null) for (ParkedClip old : cached.clips()) BY_CLIP.remove(old.clip());
         List<ParkedClip> clips = decode(owner, raw);
-        for (ParkedClip c : clips) BY_CLIP.put(c.clip(), c);
         perSlot[slot] = new Decoded(raw, clips);
         return clips;
     }
