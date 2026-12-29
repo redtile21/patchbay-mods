@@ -24,6 +24,19 @@ component eb_limiter
     f32[4096] gd_buf;
     i32[4096] dq_pos;
     f32[4096] dq_val;
+    // the right channel's own gain. It is worked out only while it differs from the left's (split = 1).
+    f32[4096] gt_r;
+    f32[4096] eb_r;
+    f32[4096] gd_r;
+    i32[4096] dqr_pos;
+    f32[4096] dqr_val;
+    i32 dqr_head = 0;
+    i32 dqr_count = 0;
+    f64 gsum_r = 0.0;
+    f32 fast_r = 1.0;
+    f32 slow_r = 1.0;
+    i32 split = 0;
+    i32 same_n = 0;
     i32 runtime_magic = 0;
     i32 wp = 0;
     i32 dq_head = 0;
@@ -57,6 +70,10 @@ component eb_limiter
     f32<2> h9 = 0.0;
     f32<2> h10 = 0.0;
     f32<2> h11 = 0.0;
+    f32<2> h12 = 0.0;
+    f32<2> h13 = 0.0;
+    f32<2> h14 = 0.0;
+    f32<2> h15 = 0.0;
     f32 piv_l = 0.0;
     f32 piv_r = 0.0;
     f32 fast = 1.0;
@@ -77,6 +94,7 @@ component eb_limiter
     f32 vu_in = 0.0;
     f32 vu_out = 0.0;
     f32 vu_k = 0.0;
+    f32 meter_k = 0.9998;
     f32 vu_sr = 0.0;
     i32 vu_n = 0;
     f32 vu_pack = 0.0;
@@ -157,6 +175,44 @@ component eb_limiter
         pn = n;
     }
 
+    // The right channel's window minimum: a queue of (position, needed gain), gains rising from front to back. Push drops every entry
+    // at or above the new one from the back.
+    void dqr_push(i32 pos, f32 v)
+    {
+        i32 go = 1;
+        while (go == 1)
+        {
+            go = 0;
+            if (dqr_count > 0)
+            {
+                i32 tl = wrap(dqr_head + dqr_count - 1);
+                if (dqr_val[tl] >= v)
+                {
+                    dqr_count = dqr_count - 1;
+                    go = 1;
+                }
+            }
+        }
+        i32 nt = wrap(dqr_head + dqr_count);
+        dqr_pos[nt] = pos;
+        dqr_val[nt] = v;
+        dqr_count = dqr_count + 1;
+    }
+    void rebuild_r(i32 n)
+    {
+        dqr_head = 0;
+        dqr_count = 0;
+        gsum_r = 0.0;
+        i32 back = n - 1;
+        while (back >= 0)
+        {
+            i32 bp = wrap(wp - back);
+            dqr_push(bp, gt_r[bp]);
+            gsum_r = gsum_r + cast(eb_r[bp], f64);
+            back = back - 1;
+        }
+    }
+
     reset
     {
         runtime_magic = 0;
@@ -164,14 +220,21 @@ component eb_limiter
 
     process
     {
-        if (runtime_magic != 715410)
+        if (runtime_magic != 715411)
         {
-            runtime_magic = 715410;
+            runtime_magic = 715411;
             wp = 0;
             dq_head = 0;
             dq_count = 0;
             pn = -1;
             gsum = 0.0;
+            dqr_head = 0;
+            dqr_count = 0;
+            gsum_r = 0.0;
+            fast_r = 1.0;
+            slow_r = 1.0;
+            split = 0;
+            same_n = 0;
             p_sr = 0.0;
             p_rel = -1.0;
             first_run = 1;
@@ -187,6 +250,10 @@ component eb_limiter
             h9 = 0.0;
             h10 = 0.0;
             h11 = 0.0;
+            h12 = 0.0;
+            h13 = 0.0;
+            h14 = 0.0;
+            h15 = 0.0;
             piv_l = 0.0;
             piv_r = 0.0;
             fast = 1.0;
@@ -216,6 +283,11 @@ component eb_limiter
                 gd_buf[j] = 1.0;
                 dq_pos[j] = 0;
                 dq_val[j] = 1.0;
+                gt_r[j] = 1.0;
+                eb_r[j] = 1.0;
+                gd_r[j] = 1.0;
+                dqr_pos[j] = 0;
+                dqr_val[j] = 1.0;
                 j = j + 1;
             }
         }
@@ -225,6 +297,7 @@ component eb_limiter
             p_sr = sr;
             ksm = 1.0 - exp(-1.0 / (0.007 * sr));
             k_sa = exp(-1.0 / (0.05 * sr));
+            meter_k = exp(-1.0 / (0.104 * sr));
             lat = 320;
             p_rel = -1.0;
         }
@@ -273,8 +346,12 @@ component eb_limiter
             rel_scale = 0.5;
         }
 
-        // Detector, 6 samples late: the sample peak of h6, or with True Peak the larger of it and the 8x
+        // Detector, 8 samples late: the sample peak of h8, or with True Peak the larger of it and the 8x
         // interpolated points in the intervals on either side of it.
+        h15 = h14;
+        h14 = h13;
+        h13 = h12;
+        h12 = h11;
         h11 = h10;
         h10 = h9;
         h9 = h8;
@@ -287,42 +364,83 @@ component eb_limiter
         h2 = h1;
         h1 = h0;
         h0 = x;
-        f32 a = fabs(h6[0]);
-        f32 b = fabs(h6[1]);
+        f32 a = fabs(h8[0]);
+        f32 b = fabs(h8[1]);
         f32 thr = ceil_lin;
         if (true_peak)
         {
-            f32<> tpp0 = -0.000193410674 * h0 + 0.001796316593 * h1 - 0.006918033186 * h2 + 0.019274515163 * h3 - 0.047001448394 * h4 + 0.129910312097 * h5 + 0.973190410475 * h6 - 0.096538868395 * h7 + 0.037714404246 * h8 - 0.015203919556 * h9 + 0.005140534596 * h10 - 0.001170812965 * h11;
-            f32<> tpp1 = -0.000529141924 * h0 + 0.004039617574 * h1 - 0.014719014388 * h2 + 0.039965618472 * h3 - 0.097098584860 * h4 + 0.285256332934 * h5 + 0.895311529372 * h6 - 0.156231183213 * h7 + 0.062447397576 * h8 - 0.024852365931 * h9 + 0.008119230134 * h10 - 0.001709435746 * h11;
-            f32<> tpp2 = -0.000971589691 * h0 + 0.006360951963 * h1 - 0.022046429641 * h2 + 0.058489271417 * h3 - 0.142111990909 * h4 + 0.454242550501 * h5 + 0.774353827215 * h6 - 0.180042252414 * h7 + 0.073086174318 * h8 - 0.028637556296 * h9 + 0.009010388179 * h10 - 0.001733344643 * h11;
-            f32<> tpp3 = -0.001424347127 * h0 + 0.008226143449 * h1 - 0.027246606237 * h2 + 0.070807877568 * h3 - 0.172795799300 * h4 + 0.622432731647 * h5 + 0.622432731647 * h6 - 0.172795799300 * h7 + 0.070807877568 * h8 - 0.027246606237 * h9 + 0.008226143449 * h10 - 0.001424347127 * h11;
-            f32<> tpp4 = -0.001733344643 * h0 + 0.009010388179 * h1 - 0.028637556296 * h2 + 0.073086174318 * h3 - 0.180042252414 * h4 + 0.774353827215 * h5 + 0.454242550501 * h6 - 0.142111990909 * h7 + 0.058489271417 * h8 - 0.022046429641 * h9 + 0.006360951963 * h10 - 0.000971589691 * h11;
-            f32<> tpp5 = -0.001709435746 * h0 + 0.008119230134 * h1 - 0.024852365931 * h2 + 0.062447397576 * h3 - 0.156231183213 * h4 + 0.895311529372 * h5 + 0.285256332934 * h6 - 0.097098584860 * h7 + 0.039965618472 * h8 - 0.014719014388 * h9 + 0.004039617574 * h10 - 0.000529141924 * h11;
-            f32<> tpp6 = -0.001170812965 * h0 + 0.005140534596 * h1 - 0.015203919556 * h2 + 0.037714404246 * h3 - 0.096538868395 * h4 + 0.973190410475 * h5 + 0.129910312097 * h6 - 0.047001448394 * h7 + 0.019274515163 * h8 - 0.006918033186 * h9 + 0.001796316593 * h10 - 0.000193410674 * h11;
-            f32 iv_l = fmax(fmax(fmax(fmax(fmax(fmax(fabs(tpp0[0]), fabs(tpp1[0])), fabs(tpp2[0])), fabs(tpp3[0])), fabs(tpp4[0])), fabs(tpp5[0])), fabs(tpp6[0]));
-            f32 iv_r = fmax(fmax(fmax(fmax(fmax(fmax(fabs(tpp0[1]), fabs(tpp1[1])), fabs(tpp2[1])), fabs(tpp3[1])), fabs(tpp4[1])), fabs(tpp5[1])), fabs(tpp6[1]));
+            f32<> ts0 = h0 + h15;
+            f32<> td0 = h0 - h15;
+            f32<> ts1 = h1 + h14;
+            f32<> td1 = h1 - h14;
+            f32<> ts2 = h2 + h13;
+            f32<> td2 = h2 - h13;
+            f32<> ts3 = h3 + h12;
+            f32<> td3 = h3 - h12;
+            f32<> ts4 = h4 + h11;
+            f32<> td4 = h4 - h11;
+            f32<> ts5 = h5 + h10;
+            f32<> td5 = h5 - h10;
+            f32<> ts6 = h6 + h9;
+            f32<> td6 = h6 - h9;
+            f32<> ts7 = h7 + h8;
+            f32<> td7 = h7 - h8;
+            f32<> tpe1 = -0.003173510051 * ts0 + 0.006064345278 * ts1 - 0.010354743433 * ts2 + 0.016693760574 * ts3 - 0.026446383163 * ts4 + 0.043312213626 * ts5 - 0.082679745691 * ts6 + 0.556584062860 * ts7;
+            f32<> tpo1 = 0.000868544939 * td0 - 0.001309393555 * td1 + 0.001924655027 * td2 - 0.002862140948 * td3 + 0.004533007037 * td4 - 0.008384564776 * td5 + 0.022691765511 * td6 - 0.419529611026 * td7;
+            f32<> tpe2 = -0.005800811346 * ts0 + 0.011125097533 * ts1 - 0.019022409870 * ts2 + 0.030667342408 * ts3 - 0.048498825056 * ts4 + 0.078972249389 * ts5 - 0.147272656554 * ts6 + 0.599830013497 * ts7;
+            f32<> tpo2 = 0.001069899744 * td0 - 0.001612943189 * td1 + 0.002369938936 * td2 - 0.003520891153 * td3 + 0.005563722757 * td4 - 0.010229432278 * td5 + 0.027043387609 * td6 - 0.302499141645 * td7;
+            f32<> tpe3 = -0.007530261004 * ts0 + 0.014473866695 * ts1 - 0.024769463767 * ts2 + 0.039932731925 * ts3 - 0.063086532363 * ts4 + 0.102377598403 * ts5 - 0.188366405148 * ts6 + 0.626968465260 * ts7;
+            f32<> tpo3 = 0.000699004103 * td0 - 0.001053792322 * td1 + 0.001548014766 * td2 - 0.002298469208 * td3 + 0.003627166762 * td4 - 0.006645282655 * td5 + 0.017332102975 * td6 - 0.158433443338 * td7;
+            f32<> tpe4 = -0.008133170809 * ts0 + 0.015644334920 * ts1 - 0.026780192145 * ts2 + 0.043174512032 * ts3 - 0.068184717754 * ts4 + 0.110526859912 * ts5 - 0.202466936250 * ts6 + 0.636219310094 * ts7;
+            f32 iv_l = fmax(fmax(fmax(fabs(tpe1[0]) + fabs(tpo1[0]), fabs(tpe2[0]) + fabs(tpo2[0])), fabs(tpe3[0]) + fabs(tpo3[0])), fabs(tpe4[0]));
+            f32 iv_r = fmax(fmax(fmax(fabs(tpe1[1]) + fabs(tpo1[1]), fabs(tpe2[1]) + fabs(tpo2[1])), fabs(tpe3[1]) + fabs(tpo3[1])), fabs(tpe4[1]));
             a = fmax(a, fmax(iv_l, piv_l));
             b = fmax(b, fmax(iv_r, piv_r));
             piv_l = iv_l;
             piv_r = iv_r;
-            thr = ceil_lin * 0.9885530946569389;
+            thr = ceil_lin * 0.9772372209558107;
         }
         f32 lk = bound(stereo_link, 0.0, 100.0) * 0.01;
-        f32 peak = lk * fmax(a, b) + (1.0 - lk) * (a + b) * 0.5;
+        // Stereo Link: the level each channel answers to goes from its own peak (0 %) to the louder one's (100 %). It is
+        // never below the channel's own peak, so the ceiling holds at every setting.
+        f32 peak = fmax(a, b);
+        f32 lev_l = lk * peak + (1.0 - lk) * a;
+        f32 lev_r = lk * peak + (1.0 - lk) * b;
         f32 need = 1.0;
-        if (peak > thr)
+        if (lev_l > thr)
         {
-            need = thr / peak;
+            need = thr / lev_l;
+        }
+        f32 need_r = 1.0;
+        if (lev_r > thr)
+        {
+            need_r = thr / lev_r;
         }
 
-        // Lookahead window n (1 .. lat - 6 + 1 samples); the latency stays lat whatever n is.
-        f32 nf = fmax(1.0, fmin(floor(bound(lookahead, 0.0, 5.0) * 0.001 * sr), cast(lat - 6 + 1, f32)));
+        // Lookahead window n (1 .. lat - 8 + 1 samples); the latency stays lat whatever n is.
+        f32 nf = fmax(1.0, fmin(floor(bound(lookahead, 0.0, 5.0) * 0.001 * sr), cast(lat - 8 + 1, f32)));
         i32 n = cast(nf, i32);
         i32 prev = wp;
         wp = wrap(wp + 1);
         dl[wp] = x;
         gt_buf[wp] = need;
         eb_buf[wp] = eb_buf[prev];
+        gt_r[wp] = need_r;
+        eb_r[wp] = eb_r[prev];
+        i32 fresh = 0;
+        if (n != pn)
+        {
+            fresh = 1;
+        }
+        if (need_r != need)
+        {
+            same_n = 0;
+            if (split == 0)
+            {
+                split = 1;
+                fresh = 1;
+            }
+        }
         if (n != pn)
         {
             rebuild(n);
@@ -344,6 +462,31 @@ component eb_limiter
             }
         }
         f32 gmin = dq_val[dq_head];
+        f32 gmin_r = gmin;
+        if (split == 1)
+        {
+            if (fresh == 1)
+            {
+                rebuild_r(n);
+            }
+            else
+            {
+                dqr_push(wp, need_r);
+                gsum_r = gsum_r - cast(eb_r[wrap(wp - n)], f64) + cast(eb_r[wp], f64);
+            }
+            drop = 1;
+            while (drop == 1)
+            {
+                drop = 0;
+                if (wrap(wp - dqr_pos[dqr_head]) >= n)
+                {
+                    dqr_head = wrap(dqr_head + 1);
+                    dqr_count = dqr_count - 1;
+                    drop = 1;
+                }
+            }
+            gmin_r = dqr_val[dqr_head];
+        }
 
         // Release (instant attack on the window minimum, so the envelope never rises above it).
         f32 rel_ms = bound(release, 1.0, 1000.0) * rel_scale;
@@ -355,8 +498,20 @@ component eb_limiter
             k_sr2 = exp(-1.0 / (3.0 * rel_ms * 0.001 * sr));
         }
         f32 env = 1.0;
+        f32 env_r = 1.0;
         if (auto_release)
         {
+            if (split == 1)
+            {
+                fast_r = fmin(gmin_r, k_rf * fast_r + (1.0 - k_rf) * gmin_r);
+                f32 kr = k_sr2;
+                if (gmin_r < slow_r)
+                {
+                    kr = k_sa;
+                }
+                slow_r = kr * slow_r + (1.0 - kr) * gmin_r;
+                env_r = fmin(fast_r, slow_r);
+            }
             // Two stages: a fast one follows the peaks and recovers at a quarter of Release; a slow one (50 ms
             // attack, three times Release) only moves under sustained limiting and holds the gain down there.
             fast = fmin(gmin, k_rf * fast + (1.0 - k_rf) * gmin);
@@ -373,22 +528,54 @@ component eb_limiter
             fast = fmin(gmin, k_rel * fast + (1.0 - k_rel) * gmin);
             slow = fast;
             env = fast;
+            if (split == 1)
+            {
+                fast_r = fmin(gmin_r, k_rel * fast_r + (1.0 - k_rel) * gmin_r);
+                slow_r = fast_r;
+                env_r = fast_r;
+            }
         }
         gsum = gsum + cast(env - eb_buf[wp], f64);
         eb_buf[wp] = env;
         gd_buf[wp] = cast(gsum / cast(n, f64), f32);
+        if (split == 1)
+        {
+            gsum_r = gsum_r + cast(env_r - eb_r[wp], f64);
+            eb_r[wp] = env_r;
+            gd_r[wp] = cast(gsum_r / cast(n, f64), f32);
+            // Once both have asked for the same gain for longer than any window, one is enough again.
+            same_n = same_n + 1;
+            if (fabs(fast_r - fast) > 0.000001 || fabs(slow_r - slow) > 0.000001)
+            {
+                same_n = 0;
+            }
+            if (same_n > lat)
+            {
+                split = 0;
+            }
+        }
+        else
+        {
+            fast_r = fast;
+            slow_r = slow;
+            eb_r[wp] = env;
+            gd_r[wp] = gd_buf[wp];
+        }
 
         // Delayed audio (lat samples) times the box-averaged gain, read late enough that it is at or below each
         // sample's need when that sample leaves. The clamp is only a safety net.
-        gain = gd_buf[wrap(wp - (lat - 6 - (n - 1)))];
+        i32 rp = wrap(wp - (lat - 8 - (n - 1)));
+        f32 g_l = gd_buf[rp];
+        f32 g_r = gd_r[rp];
+        gain = fmin(g_l, g_r);      // the most reduction, for the meters
         f32<> d = dl[wrap(wp - lat)];
-        f32<> y = d * gain;
+        f32<> y = <d[0] * g_l, d[1] * g_r>;
         y = <bound(y[0], 0.0 - ceil_lin, ceil_lin), bound(y[1], 0.0 - ceil_lin, ceil_lin)>;
         out = y;
 
-        meter_l = fmax(fabs(y[0]), meter_l * 0.9998);
-        meter_r = fmax(fabs(y[1]), meter_r * 0.9998);
-        in_hold = fmax(peak, in_hold * 0.9998);
+        meter_l = fmax(fabs(y[0]), meter_l * meter_k);
+        meter_r = fmax(fabs(y[1]), meter_r * meter_k);
+        in_hold = fmax(peak, in_hold * meter_k);
         f32 omax = fmax(fabs(y[0]), fabs(y[1]));
         f32 hold_len = 5.0 * sr;
         if (peak >= in_pk)

@@ -13,6 +13,8 @@ component eb_meter
     i32 runtime_magic = 0;
     f32 p_sr = 0.0;
     f32 env_l = 0.0;
+    f32 meter_k = 0.99997;
+    f32 tp_k = 0.9999;       // the peak and true-peak holds, once they let go
     f32 env_r = 0.0;
     f32 b0_1 = 1.0;
     f32 b1_1 = 0.0;
@@ -133,6 +135,9 @@ component eb_meter
         if (sr != p_sr)
         {
             p_sr = sr;
+            // the same fall times at every sample rate (0.99997 and 0.9999 a sample at 48 kHz)
+            meter_k = exp(-1.0 / (0.694 * sr));
+            tp_k = exp(-1.0 / (0.208 * sr));
             // ITU-R BS.1770 K-weighting: high shelf then 38 Hz high-pass.
             f32 w1 = 3.141592654 * 1681.9744509555319 / sr;
             f32 kk1 = sin(w1) / cos(w1);
@@ -298,12 +303,12 @@ component eb_meter
             tp_n = tp_n - 1.0;
             if (tp_n < 0.0)
             {
-                tp_hold = tp_hold * 0.9999;
+                tp_hold = tp_hold * tp_k;
             }
         }
         }
-        env_l = fmax(fabs(x[0]), env_l * 0.99997);
-        env_r = fmax(fabs(x[1]), env_r * 0.99997);
+        env_l = fmax(fabs(x[0]), env_l * meter_k);
+        env_r = fmax(fabs(x[1]), env_r * meter_k);
         // Peak hold: the largest recent peak of either channel, kept for five seconds.
         if (pk >= hold)
         {
@@ -315,7 +320,7 @@ component eb_meter
             hold_n = hold_n - 1.0;
             if (hold_n < 0.0)
             {
-                hold = hold * 0.9999;
+                hold = hold * tp_k;
             }
         }
         // The display values, every 32 samples (the logs are the expensive part).

@@ -27,19 +27,26 @@ final class Samples {
 
     record Ref(String name, String projectPath, Set<String> absolutes) {}
 
-    /** Every file reference in the stored arrangements (and the Unplaced), by project path. */
-    static Map<String, Ref> parked(nB3 project) {
+    /** The slots of the listed arrangements, out of an owner's {@code slots} (by number). */
+    static List<String> stored(Index index, String[] slots) {
+        List<String> out = new ArrayList<>();
+        for (Index.Arrangement a : index.arrangements) {
+            if (a.slot() < 0 || a.slot() >= slots.length) continue;
+            String value = slots[a.slot()];
+            if (value != null && !value.isEmpty()) out.add(value);
+        }
+        return out;
+    }
+
+    /** Every file reference in stored slots (and their Unplaced), by project path. Slow: it unpacks every clip. */
+    static Map<String, Ref> refs(List<String> slots) {
         Map<String, Ref> refs = new LinkedHashMap<>();
-        Index index = Engine.index(project);
-        for (hjh owner : Owners.all(project)) {
-            if (!(owner instanceof bitwig.obf.fwd)) continue; // only tracks hold audio clips
-            for (Index.Arrangement a : index.arrangements) {
-                for (String line : Codec.parse(Fields.slot(a.slot()).VWV(owner)).getOrDefault("clips", List.of())) {
-                    try {
-                        scan(Codec.decode(line), Codec.isTagged(line), refs);
-                    } catch (Throwable t) {
-                        Fields.MOD.log("reading a stored clip's files failed: " + t);
-                    }
+        for (String slot : slots) {
+            for (String line : Codec.parse(slot).getOrDefault("clips", List.of())) {
+                try {
+                    scan(Codec.decode(line), Codec.isTagged(line), refs);
+                } catch (Throwable t) {
+                    Fields.MOD.log("reading a stored clip's files failed: " + t);
                 }
             }
         }
@@ -147,36 +154,37 @@ final class Samples {
             });
 
     /**
-     * Called as Bitwig saves into {@code target}: copies each stored-only file that isn't in the target project yet.
-     * What to copy is worked out here, on the UI thread (it reads the project); the copying runs on {@link #COPIER},
-     * so a Save As that brings large samples along doesn't freeze Bitwig. Each file is copied to a temporary name
-     * first, so an interrupted copy never leaves a half file under the real name. Never throws. Returns the paths
-     * that couldn't be found anywhere.
+     * After a save into {@code target}: copies each file that only {@code storedClips} (see {@link #stored}) use and
+     * that isn't in the target project yet. All of it runs on {@link #COPIER}: finding the files means unpacking every
+     * stored clip (about 350 ms for ten arrangements of 377 clips, which froze Bitwig on every save up to 0.5.3), and
+     * a Save As can bring large samples along. Each file is copied to a temporary name first, so an interrupted copy
+     * never leaves a half file under the real name.
      */
-    static List<String> beforeSave(nB3 project, File oldFile, File target) {
-        List<String> missing = new ArrayList<>();
+    static void afterSave(List<String> storedClips, File oldFile, File target) {
+        COPIER.execute(() -> {
+            try { bring(storedClips, oldFile, target); }
+            catch (Throwable t) { Fields.MOD.log("checking stored arrangements' samples failed", t); }
+        });
+    }
+
+    /** Runs on {@link #COPIER}. */
+    private static void bring(List<String> storedClips, File oldFile, File target) {
         long t0 = System.nanoTime();
-        try {
-            File folder = target.getParentFile();
-            File oldFolder = oldFile == null ? null : oldFile.getParentFile();
-            Map<String, Ref> refs = parked(project);
-            Map<File, File> copies = new LinkedHashMap<>();
-            for (Ref ref : refs.values()) {
-                File dest = new File(folder, ref.projectPath());
-                if (!isInside(folder, dest)) continue; // a path leaving the project: not ours to write
-                if (dest.isFile()) continue;
-                File from = source(ref, oldFolder);
-                if (from == null) { missing.add(ref.projectPath()); continue; }
-                copies.put(dest, from);
-            }
-            long planned = (System.nanoTime() - t0) / 1_000_000;
-            if (!missing.isEmpty()) Engine.toast(missing.size() + " sample(s) used by other arrangements can't be found (see the log)");
-            List<String> notFound = List.copyOf(missing);
-            COPIER.execute(() -> copy(refs.size(), copies, notFound, planned));
-        } catch (Throwable t) {
-            Fields.MOD.log("checking stored arrangements' samples failed", t);
+        List<String> missing = new ArrayList<>();
+        File folder = target.getParentFile();
+        File oldFolder = oldFile == null ? null : oldFile.getParentFile();
+        Map<String, Ref> refs = refs(storedClips);
+        Map<File, File> copies = new LinkedHashMap<>();
+        for (Ref ref : refs.values()) {
+            File dest = new File(folder, ref.projectPath());
+            if (!isInside(folder, dest)) continue; // a path leaving the project: not ours to write
+            if (dest.isFile()) continue;
+            File from = source(ref, oldFolder);
+            if (from == null) { missing.add(ref.projectPath()); continue; }
+            copies.put(dest, from);
         }
-        return missing;
+        if (!missing.isEmpty()) Engine.toastLater(missing.size() + " sample(s) used by other arrangements can't be found (see the log)");
+        copy(refs.size(), copies, missing, (System.nanoTime() - t0) / 1_000_000);
     }
 
     /** Runs on {@link #COPIER}. */
@@ -206,12 +214,8 @@ final class Samples {
                 + (failed.isEmpty() ? "" : ", " + failed.size() + " failed " + failed)
                 + " (" + plannedMs + " ms to plan, " + (System.nanoTime() - t0) / 1_000_000 + " ms to copy)");
         int done = copied, bad = failed.size();
-        if (done > 0 || bad > 0) {
-            bitwig.obf.dqY.qXe().asyncExec(() -> {
-                if (done > 0) Engine.toast(done + " sample(s) used only by other arrangements copied into the project");
-                if (bad > 0) Engine.toast(bad + " sample(s) used by other arrangements couldn't be copied (see the log)");
-            });
-        }
+        if (done > 0) Engine.toastLater(done + " sample(s) used only by other arrangements copied into the project");
+        if (bad > 0) Engine.toastLater(bad + " sample(s) used by other arrangements couldn't be copied (see the log)");
     }
 
     /** For Check: the stored-only files missing from the project (none of their known places has them). */
@@ -219,7 +223,15 @@ final class Samples {
         List<String> missing = new ArrayList<>();
         if (projectFile == null) return missing;
         File folder = projectFile.getParentFile();
-        for (Ref ref : parked(project).values()) {
+        Index index = Engine.index(project);
+        List<String> clips = new ArrayList<>();
+        for (hjh owner : Owners.all(project)) {
+            if (!(owner instanceof bitwig.obf.fwd)) continue; // only tracks hold audio clips
+            String[] slots = new String[Fields.SLOTS];
+            for (int n = 0; n < Fields.SLOTS; n++) slots[n] = Fields.slot(n).VWV(owner);
+            clips.addAll(stored(index, slots));
+        }
+        for (Ref ref : refs(clips).values()) {
             if (!new File(folder, ref.projectPath()).isFile() && source(ref, null) == null) missing.add(ref.projectPath());
         }
         return missing;

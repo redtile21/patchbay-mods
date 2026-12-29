@@ -8,7 +8,7 @@ SPEC = {
         ("Width", "WIDTH", 0.0, 200.0, 100.0, 0, "Stereo width, 100 is unchanged", "stereo_width"),
         ("Bass Mono", "BASS_HZ", 2.995732273554, 6.214608098422, 2.995732273554, 0, "Makes everything below this frequency mono; off at 20 Hz", "bass_mono"),
     ],
-    "cols": 2, "revision": 40,
+    "cols": 2, "revision": 41,
     # The hardware look (common/retro.py): positions in grid units
     "retro": {
         "width": 67,

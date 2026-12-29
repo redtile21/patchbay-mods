@@ -223,7 +223,40 @@ def t_nonfinite():
     check("finite output", np.isfinite(out).all())
 
 
-TESTS = {"latency": t_latency, "flat": t_flat, "alias": t_alias, "nyquist": t_nyquist, "character": t_character,
+def t_device():
+    print("device: saturation.nitro itself, run as C (common/nitro_c.py), against this model; left and right differ")
+    import nitro_c
+    unit = nitro_c.Unit((ref.Path(ref.__file__).resolve().parent / "saturation.nitro").read_text())
+    rng = np.random.default_rng(5)
+    n = int(0.4 * SR)
+    t = np.arange(n) / SR
+    x = np.stack([0.5 * np.sin(2 * math.pi * 331 * t) + 0.05 * rng.standard_normal(n), saw(277.0, 0.4, 0.3)], axis=1)
+    x[n // 3:n // 3 + 2000] = 0.0       # equal inputs take ADAA2's simpler forms
+    for kind in range(9):
+        for q, mix, bias in ((0, 100.0, 0.0), (1, 60.0, 0.4)):
+            y, _ = unit.run(x, SR, sat_type=kind, drive=12.0, bias=bias, mix=mix, oversampling=q)
+            want, _, _ = ref.process(x, SR, type=kind, drive=12.0, bias=bias, mix=mix, quality=q)
+            e = db(rms(y - want) / rms(want))
+            check(f"{ref.TYPES[kind]:11s} {'4x' if q else '2x'} Mix {mix:3.0f} Bias {bias}: difference {e:.0f} dB", e < -70)
+
+
+def t_dry_rest():
+    print("dry_rest: at Mix 100 % the dry path rests; its filters start clean DRY_WARM samples before Mix moves")
+    print("          (the error as heard: times the dry share while Mix glides from 100 % to 0 %):")
+    x = np.random.default_rng(3).standard_normal(int(0.5 * SR)) * 0.25
+    s, w = 9000, ref.DRY_WARM
+    share = 1 - 0.01 * ref.smooth(ref.mix_go(np.where(np.arange(len(x)) < s, 100.0, 0.0)), len(x), SR)[s + w:]
+    for q in (0, 1):
+        e = (ref.dry_channel(x, q)[s + w:] - ref.dry_channel(x[s:], q)[w:]) * share
+        check(f"{'4x' if q else '2x'}: warmed against always running {db(np.max(np.abs(e))):.1f} dBFS", db(np.max(np.abs(e))) < -80)
+    mix = np.where(np.arange(4000) < 1000, 100.0, 40.0)
+    go = ref.mix_go(mix)
+    check("Mix waits DRY_WARM samples, then follows", np.all(go[:1000 + w - 1] == 100) and np.all(go[1000 + w + 1:] == 40))
+    gate = np.where((np.arange(int(3 * SR)) // 6000) % 2 == 0, 40.0, 100.0)
+    check("Mix switched on and off 100 % in rhythm isn't held back", np.array_equal(ref.mix_go(gate), gate))
+
+
+TESTS = {"device": t_device, "dry_rest": t_dry_rest, "latency": t_latency, "flat": t_flat, "alias": t_alias, "nyquist": t_nyquist, "character": t_character,
          "peak": t_peak, "zipper": t_zipper, "autogain": t_autogain, "precision": t_precision, "nonfinite": t_nonfinite}
 
 if __name__ == "__main__":

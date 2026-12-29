@@ -20,6 +20,7 @@ component eb_gain
     f32 vu_l = 0.0;
     f32 vu_r = 0.0;
     f32 vu_k = 0.0;
+    f32 meter_k = 0.999;
     f32 vu_sr = 0.0;
     f32 pk_l = 0.0;
     f32 pk_r = 0.0;
@@ -230,13 +231,14 @@ component eb_gain
         f32 al = fabs(l);
         f32 ar = fabs(r);
         f32 hold_len = 5.0 * sr;
-        env_l = fmax(al, env_l * 0.999);
-        env_r = fmax(ar, env_r * 0.999);
         if (sr != vu_sr)
         {
             vu_sr = sr;
             vu_k = 1.0 - exp(-1.0 / (0.065 * sr));
+            meter_k = exp(-1.0 / (0.0208 * sr));      // the same fall time at every sample rate (0.999 a sample at 48 kHz)
         }
+        env_l = fmax(al, env_l * meter_k);
+        env_r = fmax(ar, env_r * meter_k);
         vu_l = vu_l + vu_k * (env_l - vu_l);
         vu_r = vu_r + vu_k * (env_r - vu_r);
         if (al >= pk_l)

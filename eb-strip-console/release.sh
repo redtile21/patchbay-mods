@@ -42,6 +42,7 @@ mkdir -p "$D/Devices" "$D/Presets/EB BlackStrip" "$D/images"
 cp "$DEVICES/EB BlackStrip.bwdevice" "$DEVICES/EB Visualizer.bwdevice" "$D/Devices/"
 for u in $UNITS; do cp "$DEVICES/EB $u.bwdevice" "$D/Devices/"; done
 cp "$STRIP"/presets/*.bwpreset "$D/Presets/EB BlackStrip/"
+cp -R "$STRIP"/presets/units/EB* "$D/Presets/"          # the single units' (make_unit_presets.py)
 cp "$HERE/README.md" "$D/"
 for img in $(grep -o '](images/[^)]*)' "$HERE/README.md" | sed 's/^](//; s/)$//' | sort -u); do
   cp "$HERE/$img" "$D/$img"

@@ -338,6 +338,11 @@ Read Patchbay's `writing.md` for the API. Lessons:
   dropdown by `SLOTn_TYPE`, not by walk order.
 - Reflection walks over an object's fields work for finding owners (device → track → document root), with a
   visited set, both down and up.
+- **While a project loads, setters run before the object has a device or track.** A search upward then fails. Don't
+  remember that as "not ours": look again a little later (EB Strip Console's `armLater`). Before 1.0.5 it gave up on every
+  strip of a reopened project. Test with a saved project after a Bitwig restart, not only with a fresh device.
+- When a mod links itself to a loaded project, compare first and write only what differs. Otherwise opening a project
+  marks it as changed and adds undo steps.
 - Look at how Bitwig does a thing before doing it yourself: deleting a device through the chain's own delete method
   removes it from the saved list. A lower-level "remove" only hid it on screen, and it came back on reload.
 
@@ -553,6 +558,12 @@ running the same Bitwig version, but that hasn't been tested on Windows yet.
   Users read a family of devices faster when they all follow one layout.
 - **Presets instead of a "save as default" feature.** Bitwig's presets already work. Remote control pages also live
   in presets (not in the `.bwdevice`), so ship a default preset that sets them up.
+- **Default remote-control pages** (6.1.10): a device added new gets the pages of `Default.bwremotecontrols`, looked for in
+  the user library's `.settings/devices/<UUID>/` (what the user saved as default), then in `device-settings/<UUID>/` in
+  Bitwig's own library. Without either, the log says "Default factory remote controls missing for device". A mod can
+  answer the second place for its devices (EB Strip Console's `RemoteControls`). The file's document version must be the
+  presets' (198), not the newer one of a `.bwdevice` (207): Bitwig refuses that one without a word in the log. Test
+  such files with Bitwig's own reader (`eb-strip-console/test/ReadPages.java`), not only with our codec.
 - **Small, composable devices.** Each unit works on its own; the strip is a container of units, so every unit can be
   tested alone, and units can't push one Nitro core past its limits.
 - Expect some features to be session-only: a mod's memory (A/B snapshots, remembered settings) doesn't save with

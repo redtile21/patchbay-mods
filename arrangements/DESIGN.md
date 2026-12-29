@@ -206,7 +206,8 @@ M3 is split in two. **M3a** is built (0.3.0-dev.5) and confirmed live (backup, r
 - **Trash** (`<Project>.arrangements-trash`, entries kept 30 days):
   - **Delete Arrangement** first keeps the arrangement there (everything on the timelines plus its Unplaced).
     **Restore Deleted Arrangement** brings the latest one back as "<name> (restored)" after the active one.
-  - **Deleted tracks:** no clean hook for Bitwig's track deletion was found (`delete_tracks` is a project command,
+  - **Deleted tracks: removed in 0.5.4-dev.5** (see that section); what follows is how it worked and why devices were
+    never restored. No clean hook for Bitwig's track deletion was found (`delete_tracks` is a project command,
     `Mnv` #2265, with no handler to hook simply). Content isn't lost until a save (Undo brings the track back), so
     on save the mod compares the project with the previous backup: a track that's gone (matched by UUID) and had
     content in other arrangements goes to the trash, with a message. **Restore Deleted Track** (0.4.0-dev.4, the
@@ -478,7 +479,7 @@ Open questions:
   Arrangement, Duplicate Arrangement.
 - **Play menu:** one "Arrangements" submenu with the utilities, all menu-only (no Commander entry or shortcut):
   Show All, Export as Projects, Check Arrangements, Restore from Backup, Show Trash, Restore Deleted
-  Arrangement, Restore Deleted Track. The framework sorts it alphabetically by menu label.
+  Arrangement. The framework sorts it alphabetically by menu label.
 - **Dropped in dev.9:** Rename, Delete and Move as actions. dev.8's Rename Arrangement started renaming in the
   block's name field (`duF.fBD()` → `IKw`), and did nothing when the Inspector wasn't showing; renaming belongs
   in the Inspector anyway. The dev.8 IDs that went (`arrangements_rename`, `_delete`, `_move_earlier`,
@@ -572,6 +573,27 @@ repository here.
 - Open: confirm live that the block appears after reopening the Project Panel, switching projects and closing
   one, and that it refreshes on Undo. The README screenshot still shows the Track Inspector.
 
+## 0.5.4-dev.2: saving in the background (2026-12-29)
+
+- `Backup.afterSave` copies the project's data on the UI thread (`Snapshot`: events as bytes, slots as text) and hands it
+  to one background thread, which compares it with the previous backup, fills the trash and writes the file. Looking for
+  samples runs on the sample copier's thread.
+- **Who waits:** `Backup.finishPending` (10 s at most) runs when a project closes (`aCy.iy_()`, as in EB Strip Console), at
+  exit (a shutdown hook), and before Restore and the trash actions read the files. The background thread must never wait
+  for the UI thread, or closing would hang until the 10 s are over: its messages are posted (`Engine.toastLater`).
+- `Trash.add` and `markRestored` are synchronized.
+- **Failures:** `Journal.outcome()` words the message. Call `journal.done()` as soon as the Undo step is closed.
+- **Memory:** nothing static may hold an open project, its document or a panel strongly (`Owners.OPEN`,
+  `Fields.INDEX_WATCHERS`): a `WeakHashMap` whose value refers to its key never lets go.
+- **dev.2 live (2026-12-29, macOS 6.1.10):** save, delete a track and restore it, and Save As work. A small project took
+  7 ms and 0 ms on the UI thread, 9 and 6 ms in the background. Undo brought a deleted track back whole after a save.
+- **dev.3 (works live, 2026-12-29):** a deleted track gets its color back (a `color` line in the backup and the trash; older versions skip it).
+  A track deleted from a backup without that line comes back in Bitwig's default color.
+- **Unexplained:** before dev.2 was loaded (0.5.4-dev.1 was still running), the audio engine crashed (exit code 139) about
+  a second after a Save As. The crash report was gone afterwards. It didn't happen again with dev.2. If it does, copy
+  `BitwigAudioEngine-*.ips` from `~/Library/Logs/DiagnosticReports` before anything else.
+- Open: "copied in … ms" for a big project.
+
 ## Technical notes (Bitwig 6.1.7 macOS names)
 
 The names in this file are 6.1.7's. Since December 2026 the source uses macOS 6.1.10 names (ported with
@@ -596,3 +618,11 @@ The spike's source has the details and comments; the essentials:
   `name#id` or `#id`.
 - **Build gotcha:** the manifest script must copy the kit's `fields` into `mod.json`, or Bitwig crashes on start.
   The spike's `finish_manifest.py` does.
+
+## 0.5.4-dev.5: Restore Deleted Track removed (2026-12-29)
+
+- The user's decision after dev.4: the action still didn't work reliably, and Undo brings the whole track back, with its
+  devices. At best the action gave a new track with clips and automation only.
+- Gone with it: putting deleted tracks in the trash at each save, and the `color` lines of dev.3 and dev.4 in the backup and the
+  trash. Files that have them still read; old "track" entries aren't shown and expire after 30 days.
+- Consequence: once the project is closed, a deleted track's clips in other arrangements are gone, as with Bitwig's own clips.

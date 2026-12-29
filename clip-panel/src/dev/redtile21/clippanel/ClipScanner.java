@@ -46,10 +46,9 @@ public final class ClipScanner {
     private static final long SLICE_NANOS = 4_000_000L;
 
     /** {@code index}: the Arrangements mod's arrangements ({@link ArrangementsBridge#NONE} without that mod). */
-    public record ScanResult(List<ClipEntry> uniqueClips, int totalClips, ArrangementsBridge.Index index) {
-        public ScanResult(List<ClipEntry> uniqueClips, int totalClips) {
-            this(uniqueClips, totalClips, ArrangementsBridge.NONE);
-        }
+    public record ScanResult(List<ClipEntry> uniqueClips, int totalClips, ArrangementsBridge.Index index, boolean failed) {
+        /** The project couldn't be read, which isn't the same as a project without clips. */
+        static final ScanResult FAILED = new ScanResult(List.of(), 0, ArrangementsBridge.NONE, true);
     }
 
     /** A track (or the global track) that may hold parked arrangements, with the name clips on it are listed under. */
@@ -60,6 +59,7 @@ public final class ClipScanner {
     }
 
     private final hjh root;
+    private final ArrangementsBridge.Cache cache;
     private final BooleanSupplier cancelled;
     private final Consumer<ScanResult> onDone;
     private final Deque<Node> stack = new ArrayDeque<>();
@@ -83,19 +83,21 @@ public final class ClipScanner {
         return dot < 0 ? "" : className.substring(0, dot);
     }
 
-    private ClipScanner(hjh root, BooleanSupplier cancelled, Consumer<ScanResult> onDone) {
+    private ClipScanner(hjh root, ArrangementsBridge.Cache cache, BooleanSupplier cancelled, Consumer<ScanResult> onDone) {
         this.root = root;
+        this.cache = cache;
         this.cancelled = cancelled;
         this.onDone = onDone;
         this.stack.push(new Node(root, ""));
     }
 
-    public static void scan(Object project, BooleanSupplier cancelled, Consumer<ScanResult> onDone) {
+    static void scan(Object project, ArrangementsBridge.Cache cache, BooleanSupplier cancelled, Consumer<ScanResult> onDone) {
         if (!(project instanceof hjh root)) {
-            if (onDone != null) onDone.accept(new ScanResult(List.of(), 0));
+            ClipPanelHooks.log("Scan: the browser has no project to read (" + (project == null ? "none" : Names.simple(project.getClass())) + ")");
+            if (onDone != null) onDone.accept(ScanResult.FAILED);
             return;
         }
-        ClipScanner scanner = new ClipScanner(root, cancelled, onDone);
+        ClipScanner scanner = new ClipScanner(root, cache, cancelled, onDone);
         dqY.qXe().asyncExec(scanner::slice);
     }
 
@@ -131,12 +133,12 @@ public final class ClipScanner {
             }
             List<ClipEntry> deduped = dedup.finish(root);
             if (onDone != null && (cancelled == null || !cancelled.getAsBoolean())) {
-                onDone.accept(new ScanResult(deduped, found.size(), index));
+                onDone.accept(new ScanResult(deduped, found.size(), index, false));
             }
         } catch (Throwable t) {
             ClipPanelHooks.logError("ClipScanner.slice failed", t);
             if (onDone != null && (cancelled == null || !cancelled.getAsBoolean())) {
-                onDone.accept(new ScanResult(List.of(), 0));
+                onDone.accept(ScanResult.FAILED);
             }
         }
     }
@@ -214,18 +216,21 @@ public final class ClipScanner {
         for (int i = 0; i < found.size(); i++) {
             ClipDeduplicator.RawClip r = found.get(i);
             found.set(i, new ClipDeduplicator.RawClip(r.clip(), r.kind(), r.name(), r.trackName(), r.lengthBeats(),
-                    activeName, false));
+                    activeName, null));
         }
         List<Owner> all = new ArrayList<>(owners);
         if (global != null) all.add(new Owner(global, "Global"));
+        List<hjh> present = new ArrayList<>();
+        for (Owner owner : all) present.add(owner.track());
+        cache.keepOnly(present);
         for (ArrangementsBridge.Arrangement a : index.arrangements()) {
             if (a.id().equals(index.activeId())) continue; // on screen: already found by the walk
             for (Owner owner : all) {
                 parkedWork.add(() -> {
-                    for (ArrangementsBridge.ParkedClip c : ArrangementsBridge.parkedClips(owner.track(), a)) {
+                    for (ArrangementsBridge.ParkedClip c : ArrangementsBridge.parkedClips(cache, owner.track(), a)) {
                         String name = c.name() == null || c.name().isBlank() ? "" : c.name();
                         found.add(new ClipDeduplicator.RawClip(c.clip(), c.kind(), name, owner.trackName(),
-                                c.lengthBeats(), a.name(), true));
+                                c.lengthBeats(), a.name(), c));
                         parkedFound++;
                     }
                 });

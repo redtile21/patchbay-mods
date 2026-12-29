@@ -48,7 +48,7 @@ final class Owners {
 
     private static nB3 find(Object widget) {
         dvT window = null;
-        try { window = TrackSelection.findWindow(widget); } catch (Throwable t) { say("finding the window failed: " + t); }
+        try { window = WindowSelection.window(widget); } catch (Throwable t) { say("finding the window failed: " + t); }
         nB3 project = null;
         if (window instanceof aDi projectWindow) {
             try { project = fromOpen(projectWindow.MEj(), "window project"); } catch (Throwable t) { say("window project failed: " + t); }
@@ -58,7 +58,7 @@ final class Owners {
         }
         if (project == null && window != null) {
             try {
-                for (Object o : TrackSelection.tracksIn(TrackSelection.windowSelection(window))) {
+                for (Object o : TrackSelection.tracksIn(WindowSelection.of(window))) {
                     fwd track = track(o);
                     if (track != null && (project = track.bU_().cc_()) != null) break;
                 }
@@ -73,7 +73,7 @@ final class Owners {
     /** The open project (file and window state) of the window a widget is in, else the active one; null if none. */
     static aCy open(Object widget) {
         try {
-            dvT window = TrackSelection.findWindow(widget);
+            dvT window = WindowSelection.window(widget);
             if (window instanceof aDi projectWindow && projectWindow.MEj() != null) return projectWindow.MEj();
         } catch (Throwable ignored) {
             // fall back to the active project
@@ -83,7 +83,8 @@ final class Owners {
 
     /** The open project whose document is this project: the active one, else any open project window's. */
     static aCy openOf(nB3 project) {
-        aCy seen = OPEN.get(project);
+        java.lang.ref.WeakReference<aCy> known = OPEN.get(project);
+        aCy seen = known == null ? null : known.get();
         if (seen != null) return seen;
         try {
             aCy active = ZCd.z31().zGS();
@@ -162,8 +163,18 @@ final class Owners {
         return "Track";
     }
 
-    /** Which open project each project document belongs to, seen whenever one is found (for its file). */
-    private static final Map<nB3, aCy> OPEN = Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    /**
+     * Which open project each project document belongs to, seen whenever one is found (for its file). Both sides are
+     * weak: an open project holds its document, so a strong value would keep its own key, and the project, in memory.
+     */
+    private static final Map<nB3, java.lang.ref.WeakReference<aCy>> OPEN = Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    private static void remember(nB3 project, aCy open) { OPEN.put(project, new java.lang.ref.WeakReference<>(open)); }
+
+    /** A closing project is forgotten. */
+    static void closing(aCy open) {
+        synchronized (OPEN) { OPEN.values().removeIf(o -> o.get() == null || o.get() == open); }
+    }
 
     private static nB3 fromOpen(aCy open, String route) {
         if (open == null) { say(route + ": none"); return null; }
@@ -171,11 +182,11 @@ final class Owners {
         LI root = document == null ? null : document.stE().nRx();
         if (root instanceof tTS tracks) {
             nB3 project = tracks.cc_();
-            if (project != null) OPEN.put(project, open);
+            if (project != null) remember(project, open);
             return project;
         }
         nB3 found = search(open, 0, Collections.newSetFromMap(new IdentityHashMap<>()));
-        if (found != null) OPEN.put(found, open);
+        if (found != null) remember(found, open);
         if (found == null) say(route + ": root is " + name(root) + ", no project in " + name(open));
         return found;
     }

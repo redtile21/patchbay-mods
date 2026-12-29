@@ -11,6 +11,7 @@ sys.path[:0] = [str(HERE), str(ROOT), str(ROOT / "scripts"), str(ROOT / "devices
 import compiler_profiles, project_contracts
 
 from visualizer_document import UNITS, document, shader_sources
+from devices.common import spectrum_feed
 from devices.common.document_graph import run
 
 
@@ -32,7 +33,11 @@ def main() -> int:
         binaries = {}
         for name in UNITS:
             compiled = staging / f"{name}.nitrobin"
-            compiler_profiles.compile_source(HERE / f"{name}.nitro", compiled, args.compiler_inputs)
+            nitro = HERE / f"{name}.nitro"
+            if name == "feed":      # shared with EB EQ and the De-esser
+                nitro = staging / "feed.nitro"
+                nitro.write_text(spectrum_feed.source(output=False, show=True), encoding="utf-8")
+            compiler_profiles.compile_source(nitro, compiled, args.compiler_inputs)
             binaries[name] = compiled.read_bytes()
         shaders = shader_sources(HERE)
         source = staging / "device.json"

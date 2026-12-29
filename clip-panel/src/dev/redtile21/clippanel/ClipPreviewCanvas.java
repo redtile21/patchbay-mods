@@ -131,6 +131,12 @@ final class ClipPreviewCanvas extends dXX {
         return new com.bitwig.base.geom.Gvk(4096L, PREVIEW_HEIGHT); // maximum size
     }
 
+    /** Whether this clip is already previewed: the same content, from the same clip. */
+    boolean shows(ClipEntry entry) {
+        return hasSelection && entry != null && currentEntry != null && entry.clip() != null
+                && currentEntry.clip() == entry.clip() && currentEntry.fingerprint().equals(entry.fingerprint());
+    }
+
     void setEntry(ClipEntry entry) {
         selectionToken++;
         currentEntry = entry;

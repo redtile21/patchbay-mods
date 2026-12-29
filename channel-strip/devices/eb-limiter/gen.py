@@ -16,19 +16,36 @@ def f(v):
     return f"{float(v)!r}"
 
 
+def fixed(c):
+    return f"{abs(float(c)):.12f}"    # fixed point: Bitwig 6.1 Nitro rejects scientific notation (NITRO003)
+
+
+def total(cs, name):
+    """c0 * name0 + c1 * name1 ..., as Nitro source."""
+    return "".join((("-" if c < 0 else "") if k == 0 else (" - " if c < 0 else " + ")) + f"{fixed(c)} * {name}{k}"
+                   for k, c in enumerate(cs))
+
+
 def tp_lines(I):
-    """The interpolated points of the interval after detector sample h{TPD}, per channel, as their largest magnitude."""
-    out = []
-    for p, row in enumerate(ref.TP):
-        terms = ""
-        for k, c in enumerate(row):
-            mag = f"{abs(float(c)):.12f}"    # fixed point: Bitwig 6.1 Nitro rejects scientific notation (NITRO003)
-            terms += (("-" if c < 0 else "") if k == 0 else (" - " if c < 0 else " + ")) + f"{mag} * h{k}"
-        out.append(f"{I}f32<> tpp{p} = {terms};\n")
+    """The largest interpolated magnitude in the interval after detector sample h{TPD}, per channel.
+
+    Phase over-p is phase p mirrored, so with e and o the sums over the mirrored taps' sums and differences the two points
+    are e + o and e - o, and the larger magnitude is |e| + |o|: half the multiplications of a sum for each point."""
+    half, over = TAPS // 2, len(ref.TP) + 1
+    out = [f"{I}f32<> ts{k} = h{k} + h{TAPS - 1 - k};\n{I}f32<> td{k} = h{k} - h{TAPS - 1 - k};\n" for k in range(half)]
+    points = {0: [], 1: []}
+    for p in range(1, over // 2 + 1):
+        row, mirror = ref.TP[p - 1], ref.TP[p - 1][::-1]
+        assert abs(ref.TP[over - p - 1] - mirror).max() < 1e-12
+        out.append(f"{I}f32<> tpe{p} = {total((row + mirror)[:half] / 2, 'ts')};\n")
+        if 2 * p < over:
+            out.append(f"{I}f32<> tpo{p} = {total((row - mirror)[:half] / 2, 'td')};\n")
+        for ch in points:
+            points[ch].append(f"fabs(tpe{p}[{ch}])" + (f" + fabs(tpo{p}[{ch}])" if 2 * p < over else ""))
     for ch, name in ((0, "l"), (1, "r")):
-        expr = f"fabs(tpp0[{ch}])"
-        for p in range(1, len(ref.TP)):
-            expr = f"fmax({expr}, fabs(tpp{p}[{ch}]))"
+        expr = points[ch][0]
+        for q in points[ch][1:]:
+            expr = f"fmax({expr}, {q})"
         out.append(f"{I}f32 iv_{name} = {expr};\n")
     return "".join(out)
 
@@ -66,6 +83,19 @@ component eb_limiter
     f32[{BUF}] gd_buf;
     i32[{BUF}] dq_pos;
     f32[{BUF}] dq_val;
+    // the right channel's own gain. It is worked out only while it differs from the left's (split = 1).
+    f32[{BUF}] gt_r;
+    f32[{BUF}] eb_r;
+    f32[{BUF}] gd_r;
+    i32[{BUF}] dqr_pos;
+    f32[{BUF}] dqr_val;
+    i32 dqr_head = 0;
+    i32 dqr_count = 0;
+    f64 gsum_r = 0.0;
+    f32 fast_r = 1.0;
+    f32 slow_r = 1.0;
+    i32 split = 0;
+    i32 same_n = 0;
     i32 runtime_magic = 0;
     i32 wp = 0;
     i32 dq_head = 0;
@@ -107,6 +137,7 @@ component eb_limiter
     f32 vu_in = 0.0;
     f32 vu_out = 0.0;
     f32 vu_k = 0.0;
+    f32 meter_k = 0.9998;
     f32 vu_sr = 0.0;
     i32 vu_n = 0;
     f32 vu_pack = 0.0;
@@ -187,6 +218,44 @@ component eb_limiter
         pn = n;
     }}
 
+    // The right channel's window minimum: a queue of (position, needed gain), gains rising from front to back. Push drops every entry
+    // at or above the new one from the back.
+    void dqr_push(i32 pos, f32 v)
+    {{
+        i32 go = 1;
+        while (go == 1)
+        {{
+            go = 0;
+            if (dqr_count > 0)
+            {{
+                i32 tl = wrap(dqr_head + dqr_count - 1);
+                if (dqr_val[tl] >= v)
+                {{
+                    dqr_count = dqr_count - 1;
+                    go = 1;
+                }}
+            }}
+        }}
+        i32 nt = wrap(dqr_head + dqr_count);
+        dqr_pos[nt] = pos;
+        dqr_val[nt] = v;
+        dqr_count = dqr_count + 1;
+    }}
+    void rebuild_r(i32 n)
+    {{
+        dqr_head = 0;
+        dqr_count = 0;
+        gsum_r = 0.0;
+        i32 back = n - 1;
+        while (back >= 0)
+        {{
+            i32 bp = wrap(wp - back);
+            dqr_push(bp, gt_r[bp]);
+            gsum_r = gsum_r + cast(eb_r[bp], f64);
+            back = back - 1;
+        }}
+    }}
+
     reset
     {{
         runtime_magic = 0;
@@ -194,14 +263,21 @@ component eb_limiter
 
     process
     {{
-        if (runtime_magic != 715410)
+        if (runtime_magic != 715411)
         {{
-            runtime_magic = 715410;
+            runtime_magic = 715411;
             wp = 0;
             dq_head = 0;
             dq_count = 0;
             pn = -1;
             gsum = 0.0;
+            dqr_head = 0;
+            dqr_count = 0;
+            gsum_r = 0.0;
+            fast_r = 1.0;
+            slow_r = 1.0;
+            split = 0;
+            same_n = 0;
             p_sr = 0.0;
             p_rel = -1.0;
             first_run = 1;
@@ -234,6 +310,11 @@ component eb_limiter
                 gd_buf[j] = 1.0;
                 dq_pos[j] = 0;
                 dq_val[j] = 1.0;
+                gt_r[j] = 1.0;
+                eb_r[j] = 1.0;
+                gd_r[j] = 1.0;
+                dqr_pos[j] = 0;
+                dqr_val[j] = 1.0;
                 j = j + 1;
             }}
         }}
@@ -243,6 +324,7 @@ component eb_limiter
             p_sr = sr;
             ksm = 1.0 - exp(-1.0 / ({f(ref.SMOOTH_MS * 0.001)} * sr));
             k_sa = exp(-1.0 / (0.05 * sr));
+            meter_k = exp(-1.0 / ({f(ref.METER_TAU)} * sr));
             lat = {ref.LATENCY};
             p_rel = -1.0;
         }}
@@ -305,11 +387,20 @@ component eb_limiter
             thr = ceil_lin * {f(margin)};
         }}
         f32 lk = bound(stereo_link, 0.0, 100.0) * 0.01;
-        f32 peak = lk * fmax(a, b) + (1.0 - lk) * (a + b) * 0.5;
+        // Stereo Link: the level each channel answers to goes from its own peak (0 %) to the louder one's (100 %). It is
+        // never below the channel's own peak, so the ceiling holds at every setting.
+        f32 peak = fmax(a, b);
+        f32 lev_l = lk * peak + (1.0 - lk) * a;
+        f32 lev_r = lk * peak + (1.0 - lk) * b;
         f32 need = 1.0;
-        if (peak > thr)
+        if (lev_l > thr)
         {{
-            need = thr / peak;
+            need = thr / lev_l;
+        }}
+        f32 need_r = 1.0;
+        if (lev_r > thr)
+        {{
+            need_r = thr / lev_r;
         }}
 
         // Lookahead window n (1 .. lat - {TPD} + 1 samples); the latency stays lat whatever n is.
@@ -320,6 +411,22 @@ component eb_limiter
         dl[wp] = x;
         gt_buf[wp] = need;
         eb_buf[wp] = eb_buf[prev];
+        gt_r[wp] = need_r;
+        eb_r[wp] = eb_r[prev];
+        i32 fresh = 0;
+        if (n != pn)
+        {{
+            fresh = 1;
+        }}
+        if (need_r != need)
+        {{
+            same_n = 0;
+            if (split == 0)
+            {{
+                split = 1;
+                fresh = 1;
+            }}
+        }}
         if (n != pn)
         {{
             rebuild(n);
@@ -341,6 +448,31 @@ component eb_limiter
             }}
         }}
         f32 gmin = dq_val[dq_head];
+        f32 gmin_r = gmin;
+        if (split == 1)
+        {{
+            if (fresh == 1)
+            {{
+                rebuild_r(n);
+            }}
+            else
+            {{
+                dqr_push(wp, need_r);
+                gsum_r = gsum_r - cast(eb_r[wrap(wp - n)], f64) + cast(eb_r[wp], f64);
+            }}
+            drop = 1;
+            while (drop == 1)
+            {{
+                drop = 0;
+                if (wrap(wp - dqr_pos[dqr_head]) >= n)
+                {{
+                    dqr_head = wrap(dqr_head + 1);
+                    dqr_count = dqr_count - 1;
+                    drop = 1;
+                }}
+            }}
+            gmin_r = dqr_val[dqr_head];
+        }}
 
         // Release (instant attack on the window minimum, so the envelope never rises above it).
         f32 rel_ms = bound(release, 1.0, 1000.0) * rel_scale;
@@ -352,8 +484,20 @@ component eb_limiter
             k_sr2 = exp(-1.0 / (3.0 * rel_ms * 0.001 * sr));
         }}
         f32 env = 1.0;
+        f32 env_r = 1.0;
         if (auto_release)
         {{
+            if (split == 1)
+            {{
+                fast_r = fmin(gmin_r, k_rf * fast_r + (1.0 - k_rf) * gmin_r);
+                f32 kr = k_sr2;
+                if (gmin_r < slow_r)
+                {{
+                    kr = k_sa;
+                }}
+                slow_r = kr * slow_r + (1.0 - kr) * gmin_r;
+                env_r = fmin(fast_r, slow_r);
+            }}
             // Two stages: a fast one follows the peaks and recovers at a quarter of Release; a slow one (50 ms
             // attack, three times Release) only moves under sustained limiting and holds the gain down there.
             fast = fmin(gmin, k_rf * fast + (1.0 - k_rf) * gmin);
@@ -370,22 +514,54 @@ component eb_limiter
             fast = fmin(gmin, k_rel * fast + (1.0 - k_rel) * gmin);
             slow = fast;
             env = fast;
+            if (split == 1)
+            {{
+                fast_r = fmin(gmin_r, k_rel * fast_r + (1.0 - k_rel) * gmin_r);
+                slow_r = fast_r;
+                env_r = fast_r;
+            }}
         }}
         gsum = gsum + cast(env - eb_buf[wp], f64);
         eb_buf[wp] = env;
         gd_buf[wp] = cast(gsum / cast(n, f64), f32);
+        if (split == 1)
+        {{
+            gsum_r = gsum_r + cast(env_r - eb_r[wp], f64);
+            eb_r[wp] = env_r;
+            gd_r[wp] = cast(gsum_r / cast(n, f64), f32);
+            // Once both have asked for the same gain for longer than any window, one is enough again.
+            same_n = same_n + 1;
+            if (fabs(fast_r - fast) > 0.000001 || fabs(slow_r - slow) > 0.000001)
+            {{
+                same_n = 0;
+            }}
+            if (same_n > lat)
+            {{
+                split = 0;
+            }}
+        }}
+        else
+        {{
+            fast_r = fast;
+            slow_r = slow;
+            eb_r[wp] = env;
+            gd_r[wp] = gd_buf[wp];
+        }}
 
         // Delayed audio (lat samples) times the box-averaged gain, read late enough that it is at or below each
         // sample's need when that sample leaves. The clamp is only a safety net.
-        gain = gd_buf[wrap(wp - (lat - {TPD} - (n - 1)))];
+        i32 rp = wrap(wp - (lat - {TPD} - (n - 1)));
+        f32 g_l = gd_buf[rp];
+        f32 g_r = gd_r[rp];
+        gain = fmin(g_l, g_r);      // the most reduction, for the meters
         f32<> d = dl[wrap(wp - lat)];
-        f32<> y = d * gain;
+        f32<> y = <d[0] * g_l, d[1] * g_r>;
         y = <bound(y[0], 0.0 - ceil_lin, ceil_lin), bound(y[1], 0.0 - ceil_lin, ceil_lin)>;
         out = y;
 
-        meter_l = fmax(fabs(y[0]), meter_l * 0.9998);
-        meter_r = fmax(fabs(y[1]), meter_r * 0.9998);
-        in_hold = fmax(peak, in_hold * 0.9998);
+        meter_l = fmax(fabs(y[0]), meter_l * meter_k);
+        meter_r = fmax(fabs(y[1]), meter_r * meter_k);
+        in_hold = fmax(peak, in_hold * meter_k);
         f32 omax = fmax(fabs(y[0]), fabs(y[1]));
         f32 hold_len = 5.0 * sr;
         if (peak >= in_pk)

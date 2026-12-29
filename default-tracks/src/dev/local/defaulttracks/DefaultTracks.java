@@ -6,7 +6,6 @@ import bitwig.obf.iK;
 import bitwig.obf.kDX;
 import bitwig.obf.aCy;
 import bitwig.obf.aDi;
-import bitwig.obf.dws;
 import bitwig.obf.dvT;
 import bml.api.Bml;
 import bml.notifications.Notifications;
@@ -22,8 +21,6 @@ import com.bitwig.flt.packaging.core.nkx;
 import com.bitwig.flt.packaging.core.HCJ;
 
 import java.io.File;
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -44,7 +41,7 @@ public final class DefaultTracks {
                 Notifications.toast("Default Tracks: no Default " + kind.label + " Track yet. Right-click a track > Save as Default Track");
                 return;
             }
-            dvT window = findWindow(widget);
+            dvT window = WindowSelection.window(widget);
             aCy project = window instanceof aDi projectWindow ? projectWindow.MEj() : null;
             if (project == null) {
                 MOD.log("no project (widget " + (Names.of(widget)) + ", window " + Names.of(window) + ")");
@@ -55,6 +52,7 @@ public final class DefaultTracks {
             LI root = document.stE().nRx();
             if (!(root instanceof tTS rootTracks)) {
                 MOD.log("unexpected track container " + Names.of(root));
+                Notifications.toast("Default Tracks: could not create the track (see the log)");
                 return;
             }
             Place place = placeAfterSelection(root, menuSelection, window);
@@ -96,6 +94,7 @@ public final class DefaultTracks {
         tTS into = place.container() instanceof tTS group ? group : root;
         int index = into == place.container() ? place.index() : root.J3n();
         List<Object> before = new ArrayList<>(into.aLZ());
+        boolean colored = false;
         nB3 changes = root.cc_();
         changes.sxw("New Default " + kind.label + " Track", false);
         try {
@@ -106,26 +105,40 @@ public final class DefaultTracks {
             } else {
                 TrackPresetFiles.insert(saved, into, index);
             }
+            // in the same undo step, when the track is there already
+            Object added = addedTo(into, before);
+            if (added != null) {
+                inheritColor(added, place.colorSource());
+                colored = true;
+            }
         } finally {
             changes.sxw(false);
         }
         MOD.log("inserted the saved " + kind.label + " track from " + file.getName() + " at " + index);
-        colorNewTrack(into, before, place.colorSource(), root, 0);
+        if (!colored) {
+            MOD.log("the track isn't there yet; its color will be a second undo step");
+            colorNewTrack(into, before, place.colorSource(), root);
+        }
     }
 
-    /** Colors the track that wasn't in the container before. The paste can land a little later, so this checks for a few seconds. */
-    private static void colorNewTrack(tTS into, List<Object> before, Object colorSource, tTS root, int attempt) {
+    /** The track that wasn't in the container before; null if there is none yet. */
+    private static Object addedTo(tTS into, List<Object> before) {
+        for (Object child : into.aLZ()) {
+            boolean old = false;
+            for (Object b : before) if (b == child) { old = true; break; }
+            if (!old) return child;
+        }
+        return null;
+    }
+
+    /** For a paste that lands later: looks for the new track for a few seconds and colors it, in an undo step of its own. */
+    private static void colorNewTrack(tTS into, List<Object> before, Object colorSource, tTS root) {
         if (colorSource == null) return;
         java.util.TimerTask[] self = new java.util.TimerTask[1];
         int[] polls = {0};
         Runnable check = () -> {
             try {
-                Object added = null;
-                for (Object child : into.aLZ()) {
-                    boolean old = false;
-                    for (Object b : before) if (b == child) { old = true; break; }
-                    if (!old) { added = child; break; }
-                }
+                Object added = addedTo(into, before);
                 if (added == null) {
                     if (++polls[0] >= 30) {
                         if (self[0] != null) self[0].cancel();
@@ -153,9 +166,9 @@ public final class DefaultTracks {
     /** Saves the selected (or right-clicked) track as the default track of its kind. */
     static void saveDefault(Object widget, Object menuSelection) {
         try {
-            dvT window = findWindow(widget);
+            dvT window = WindowSelection.window(widget);
             Object track = null;
-            for (Object source : new Object[] {menuSelection, windowSelection(window)}) {
+            for (Object source : new Object[] {menuSelection, WindowSelection.of(window)}) {
                 List<Object> tracks = TrackSelection.tracksIn(source);
                 if (!tracks.isEmpty()) { track = tracks.get(tracks.size() - 1); break; }
             }
@@ -201,6 +214,7 @@ public final class DefaultTracks {
             List<Object> devices = new ArrayList<>(savedTrack.LQO().bDu());
             if (devices.isEmpty()) {
                 MOD.log("the saved Default Audio Track has no devices; bounced track left as is");
+                Notifications.toast("Default Tracks: the saved Default Audio Track has no devices to add");
                 return;
             }
             nB3 changes = rootTracks.cc_();
@@ -256,7 +270,7 @@ public final class DefaultTracks {
     private static Place placeAfterSelection(LI root, Object menuSelection, dvT window) {
         List<Object> sources = new ArrayList<>();
         sources.add(menuSelection);
-        sources.add(windowSelection(window));
+        sources.add(WindowSelection.of(window));
         for (Object source : sources) {
             List<Object> tracks = TrackSelection.tracksIn(source);
             if (tracks.isEmpty()) continue;
@@ -339,39 +353,7 @@ public final class DefaultTracks {
     }
 
     /** The project window: the widget itself, or (for a menu click on some inner widget) the active window. */
-    static dvT findWindowFor(Object widget) { return findWindow(widget); }
-
-    private static dvT findWindow(Object widget) {
-        if (widget instanceof aDi window) return window;
-        try {
-            if (widget instanceof dws clicked && clicked.jg_() instanceof aDi owner) return owner;
-        } catch (Throwable t) {
-            MOD.log("no owning window: " + t);
-        }
-        try {
-            for (Field f : dvT.class.getDeclaredFields()) {
-                if (Modifier.isStatic(f.getModifiers()) && dvT.class.isAssignableFrom(f.getType())) {
-                    f.setAccessible(true);
-                    if (f.get(null) instanceof aDi window) return window;
-                }
-            }
-        } catch (Throwable t) {
-            MOD.log("no active window: " + t);
-        }
-        return null;
-    }
-
-    /** What Bitwig's debug tooling calls the window's selection. */
-    private static Object windowSelection(dvT window) {
-        if (window == null) return null;
-        try {
-            // a direct call, not a lookup by name: a name in a string isn't translated for other Bitwig builds
-            return window.Nr();
-        } catch (Throwable t) {
-            MOD.log("window selection failed: " + t);
-            return null;
-        }
-    }
+    static dvT findWindowFor(Object widget) { return WindowSelection.window(widget); }
 
     /** Bitwig's Chain device, by the id saved in presets and projects (the same in every build), not by its shown name. */
     private static final java.util.UUID CHAIN = java.util.UUID.fromString("c86d21fb-d544-4daf-a1bf-57de22aa320c");

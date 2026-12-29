@@ -300,9 +300,10 @@ float number(float2 p, float2 o, float h, float val) {
     }
     lit = max(lit, digit((s - float2(adv, 0.)) / w, hund > .5 ? hund : -1.));
     lit = max(lit, digit((s - float2(2. * adv, 0.)) / w, ones));
-    float dd = length(s - float2(2. * adv + w * 1.25, h * .93));
-    lit = max(lit, 1. - smoothstep(h * .07, h * .11, dd));
-    lit = max(lit, digit((s - float2(2. * adv + w * 1.5, 0.)) / w, tenth));
+    // The point is as big as the space between the digits allows: smaller, "-20.0" reads as "-200" at the strip's size.
+    float dd = length(s - float2(2. * adv + w * 1.4, h * .91));
+    lit = max(lit, 1. - smoothstep(h * .10, h * .15, dd));
+    lit = max(lit, digit((s - float2(2. * adv + w * 1.8, 0.)) / w, tenth));
     return lit;
 }
 

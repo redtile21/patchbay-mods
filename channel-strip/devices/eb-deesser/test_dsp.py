@@ -1,7 +1,13 @@
 """Checks the EB De-esser 1.0 model (ref.py). Run: uv run -q --with numpy python test_dsp.py"""
 import math
 import numpy as np
+import sys
+from pathlib import Path
 import ref
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
+import nitro_c  # noqa: E402
+import spectrum_feed  # noqa: E402
 
 SR = 48000
 rng = np.random.default_rng(3)
@@ -102,7 +108,21 @@ def rest():
     assert all(np.isfinite(v).all() for v in ref.process(x, SR))
 
 
+def spectrum():
+    """The displays' own signal: EB EQ's (its test_dsp.py checks the levels), without the trim this device hasn't got."""
+    x = np.concatenate([voice(1), 3 * voice(2), st(1.0 * ((220 * np.arange(SR) / SR) % 1 * 2 - 1)), 0.01 * voice(2)])
+    a, b = nitro_c.Unit(spectrum_feed.source()), nitro_c.Unit(spectrum_feed.source(output=False))
+    ya, yb = a.run(x, SR)[0], b.run(x, SR)[0]
+    print(f"spectrum's signal: the same as the EQ's at OUTPUT 0 dB, worst {np.abs(ya - yb).max():.1e}")
+    assert np.array_equal(ya, yb) and np.abs(yb).max() > 0.1
+    t = np.arange(SR) / SR
+    y = b.run(st(4 * np.sin(2 * math.pi * 8000 * t)), SR)[0][SR // 2:]
+    top = 20 * math.log10(np.abs(y).max())
+    print(f"spectrum: an 8 kHz tone at +12 dBFS is drawn at {top:.1f} dB, the window's top is {spectrum_feed.RANGE[1]:g} dB")
+    assert abs(top - spectrum_feed.TOP) < 1
+
+
 if __name__ == "__main__":
-    for t in (absolute, relative, split, rest):
+    for t in (absolute, relative, split, rest, spectrum):
         t()
     print("TESTS_OK")

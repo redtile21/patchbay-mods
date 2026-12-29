@@ -503,11 +503,15 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
         "expressions#6277": v("ObjectList", owned()),
     })
     identity = project["identity"]
+    # Hidden text: EB Strip Console keeps A/B and the slots' memory in it (docs/contracts.md). Bitwig's HW Instrument saves its
+    # Notes in the same component, so it goes with projects, presets and copies, with or without the mod.
+    memory = obj(1754, "string_panel_value", {"settings#6194": settings([]), "preset_identifier#6387": v("String", "MOD_MEMORY"),
+                                              "value#6391": v("String", "")})
     children = [backdrop, audio_source, compensation, learn_button, character, char_amount, char_input, *types, *[k for row in knobs for k in row], *[a for row in anchors for a in row], *moves, ab, lufs_target, lufs_reset, oversampling, meter_in, in_drawing, char_in]
     for ph, sl, dy, tp, dr in zip(placeholders, slots, drys, taps, drawings):
         children += [ph, sl, dy, tp, dr]
     children += msources
-    children += [char_out, learn_dry, press, learn, out_gain, stage_out, meter_out, out_drawing, latency_sum, latency_marker]
+    children += [char_out, learn_dry, press, learn, out_gain, stage_out, meter_out, out_drawing, latency_sum, latency_marker, memory]
     # Field order matters: the loader resolves references as it reads, so the
     # proxies must be owned (and read) before any component that points at them.
     body = obj(151, "device_contents", {
@@ -534,7 +538,7 @@ def document(project, binary, tap_binary, meter_binary, shader, meter_shader, ba
     object_ids = {id(item): index for index, item in enumerate(iter_owned_objects(body), 1)}
     for wrapper, key, target in bindings:
         wrapper[key] = object_ids[id(target)]
-    revision = hashlib.sha1(f"{identity['uuid']}/v71".encode("utf-8")).hexdigest()
+    revision = hashlib.sha1(f"{identity['uuid']}/v73".encode("utf-8")).hexdigest()
     meta = metadata({**project, "presentation": project["presentation"]}, revision)
     from devices.common import help_ids
     return help_ids.apply({

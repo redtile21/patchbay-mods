@@ -1,8 +1,15 @@
 """EB EQ 1.0 checks: run with `uv run --with numpy python test_dsp.py`."""
 import math
 import sys
+from pathlib import Path
+
 import numpy as np
-import ref
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "common"))
+import nitro_c  # noqa: E402
+import spectrum_feed  # noqa: E402
+import ref  # noqa: E402
 
 SR = 48000.0
 FAILS = []
@@ -169,12 +176,183 @@ def test_nonfinite():
     check("nonfinite: (guard in the Nitro; the model runs clean)", np.all(np.isfinite(y)))
 
 
+# ---- eq.nitro itself, as C (common/nitro_c.py)
+
+UNIT = nitro_c.Unit((HERE / "eq.nitro").read_text())
+LN = {n: math.log(ref.DEFAULTS[n]) for n in ("hp_hz", "low_hz", "lm_hz", "hm_hz", "high_hz", "lp_hz")}
+
+
+def dev(x, sr=SR, **kw):
+    """The device with ref's defaults; frequencies in Hz."""
+    c = {**{k: v for k, v in ref.DEFAULTS.items()}, **kw}
+    return UNIT.run(x, sr, **{k: np.log(v) if k in LN else v for k, v in c.items()})
+
+
+def noise(secs, sr=SR, amp=0.2):
+    return np.random.default_rng(4).standard_normal((int(secs * sr), 2)) * amp
+
+
+def rms_db(v):
+    return 20 * math.log10(math.sqrt(float(np.mean(np.asarray(v, float) ** 2))) + 1e-30)
+
+
+def test_device_matches_model():
+    x = noise(0.25)
+    for name, kw in (("bells and shelves", dict(low_gain=6.0, lm_gain=-4.0, hm_gain=5.0, high_gain=3.0, mode=1)),
+                     ("filters, bells, Air", dict(hp_hz=80.0, hp_slope=2, lp_hz=9000.0, low_shape=1, low_gain=5.0, high_shape=1, high_gain=-6.0, air=2)),
+                     ("Passive", dict(low_gain=8.0, mode=2, hm_gain=-3.0))):
+        y, _ = dev(x, **kw)
+        e = rms_db(y - ref.process(x, SR, lambda i: P(**kw))) - rms_db(y)
+        check(f"device: {name} as the model", e < -90, f"difference {e:.0f} dB")
+
+
+def test_output():
+    x = noise(0.5)
+    plain, _ = dev(x, lm_gain=6.0)
+    for g in (-24.0, -6.0, 24.0):
+        y, _ = dev(x, lm_gain=6.0, output=g)
+        e = rms_db(y - plain * 10 ** (g / 20)) - rms_db(y)
+        check(f"output: {g:+g} dB is exactly that, from the first sample", e < -120, f"difference {e:.0f} dB")
+    # back at 0 dB the samples are untouched again
+    n = len(x)
+    y, _ = dev(x, lm_gain=6.0, output=np.where(np.arange(n) < n // 4, 9.0, 0.0))
+    check("output: 0 dB after a move leaves the samples alone", np.array_equal(y[n // 2 + n // 8:], plain[n // 2 + n // 8:]))
+    for sr in (44100.0, 192000.0):
+        z = noise(1.0, sr)
+        late = slice(int(0.6 * sr), None)
+        move = np.where(np.arange(len(z)) < 0.2 * sr, 24.0, 0.0)
+        check(f"output: and at {sr / 1000:g} kHz", np.array_equal(dev(z, sr, output=move)[0][late], dev(z, sr)[0][late]))
+    t = np.arange(n) / SR
+    s = np.stack([np.sin(2 * math.pi * 100 * t)] * 2, 1) * 0.3
+    step = np.where(np.arange(n) < n // 2, 0.0, -12.0)
+
+    def hf(v):
+        seg = np.asarray(v, float)[n // 2 - 512:n // 2 + 1536, 0] * np.blackman(2048)
+        return 20 * math.log10(np.sqrt(np.sum(np.abs(np.fft.rfft(seg))[256:] ** 2)) + 1e-12)
+    # a quarter period into the sine, where an instant step is at its worst
+    k = int(SR / 400)
+    hard = hf(s * 10 ** (np.roll(step, k) / 20)[:, None])
+    y, _ = dev(s, output=np.roll(step, k))
+    check("output: no click on a jump", hf(y) < hard - 12, f"glide {hf(y):.1f} dB, instant {hard:.1f} dB")
+
+
+NAMES = ("LOW", "LO MID", "HI MID", "HIGH", "HP", "LP")
+
+
+def readout(d):
+    """The last display values as panel.sksl reads them: (band, frequency, gain, Q)."""
+    a = [float(v) * 16777216.0 for v in d[-1]]
+    pick = math.floor(a[5] / 262144.0)
+    qs = a[5] - pick * 262144.0
+    band, tenth = pick // 10, (pick % 10 + 0.5) / 10 - 0.5
+    if band < 4:
+        code = a[band] - (math.floor(a[band] / 1310720.0) * 1310720.0 if band in (0, 3) else 0)
+        idx = code % 4096
+        gain = math.floor(code / 4096) / 10 - 15
+        q = 0.4 + 0.01 * {0: a[6] // 512, 1: qs // 512, 2: qs % 512, 3: a[6] % 512}[band]
+    else:
+        idx, gain, q = (a[4] // 4096 if band == 4 else a[4] % 4096), None, None
+    return NAMES[int(band)], 20 * 10 ** ((idx + tenth) / 4095 * 3), gain, q
+
+
+def drawn(y, sr=SR, size=2048):
+    """The highest each spectrum line gets, dB (a sine reads its peak level), after 0.3 s; and the lines' frequencies."""
+    w = np.blackman(size)
+    y = np.asarray(y, float)[int(0.3 * sr):]
+    top = np.max([np.abs(np.fft.rfft(y[i:i + size, c] * w)) for c in (0, 1) for i in range(0, len(y) - size, size // 2)], 0)
+    return 20 * np.log10(top / w.sum() * 2 + 1e-12), np.fft.rfftfreq(size, 1 / sr)
+
+
+def tilted(x, sr=SR):
+    """x with an exact 4.5 dB an octave around 1 kHz."""
+    f = np.fft.rfftfreq(len(x), 1 / sr)
+    return np.fft.irfft(np.fft.rfft(x, axis=0) * (np.maximum(f, 5) / 1000)[:, None] ** (4.5 / 20 / math.log10(2)), len(x), axis=0)
+
+
+def test_spectrum():
+    feed = nitro_c.Unit(spectrum_feed.source())
+    x = noise(1.0, amp=0.02)
+    n = np.arange(len(x))
+    plain, _ = dev(x, lm_gain=6.0)
+    want, _ = feed.run(plain, SR)
+    moving = np.interp(n / len(x), [0, 0.2, 0.4, 0.6, 1], [0, 24, -24, 9, 9])
+    for name, g in (("at +24 dB", 24.0), ("at -24 dB", -24.0), ("jumping", np.where(n < len(x) // 2, 24.0, -24.0)), ("sweeping", moving)):
+        y, _ = dev(x, lm_gain=6.0, output=g)
+        e = rms_db(feed.run(y, SR, output=g)[0] - want) - rms_db(want)
+        check(f"spectrum: OUTPUT {name} doesn't move it", e < -60, f"difference {e:.0f} dB")
+    lib_plain = nitro_c.Unit(spectrum_feed.source().replace("out = fit * t;", "out = fit * x;"))
+    check("spectrum: below the top, the colours' signal is the audio", np.array_equal(lib_plain.run(plain, SR)[0], plain))
+    for sr in (44100, 96000):
+        worst = 0.0
+        t = np.arange(sr) / sr
+        for f in np.geomspace(40, 14000, 24):
+            y, _ = feed.run(np.stack([np.sin(2 * math.pi * f * t) * 0.01] * 2, 1), sr)
+            got = 20 * math.log10(np.abs(y[sr // 2:, 0]).max() / 0.01)
+            worst = max(worst, abs(got - 4.5 * math.log2(f / 1000)))
+        check(f"spectrum: tilted 4.5 dB an octave at {sr / 1000:g} kHz", worst < 2, f"worst {worst:.2f} dB off")
+    # loud material with loud boosts stays below the readout line; quieter material keeps its true level
+    t = np.arange(2 * SR) / SR
+    rng = np.random.default_rng(3)
+    beat = t % 0.5
+    signals = {"kick": np.sin(2 * math.pi * (50 * beat + 12 * (1 - np.exp(-beat * 30)))) * np.exp(-beat * 7),
+               "saw": (220 * t) % 1 * 2 - 1, "noise": np.clip(rng.standard_normal(len(t)) * 0.35, -1, 1),
+               "hats": np.clip(rng.standard_normal(len(t)), -1, 1) * np.exp(-(t % 0.125) * 60),
+               "sub": np.sin(2 * math.pi * 45 * t), "8 kHz tone": np.sin(2 * math.pi * 8000 * t)}
+    for name, v in signals.items():
+        both = np.stack([v, v], 1)
+        tops = []
+        for kw in ({}, dict(low_gain=15.0, lm_gain=15.0, hm_gain=15.0, high_gain=15.0, air=3)):
+            y, _ = dev(both, **kw)
+            tops.append(drawn(feed.run(y, SR)[0])[0].max())
+        check(f"spectrum: {name} at 0 dBFS stays in the window", max(tops) < spectrum_feed.RANGE[1] - 6 and abs(tops[0] - min(spectrum_feed.TOP, drawn(tilted(both))[0].max())) < 2, f"flat {tops[0]:.1f}, all bands +15 dB {tops[1]:.1f}, top {spectrum_feed.RANGE[1]:g} dB")
+    v = np.stack([np.sin(2 * math.pi * 1000 * t)] * 2, 1)
+    for db in (-3.0, -30.0):
+        y, _ = feed.run(v * 10 ** (db / 20), SR)
+        got = drawn(y)[0].max()
+        check(f"spectrum: a tone at {db:g} dBFS reads {db:g}", abs(got - db) < 1, f"{got:.1f} dB")
+    fade = v * np.where(t < 0.5, 10.0, 0.1)[:, None]
+    y, _ = feed.run(np.concatenate([fade, v * 0.1, v * 0.1]), SR)
+    check("spectrum: back to true levels after a loud moment", abs(20 * math.log10(np.abs(y[-4800:]).max()) + 20) < 1)
+    fade[1000] = np.nan
+    check("spectrum: recovers from NaN", np.isfinite(feed.run(fade, SR)[0]).all())
+
+
+def test_readout():
+    n = int(1.5 * SR)
+    x = np.zeros((n, 2))
+    at = np.arange(n)
+    moves = {"LOW": ("low_gain", 3.5), "LO MID": ("lm_hz", 440.0), "HI MID": ("hm_q", 2.25), "HIGH": ("high_hz", 12000.0),
+             "HP": ("hp_hz", 82.4), "LP": ("lp_hz", 9000.0)}
+    for name, (c, to) in moves.items():
+        _, d = dev(x, **{c: np.where(at < n // 2, ref.DEFAULTS[c], to)})
+        got = readout(d)
+        value = got[2] if c.endswith("gain") else got[3] if c.endswith("_q") else got[1]
+        check(f"readout: moving {c} shows {name}, in silence too", got[0] == name and abs(value / to - 1) < 1e-3, f"{value:.5g}, set {to:g}")
+    # three digits of the frequency are right all along the range
+    worst = 0.0
+    for f in np.geomspace(101.0, 1990.0, 60):
+        _, d = dev(x[:24000], lm_hz=np.where(at[:24000] < 20000, 500.0, f))
+        worst = max(worst, abs(readout(d)[1] / f - 1))
+    check("readout: the frequency within 0.01 %", worst < 1e-4, f"worst {worst * 100:.4f} %")
+    # a band under constant modulation takes the readout once; a knob moved by hand then keeps it
+    lfo = 6.0 * np.sin(2 * math.pi * 2 * at / SR) * (at > 0.5 * SR)
+    _, d = dev(x, hm_gain=lfo, low_gain=np.where(at < SR, 0.0, 4.0))
+    check("readout: a modulated band doesn't take it back", readout(d)[0] == "LOW")
+    # what a project loads in its first moments isn't a move
+    _, d = dev(x, high_gain=np.where(at < 0.1 * SR, 0.0, 6.0))
+    check("readout: settings arriving at load don't move it", readout(d)[0] == "LOW")
+
+
 if __name__ == "__main__":
     test_compat()
     test_low_precision()
     test_step()
     test_filters()
     test_nonfinite()
+    test_device_matches_model()
+    test_output()
+    test_spectrum()
+    test_readout()
     if FAILS:
         print("FAILED:", ", ".join(FAILS))
         sys.exit(1)

@@ -21,6 +21,7 @@ component eb_gate
     f32 vu_in = 0.0;
     f32 vu_out = 0.0;
     f32 vu_k = 0.0;
+    f32 meter_k = 0.9998;
     f32 vu_sr = 0.0;
     i32 vu_n = 0;
     f32 vu_pack = 0.0;
@@ -38,10 +39,10 @@ component eb_gate
     f32 g_db = 0.0;
     i32 is_open = 0;
     f32 hold_n = 0.0;
-    f32 hp1 = 0.0;
-    f32 hp1x = 0.0;
-    f32 hp2 = 0.0;
-    f32 hp2x = 0.0;
+    f32<2> hp1 = 0.0;
+    f32<2> hp1x = 0.0;
+    f32<2> hp2 = 0.0;
+    f32<2> hp2x = 0.0;
     f32 hc = 0.0;
     i32 wp = 0;
     f32<2>[@LAT@] dl;
@@ -141,6 +142,7 @@ component eb_gate
             p_att = -1.0;
             p_rel = -1.0;
             p_sc = -100.0;
+            meter_k = exp(-1.0 / (0.104 * sr));      // the same fall time at every sample rate (0.9998 a sample at 48 kHz)
             c_dec = exp(-1.0 / (@DECAY_S@ * sr));
             c_hold = floor(@HOLD_S@ * sr + 0.5);
         }
@@ -161,17 +163,17 @@ component eb_gate
             c_hp = exp(-6.283185307 * c_hz / sr);
         }
 
-        // Detector (not delayed: the lookahead): linked peak, or the mono sum through two one-pole high-passes.
+        // Detector (not delayed: the lookahead): the louder channel's peak, with SC HPF on after two one-pole
+        // high-passes on each channel (a mono sum would miss what is out of phase between them).
         // The peak is held for half a 20 Hz cycle before it decays, so a steady bass note reads steady.
         f32 det = fmax(fabs(x[0]), fabs(x[1]));
         if (c_hz > @HPF_OFF@)
         {
-            f32 m = 0.5 * (x[0] + x[1]);
-            hp1 = c_hp * (hp1 + m - hp1x);
-            hp1x = m;
+            hp1 = c_hp * (hp1 + x - hp1x);
+            hp1x = x;
             hp2 = c_hp * (hp2 + hp1 - hp2x);
             hp2x = hp1;
-            det = fabs(hp2);
+            det = fmax(fabs(hp2[0]), fabs(hp2[1]));
         }
         if (det >= env)
         {
@@ -252,8 +254,8 @@ component eb_gate
         f32 gr_now = 0.0 - g_db;
 
         // Meters: decaying envelopes, five-second peak holds, gain change held for the number.
-        in_env = fmax(pin, in_env * 0.9998);
-        out_env = fmax(pout, out_env * 0.9998);
+        in_env = fmax(pin, in_env * meter_k);
+        out_env = fmax(pout, out_env * meter_k);
         f32 hold_len = 5.0 * sr;
         if (pin >= in_pk)
         {

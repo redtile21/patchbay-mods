@@ -47,8 +47,9 @@ public final class WavImport {
         int dataAt = -1;
         int dataLen = 0;
         int declared = 0;
-        int p = 12;
-        while (p + 8 <= bytes.length) {
+        long next = 12; // long: a file written as a stream can say any length up to 0xFFFFFFFF
+        while (next + 8 <= bytes.length) {
+            int p = (int) next;
             String id = new String(bytes, p, 4, StandardCharsets.US_ASCII);
             long len = b.getInt(p + 4) & 0xFFFFFFFFL;
             int body = p + 8;
@@ -74,7 +75,7 @@ public final class WavImport {
                     // other chunks (LIST, smpl, cue, uhWT, ...) are not needed
                 }
             }
-            p = (int) Math.min(Integer.MAX_VALUE, body + len + (len & 1)); // chunks are word aligned
+            next = body + len + (len & 1); // chunks are word aligned
         }
         if (format < 0 || dataAt < 0) throw new IOException("WAV file without fmt or data chunk");
         if (channels < 1) throw new IOException("WAV file with no channels");

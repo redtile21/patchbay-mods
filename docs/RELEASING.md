@@ -83,9 +83,11 @@ Run these in the Patchbay-devices checkout (EB BlackStrip's units: build them in
 1. **Branch** from an up-to-date `main` of Patchbay-devices.
 2. **Build** the device from its committed sources (`sh "<Device Name>/build.sh"`). Bump the device's `revision` in
    its spec whenever its parameters or panel changed, so Bitwig picks up the new file.
-3. **Presets:** regenerate them if the device changed (`presets/make_presets.py` reads a template preset the user saved
-   from Bitwig; ask for a fresh one when controls or the panel changed,
-   unless its builder makes Init from the built device, as EB Sphere's does).
+3. **Presets:** regenerate them if the device changed (`presets/make_presets.py`). The builders bring the saved
+   template (Init) up to the built device themselves: drawings, revision and new controls. Ask the user for a fresh Init only
+   when a builder stops and asks for one. Check that Init's values are the device's defaults. The single units' presets and the default
+   remote-control pages need no template: after building, run `channel-strip/presets/make_unit_presets.py` and
+   `eb-strip-console/gen_remote_pages.py`.
 4. **Place it:** copy the build into the `Bitwig-<version>/` folder of the Bitwig it was built for, under its exact name.
    Keep the file name and UUID across versions. The Launcher gives each user the newest folder that starts at or
    before their Bitwig version (`Devices.pickBuild`), so `Bitwig-6.1.7/` serves 6.1.7 to 6.1.9 and `Bitwig-6.1.10/`
@@ -93,7 +95,7 @@ Run these in the Patchbay-devices checkout (EB BlackStrip's units: build them in
    EB BlackStrip's units: build with `sh channel-strip/build-devices.sh` (blueprint checkout at
    `~/dev/bitwig-devices-blueprint`), then run its preflight on each device in that checkout:
    `scripts/device_preflight.py` for the hybrid-profile units, `scripts/modulator_preflight.py` for those whose
-   manifest selects `source-document` (De-esser, EQ, BlackStrip, Visualizer), each with
+   manifest selects `source-document` (De-esser, EQ, Gain, Gate, BlackStrip, Visualizer), each with
    `--project-file <device>/bitwig-project.macos-6.1.10.json --compiler-inputs local/host-tools/macos-arm64-bitwig-6.1.10/compiler-inputs.json`.
    All must PASS. The source-document gate's Nitro lints are only advisory: keep them clean too.
 5. **README:** the device's own `README.md` gets the version and how to install. For a new device, add a row to the
@@ -105,7 +107,8 @@ Run these in the Patchbay-devices checkout (EB BlackStrip's units: build them in
    `Presets/EB <Name>/`, `README.md` and `LICENSE.txt`. Remove the previous version's ZIP, unless it holds the only builds for an older Bitwig
    folder (`EB-BlackStrip-0.9.2.zip`: the 6.1.7 devices). EB BlackStrip's, when the mod itself didn't change:
    `sh eb-strip-console/release.sh --devices <version>`; without `--devices` it rebuilds the released mod ZIP too.
-8. **Check:** `python3 check-launcher.py --devices-only --github` (run from patchbay-mods) passes. It looks at
+8. **Check:** `python3 tools/check.py` and `python3 tools/check.py ../Patchbay-devices` end in `CHECKS_OK`, and
+   `python3 check-launcher.py --devices-only --github` (run from patchbay-mods) passes. It looks at
    `~/Developer/Patchbay-devices` unless you add `--devices ~/dev/Patchbay-devices`, and it checks `.bwdevice` files only:
    compare Grid modules, and the device inside each ZIP, with the tested copies yourself.
    Also run `python3 tools/check-saved-types.py <every changed .bwdevice>` (it compares them with every released version): it

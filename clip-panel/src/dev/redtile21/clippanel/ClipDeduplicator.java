@@ -98,12 +98,17 @@ public final class ClipDeduplicator {
 
     /**
      * Raw scanned clip before deduplication. {@code arrangement}: the Arrangements-mod arrangement it's in
-     * ("" when that mod isn't in use); {@code parked}: decoded from a hidden (not shown) arrangement.
+     * ("" when that mod isn't in use); {@code origin}: where a clip decoded from a hidden (not shown) arrangement came
+     * from, null for a clip on screen.
      */
     public record RawClip(Object clip, ClipKind kind, String name, String trackName, double lengthBeats,
-                          String arrangement, boolean parked) {
+                          String arrangement, ArrangementsBridge.ParkedClip origin) {
         public RawClip(Object clip, ClipKind kind, String name, String trackName, double lengthBeats) {
-            this(clip, kind, name, trackName, lengthBeats, "", false);
+            this(clip, kind, name, trackName, lengthBeats, "", null);
+        }
+
+        public boolean parked() {
+            return origin != null;
         }
     }
 
@@ -211,7 +216,7 @@ public final class ClipDeduplicator {
                         fp,
                         counts.getOrDefault(fp, 1),
                         List.copyOf(arrangementsByKey.getOrDefault(fp, new java.util.LinkedHashSet<>())),
-                        rep.parked()
+                        rep.origin()
                 ));
             }
             result.sort(DISPLAY_ORDER);

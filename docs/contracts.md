@@ -26,6 +26,9 @@ the F1 help (`eb.<device>.<identifier>` keys).
   `HP_SLOPE_STEP`, `SPEED_STEP` ...); 1.0.0 to 1.0.2 and 0.9 have the names without it. The F1 help keys keep the old names. The
   mod's A/B, slot memory and slot swaps keep them from 1.0.4 on (`yTK` atoms; earlier versions skipped them on every 1.0 device).
   A new unit parameter must be added to `UNIT_PARAMS` in `Strip.java`, or A/B leaves it alone.
+- **`MOD_MEMORY` in the strip (since mod 1.0.5) belongs to the mod.** It is a hidden `string_panel_value` holding A/B and the slots'
+  memory as text; the format is described in `Saved.java`. The device must keep the item and its identifier. A change that older mods can't read needs a new
+  number in the header line: a mod leaves text with a header it doesn't know alone. Strips without the item keep both for the session only.
 - Check against the old files, not memory: decode the older folder's `.bwdevice` files and confirm every fallback
   identifier is there.
 

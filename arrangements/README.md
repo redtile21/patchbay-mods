@@ -3,7 +3,16 @@
 FL Studio-style arrangements for Bitwig Studio: one project, one set of tracks and devices, several arrangements of
 the timeline. Adding or deleting a track changes every arrangement.
 
-Version 0.5.3. It keeps backups and a trash, but it's young: try it on a copy of a project first.
+Version 0.5.4. It keeps backups and a trash, but it's young: try it on a copy of a project first.
+
+**New in 0.5.4:**
+- **Lighter saving:** the backup is written in the background. Closing a project or quitting waits until it's finished.
+- **Restore from Backup** keeps a copy of the backup before replacing it, and puts each arrangement's clips back where they
+  belong, also when you had switched arrangements since the save.
+- **Clearer messages** when something fails: whether nothing changed, or what couldn't be put back.
+- **Restore Deleted Track is gone.** It couldn't bring back devices; Undo brings back the whole track, with its clips in every
+  arrangement, as long as the project stays open.
+- Closed projects no longer stay in memory.
 
 **New in 0.5.3:**
 - Switching, adding, deleting, restoring and exporting arrangements is refused while Bitwig is recording, so a
@@ -21,7 +30,7 @@ Devices, mixer settings, sends and launcher clips are shared by all arrangements
 
 ## Requirements
 
-- Patchbay with Bitwig Studio 6.1 on macOS or Windows. 0.5.3 is developed and tested on macOS 6.1.10 (versions
+- Patchbay with Bitwig Studio 6.1 on macOS or Windows. 0.5.4 is developed and tested on macOS 6.1.10 (versions
   before 0.5.2 on 6.1.7) and ships with Bitwig's Windows 6.1.4 names (as the frameworks do), which Patchbay translates
   for any Bitwig it has a map for. Windows is new since 0.5.1 and not yet tested much: please report what breaks.
 - Frameworks: Actions and Menus, Notifications, and Inspector (ticked automatically with the mod).
@@ -57,7 +66,7 @@ The menu beside the transport's Play button has an **Arrangements** submenu with
 - **Export as Projects**: see below
 - **Check Arrangements**: reads back everything stored and reports anything that can't be read or placed
 - **Restore from Backup**: see Backup
-- **Show Trash**, **Restore Deleted Arrangement**, **Restore Deleted Track**: see Trash
+- **Show Trash**, **Restore Deleted Arrangement**: see Trash
 
 Each switch is one Undo step. Arrangements are saved inside the project.
 
@@ -72,17 +81,21 @@ back and saves again), and it replaces earlier exports with the same names. The 
 
 Every save also writes `<Project>.arrangements` next to the project file, with every arrangement in it. If the
 project is saved while the mod is off, Bitwig drops the arrangements that aren't showing; the next time it's opened
-with the mod, the Arrangements block offers **Restore from Backup**.
+with the mod, the Arrangements block offers **Restore from Backup**. Restore before you make new arrangements: New,
+Duplicate and renaming remind you once.
+
+- **Restore never changes what's on the timelines.** The arrangement you see stays the one showing, with its name.
+- Arrangements made since the backup are kept.
+- When a save or a restore would replace a backup that holds other arrangements, a copy stays next to the project as
+  `<Project> (kept <date> <time>).arrangements`. To use one, rename it to `<Project>.arrangements` (move the current one
+  away first) and run **Restore from Backup** from the Play menu. Delete the copies when you no longer need them.
 
 ## Trash
 
-`<Project>.arrangements-trash`, next to the project, keeps for 30 days:
+`<Project>.arrangements-trash`, next to the project, keeps every deleted arrangement for 30 days.
 
-- every deleted arrangement;
-- when you save, the clips and automation of any track deleted since the last save, in every arrangement, as of
-  that last save. **Restore Deleted Track** brings them back on a new track below the selected one (instrument,
-  audio or hybrid, as its clips need). Its instruments and effects aren't restored: as in
-  any Bitwig project, Undo brings them back until you save.
+Deleting a track deletes its clips in every arrangement, also the ones not showing. Undo brings the whole track back,
+with its devices and its clips in every arrangement, as long as the project stays open.
 
 The project's comment also says how many arrangements the project holds, for anyone who opens it without the mod.
 

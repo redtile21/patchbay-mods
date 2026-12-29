@@ -13,13 +13,14 @@ from __future__ import annotations
 import hashlib
 from itertools import combinations
 from devices.common.document_graph import iter_owned_objects
+from devices.common import spectrum_feed
 from devices.common.panel_helpers import connection, grid_layout, obj, value as v
 import unit_document2 as u
 from gen_shaders import COLS, GROUPS, TILE_H, TILE_W, TRAILS
 
 owned, settings, proxy, nitro_port, metadata = u.owned, u.settings, u.proxy, u.nitro_port, u.metadata
 PANEL_HEIGHT = 53
-REVISION = 10
+REVISION = 12
 
 
 def stack():
@@ -94,7 +95,7 @@ DISPLAYS = [("SPECTROGRAM", "SHOW_SPECTROGRAM", True, "Spectrogram"), ("SPECTRUM
             ("WAVEFORM", "SHOW_WAVEFORM", False, "Waveform"), ("LEVEL", "SHOW_LEVEL", True, "Level"),
             ("GONIOMETER", "SHOW_GONIOMETER", True, "Goniometer"), ("BANDS", "SHOW_BANDS", False, "Bands")]
 PLACES, PLACE_W, RAIL_W = 4, 51, 20
-UNITS = ("levels", "split", "wave", "field", "spectro", *(f"sono_head{g}" for g in range(GROUPS)), "sono",
+UNITS = ("levels", "split", "wave", "field", "spectro", "feed", *(f"sono_head{g}" for g in range(GROUPS)), "sono",
          "gonio", "trail_head", "trail")
 
 
@@ -175,8 +176,10 @@ def document(project, binaries, shaders):
         return out
     sono = chains([f"sono_head{g}" for g in range(GROUPS)], "sono", spectro, COLS)
     trail = chains(["trail_head"], "trail", gonio, TRAILS)
+    # what Bitwig's spectrum draws, kept in its window; the colours, the note and the spectrogram read the audio itself
+    feed = unit("feed", wire(levels, 0), [("show", "SPECTRUM")], [("out", 2), ("plain", 2)])
     analyser = obj(1851, "spectrum_analyser_component", {
-        "settings#6194": settings([wire(levels, 0)]), "channel_count#607": v("Byte", 0), "name#374": v("String", "Output"),
+        "settings#6194": settings([wire(feed, 0)]), "channel_count#607": v("Byte", 0), "name#374": v("String", "Output"),
         "prevent_parent_from_sleeping#11002": v("Bool", False), "oversampling#13595": v("Byte", 0),
         "overlap#6571": v("Double", 0.5), "window_function#6573": v("Byte", 12)})
 
@@ -209,7 +212,7 @@ def document(project, binaries, shaders):
     width = xs[-1] + PLACE_W + 4
 
     def spectrum():
-        item = u.spectrum_display(ref(analyser), (15.0, 135.0), (-84.0, -12.0))
+        item = u.spectrum_display(ref(analyser), (15.0, 135.0), spectrum_feed.RANGE, 0.0)
         item["fields"]["items#6221"]["value"][0]["Object"]["fields"]["color#6577"] = v("Byte", 6)   # white over the colours
         return item
 
@@ -279,7 +282,7 @@ def document(project, binaries, shaders):
     output_proxy = proxy(output=True)
     output_proxy["fields"]["settings#6194"] = settings([wire(levels, 0)])
     identity = project["identity"]
-    children = [backdrop, audio_source, compensation, *shows.values(), levels, split, wave, field, spectro, *sono, gonio, *trail, analyser,
+    children = [backdrop, audio_source, compensation, *shows.values(), levels, split, wave, field, spectro, *sono, gonio, *trail, feed, analyser,
                 *scopes, glow_d, *sono_d, axis_d, grid_d, scope_d, *trail_d, field_d]
     body = obj(151, "device_contents", {
         "child_components#173": v("ObjectList", owned(*children)),

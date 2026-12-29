@@ -13,7 +13,7 @@ A new track takes the color of the group it lands in, or else the color of the t
 
 ## Save as Default Track
 
-Right-click a track header and choose **Save as Default Track**. The track (its devices, plug-in states, mixer settings, color, name and any clips) becomes the default for its type: an instrument track becomes the Default Instrument Track, an audio track the Default Audio Track, a hybrid track the Default Hybrid Track. From then on the matching **New Default ... Track** action adds a copy of it. Saving again replaces it (the one before is kept in `.previous/`). Saved tracks go in a `Default Tracks` folder in your Bitwig user library, or in your custom folder when Preset location is set to Custom folder.
+Right-click a track header and choose **Save as Default Track**. The track (its devices, plug-in states, mixer settings, color, name and any clips) becomes the default for its type: an instrument track becomes the Default Instrument Track, an audio track the Default Audio Track, a hybrid track the Default Hybrid Track. From then on the matching **New Default ... Track** action adds a copy of it. Saving again replaces it (the one before is kept in `.previous/`). If the track can't be copied or written, your saved default stays as it was and a message says so. Saved tracks go in a `Default Tracks` folder in your Bitwig user library, or in your custom folder when Preset location is set to Custom folder.
 
 Saved tracks are small Bitwig projects in `<your user library>/Default Tracks/` (`Default Instrument Track.bwproject`, `Default Audio Track.bwproject`, `Default Hybrid Track.bwproject`), or in your custom folder when Preset location is set to Custom folder. Delete a file to go back to the Chain preset below. The technique (a track saved as a one-track project and inserted back) comes from noctaur's [Track Presets](https://github.com/noctaur-dev/noctweaks) mod.
 
@@ -27,6 +27,12 @@ Without a saved track, the actions load a Chain preset into an empty track inste
 
 If neither a saved track nor a preset is there, Bitwig shows a notification and no track is created.
 
+## New in 0.1.1
+
+- **One Undo step** takes a new default track away again.
+- **Your saved default is safe:** a copy that fails or comes out empty never replaces it.
+- **Messages when something stops it:** a bounce or a saved track that can't be used now says why, instead of nothing happening.
+
 ## New in 0.1.0
 
 - **Folder picker on macOS** opens without asking Bitwig for permission to control System Events, and says so when it can't open.
@@ -37,7 +43,7 @@ If neither a saved track nor a preset is there, Bitwig shows a notification and 
 
 ## Requirements
 
-Patchbay, Bitwig Studio 6.1 on macOS or Windows (developed on macOS 6.1.7, 0.1.0 tested on macOS 6.1.10; it ships with Windows 6.1.4 names, which Patchbay translates for any Bitwig it has a map for), and the Actions and Menus, Settings and Notifications frameworks (Patchbay ticks them with this mod).
+Patchbay, Bitwig Studio 6.1 on macOS or Windows (developed on macOS 6.1.7, 0.1.0 and 0.1.1 tested on macOS 6.1.10; it ships with Windows 6.1.4 names, which Patchbay translates for any Bitwig it has a map for), and the Actions and Menus, Settings and Notifications frameworks (Patchbay ticks them with this mod).
 
 ## Not yet built
 

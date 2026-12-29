@@ -41,7 +41,7 @@ Great Bitwig devices and mods **look native**. Use Bitwig's own widgets (knobs, 
   2. Every documented control needs a non-zero `help_location` (`0` = none/hidden, `1` = left, `2` = right, `3` = top, `4` = bottom). Place callouts on the side of the panel where the control sits.
   3. Controls must sit inside a **section** (a group item with a non-empty `help_id` below the panel root). Plain knobs aren't help items; Bitwig attaches them to their nearest section.
   - *UX tip:* For repeated controls (6 slots, 4 EQ bands), document one representative control and note that it applies to all of them.
-- **Remote Control Pages:** Live in **presets**, not `.bwdevice` files. Ship a default preset to define your remote control pages.
+- **Remote Control Pages:** Live in **presets**, not `.bwdevice` files. A new device without a preset gets them from a `Default.bwremotecontrols` file, which a mod can supply (`eb-strip-console/gen_remote_pages.py`).
 
 ---
 

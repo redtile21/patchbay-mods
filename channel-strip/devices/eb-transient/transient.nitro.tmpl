@@ -18,6 +18,7 @@ component eb_transient
     f32 vu_in = 0.0;
     f32 vu_out = 0.0;
     f32 vu_k = 0.0;
+    f32 meter_k = 0.9998;
     f32 vu_sr = 0.0;
     f32 out_env = 0.0;
     f32 in_pk = 0.0;
@@ -337,13 +338,14 @@ component eb_transient
 
         // Meters: decaying envelopes, five-second peak holds, and the largest gain change of the last
         // second for the number (a boost lasts a few ms, too short to read live).
-        in_env = fmax(pin, in_env * 0.9998);
-        out_env = fmax(pout, out_env * 0.9998);
         if (sr != vu_sr)
         {
             vu_sr = sr;
             vu_k = 1.0 - exp(-1.0 / (0.065 * sr));
+            meter_k = exp(-1.0 / (0.104 * sr));      // the same fall time at every sample rate (0.9998 a sample at 48 kHz)
         }
+        in_env = fmax(pin, in_env * meter_k);
+        out_env = fmax(pout, out_env * meter_k);
         vu_in = vu_in + vu_k * (in_env - vu_in);
         vu_out = vu_out + vu_k * (out_env - vu_out);
         f32 hold_len = 5.0 * sr;

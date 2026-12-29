@@ -1,8 +1,8 @@
 // EB BlackStrip's latency: the total of the units in its six slots, reported to Bitwig through the dynamic latency
 // marker at the strip's output. The slots have handle_pdc_separately on (slots in series overflowed Bitwig's delay
 // compensation without it), and with it on Bitwig doesn't count the units' own latency: the strip reports it instead.
-// Slot kinds are strip_document.KINDS; the samples are the units' fixed latencies (EB Saturation 1.0 and EB Clipper
-// 1.0: 8 at both Qualities; EB Limiter 1.0: 320 at every rate; EB Gate 1.0 and EB Transient 1.0: 96 at every rate). Keep this table in step with the units' spec.py "latency".
+// Written by gen.py from latency.nitro.tmpl: unit_latency() comes from strip_document.KINDS and each unit's spec.py
+// "latency" (samples, the same at every rate). A changed unit latency needs gen.py and a new strip build.
 component eb_strip_latency
 {
     audio_inport in;
@@ -24,23 +24,23 @@ component eb_strip_latency
     i32 unit_latency(i32 kind)
     {
         i32 n = 0;
-        if (kind == 4)
+        if (kind == 4)  // Saturation
         {
             n = 8;
         }
-        if (kind == 5)
+        if (kind == 5)  // Limiter
         {
             n = 320;
         }
-        if (kind == 6)
+        if (kind == 6)  // Gate
         {
             n = 96;
         }
-        if (kind == 8)
+        if (kind == 8)  // Transient
         {
             n = 96;
         }
-        if (kind == 9)
+        if (kind == 9)  // Clipper
         {
             n = 8;
         }

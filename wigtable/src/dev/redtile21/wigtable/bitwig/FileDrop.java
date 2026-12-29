@@ -26,8 +26,8 @@ import java.util.Locale;
 /**
  * Dropping curves ({@code .bwcurve}, from Finder, Explorer or Bitwig's browser) replaces the selected frame, or with several
  * adds each as a frame after it.
- * Dropping a wavetable on the WigTable panel opens it: a {@code .wt} or {@code .wav} file dragged from Finder or
- * Explorer, or a wavetable dragged from Bitwig's browser. The panel is wrapped in Bitwig's own drop area
+ * Dropping a wavetable on the WigTable panel opens it: a {@code .wt}, {@code .wav} or {@code .flac} file dragged from
+ * Finder or Explorer, or a wavetable dragged from Bitwig's browser. The panel is wrapped in Bitwig's own drop area
  * ({@code dpL}), which asks this target for an insertion point while the drag is over it and runs that point's
  * insert when the drop lands. Live test 7 (macOS 6.1.10): Finder drags arrive as files in the drag's data (the
  * source is {@code rLQ}); drags from Bitwig's browser open too.
@@ -145,12 +145,12 @@ final class FileDrop implements dKc {
         else EditorSession.INSTANCE.addBitwigCurves(curves);
     }
 
-    /** The .wt and .wav files among {@code files}. */
+    /** The .wt, .wav and .flac files among {@code files}. */
     static List<File> tables(List<File> files) {
         List<File> out = new ArrayList<>();
         for (File f : files) {
             String n = f.getName().toLowerCase(Locale.ROOT);
-            if (f.isFile() && (n.endsWith(".wt") || n.endsWith(".wav"))) out.add(f);
+            if (f.isFile() && (n.endsWith(".wt") || n.endsWith(".wav") || n.endsWith(".flac"))) out.add(f);
         }
         return out;
     }
@@ -178,7 +178,8 @@ final class FileDrop implements dKc {
     /** Opens the first table dropped; says so when there were more. Runs on Bitwig's UI thread. */
     private static void open(List<File> files) {
         if (files.isEmpty()) {
-            EditorSession.INSTANCE.setStatus("Nothing to open: WigTable takes .wt and .wav files, and .bwcurve files as frames.");
+            EditorSession.INSTANCE.setStatus("Nothing to open: WigTable takes .wt, .wav and .flac files, and .bwcurve files "
+                    + "as frames.");
             return;
         }
         File first = files.get(0);

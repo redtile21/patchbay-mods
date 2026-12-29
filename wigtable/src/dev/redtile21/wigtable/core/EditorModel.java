@@ -66,16 +66,28 @@ public final class EditorModel {
         }
     }
 
-    /** One Undo step: the table, its keyframes and its drawn frames. */
+    /**
+     * One Undo step: the table, its keyframes and its drawn frames. Steps share the frames that didn't change between
+     * them, so a step's table is never edited: {@link #restore} edits a copy.
+     */
     private record State(Wavetable table, SortedSet<Integer> keyframes, SortedMap<Integer, Drawn> drawn) {
     }
 
-    private State state() {
-        return new State(table, keyframes, drawn);
+    /** The present state, sharing unchanged frames with {@code near} (the step next to it), if there is one. */
+    private State state(State near) {
+        return new State(table.snapshot(near == null ? null : near.table()), new TreeSet<>(keyframes), new TreeMap<>(drawn));
+    }
+
+    /** Undo and Redo's steps, for the tests. */
+    List<Wavetable> stepTables() {
+        List<Wavetable> out = new ArrayList<>();
+        for (State s : undo) out.add(s.table());
+        for (State s : redo) out.add(s.table());
+        return out;
     }
 
     private void restore(State s) {
-        table = s.table();
+        table = s.table().copy();
         keyframes = new TreeSet<>(s.keyframes());
         drawn = new TreeMap<>(s.drawn());
         drawnRun = null;
@@ -241,7 +253,7 @@ public final class EditorModel {
         drawnRun = null;
         strokeValue = null;
         strokeWeight = null;
-        undo.push(new State(table.copy(), new TreeSet<>(keyframes), new TreeMap<>(drawn)));
+        undo.push(state(undo.peek()));
         while (undo.size() > UNDO_DEPTH) undo.removeLast();
         redo.clear();
     }
@@ -904,10 +916,14 @@ public final class EditorModel {
      * none). {@code playing}: it is the table a device plays now, so it opens unchanged rather than as unsaved work.
      */
     public WavImport.Result importWav(File wav, int bitwig, int setting, boolean playing) throws IOException {
-        WavImport.Wav w = WavImport.read(wav.toPath());
+        return importAudio(WavImport.read(wav.toPath()), baseName(wav), bitwig, setting, playing);
+    }
+
+    /** As above, for audio that is already decoded (a FLAC); {@code file}: the name of the file it came from. */
+    public WavImport.Result importAudio(WavImport.Wav w, String file, int bitwig, int setting, boolean playing) {
         int size = WavImport.frameSize(w, bitwig, setting, playing);
         WavImport.Result r = WavImport.toWavetable(w, size);
-        replace(r.table(), null, false, baseName(wav).replaceAll("(?i)\\.wav$", ""));
+        replace(r.table(), null, false, file.replaceAll("(?i)\\.(wav|flac)$", ""));
         dirty = !playing;
         changed();
         return r;
@@ -926,7 +942,7 @@ public final class EditorModel {
             return;
         }
         if (undo.isEmpty()) return;
-        redo.push(state());
+        redo.push(state(undo.peek()));
         restore(undo.pop());
         selected = Math.min(selected, table.frameCount() - 1);
         anchor = -1;
@@ -937,7 +953,7 @@ public final class EditorModel {
     public void redo() {
         previewing = false;
         if (redo.isEmpty()) return;
-        undo.push(state());
+        undo.push(state(redo.peek()));
         restore(redo.pop());
         selected = Math.min(selected, table.frameCount() - 1);
         anchor = -1;

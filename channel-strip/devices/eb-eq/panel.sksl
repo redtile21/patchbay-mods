@@ -1,6 +1,7 @@
 // audioLow:    low band, low-mid, high-mid, high band codes: shape*1310720 + gain_index*4096 + freq_index, divided by 2^24
 //              (gain = index*0.1 - 15 dB, freq = 20 * 10^(index/4095*3) Hz, shape 1 = bell)
-// audioMedium: high-pass index * 4096 + low-pass index (index 0 = off), low-mid Q index * 512 + high-mid Q index,
+// audioMedium: high-pass index * 4096 + low-pass index (index 0 = off), low-mid Q index * 512 + high-mid Q index
+//              + (the readout's band * 10 + its frequency's tenth of an index step, 0..9 for -.5..+.4) * 262144,
 //              low Q index * 512 + high Q index (Q = 0.4 + index/100),
 //              the needles' levels and the flags: input * 65536 + output * 256 (8 bits each, -60..+12 dB)
 //              + air * 64 + mode * 16 + high-pass slope * 4 + low-pass slope
@@ -67,6 +68,72 @@ float sq(float q, float md) {
     return max(r, .1);
 }
 
+// An unsigned figure with dec decimals (0, 1 or 2), digit height h, ending at x = r.x, top at r.y.
+float figure(float2 p, float2 r, float h, float v, float dec) {
+    float w = h * .5;
+    float2 s = float2(r.x - p.x, p.y - r.y) / w;
+    if (s.x < -.2 || s.y < -.2 || s.y > 2.2) return 0.;
+    float n = floor(v * (dec > 1.5 ? 100. : dec > .5 ? 10. : 1.) + .5);
+    float dot_ = 0.;
+    float end = dec * 1.45;
+    if (dec > .5 && s.x > end - .2) {
+        dot_ = 1. - smoothstep(.12, .24, length(s - float2(end + .05, 1.86)));
+        s.x -= .5;
+        if (s.x < end - .2) return dot_;
+    }
+    float k = floor((s.x + .2) / 1.45);
+    float ten = k < .5 ? 1. : k < 1.5 ? 10. : k < 2.5 ? 100. : k < 3.5 ? 1000. : 100000.;
+    if (k > dec + .5 && n < ten) return dot_;
+    return max(dot_, digit(float2(1. - (s.x - k * 1.45), s.y), mod(floor(n / ten), 10.)));
+}
+// Up to four capitals starting at x = l.x, top at l.y.
+float label(float2 p, float2 l, float h, float n, float4 c) {
+    return word(p, l + float2((n * .65 - .15) * h * .5, 0.), h, n, c);
+}
+// The readout along the window's top (256 x 180 design units): the band that moved last, its frequency, gain and Q,
+// or a filter's frequency and slope. x: the band's name, y: the figures.
+float2 readout(float2 p, float band, float f, float g, float q, float slope) {
+    const float Y = 5.;
+    const float H = 8.;
+    if (p.y > 16.) return float2(0.);
+    float name = 0.;
+    float v = 0.;
+    if (p.x < 44.) {
+        if (band < .5) name = label(p, float2(7., Y), H, 3., float4(12., 15., 23., 0.));
+        else if (band < 2.5) {
+            name = label(p, float2(7., Y), H, 2., band < 1.5 ? float4(12., 15., 0., 0.) : float4(8., 9., 0., 0.));
+            name = max(name, label(p, float2(21., Y), H, 3., float4(13., 9., 4., 0.)));
+        }
+        else if (band < 3.5) name = label(p, float2(7., Y), H, 4., float4(8., 9., 7., 8.));
+        else name = label(p, float2(7., Y), H, 2., band < 4.5 ? float4(8., 16., 0., 0.) : float4(12., 16., 0., 0.));
+        return float2(name, 0.);
+    }
+    bool off = f < 1.;
+    if (p.x < 112.) {
+        if (off) return float2(0., label(p, float2(64., Y), H, 3., float4(15., 6., 6., 0.)));
+        bool k = f > 999.5;
+        float val = k ? f * .001 : f;
+        v = figure(p, float2(84., Y), H, val, val < 9.995 ? 2. : val < 99.95 ? 1. : 0.);
+        if (k) v = max(v, label(p, float2(88., Y), H, 3., float4(11., 8., 26., 0.)));
+        else v = max(v, label(p, float2(88., Y), H, 2., float4(8., 26., 0., 0.)));
+        return float2(0., v);
+    }
+    if (band > 3.5) {
+        if (off) return float2(0.);
+        v = figure(p, float2(154., Y), H, slope < .5 ? 6. : slope < 1.5 ? 12. : 24., 0.);
+        v = max(v, label(p, float2(158., Y), H, 2., float4(4., 2., 0., 0.)));
+        v = max(v, 1. - smoothstep(.35, .75, sdseg(p, float2(170.5, Y + 8.), float2(173.5, Y))));
+        v = max(v, label(p, float2(176., Y), H, 3., float4(15., 3., 20., 0.)));
+        return float2(0., v);
+    }
+    if (p.x < 178.) {
+        v = max(number(p, float2(154., Y), H, g), label(p, float2(158., Y), H, 2., float4(4., 2., 0., 0.)));
+        return float2(0., v);
+    }
+    v = max(letter((p - float2(208., Y)) / 4., 15.), 1. - smoothstep(.35, .75, sdseg(p, float2(210.3, Y + 5.6), float2(212.4, Y + 8.6))));
+    return float2(0., max(v, figure(p, float2(236., Y), H, q, 2.)));
+}
+
 half4 main(float2 fragCoord) {
     float aspect = iResolution.x / iResolution.y;
     float e3 = audioMedium.w * 16777216.;
@@ -109,6 +176,10 @@ half4 main(float2 fragCoord) {
     float hpIdx = floor(e0 / 4096.);
     float lpIdx = e0 - hpIdx * 4096.;
     float e1 = audioMedium.y * 16777216.;
+    float pick = floor(e1 / 262144. + .0000001);
+    e1 -= pick * 262144.;
+    float band = floor(pick / 10. + .001);
+    float tenth = (pick - band * 10. + .5) * .1 - .5;
     float lmqIdx = floor(e1 / 512.);
     float hmqIdx = e1 - lmqIdx * 512.;
     float e2 = audioMedium.z * 16777216.;
@@ -152,10 +223,22 @@ half4 main(float2 fragCoord) {
         a = .25;
         col = float3(.8, .85, .9);
     }
-    float lit = digit((fragCoord - float2(iResolution.x - 12., iResolution.y - 14.)) / 4., 12.);
-    if (lit > .5 && a < .5) {
-        a = .6;
-        col = float3(.8, .85, .9);
+    // the readout, on a shade that keeps it legible over the spectrum
+    float2 q = uv * float2(256., 180.);
+    if (q.y < 20.) {
+        float idx = band < .5 ? r0 - gL * 4096. : band < 1.5 ? c1 - gM * 4096. : band < 2.5 ? c2 - gN * 4096. :
+                    band < 3.5 ? r3 - gH * 4096. : band < 4.5 ? hpIdx : lpIdx;
+        float rf = 20. * pow(10., (idx + tenth) / 4095. * 3.);
+        if (band > 3.5 && (band < 4.5 ? hpIdx < 1. : lpIdx > 4093.5)) rf = 0.;
+        float rg = band < .5 ? dbL : band < 1.5 ? dbM : band < 2.5 ? dbN : dbH;
+        float rq = .4 + .01 * (band < .5 ? lqIdx : band < 1.5 ? lmqIdx : band < 2.5 ? hmqIdx : hqIdx);
+        float2 t = readout(q, band, rf, rg, rq, band < 4.5 ? hs : ls);
+        float shade = .62 * (1. - smoothstep(15., 20., q.y));
+        col = col * a * (1. - shade);
+        a = a + shade * (1. - a);
+        col = mix(col, float3(1., .66, .22), t.x);
+        col = mix(col, float3(.89, .86, .78), t.y);
+        return half4(half3(col), half(max(a, max(t.x, t.y))));
     }
     return half4(half3(col * a), half(a));
 }

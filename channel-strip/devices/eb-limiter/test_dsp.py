@@ -1,10 +1,13 @@
 """Offline checks of the EB Limiter model (ref.py).
-Run: uv run --with numpy python test_dsp.py [latency|interp|ceiling|truepeak|old|zipper|lookahead|nonfinite|all]"""
+Run: uv run --with numpy python test_dsp.py [latency|interp|ceiling|truepeak|old|zipper|lookahead|link|nonfinite|bright|same|all]"""
 import math
 import sys
+from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "common"))
+import nitro_c
 import ref
 
 SR = 48000.0
@@ -94,7 +97,7 @@ def t_interp():
                 worst, worst_f = db(est), f
             plain = min(plain, db(smp))
     print(f"    sample peak alone under-reads by up to {plain:+.2f} dB")
-    check("under-reads by < 0.6 dB up to 20 kHz", worst > -0.6, f"(worst {worst:+.2f} dB at {worst_f:.0f} Hz)")
+    check("under-reads by < 0.15 dB up to 20 kHz", worst > -0.15, f"(worst {worst:+.2f} dB at {worst_f:.0f} Hz)")
 
 
 def overs(sr=SR, **kw):
@@ -188,6 +191,33 @@ def t_lookahead():
     check("clamped under 0.1 % of samples", lim.clamped < len(x) * 0.001, f"({lim.clamped})")
 
 
+def t_link():
+    print("link: the ceiling holds at every Stereo Link; 0 % leaves a quiet channel alone")
+    n = int(0.6 * SR)
+    s = np.sin(2 * np.pi * 997 * np.arange(n) / SR) * ref.dbgain(6.0)
+    late = slice(n // 2, n)
+    d = drums(1.0) * ref.dbgain(12.0)
+    wide = np.stack([d[:, 0], 0.4 * np.roll(d[:, 1], 5000)], axis=1)        # different peaks in each channel
+    for nm, x in (("hard left", np.stack([s, 0 * s], 1)), ("right 12 dB down", np.stack([s, 0.251 * s], 1)),
+                  ("different drums", wide)):
+        for link in (0.0, 50.0, 100.0):
+            for tp in (False, True):
+                y, _, lim = ref.run(x, SR, stereo_link=link, true_peak=tp)
+                check(f"{nm}, Link {link:g}, True Peak {tp}", lim.clamped == 0,
+                      f"(pre-clamp peak {db(lim.pre_clamp_peak):+.3f} dBFS, clamped {lim.clamped})")
+    x = np.stack([s, 0.1 * s], 1)
+    drop = []
+    for link in (0.0, 50.0, 100.0):
+        y, _, _ = ref.run(x, SR, stereo_link=link, true_peak=False)
+        drop.append([db(np.abs(y[late, c]).max()) - db(np.abs(x[late, c]).max()) for c in (0, 1)])
+    print("    a quiet right channel (-14 dB) moves by " + ", ".join(f"{r:+.2f}" for _, r in drop) + " dB at Link 0, 50, 100 %")
+    check("the loud channel is limited alike at every Link", max(abs(l - drop[2][0]) for l, _ in drop) < 0.01)
+    check("0 % leaves it alone, 100 % moves it with the left", abs(drop[0][1]) < 0.01 and abs(drop[2][1] - drop[2][0]) < 0.01)
+    # Link swept while the channels differ: smooth, and still under the ceiling
+    y, _, lim = ref.run(wide, SR, stereo_link=np.repeat(np.linspace(100.0, 0.0, len(wide) // 256 + 1), 256)[:len(wide)], true_peak=False)
+    check("Link swept 100 to 0 %", lim.clamped == 0, f"(clamped {lim.clamped})")
+
+
 def t_nonfinite():
     print("nonfinite: NaN and infinite input become silence; the limiter recovers")
     x = drums(0.5) * 0.5
@@ -198,8 +228,41 @@ def t_nonfinite():
     check("gain finite and recovered", np.all(np.isfinite(g)) and g[-1] > 0.5)
 
 
+def unit():
+    return nitro_c.Unit((Path(__file__).resolve().parent / "limiter.nitro").read_text())
+
+
+def controls(**kw):
+    return {**dict(input_gain=0.0, ceiling=-1.0, release=100.0, lookahead=2.0, stereo_link=100.0, mode=0, auto_release=False,
+                   true_peak=True), **kw}
+
+
+def t_bright():
+    print("bright: noise up to Nyquist, driven, in every mode: a BS.1770-4 meter stays at the ceiling (the device's own code)")
+    u = unit()
+    sources = [drums(2.0, seed=k) for k in range(3)]
+    sources += [0.12 * np.random.default_rng(k).standard_normal((int(2 * SR), 2)) for k in range(2)]
+    for mode, name in enumerate(("Transparent", "Punchy", "Loud")):
+        for link in (0.0, 100.0):
+            worst = max(db(true_peak(np.asarray(u.run(x * ref.dbgain(b), SR, **controls(mode=mode, stereo_link=link))[0], float)))
+                        for x in sources for b in (0.0, 6.0, 12.0, 18.0))
+            check(f"{name}, Link {link:g}: at most the ceiling", worst <= -1.0, f"({worst:+.3f} dBTP, ceiling -1)")
+
+
+def t_same():
+    print("same: the device's own code against the model")
+    u = unit()
+    d = drums(0.6) * ref.dbgain(12.0)
+    x = np.stack([d[:, 0], 0.4 * np.roll(d[:, 1], 5000)], axis=1)
+    for kw in (dict(), dict(stereo_link=0.0, mode=1), dict(mode=2, auto_release=True, lookahead=5.0), dict(true_peak=False)):
+        y = np.asarray(u.run(x, SR, **controls(**kw))[0], float)
+        m, _, _ = ref.run(x, SR, **controls(**kw))
+        diff = db(np.abs(y - m).max())
+        check(f"{kw or 'defaults'}", diff < -80.0, f"(differs by {diff:.0f} dBFS)")
+
+
 TESTS = {"latency": t_latency, "interp": t_interp, "ceiling": t_ceiling, "truepeak": t_truepeak, "old": t_old,
-         "zipper": t_zipper, "lookahead": t_lookahead, "nonfinite": t_nonfinite}
+         "zipper": t_zipper, "lookahead": t_lookahead, "link": t_link, "nonfinite": t_nonfinite, "bright": t_bright, "same": t_same}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or ["all"]

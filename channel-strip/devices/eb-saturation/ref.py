@@ -40,6 +40,8 @@ N = 4097            # points per table
 R = 64.0            # input range: -R..R; past the ends the held value integrates on
 H = 2 * R / (N - 1)  # 1/32
 SMOOTH = 0.007      # three one-poles of this, seconds
+DRY_HOLD = 2.0      # s at Mix 100 % before the dry path rests
+DRY_WARM = 512      # samples the dry path's filters run before Mix leaves 100 % (at 100 % they rest)
 DC_HZ = 8.0
 TONE_HZ = 1000.0
 AG_TIME = 0.3
@@ -312,6 +314,29 @@ def wet_channel(x, sr, kind, q, g, bias_v, drive_db, dry):
     return s - lp(s, onepole_a(DC_HZ, sr))
 
 
+def mix_go(mix, sr=48000.0):
+    """Mix as the Nitro follows it: leaving 100 % after DRY_HOLD s there waits DRY_WARM samples (this model runs the dry
+    path all the time; the Nitro's DRY_HOLD starts when the glide to 100 % has ended)."""
+    if np.ndim(mix) == 0:
+        return mix
+    out, warm, held = np.array(mix, float), DRY_WARM, 0
+    if mix[0] >= 100:
+        warm, held = 0, DRY_HOLD * sr
+    for i, v in enumerate(mix):
+        if v >= 100:
+            held += 1
+            if held > DRY_HOLD * sr:
+                warm = 0
+            elif 0 < warm < DRY_WARM:
+                warm += 1
+        else:
+            held = 0
+            if warm < DRY_WARM:
+                warm += 1
+                out[i] = 100.0
+    return out
+
+
 def dry_channel(x, q):
     k = QUALITY[q]
     return eq(down(average3(up(x, k)), k), q)
@@ -326,7 +351,7 @@ def process(x, sr=48000.0, **params):
     drive_db = smooth(np.clip(p["drive"], -36.0, 36.0), n, sr)
     bias_v = 0.5 * smooth(np.clip(p["bias"], -1.0, 1.0), n, sr)
     tone = smooth(np.clip(p["tone"], -6.0, 6.0), n, sr)
-    m = 0.01 * smooth(np.clip(p["mix"], 0.0, 100.0), n, sr)
+    m = 0.01 * smooth(mix_go(np.clip(p["mix"], 0.0, 100.0), sr), n, sr)
     out_lin = dbgain(smooth(np.clip(p["output"], -24.0, 6.0), n, sr))
     g = dbgain(drive_db)
     kind, q = p["type"], p["quality"]

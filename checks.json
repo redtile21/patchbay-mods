@@ -1,0 +1,23 @@
+{
+  "generate": [
+    {"name": "generate {}", "for": ["clipper", "compressor", "deesser", "eq", "gain", "gate", "limiter", "saturation", "strip", "transient"],
+     "dir": "channel-strip/devices/eb-{}", "run": "python gen.py", "with": ["numpy", "scipy"]},
+    {"name": "generate visualizer units", "dir": "channel-strip/devices/eb-visualizer", "run": "python gen_units.py"},
+    {"name": "generate visualizer shaders", "dir": "channel-strip/devices/eb-visualizer", "run": "python gen_shaders.py"},
+    {"name": "generate strip console help", "dir": "eb-strip-console", "run": "python gen_help.py"}
+  ],
+  "test": [
+    {"name": "{}", "for": ["saturation", "limiter", "compressor", "clipper", "eq", "deesser", "gain", "gate", "transient", "visualizer"],
+     "dir": "channel-strip/devices/eb-{}", "run": "python test_dsp.py", "with": ["numpy", "scipy"], "ok": "TESTS_OK"},
+    {"name": "strip", "dir": "channel-strip/devices/eb-strip", "run": "python test_dsp.py", "with": ["numpy", "scipy", "skia-python"], "ok": "TESTS_OK"},
+    {"name": "unit presets", "dir": "channel-strip/presets", "run": "python test_unit_presets.py", "with": ["numpy", "scipy"], "ok": "TESTS_OK"},
+    {"name": "strip console", "dir": "eb-strip-console", "run": "sh -c 'javac -d build/test src/dev/local/ebstrip/Copies.java test/dev/local/ebstrip/CopiesTest.java && java -cp build/test dev.local.ebstrip.CopiesTest'", "ok": "COPIES_TESTS_OK"},
+    {"name": "strip memory", "dir": "eb-strip-console", "run": "sh -c 'javac -d build/test-saved src/dev/local/ebstrip/Saved.java test/dev/local/ebstrip/SavedTest.java && java -cp build/test-saved dev.local.ebstrip.SavedTest'", "ok": "SAVED_TESTS_OK"},
+    {"name": "save new version", "dir": "save-new-version", "run": "sh -c 'javac -d build/test src/dev/local/savenewversion/VersionName.java test/dev/local/savenewversion/VersionNameTest.java && java -cp build/test dev.local.savenewversion.VersionNameTest'", "ok": "VERSION_NAME_TESTS_OK"},
+    {"name": "wigtable", "dir": "wigtable", "run": "sh run-tests.sh", "in_place": "wigtable/src"},
+    {"name": "unit meters", "dir": "channel-strip/devices/eb-unit", "run": "python test_meters.py", "with": ["numpy"], "ok": "TESTS_OK"},
+    {"name": "clip panel", "dir": "clip-panel", "run": "sh run-tests.sh", "in_place": "clip-panel/build/classes/dev"},
+    {"name": "shared code", "dir": ".", "run": "python tools/shared-code.py", "ok": "SHARED_OK", "in_place": "shared/shared.json"},
+    {"name": "arrangements", "dir": "arrangements", "run": "sh run-tests.sh", "in_place": "arrangements/build/classes/dev"}
+  ]
+}

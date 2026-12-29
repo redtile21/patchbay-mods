@@ -16,9 +16,8 @@ public final class ClipEntry {
     private final String fingerprint;
     private final int count;
     private final List<String> arrangements;
-    private final boolean parked;
-    /** Strong reference for clips decoded from parked arrangements (nothing else in Bitwig holds them). */
-    private final Object strongClip;
+    /** Where a clip decoded from a hidden arrangement came from; also what keeps it (nothing else in Bitwig does). */
+    private final ArrangementsBridge.ParkedClip origin;
 
     public ClipEntry(
             Object clip,
@@ -29,7 +28,7 @@ public final class ClipEntry {
             String fingerprint,
             int count,
             List<String> arrangements,
-            boolean parked) {
+            ArrangementsBridge.ParkedClip origin) {
         this.clipRef = new WeakReference<>(clip);
         this.kind = kind;
         this.name = name == null || name.isBlank() ? "(Unnamed Clip)" : name;
@@ -38,8 +37,7 @@ public final class ClipEntry {
         this.fingerprint = fingerprint;
         this.count = Math.max(1, count);
         this.arrangements = arrangements == null ? List.of() : List.copyOf(arrangements);
-        this.parked = parked;
-        this.strongClip = parked ? clip : null;
+        this.origin = origin;
     }
 
     /** Arrangements (Arrangements mod) that contain this clip, in index order; empty without that mod. */
@@ -49,7 +47,11 @@ public final class ClipEntry {
 
     /** True when the representative clip is only in hidden arrangements (a detached, decoded copy). */
     public boolean parked() {
-        return parked;
+        return origin != null;
+    }
+
+    ArrangementsBridge.ParkedClip origin() {
+        return origin;
     }
 
     public Object clip() {

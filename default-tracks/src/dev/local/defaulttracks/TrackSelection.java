@@ -1,3 +1,4 @@
+// Copied from shared/java/TrackSelection.java by tools/shared-code.py: edit that, then run it with --write.
 package dev.local.defaulttracks;
 
 import bitwig.obf.kDX;
@@ -69,7 +70,7 @@ final class TrackSelection {
         for (Class<?> c = o.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
             sb.append("\n  ").append(Names.of(c));
             for (Field f : c.getDeclaredFields()) {
-                if (!Modifier.isStatic(f.getModifiers())) sb.append("\n    field ").append(Names.of(f.getType())).append(' ').append(f.getName());
+                if (!Modifier.isStatic(f.getModifiers())) sb.append("\n    field ").append(Names.of(f.getType())).append(' ').append(Names.of(f));
             }
             for (Method m : c.getDeclaredMethods()) {
                 if (!Modifier.isStatic(m.getModifiers()) && m.getParameterCount() == 0 && !m.getReturnType().isPrimitive()) {

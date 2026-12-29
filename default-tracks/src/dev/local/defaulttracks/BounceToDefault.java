@@ -40,7 +40,11 @@ final class BounceToDefault {
                 return;
             }
             dvT window = DefaultTracks.findWindowFor(widget);
-            if (!(window instanceof aDi projectWindow)) { DefaultTracks.MOD.log("bounce: no project window"); return; }
+            if (!(window instanceof aDi projectWindow)) { 
+                DefaultTracks.MOD.log("bounce: no project window");
+                Notifications.toast("Default Tracks: could not find the project window (see the log)");
+                return;
+            }
             aCy project = projectWindow.MEj();
             LI root = project.t3().stE().nRx();
             dof action = dqY.qXe().z31("bounce");
@@ -85,10 +89,12 @@ final class BounceToDefault {
                 } else if (++polls[0] >= MAX_POLLS) {
                     self[0].cancel();
                     DefaultTracks.MOD.log("bounce: no new track appeared");
+                    Notifications.toast("Default Tracks: no bounced track after a minute, so no default devices were added");
                 }
             } catch (Throwable t) {
                 self[0].cancel();
                 DefaultTracks.MOD.log("bounce watch failed", t);
+                Notifications.toast("Default Tracks: could not update the bounced track (see the log)");
             }
         }, POLL_MS, POLL_MS);
     }

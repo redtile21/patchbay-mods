@@ -15,8 +15,8 @@ import java.util.function.Consumer;
  * - Commander and shortcuts (category "Arrangements"), in no menu: Next and Previous Arrangement, Switch to
  *   Arrangement 1 to 9, New Arrangement, Duplicate Arrangement.
  * - The Play menu (beside the transport's Play button): one Arrangements submenu with the utilities, menu-only:
- *   Show All, Export as Projects, Check Arrangements, Restore from Backup, Show Trash, Restore Deleted Arrangement,
- *   Restore Deleted Track. The framework orders the submenu alphabetically by menu label.
+ *   Show All, Export as Projects, Check Arrangements, Restore from Backup, Show Trash, Restore Deleted Arrangement.
+ *   The framework orders the submenu alphabetically by menu label.
  *
  * Action IDs are stored in users' shortcut settings: never change one.
  */
@@ -53,14 +53,6 @@ public final class ArrangementActions implements ActionProvider {
                 "Show Arrangements Trash", Trash::show);
         add(menu.action("arrangements_restore_deleted", "Restore Deleted Arrangement").menuOnly(),
                 "Restore Deleted Arrangement", Trash::restoreArrangement);
-        menu.action("arrangements_restore_track", "Restore Deleted Track")
-            .menuOnly()
-            .onRun(context -> {
-                nB3 project = Owners.project(context.widget());
-                if (project == null) { Engine.toast("no open project"); return; }
-                guarded("Restore Deleted Track",
-                        () -> Trash.restoreTrack(project, TrackSelection.forAction(context.selection(), context.widget())));
-            });
         menu.action("arrangements_restore", "Restore Arrangements from Backup")
             .menuLabel("Restore from Backup")
             .menuOnly()

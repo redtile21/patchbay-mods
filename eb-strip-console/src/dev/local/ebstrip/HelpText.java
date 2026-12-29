@@ -10,7 +10,7 @@ final class HelpText {
         TEXT.put("eb.clipper.auto_gain.desc", "Turns the output down by the input gain, so pushing into the clipper keeps the level matched.");
         TEXT.put("eb.clipper.ceiling.desc", "The level the clipper clips at, in dBFS. It isn't a true ceiling: the anti-aliasing filters smooth each clipped peak, which can lift it a few dB over (most on bright sounds driven hard), and undoing the Tilt lifts the band that was clipped. For a true ceiling, follow it with EB Limiter.");
         TEXT.put("eb.clipper.delta.desc", "Listen to only what the clipper removes, to hear exactly what it does.");
-        TEXT.put("eb.clipper.history.desc", "The IN and OUT meters' needles move at a VU meter's speed over -40 to +6 dB, red above 0; the figure above each is the peak of the last few seconds, red over 0 dB. About the last six seconds, drawn over the curve, newest at the right. Blue: the input level. Red: the output level. Orange: clip amount hanging from the top on the same dB scale. Blue and red use the curve's output scale (-30 to +6 dB, labelled at the left).");
+        TEXT.put("eb.clipper.history.desc", "The IN and OUT meters' needles move at a VU meter's speed over -40 to +6 dB, red above 0; the figure above each is the peak of the last few seconds, red over 0 dB. About the last six seconds, drawn over the curve, newest at the right. Grey: the input level. Orange: the output level. Red: clip amount hanging from the top on the same dB scale. Grey and orange use the curve's output scale (-30 to +6 dB, labelled at the left).");
         TEXT.put("eb.clipper.history.title", "History");
         TEXT.put("eb.clipper.input_gain.desc", "Gain into the clipper, in dB.");
         TEXT.put("eb.clipper.oversampling.desc", "Quality: on clips at 4x the sample rate, off at 2x. Both are anti-aliased (no harsh, unrelated tones when driven hard); 4x is cleaner still on bright sounds and costs more CPU. The unit always delays the audio by 8 samples and Bitwig compensates for it. The strip's 2X lamp sets it for every unit.");
@@ -46,7 +46,7 @@ final class HelpText {
         TEXT.put("eb.deesser.panel_drawing.title", "Response and meters");
         TEXT.put("eb.deesser.range.desc", "The most the de-esser turns down, in dB.");
         TEXT.put("eb.deesser.release.desc", "How fast the de-esser lets go after a sibilant, in ms.");
-        TEXT.put("eb.deesser.spectrum.desc", "The output spectrum (white), with the de-esser's response drawn on top. The warm colour rising behind it is each frequency's level: dark brown is quiet, then amber, cream is loud.");
+        TEXT.put("eb.deesser.spectrum.desc", "The output spectrum (white), with the de-esser's response drawn on top. The warm colour rising behind it is each frequency's level: dark brown is quiet, then amber, cream is loud. When something would rise out of the window, the whole spectrum turns down to fit.");
         TEXT.put("eb.deesser.spectrum.title", "Spectrum");
         TEXT.put("eb.deesser.threshold.desc", "Sibilance level above which the de-esser acts, in dB. Detect sets how that level is measured.");
         TEXT.put("eb.deesser.title", "EB De-esser");
@@ -60,8 +60,8 @@ final class HelpText {
         TEXT.put("eb.eq.hm_gain.desc", "Boost or cut of the high-mid bell, in dB.");
         TEXT.put("eb.eq.hm_hz.desc", "Centre frequency of the high-mid bell.");
         TEXT.put("eb.eq.hm_q.desc", "Width of the high-mid bell: higher is narrower.");
-        TEXT.put("eb.eq.hp_hz.desc", "High-pass filter frequency, 10 Hz to 20 kHz, evenly by octave. At 10 Hz the filter is off. Low-Pass below it in the same column is the low-pass filter, off at 20 kHz.");
-        TEXT.put("eb.eq.hp_slope.desc", "Filter slope: 6, 12 or 24 dB per octave. The upper chooser sets the high-pass, the lower one the low-pass.");
+        TEXT.put("eb.eq.hp_hz.desc", "High-pass filter frequency, 10 Hz to 20 kHz, evenly by octave. At 10 Hz the filter is off. LP, to the right of the bands, is the low-pass filter, off at 20 kHz.");
+        TEXT.put("eb.eq.hp_slope.desc", "Filter slope: 6, 12 or 24 dB per octave. Each filter has its own, below its frequency.");
         TEXT.put("eb.eq.hpf.desc", "High-pass filter position, on a log scale from 20 Hz to 20 kHz. At 0 the filter is off. Low-Pass below it in the same column is the low-pass filter, off at 100.");
         TEXT.put("eb.eq.lm_freq.desc", "Centre frequency of the low-mid bell.");
         TEXT.put("eb.eq.lm_gain.desc", "Boost or cut of the low-mid bell, in dB.");
@@ -71,14 +71,15 @@ final class HelpText {
         TEXT.put("eb.eq.low_gain.desc", "Boost or cut of the band, in dB. The four bands (LOW, LOW-MID, HIGH-MID, HIGH) each have Gain, Freq and Q in their own column; the LOW column is described here.");
         TEXT.put("eb.eq.low_hz.desc", "Frequency of the band: the corner of a shelf or the centre of a bell. The frequency knobs turn evenly by octave.");
         TEXT.put("eb.eq.low_q.desc", "Width of a bell (higher is narrower), or the slope of a shelf.");
-        TEXT.put("eb.eq.low_shape.desc", "The LOW and HIGH bands can be a shelf (everything below or above the frequency) or a bell (around it), each with the chooser under its column; the two mid bands are always bells.");
+        TEXT.put("eb.eq.low_shape.desc", "The LOW and HIGH bands can be a shelf (everything below or above the frequency) or a bell (around it): LOW SHAPE and HIGH SHAPE choose, below the filters' slopes. The two mid bands are always bells.");
         TEXT.put("eb.eq.lp_hz.desc", "Low-pass filter frequency, 20 Hz to 20 kHz, evenly by octave. At 20 kHz the filter is off.");
         TEXT.put("eb.eq.lp_slope.desc", "Low-pass slope: 6, 12 or 24 dB per octave.");
         TEXT.put("eb.eq.lpf.desc", "Low-pass filter position, on a log scale from 20 Hz to 20 kHz. At 100 the filter is off.");
         TEXT.put("eb.eq.mode.desc", "Clean: exact curves. Console: bells narrow as you boost or cut, and shelves get a small bump. Passive: broad curves, and a low shelf boost also dips just above its frequency.");
-        TEXT.put("eb.eq.panel_drawing.desc", "The EQ's overall response, drawn over the output spectrum. The IN and OUT meters' needles move at a VU meter's speed over -40 to +6 dB, red above 0.");
+        TEXT.put("eb.eq.output.desc", "Level after the EQ, -24 to +24 dB. Use it to match the loudness after a boost or cut, so that you compare the tone and not the level. The OUT meter shows it; the curve and the spectrum stay where they are.");
+        TEXT.put("eb.eq.panel_drawing.desc", "The EQ's overall response, drawn over the spectrum. The IN and OUT meters' needles move at a VU meter's speed over -40 to +6 dB, red above 0.");
         TEXT.put("eb.eq.panel_drawing.title", "Response curve");
-        TEXT.put("eb.eq.spectrum.desc", "The output spectrum (white, with a warm colour rising behind it for each frequency's level: dark brown is quiet, cream is loud) with the EQ's response curve on top: a yellow line for the filters and a coloured line and point for each band.");
+        TEXT.put("eb.eq.spectrum.desc", "The spectrum after the bands and filters, before OUTPUT (white, with a warm colour rising behind it for each frequency's level: dark brown is quiet, cream is loud; when something would rise out of the window, the whole spectrum turns down to fit) with the EQ's response curve on top: a yellow line for the filters and a coloured line and point for each band. The line at the top gives the frequency, gain and Q of the band you moved last, or a filter's frequency and slope. A modulated band takes that line only when it starts to move.");
         TEXT.put("eb.eq.spectrum.title", "Response and spectrum");
         TEXT.put("eb.eq.title", "EB EQ");
         TEXT.put("eb.gain.bass_hz.desc", "Makes everything below this frequency mono, for a solid low end, by taking the lows out of the side signal (12 dB per octave). Turns evenly by octave; off at 20 Hz.");
@@ -93,7 +94,7 @@ final class HelpText {
         TEXT.put("eb.gain.title", "EB Gain");
         TEXT.put("eb.gain.width.desc", "Stereo width: 0 % is mono, 100 % unchanged, 200 % twice the side signal for a wider image. Width works on the mid and side signals, so the centre stays where it is.");
         TEXT.put("eb.gate.attack.desc", "How fast the gate opens, in ms.");
-        TEXT.put("eb.gate.history.desc", "The IN and OUT meters' needles move at a VU meter's speed over -40 to +6 dB, red above 0; the figure above each is the peak of the last few seconds, red over 0 dB. About the last six seconds, drawn over the curve, newest at the right. Blue: the input level. Red: the output level. Orange: gain reduction hanging from the top on the same dB scale. Blue and red use the curve's output scale (-80 to 0 dB, labelled at the left).");
+        TEXT.put("eb.gate.history.desc", "The IN and OUT meters' needles move at a VU meter's speed over -40 to +6 dB, red above 0; the figure above each is the peak of the last few seconds, red over 0 dB. About the last six seconds, drawn over the curve, newest at the right. Grey: the input level. Orange: the output level. Red: gain reduction hanging from the top on the same dB scale. Grey and orange use the curve's output scale (-80 to 0 dB, labelled at the left).");
         TEXT.put("eb.gate.history.title", "History");
         TEXT.put("eb.gate.hold.desc", "How long the gate stays open after the signal falls below the threshold, in ms.");
         TEXT.put("eb.gate.hysteresis.desc", "The gate closes this many dB below the threshold, so it doesn't chatter on signals hovering around it.");
@@ -109,7 +110,7 @@ final class HelpText {
         TEXT.put("eb.gate.title", "EB Gate");
         TEXT.put("eb.limiter.auto_release.desc", "Program-dependent release: short peaks recover fast, while sustained limiting recovers slowly, to avoid pumping.");
         TEXT.put("eb.limiter.ceiling.desc", "The highest level the output reaches, in dBFS.");
-        TEXT.put("eb.limiter.history.desc", "The IN and OUT meters' needles move at a VU meter's speed over -40 to +6 dB, red above 0; the figure above each is the peak of the last few seconds, red over 0 dB. About the last six seconds, drawn over the curve, newest at the right. Blue: the input level. Red: the output level. Orange: gain reduction hanging from the top on the same dB scale. Blue and red use the curve's output scale (-30 to +6 dB, labelled at the left).");
+        TEXT.put("eb.limiter.history.desc", "The IN and OUT meters' needles move at a VU meter's speed over -40 to +6 dB, red above 0; the figure above each is the peak of the last few seconds, red over 0 dB. About the last six seconds, drawn over the curve, newest at the right. Grey: the input level. Orange: the output level. Red: gain reduction hanging from the top on the same dB scale. Grey and orange use the curve's output scale (-30 to +6 dB, labelled at the left).");
         TEXT.put("eb.limiter.history.title", "History");
         TEXT.put("eb.limiter.input_gain.desc", "Gain into the limiter, in dB: raise it to make the signal louder against the ceiling.");
         TEXT.put("eb.limiter.lookahead.desc", "How far ahead the limiter looks, in ms: how early the gain starts to turn down before a peak arrives. Longer is smoother, shorter keeps more punch. The limiter always delays the audio by 320 samples (6.7 ms at 48 kHz), whatever Lookahead is, and Bitwig compensates for it. At 96 kHz and above Lookahead reaches as far as that delay allows (3.3 ms at 96 kHz).");
@@ -117,7 +118,7 @@ final class HelpText {
         TEXT.put("eb.limiter.panel_drawing.desc", "The IN and OUT meters' needles move at a VU meter's speed over -40 to +6 dB, red above 0; the figure above each is the peak of the last few seconds, red over 0 dB. The curve shows input against output, flattening at the ceiling (CEIL, the dashed line). The red ladder (GR) is the gain reduction from the top down, with its held value lit and in dB above.");
         TEXT.put("eb.limiter.panel_drawing.title", "Transfer curve and meters");
         TEXT.put("eb.limiter.release.desc", "How fast the limiter recovers after a peak, in ms.");
-        TEXT.put("eb.limiter.stereo_link.desc", "How much the two channels share the same gain reduction: 100 % keeps the stereo image steady.");
+        TEXT.put("eb.limiter.stereo_link.desc", "How much the two channels share the same gain reduction: 100 % keeps the stereo image steady, 0 % limits each side on its own. The ceiling holds at every setting.");
         TEXT.put("eb.limiter.title", "EB Limiter");
         TEXT.put("eb.limiter.true_peak.desc", "Also limits the peaks between samples (true peak), which can otherwise go over the ceiling after conversion or encoding.");
         TEXT.put("eb.saturation.auto_gain.desc", "Keeps the output at the input's level (measured over about 0.3 s), whatever the drive and type, so you hear the change in tone rather than in loudness.");
@@ -131,7 +132,7 @@ final class HelpText {
         TEXT.put("eb.saturation.title", "EB Saturation");
         TEXT.put("eb.saturation.tone.desc", "Tilt EQ around 1 kHz after the curve: negative is darker, positive brighter.");
         TEXT.put("eb.saturation.type.desc", "Tape: the highs saturate first, with a head bump around 75 Hz and a softer top as you drive it. Tube: even harmonics that grow with the level. Soft Clip and Hard Clip: plain curves. Transformer: the lows hit the core harder. Console: a gentle, forward knee. Exciter: adds harmonics to the highs only. Diode Si: clean, then a hard knee. Diode Ge: soft, early and dark.");
-        TEXT.put("eb.strip.ab.desc", "Flips between two complete versions of the strip (units, settings, Out and Character). The first flip makes B a copy of A; the A/B lamp is lit on B. Kept for the session.");
+        TEXT.put("eb.strip.ab.desc", "Flips between two complete versions of the strip (units, settings, Out and Character). The first flip makes B a copy of A; the A/B lamp is lit on B. Both are saved with the project.");
         TEXT.put("eb.strip.character.desc", "A gentle colour stage after the slots: Clean, Analog (light console), Tube (even harmonics) or Tape (soft highs, low bump).");
         TEXT.put("eb.strip.character_amount.desc", "How strong the character is: 0 % is clean, 50 % the standard voicing, 100 % twice as much drive and colour.");
         TEXT.put("eb.strip.character_input.desc", "Also adds the character on the way in, before the slots, like a console's input and output stages. The INPUT lamp is lit when it is on.");
@@ -155,7 +156,7 @@ final class HelpText {
         TEXT.put("eb.strip.title", "EB BlackStrip");
         TEXT.put("eb.transient.attack.desc", "More (positive) or less (negative) attack on each hit, in percent.");
         TEXT.put("eb.transient.ceiling.desc", "Holds back the boost from Attack and Sustain so it doesn't push the output over this level, in dB. It never turns the original signal down, so a hit that is already louder, or an Output above 0 dB, can still pass it. Off at 6 dB.");
-        TEXT.put("eb.transient.history.desc", "The IN and OUT meters' needles move at a VU meter's speed over -40 to +6 dB, red above 0; the figure above each is the peak of the last few seconds, red over 0 dB. About the last six seconds, newest at the right. Blue: the input level. Red: the output level. Both use the scale at the left (-60 to 0 dB). Orange: the gain change, above the middle line for more and below it for less, on the scale at the right (-18 to +18 dB).");
+        TEXT.put("eb.transient.history.desc", "The IN and OUT meters' needles move at a VU meter's speed over -40 to +6 dB, red above 0; the figure above each is the peak of the last few seconds, red over 0 dB. About the last six seconds, newest at the right. Grey: the input level. Orange: the output level. Both use the scale at the left (-60 to 0 dB). Red: the gain change, above the middle line for more and below it for less, on the scale at the right (-18 to +18 dB).");
         TEXT.put("eb.transient.history.title", "History");
         TEXT.put("eb.transient.mix.desc", "Dry/wet mix in percent.");
         TEXT.put("eb.transient.output.desc", "Output level in dB.");
@@ -188,7 +189,7 @@ final class HelpText {
         TEXT.put("eb.visualizer.show_waveform.title", "Waveform button");
         TEXT.put("eb.visualizer.spectrogram.desc", "The last four seconds, newest at the right, with low frequencies at the bottom and high at the top: 72 bands, seven to an octave, so single harmonics show as lines. Colour is level, as in the spectrum: blue is quiet, then teal and yellow, red is loud. High frequencies are lifted 3 dB an octave so they show.");
         TEXT.put("eb.visualizer.spectrogram.title", "Spectrogram");
-        TEXT.put("eb.visualizer.spectrum.desc", "The live spectrum (white). The colour rising behind it is each frequency's level: blue is quiet, then teal and yellow, red is loud. The white mark at the bottom is the strongest tone from 40 Hz to 5 kHz; its note (C3 is middle C) and frequency in Hz are at the top right.");
+        TEXT.put("eb.visualizer.spectrum.desc", "The live spectrum (white). When something would rise out of the window, the whole line turns down to fit; the colours and the note stay true. The colour rising behind it is each frequency's level: blue is quiet, then teal and yellow, red is loud. The white mark at the bottom is the strongest tone from 40 Hz to 5 kHz; its note (C3 is middle C) and frequency in Hz are at the top right.");
         TEXT.put("eb.visualizer.spectrum.title", "Spectrum");
         TEXT.put("eb.visualizer.title", "EB Visualizer");
         TEXT.put("eb.visualizer.waveform.desc", "The mono sum over about the last six seconds, coloured by pitch: red is low (below 200 Hz), green is mid, blue is high (above 2 kHz).");

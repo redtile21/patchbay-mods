@@ -1,6 +1,6 @@
 """EB Compressor 1.0: the reference model. gen.py writes compressor.nitro from it; test_dsp.py checks it.
 
-Signal flow (both channels, linked detector):
+Signal flow (each channel has its own reduction; Stereo Link sets what it answers to):
 
     in ─► Input ─┬─► gain (the gain computer's reduction + makeup) ─► colour (FET, Vari-Mu) ─► Mix ─► out
                  └─► sidechain high-pass ─► peak or RMS ─► link ─► dB ─► gain computer ─► attack / release
@@ -18,7 +18,10 @@ What changed from 0.9 (compressor.nitro, written by hand):
 - **No oversampling** for the colour: its aliasing measured under -86 dB for peaks up to 0 dBFS after the gain, -53 dB
   only at +6 dBFS (scratch measurement, 2026-12-18), so it isn't worth latency in a compressor with none.
 
-The gain computer, ballistics, link and colour are 0.9's otherwise; with the new controls at their defaults (Input 0,
+- **Stereo Link works per channel** (1.0.4): a channel answers to its own level at 0 % and to the louder channel's at
+  100 %. Before, both got one reduction from a mix with the average, so 0 % was not dual mono. 100 % is unchanged.
+
+The gain computer, ballistics and colour are 0.9's otherwise; with the new controls at their defaults (Input 0,
 SC HPF off, Auto Makeup off) and steady controls, 1.0 sounds as 0.9 did.
 """
 from __future__ import annotations
@@ -137,9 +140,28 @@ class Compressor:
         self.sm = {k: Smoother(sr) for k in ("input", "t", "r", "w", "mk", "mix", "c0", "c1")}
         self.hp = SVFHighpass()
         self.rms = np.zeros(2)
-        self.gr = 0.0
-        self.opto = 0.0
+        self.gr = [0.0, 0.0]       # one reduction per channel; the same at Stereo Link 100 %
+        self.opto = [0.0, 0.0]
         self.om_k = 1.0 - math.exp(-1.0 / (OPTO_MEM * sr))
+
+    def reduce(self, ch, target, p, mode):
+        """One channel's ballistics: moves gr[ch] towards the curve's reduction."""
+        sr, gr = self.sr, self.gr[ch]
+        att_ms = bound(p["attack"], 0.1, 100.0)
+        rel_ms = bound(p["release"], 10.0, 2000.0)
+        self.opto[ch] += self.om_k * (bound(-gr / 12.0, 0.0, 1.0) - self.opto[ch])
+        if mode == 1:
+            att_ms = max(att_ms, 10.0)
+            rel_ms = rel_ms * (0.4 + 2.6 * self.opto[ch])
+            rel_ms = rel_ms * (1.0 + 1.5 * bound((gr + 3.0) * 0.5, 0.0, 1.0))
+        elif mode == 2:
+            att_ms = max(0.02, att_ms * 0.2)
+            rel_ms = rel_ms * 0.6
+        elif mode == 3:
+            att_ms = max(att_ms, 5.0)
+            rel_ms = rel_ms * 1.5
+        k = math.exp(-1.0 / ((att_ms if target < gr else rel_ms) * 0.001 * sr))
+        self.gr[ch] = k * gr + (1.0 - k) * target
 
     def step(self, x, p):
         """x: stereo sample (2,), p: dict of controls. Returns (y, gr_db, xi)."""
@@ -160,45 +182,28 @@ class Compressor:
             self.rms += rk * (det * det - self.rms)
             a, b = math.sqrt(self.rms[0]), math.sqrt(self.rms[1])
         lk = bound(p["stereo_link"], 0.0, 100.0) * 0.01
-        level = lk * max(a, b) + (1.0 - lk) * (a + b) * 0.5
-        x_db = 20.0 * math.log10(max(1e-6, level))
         # gain computer on the smoothed curve controls
         t = self.sm["t"](bound(p["threshold"], -60.0, 0.0))
         r = self.sm["r"](bound(p["ratio"], 1.0, 20.0))
         w = self.sm["w"](bound(p["knee"], 0.0, 24.0))
-        target = gain_computer(x_db, t, r, w, mode)
-        # ballistics
-        att_ms = bound(p["attack"], 0.1, 100.0)
-        rel_ms = bound(p["release"], 10.0, 2000.0)
-        self.opto += self.om_k * (bound(-self.gr / 12.0, 0.0, 1.0) - self.opto)
-        if mode == 1:
-            att_ms = max(att_ms, 10.0)
-            rel_ms = rel_ms * (0.4 + 2.6 * self.opto)
-            rel_ms = rel_ms * (1.0 + 1.5 * bound((self.gr + 3.0) * 0.5, 0.0, 1.0))
-        elif mode == 2:
-            att_ms = max(0.02, att_ms * 0.2)
-            rel_ms = rel_ms * 0.6
-        elif mode == 3:
-            att_ms = max(att_ms, 5.0)
-            rel_ms = rel_ms * 1.5
-        att = math.exp(-1.0 / (att_ms * 0.001 * sr))
-        rel = math.exp(-1.0 / (rel_ms * 0.001 * sr))
-        k = att if target < self.gr else rel
-        self.gr = k * self.gr + (1.0 - k) * target
+        for ch, own in enumerate((a, b)):
+            level = lk * max(a, b) + (1.0 - lk) * own      # its own level (0 %) to the louder channel's (100 %)
+            self.reduce(ch, gain_computer(20.0 * math.log10(max(1e-6, level)), t, r, w, mode), p, mode)
         # makeup (Auto Makeup from the controls as set, not smoothed: the total is smoothed)
         mk_db = bound(p["makeup"], 0.0, 24.0)
         if p["auto_makeup"]:
             mk_db += auto_makeup(p["threshold"], p["ratio"], p["knee"], mode)
         mk = self.sm["mk"](mk_db)
-        wet = xi * dbgain(self.gr + mk)
+        wet = xi * np.array([dbgain(g + mk) for g in self.gr])
         c0 = self.sm["c0"](COLOUR[mode][0])
         c1 = self.sm["c1"](COLOUR[mode][1])
-        c = c0 + bound(-self.gr / 20.0, 0.0, 1.0) * c1
-        if c > 1e-6:
-            wet = np.array([wet[0] * (1.0 - c) + soft(wet[0]) * c, wet[1] * (1.0 - c) + soft(wet[1]) * c])
+        for ch in (0, 1):
+            c = c0 + bound(-self.gr[ch] / 20.0, 0.0, 1.0) * c1
+            if c > 1e-6:
+                wet[ch] = wet[ch] * (1.0 - c) + soft(wet[ch]) * c
         m = self.sm["mix"](bound(p["mix"], 0.0, 100.0)) * 0.01
         y = xi * (1.0 - m) + wet * m
-        return y, self.gr, xi
+        return y, min(self.gr), xi      # the most reduction: what the meters and the history show
 
 
 def process(x, sr=48000.0, **params):

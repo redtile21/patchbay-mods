@@ -4,7 +4,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -277,9 +276,7 @@ public final class Sidecar {
         File tmp = new File(f.getParentFile(), f.getName() + ".tmp");
         Files.writeString(tmp.toPath(), toJson(d), StandardCharsets.UTF_8);
         try {
-            Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException atomicUnsupported) { // some network and FAT drives
-            Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            Replace.file(tmp, f);
         } finally {
             Files.deleteIfExists(tmp.toPath());
         }

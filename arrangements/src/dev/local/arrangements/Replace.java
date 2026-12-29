@@ -1,3 +1,4 @@
+// Copied from shared/java/Replace.java by tools/shared-code.py: edit that, then run it with --write.
 package dev.local.arrangements;
 
 import java.io.File;
@@ -14,16 +15,17 @@ import java.nio.file.StandardCopyOption;
 final class Replace {
     private Replace() {}
 
-    static void file(File temp, File target) throws IOException {
+    /** Null when the file was moved; when it had to be copied over the target instead, what kept it from moving. */
+    static IOException file(File temp, File target) throws IOException {
         IOException last = null;
         for (int attempt = 0; attempt < 5; attempt++) {
             try {
                 try {
                     Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } catch (AtomicMoveNotSupportedException e) {
+                } catch (AtomicMoveNotSupportedException e) { // some network and FAT drives
                     Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
                 }
-                return;
+                return null;
             } catch (IOException e) {
                 last = e;
                 try {
@@ -34,8 +36,8 @@ final class Replace {
                 }
             }
         }
-        Fields.MOD.log("could not move " + temp.getName() + " into place (" + last + "); copying over it instead");
         Files.copy(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
         if (!temp.delete()) temp.deleteOnExit();
+        return last;
     }
 }

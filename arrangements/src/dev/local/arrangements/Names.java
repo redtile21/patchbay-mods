@@ -1,3 +1,4 @@
+// Copied from shared/java/Names.java by tools/shared-code.py: edit that, then run it with --write.
 package dev.local.arrangements;
 
 /**
@@ -30,5 +31,11 @@ final class Names {
         int paren = s.indexOf('(');
         String head = s.substring(0, paren);
         return head.substring(head.lastIndexOf('.') + 1);
+    }
+
+    /** A field's name, from "private int a.b.C.name". */
+    static String of(java.lang.reflect.Field f) {
+        String s = f.toString();
+        return s.substring(s.lastIndexOf('.') + 1);
     }
 }

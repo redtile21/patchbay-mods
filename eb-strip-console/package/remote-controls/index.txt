@@ -1,0 +1,16 @@
+Default remote-control pages of the EB devices, written by gen_remote_pages.py
+5d0c6a52-3c5e-4f0b-9a58-2f1d4b7e6c31  EB BlackStrip: Knob 1, Knob 2, Knob 3
+9cbb88dd-8758-46fa-8e9c-a9c66edaa49b  EB Gain: Gain
+7e41c0d9-2f58-4b36-a1d7-93c5e8b0f214  EB EQ: Main, Low, High, Filters
+2b8f5e1a-6d3c-4a7e-8c19-f04a7d92b6e5  EB Compressor: Main, Detector
+c3a95d17-84e2-4f60-b7d1-5a06e9c2481f  EB Saturation: Main
+e08b3f62-1a7d-4c95-9e24-b6d1a73c05f8  EB Limiter: Main
+593bfe9d-85d2-4190-9af6-51e1ef133967  EB Gate: Main, Expander
+a28d5e79-7c1a-42b5-8fee-3f5533ae2bca  EB De-esser: Main
+79fad898-0c0c-4997-b820-2abb7a68b2d9  EB Transient: Main
+4d430c5f-63d0-4947-ba45-68cf3de9ab9b  EB Clipper: Main
+f6b84227-a522-4b92-89cd-43a8a16134e2  EB Visualizer: Displays
+b2118ded-ac6f-42c6-bad8-89be8ebde3a7  EB BlackStrip Lite: Main, EQ, Dynamics, Color
+a01a36c4-2e56-4f21-bb62-95c5f9e54be4  EB Enhance: Main
+6ec358ba-fce5-4550-b5aa-2c932020e44a  EB WaveFilter: Main
+250dd230-8872-44c5-8eb5-80e7288d6e9f  EB TableShaper: Main

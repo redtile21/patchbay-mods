@@ -10,12 +10,19 @@ import bml.api.This;
 
 /** Runs the strip watcher once a dropdown's value has been set. */
 public final class StripHooks {
+    private static final java.util.concurrent.atomic.AtomicInteger FAILURES = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** An error here must never reach Bitwig's code: log the first few. */
+    private static void failed(Throwable t) {
+        if (FAILURES.incrementAndGet() <= 10) Strip.MOD.log("hook failed", t);
+    }
+
     @Hook(target = rdG.class, method = "upb(I)V", at = At.BEFORE_RETURN, id = "dropdown-set")
     public static void dropdownSet(@This rdG atom) {
         try {
             Strip.valueSet(atom);
         } catch (Throwable t) {
-            // never let the watcher reach Bitwig's code
+            failed(t);
         }
     }
 
@@ -24,7 +31,7 @@ public final class StripHooks {
         try {
             Strip.buttonSet(atom, "ymo");
         } catch (Throwable t) {
-            // never let the watcher reach Bitwig's code
+            failed(t);
         }
     }
 
@@ -34,7 +41,7 @@ public final class StripHooks {
         try {
             Strip.knobSet(atom, "ZRB");
         } catch (Throwable t) {
-            // never let the watcher reach Bitwig's code
+            failed(t);
         }
     }
 
@@ -43,7 +50,7 @@ public final class StripHooks {
         try {
             Strip.knobSet(atom, "wLf");
         } catch (Throwable t) {
-            // never let the watcher reach Bitwig's code
+            failed(t);
         }
     }
 
@@ -52,7 +59,7 @@ public final class StripHooks {
         try {
             Strip.knobSet(atom, "GwM");
         } catch (Throwable t) {
-            // never let the watcher reach Bitwig's code
+            failed(t);
         }
     }
 
@@ -61,7 +68,7 @@ public final class StripHooks {
         try {
             Strip.knobSet(atom, "d_");
         } catch (Throwable t) {
-            // never let the watcher reach Bitwig's code
+            failed(t);
         }
     }
 
@@ -70,7 +77,7 @@ public final class StripHooks {
         try {
             Strip.knobSet(atom, "e_");
         } catch (Throwable t) {
-            // never let the watcher reach Bitwig's code
+            failed(t);
         }
     }
 
@@ -79,7 +86,7 @@ public final class StripHooks {
         try {
             Strip.knobSet(atom, "mEL");
         } catch (Throwable t) {
-            // never let the watcher reach Bitwig's code
+            failed(t);
         }
     }
 
@@ -90,7 +97,7 @@ public final class StripHooks {
         try {
             Strip.projectClosing(project);
         } catch (Throwable t) {
-            // never let the watcher reach Bitwig's code
+            failed(t);
         }
     }
 
@@ -100,7 +107,7 @@ public final class StripHooks {
         try {
             Strip.windowSet(device, device.HYB());
         } catch (Throwable t) {
-            // never let the watcher reach Bitwig's code
+            failed(t);
         }
     }
 
@@ -184,7 +191,21 @@ public final class StripHooks {
         try {
             Strip.deviceAdded(device);
         } catch (Throwable t) {
-            // never let the watcher reach Bitwig's code
+            failed(t);
+        }
+    }
+
+    // ---- default remote-control pages: the last place Bitwig looks for them (RemoteControls) ----
+
+    @Hook(target = com.bitwig.flt.app.OMF.class, method = "PDZ(Lcom/bitwig/flt/device/PDq;)Ljava/io/File;", at = At.REPLACE_CALL,
+          callOwner = com.bitwig.flt.app.OMF.class, call = "FUU(Lcom/bitwig/flt/device/PDq;)Ljava/io/File;", occurrence = 1, id = "remote-pages")
+    public static java.io.File remotePages(com.bitwig.flt.app.OMF app, com.bitwig.flt.device.PDq device) {
+        java.io.File bitwigs = app.FUU(device);
+        try {
+            return RemoteControls.folder(bitwigs, device.sxw());
+        } catch (Throwable t) {
+            failed(t);
+            return bitwigs;
         }
     }
 
@@ -220,5 +241,25 @@ public final class StripHooks {
             Restore.failed(t);
         }
         drawing.Cwy(chosen);
+    }
+
+    // ---- the strip's saved memory: a project or a preset puts it back, or empties it if it has none ----
+
+    @Hook(target = bitwig.obf.Xhk.class, method = "sxw(LXDY;LQR;)V", at = At.BEFORE_RETURN, id = "memory-restored")
+    public static void memoryRestored(@This bitwig.obf.Xhk text) {
+        try {
+            Strip.textRestored(text);
+        } catch (Throwable t) {
+            failed(t);
+        }
+    }
+
+    @Hook(target = bitwig.obf.Xhk.class, method = "cJ_()V", at = At.BEFORE_RETURN, id = "memory-emptied")
+    public static void memoryEmptied(@This bitwig.obf.Xhk text) {
+        try {
+            Strip.textRestored(text);
+        } catch (Throwable t) {
+            failed(t);
+        }
     }
 }
