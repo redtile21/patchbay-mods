@@ -97,6 +97,7 @@ public final class DefaultTracks {
         tTS into = place.container() instanceof tTS group ? group : root;
         int index = into == place.container() ? place.index() : root.J3n();
         List<Object> before = new ArrayList<>(into.aLZ());
+        boolean colored = false;
         nB3 changes = root.cc_();
         changes.sxw("New Default " + kind.label + " Track", false);
         try {
@@ -107,26 +108,40 @@ public final class DefaultTracks {
             } else {
                 TrackPresetFiles.insert(saved, into, index);
             }
+            // in the same undo step, when the track is there already
+            Object added = addedTo(into, before);
+            if (added != null) {
+                inheritColor(added, place.colorSource());
+                colored = true;
+            }
         } finally {
             changes.sxw(false);
         }
         MOD.log("inserted the saved " + kind.label + " track from " + file.getName() + " at " + index);
-        colorNewTrack(into, before, place.colorSource(), root, 0);
+        if (!colored) {
+            MOD.log("the track isn't there yet; its color will be a second undo step");
+            colorNewTrack(into, before, place.colorSource(), root);
+        }
     }
 
-    /** Colors the track that wasn't in the container before. The paste can land a little later, so this checks for a few seconds. */
-    private static void colorNewTrack(tTS into, List<Object> before, Object colorSource, tTS root, int attempt) {
+    /** The track that wasn't in the container before; null if there is none yet. */
+    private static Object addedTo(tTS into, List<Object> before) {
+        for (Object child : into.aLZ()) {
+            boolean old = false;
+            for (Object b : before) if (b == child) { old = true; break; }
+            if (!old) return child;
+        }
+        return null;
+    }
+
+    /** For a paste that lands later: looks for the new track for a few seconds and colors it, in an undo step of its own. */
+    private static void colorNewTrack(tTS into, List<Object> before, Object colorSource, tTS root) {
         if (colorSource == null) return;
         java.util.TimerTask[] self = new java.util.TimerTask[1];
         int[] polls = {0};
         Runnable check = () -> {
             try {
-                Object added = null;
-                for (Object child : into.aLZ()) {
-                    boolean old = false;
-                    for (Object b : before) if (b == child) { old = true; break; }
-                    if (!old) { added = child; break; }
-                }
+                Object added = addedTo(into, before);
                 if (added == null) {
                     if (++polls[0] >= 30) {
                         if (self[0] != null) self[0].cancel();
