@@ -1,4 +1,4 @@
-"""Runs the Visualizer's own Nitro units, wired as the device wires them, as C (nitro2c.py from EB TableShaper). Only
+"""Runs the Visualizer's own Nitro units, wired as the device wires them, as C (Patchbay-devices/common/nitro2c.py). Only
 Bitwig's STFFT library is replaced: the same framing, sqrt-Hann window and 1/N scaling, with a plain FFT.
 Run: uv run --with numpy python test_dsp.py   (ends TESTS_OK)"""
 import ctypes, math, re, subprocess, sys, tempfile
@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-TOOL = Path.home() / "dev/Patchbay-devices/EB TableShaper/design/nitro_c"
+TOOL = Path.home() / "dev/Patchbay-devices/common"
 sys.path.insert(0, str(TOOL))
 import nitro2c  # noqa: E402
 

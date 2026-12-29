@@ -48,7 +48,7 @@ final class Owners {
 
     private static nB3 find(Object widget) {
         dvT window = null;
-        try { window = TrackSelection.findWindow(widget); } catch (Throwable t) { say("finding the window failed: " + t); }
+        try { window = WindowSelection.window(widget); } catch (Throwable t) { say("finding the window failed: " + t); }
         nB3 project = null;
         if (window instanceof aDi projectWindow) {
             try { project = fromOpen(projectWindow.MEj(), "window project"); } catch (Throwable t) { say("window project failed: " + t); }
@@ -58,7 +58,7 @@ final class Owners {
         }
         if (project == null && window != null) {
             try {
-                for (Object o : TrackSelection.tracksIn(TrackSelection.windowSelection(window))) {
+                for (Object o : TrackSelection.tracksIn(WindowSelection.of(window))) {
                     fwd track = track(o);
                     if (track != null && (project = track.bU_().cc_()) != null) break;
                 }
@@ -73,7 +73,7 @@ final class Owners {
     /** The open project (file and window state) of the window a widget is in, else the active one; null if none. */
     static aCy open(Object widget) {
         try {
-            dvT window = TrackSelection.findWindow(widget);
+            dvT window = WindowSelection.window(widget);
             if (window instanceof aDi projectWindow && projectWindow.MEj() != null) return projectWindow.MEj();
         } catch (Throwable ignored) {
             // fall back to the active project
@@ -161,28 +161,6 @@ final class Owners {
             // no name
         }
         return "Track";
-    }
-
-    /** A track's color as Bitwig writes it ("ff7f19"), or "" (the global track has none). */
-    static String color(hjh owner) {
-        try {
-            if (!(owner instanceof com.bitwig.flt.document.core.master.UPl track)) return "";
-            bitwig.obf.iK color = track.E1x() != null ? track.E1x() : track.Rik();
-            return color == null ? "" : color.Ac();
-        } catch (Throwable t) {
-            Fields.MOD.log("reading a track's color failed: " + t);
-            return "";
-        }
-    }
-
-    /** Gives a track a color from {@link #color}. Never throws: a track in Bitwig's default color is still a track. */
-    static void setColor(Object track, String color) {
-        if (color == null || color.isEmpty()) return;
-        try {
-            if (track instanceof com.bitwig.flt.document.core.master.UPl to) to.sxw(bitwig.obf.iK.PDZ(color));
-        } catch (Throwable t) {
-            Fields.MOD.log("coloring a restored track (" + color + ") failed: " + t);
-        }
     }
 
     /**

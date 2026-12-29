@@ -687,3 +687,5 @@ Best references, all Windows 6.1.7 unless noted:
   has another first frame), 5.6 ms each; folder import; a WAV still gives 16 bits.
 - **Live test 2026-12-29 (macOS 6.1.10):** the user confirmed all steps: drops on EB WaveFilter, EB TableShaper and Polymer,
   save and reopen, Edit Wavetable and Apply, Import Wavetables…, and ordinary FLAC samples as before.
+- **0.6.1-dev.3:** `Sidecar` and `WtCodec` replace files through the shared `Replace` (`shared/java`), which tries again when Windows
+  holds the file.

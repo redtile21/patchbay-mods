@@ -1,0 +1,18 @@
+{
+  "java": {
+    "Names": ["arrangements/src/dev/local/arrangements", "clip-panel/src/dev/redtile21/clippanel", "default-tracks/src/dev/local/defaulttracks",
+              "eb-strip-console/src/dev/local/ebstrip", "save-new-version/src/dev/local/savenewversion", "wigtable/src/dev/redtile21/wigtable/bitwig"],
+    "Replace": ["arrangements/src/dev/local/arrangements", "default-tracks/src/dev/local/defaulttracks", "wigtable/src/dev/redtile21/wigtable/core"],
+    "WindowSelection": ["arrangements/src/dev/local/arrangements", "default-tracks/src/dev/local/defaulttracks", "eb-strip-console/src/dev/local/ebstrip"],
+    "TrackSelection": ["default-tracks/src/dev/local/defaulttracks", "eb-strip-console/src/dev/local/ebstrip"]
+  },
+  "log": {
+    "arrangements": "Fields.MOD",
+    "default-tracks": "DefaultTracks.MOD",
+    "eb-strip-console": "Strip.MOD"
+  },
+  "files": {
+    "channel-strip/devices/common/halfband.py": ["../Patchbay-devices/common/halfband.py"],
+    "channel-strip/devices/common/nitro_c.py": ["../Patchbay-devices/common/nitro_c.py"]
+  }
+}

@@ -4,6 +4,7 @@ arithmetic as Nitro does). Of the imports it knows Bitwig's STFFT, analysis only
 
     unit = Unit((HERE / "eq.nitro").read_text())
     y, d = unit.run(x, sr, low_gain=6.0, mode=1)      # every control: a number, or one value per sample
+    unit.secs                                         # what that run took
 """
 import ctypes
 import re
@@ -14,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 HEAD = """#include <tgmath.h>
+#include <time.h>
 typedef float f32; typedef int i32; typedef double f64;
 typedef float f2 __attribute__((ext_vector_type(2))); typedef float f4 __attribute__((ext_vector_type(4)));
 static float SRATE;
@@ -66,6 +68,7 @@ def translate(src):
         s = f"{s[:i]}(({t.strip()})({e})){s[j:]}"
     four = {n for n in re.findall(r"\bf4 (\w+)", s)}
     s = re.sub(r"\b(\w+) = <([^;]*)>;", lambda m: f"{m[1]} = ({'f4' if m[1] in four else 'f2'}){{{m[2]}}};", s)
+    s = re.sub(r"<(?=[^\s=])(.*?)(?<=\S)>", r"((f2){\1})", s)      # a vector inside an expression; comparisons have spaces
     s = re.sub(r"(?<![\w.])(\d+\.\d+)", r"\1f", s).replace("bool ", "int ")
     s = re.sub(r"\b(true|false)\b", lambda m: str(int(m[1] == "true")), s)
     s = re.sub(r"\breset\s*\{", "void reset_(void) {", s)
@@ -79,12 +82,13 @@ def translate(src):
     sets = " ".join(f"{n} = c[{k}];" for k, (n, _) in enumerate(controls))
     grab = " ".join(f"d[{4 * k} + j] = {n}[j];" for k, n in enumerate(displays))
     run = f"""
-void run(int n, const float *x, const float *c, float sr, float *y, float *d) {{
-    SRATE = sr;
+double run(int n, const float *x, const float *c, float sr, float *y, float *d) {{
+    SRATE = sr; struct timespec a_, b_; clock_gettime(CLOCK_MONOTONIC, &a_);
     for (int i = 0; i < n; i++, c += {len(controls)}, d += {4 * len(displays)}) {{
         in = (f2){{x[2*i], x[2*i+1]}}; {sets}
         process_(); y[2*i] = out[0]; y[2*i+1] = out[1];
-        for (int j = 0; j < 4; j++) {{ {grab} }} }} }}
+        for (int j = 0; j < 4; j++) {{ {grab} }} }}
+    clock_gettime(CLOCK_MONOTONIC, &b_); return (b_.tv_sec - a_.tv_sec) + 1e-9 * (b_.tv_nsec - a_.tv_nsec); }}
 """
     return HEAD + (FFT if "STFFT" in src else "") + "\n".join(out) + run, controls, displays
 
@@ -107,11 +111,12 @@ class Unit:
         lib = self.dir / f"run{self.count}.dylib"         # a new file: its own state
         lib.write_bytes((self.dir / "unit.dylib").read_bytes())
         fn = ctypes.CDLL(str(lib)).run
-        fn.restype = None
+        fn.restype = ctypes.c_double
         fp = np.ctypeslib.ndpointer(np.float32, flags="C")
         fn.argtypes = [ctypes.c_int, fp, fp, ctypes.c_float, fp, fp]
         n = len(x)
         c = np.stack([np.broadcast_to(np.asarray(controls.get(k, self.defaults[k]), np.float32), n) for k, _ in self.controls], 1) if self.controls else np.zeros((n, 1), np.float32)
         y, d = np.zeros((n, 2), np.float32), np.zeros((n, 4 * len(self.displays)), np.float32)
-        fn(n, np.ascontiguousarray(x, np.float32), np.ascontiguousarray(c, np.float32), sr, y, d)
+        self.secs = fn(n, np.ascontiguousarray(x, np.float32), np.ascontiguousarray(c, np.float32), sr, y, d)
+        lib.unlink()
         return y, d

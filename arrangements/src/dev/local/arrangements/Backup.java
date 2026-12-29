@@ -13,11 +13,9 @@ import java.nio.file.Files;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -33,7 +31,7 @@ import java.util.concurrent.TimeUnit;
  * TAB arrangements 1
  * TAB active ...
  * owner &lt;uuid or "-"&gt; TAB &lt;track name&gt;     ("global" for the global track)
- * color ff7f19                          (since 0.5.4, tracks only; older versions skip the line)
+ * color ff7f19                          (only from 0.5.4-dev.3 and dev.4; skipped)
  * slot &lt;n&gt;
  * TAB &lt;key TAB data&gt;
  * live                                  (what was on the owner's timelines)
@@ -170,17 +168,10 @@ final class Backup {
     }
 
     /** An owner's data as it was at the save: its timelines' events as bytes, its slots' text by number. */
-    record OwnerCopy(String id, String name, String color, boolean track, Map<String, List<byte[]>> live, String[] slots) {}
+    record OwnerCopy(String id, String name, boolean track, Map<String, List<byte[]>> live, String[] slots) {}
 
     /** The project's data as it was at the save. Nothing in it belongs to the open project, so any thread can use it. */
     record Snapshot(Instant time, String index, List<OwnerCopy> owners, boolean allLive) {
-        /** The identities of the tracks in the project. */
-        Set<String> ids() {
-            Set<String> ids = new HashSet<>();
-            for (OwnerCopy o : owners) if (o.track() && !o.id().equals("-")) ids.add(o.id());
-            return ids;
-        }
-
         /** The slots that can hold audio clips: those of the listed arrangements, on tracks. */
         List<String> storedClips() {
             List<String> out = new ArrayList<>();
@@ -196,10 +187,10 @@ final class Backup {
         List<OwnerCopy> owners = new ArrayList<>();
         boolean allLive = true;
         for (hjh owner : Owners.all(project)) {
-            // What's on the track's timelines now (the arrangement showing), as switching stores it, so a track
-            // deleted before the next save can get it back. (dev.6 kept the whole track; reading that back crashed
+            // What's on the track's timelines now (the arrangement showing), as switching stores it: Restore from
+            // Backup needs it after a switch. (dev.6 kept the whole track; reading that back crashed
             // Bitwig, because devices read that way miss what Bitwig sets up when it loads them.) The global track's
-            // (tempo, time signature, cue markers) too, since 0.5.4: Restore needs it after a switch.
+            // (tempo, time signature, cue markers) too, since 0.5.4.
             Map<String, List<byte[]>> live = new LinkedHashMap<>();
             try {
                 for (Timelines.Slot s : Timelines.of(owner)) {
@@ -215,7 +206,7 @@ final class Backup {
             String[] slots = new String[Fields.SLOTS];
             for (int n = 0; n < Fields.SLOTS; n++) slots[n] = Fields.slot(n).VWV(owner);
             boolean global = owner instanceof wli;
-            owners.add(new OwnerCopy(global ? "global" : ids.getOrDefault(owner, "-"), Owners.label(owner), Owners.color(owner), !global, live, slots));
+            owners.add(new OwnerCopy(global ? "global" : ids.getOrDefault(owner, "-"), Owners.label(owner), !global, live, slots));
         }
         return new Snapshot(Instant.now(), index, owners, allLive);
     }
@@ -231,13 +222,12 @@ final class Backup {
             if (previousFile.isFile()) {
                 try { previous = read(previousFile); } catch (Throwable t) { unreadable = t; }
             }
-            // Tracks deleted since the last backup: their content in other arrangements goes to the trash first.
-            boolean kept = previous == null || Trash.keepDeletedTracks(snapshot.ids(), file, previous);
-            if (target.isFile()) keepIfNeeded(target, previous, unreadable, kept, Index.parse(snapshot.index()));
+            if (target.isFile()) keepIfNeeded(target, previous, unreadable, Index.parse(snapshot.index()));
             String text = format(snapshot);
             File temp = new File(target.getParentFile(), target.getName() + ".tmp");
             Files.writeString(temp.toPath(), text, StandardCharsets.UTF_8);
-            Replace.file(temp, target);
+            IOException stuck = Replace.file(temp, target);
+            if (stuck != null) Fields.MOD.log("could not move " + temp.getName() + " into place (" + stuck + "); copied over it instead");
             Fields.MOD.log("backup written: " + target + " (" + text.length() / 1024 + " KB; copied in " + copiedMs
                     + " ms, written in the background in " + (System.nanoTime() - t0) / 1_000_000 + " ms)");
         } catch (Throwable t) {
@@ -247,18 +237,15 @@ final class Backup {
 
     /**
      * Before the backup is replaced: a copy of it when this project's arrangements don't come from it (the project
-     * lost its list and started a new one without restoring, or another project had this name), when it can't be
-     * read, or when a deleted track in it couldn't be put in the trash. Otherwise the only record of them would go.
+     * lost its list and started a new one without restoring, or another project had this name), or when it can't
+     * be read. Otherwise the only record of them would go.
      * Throws when the copy can't be made, so the old backup stays.
      */
-    private static void keepIfNeeded(File target, Contents old, Throwable unreadable, boolean tracksKept, Index now)
-            throws IOException {
+    private static void keepIfNeeded(File target, Contents old, Throwable unreadable, Index now) throws IOException {
         String why;
         if (old == null) {
             Fields.MOD.log("the previous backup can't be read, so a copy of it is kept: " + unreadable);
             why = "the previous backup can't be read";
-        } else if (!tracksKept) {
-            why = "a deleted track couldn't be put in the trash, but the previous backup has its content";
         } else {
             if (RestorePlan.related(old.index(), now)) return;
             if (old.index().arrangements.size() < 2 && old.parkedItems() == 0) return; // nothing but what was showing
@@ -307,7 +294,6 @@ final class Backup {
             }
             if (slots.length() == 0) continue;
             out.append("owner ").append(owner.id()).append('\t').append(clean(owner.name())).append('\n');
-            if (!owner.color().isEmpty()) out.append("color ").append(owner.color()).append('\n');
             out.append(slots);
         }
         if (snapshot.allLive()) out.append(ALL_TIMELINES).append('\n');
@@ -326,7 +312,7 @@ final class Backup {
      * A backed-up owner: its slots by number, and under {@link #LIVE} what was on its timelines (the arrangement
      * showing at that save). {@link #WHOLE} is what dev.6 wrote (the whole track); it's read but never used.
      */
-    record Owner(String id, String name, String color, Map<Integer, String> slots) {
+    record Owner(String id, String name, Map<Integer, String> slots) {
         String live() { return slots.get(LIVE); }
     }
 
@@ -370,11 +356,8 @@ final class Backup {
             else if (line.equals("index")) value = index;
             else if (line.startsWith("owner ")) {
                 String[] parts = line.substring(6).split("\t", 2);
-                owner = new Owner(parts[0], parts.length > 1 ? parts[1] : "", "", new LinkedHashMap<>());
+                owner = new Owner(parts[0], parts.length > 1 ? parts[1] : "", new LinkedHashMap<>());
                 owners.add(owner);
-            } else if (line.startsWith("color ") && owner != null) {
-                owner = new Owner(owner.id(), owner.name(), line.substring(6).trim(), owner.slots());
-                owners.set(owners.size() - 1, owner);
             } else if (line.startsWith("slot ") && owner != null) {
                 slot = Integer.parseInt(line.substring(5).trim());
                 value = new StringBuilder();

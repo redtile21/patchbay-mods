@@ -4,7 +4,6 @@ import bitwig.obf.dqY;
 import bitwig.obf.fwd;
 import bitwig.obf.aCy;
 import bitwig.obf.aDi;
-import bitwig.obf.dws;
 import bitwig.obf.dvT;
 import bitwig.obf.rdG;
 import bml.api.Bml;
@@ -1472,7 +1471,7 @@ final class Strip {
     }
 
     private static Ctx context(Object widget, Object menuSelection) {
-        dvT window = findWindow(widget);
+        dvT window = WindowSelection.window(widget);
         aCy project = window instanceof aDi projectWindow ? projectWindow.MEj() : null;
         if (project == null) {
             MOD.log("no project");
@@ -1486,7 +1485,7 @@ final class Strip {
         }
         List<Object> sources = new ArrayList<>();
         sources.add(menuSelection);
-        sources.add(windowSelection(window));
+        sources.add(WindowSelection.of(window));
         for (Object source : sources) {
             List<Object> tracks = TrackSelection.tracksIn(source);
             for (Object t : tracks) {
@@ -1497,33 +1496,4 @@ final class Strip {
         return null;
     }
 
-    private static dvT findWindow(Object widget) {
-        if (widget instanceof aDi window) return window;
-        try {
-            if (widget instanceof dws clicked && clicked.jg_() instanceof aDi owner) return owner;
-        } catch (Throwable t) {
-            MOD.log("no owning window: " + t);
-        }
-        try {
-            for (Field f : dvT.class.getDeclaredFields()) {
-                if (Modifier.isStatic(f.getModifiers()) && dvT.class.isAssignableFrom(f.getType())) {
-                    f.setAccessible(true);
-                    if (f.get(null) instanceof aDi window) return window;
-                }
-            }
-        } catch (Throwable t) {
-            MOD.log("no active window: " + t);
-        }
-        return null;
-    }
-
-    private static Object windowSelection(dvT window) {
-        if (window == null) return null;
-        try {
-            return window.Nr();
-        } catch (Throwable e) {
-            MOD.log("window selection failed: " + e);
-            return null;
-        }
-    }
 }

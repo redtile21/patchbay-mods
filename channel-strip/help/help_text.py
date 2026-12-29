@@ -141,8 +141,8 @@ HELP = {
                             "after conversion or encoding.",
     "eb.limiter.panel_drawing.title": "Transfer curve and meters",
     "eb.limiter.history.title": "History",
-    "eb.limiter.history.desc": DISPLAY_UNIT + "About the last six seconds, drawn over the curve, newest at the right. Blue: "
-                           "the input level. Red: the output level. Orange: gain reduction hanging from the top on the same dB scale. Blue and red use "
+    "eb.limiter.history.desc": DISPLAY_UNIT + "About the last six seconds, drawn over the curve, newest at the right. Grey: "
+                           "the input level. Orange: the output level. Red: gain reduction hanging from the top on the same dB scale. Grey and orange use "
                            "the curve's output scale (-30 to +6 dB, labelled at the left).",
     "eb.limiter.panel_drawing.desc": DISPLAY_UNIT + "The curve shows input against output, flattening at the ceiling "
                                      "(CEIL, the dashed line). The red ladder (GR) is the gain reduction from the top down, "
@@ -165,8 +165,8 @@ HELP = {
                     "is open when a hit arrives: the device adds 96 samples of latency, which Bitwig compensates.",
     "eb.gate.panel_drawing.title": "Transfer curve and meters",
     "eb.gate.history.title": "History",
-    "eb.gate.history.desc": DISPLAY_UNIT + "About the last six seconds, drawn over the curve, newest at the right. Blue: "
-                           "the input level. Red: the output level. Orange: gain reduction hanging from the top on the same dB scale. Blue and red use "
+    "eb.gate.history.desc": DISPLAY_UNIT + "About the last six seconds, drawn over the curve, newest at the right. Grey: "
+                           "the input level. Orange: the output level. Red: gain reduction hanging from the top on the same dB scale. Grey and orange use "
                            "the curve's output scale (-80 to 0 dB, labelled at the left).",
     "eb.gate.panel_drawing.desc": DISPLAY_UNIT + "The curve shows input against output, dropping below the threshold "
                                   "(THR, the dashed line and the red pointer on the input meter). The red ladder (GR) is how "
@@ -212,8 +212,8 @@ HELP = {
                                        "96 samples ahead (2 ms at 48 kHz) to catch the front of each hit, and Bitwig "
                                        "compensates that latency.",
     "eb.transient.history.title": "History",
-    "eb.transient.history.desc": DISPLAY_UNIT + "About the last six seconds, newest at the right. Blue: the input level. Red: "
-                                 "the output level. Both use the scale at the left (-60 to 0 dB). Orange: the gain change, "
+    "eb.transient.history.desc": DISPLAY_UNIT + "About the last six seconds, newest at the right. Grey: the input level. Orange: "
+                                 "the output level. Both use the scale at the left (-60 to 0 dB). Red: the gain change, "
                                  "above the middle line for more and below it for less, on the scale at the right (-18 to "
                                  "+18 dB).",
 
@@ -234,8 +234,8 @@ HELP = {
                                "strip's 2X lamp sets it for every unit.",
     "eb.clipper.panel_drawing.title": "Transfer curve and meters",
     "eb.clipper.history.title": "History",
-    "eb.clipper.history.desc": DISPLAY_UNIT + "About the last six seconds, drawn over the curve, newest at the right. Blue: "
-                           "the input level. Red: the output level. Orange: clip amount hanging from the top on the same dB scale. Blue and red use "
+    "eb.clipper.history.desc": DISPLAY_UNIT + "About the last six seconds, drawn over the curve, newest at the right. Grey: "
+                           "the input level. Orange: the output level. Red: clip amount hanging from the top on the same dB scale. Grey and orange use "
                            "the curve's output scale (-30 to +6 dB, labelled at the left).",
     "eb.clipper.panel_drawing.desc": DISPLAY_UNIT + "The curve shows input against output, rounding into the ceiling (CEIL). "
                                      "The red ladder (CLIP) is how much is being clipped.",

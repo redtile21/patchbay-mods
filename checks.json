@@ -15,6 +15,9 @@
     {"name": "strip memory", "dir": "eb-strip-console", "run": "sh -c 'javac -d build/test-saved src/dev/local/ebstrip/Saved.java test/dev/local/ebstrip/SavedTest.java && java -cp build/test-saved dev.local.ebstrip.SavedTest'", "ok": "SAVED_TESTS_OK"},
     {"name": "save new version", "dir": "save-new-version", "run": "sh -c 'javac -d build/test src/dev/local/savenewversion/VersionName.java test/dev/local/savenewversion/VersionNameTest.java && java -cp build/test dev.local.savenewversion.VersionNameTest'", "ok": "VERSION_NAME_TESTS_OK"},
     {"name": "wigtable", "dir": "wigtable", "run": "sh run-tests.sh", "in_place": "wigtable/src"},
+    {"name": "unit meters", "dir": "channel-strip/devices/eb-unit", "run": "python test_meters.py", "with": ["numpy"], "ok": "TESTS_OK"},
+    {"name": "clip panel", "dir": "clip-panel", "run": "sh run-tests.sh", "in_place": "clip-panel/build/classes/dev"},
+    {"name": "shared code", "dir": ".", "run": "python tools/shared-code.py", "ok": "SHARED_OK", "in_place": "shared/shared.json"},
     {"name": "arrangements", "dir": "arrangements", "run": "sh run-tests.sh", "in_place": "arrangements/build/classes/dev"}
   ]
 }

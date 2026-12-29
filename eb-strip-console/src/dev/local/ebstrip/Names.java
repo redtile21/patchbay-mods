@@ -1,3 +1,4 @@
+// Copied from shared/java/Names.java by tools/shared-code.py: edit that, then run it with --write.
 package dev.local.ebstrip;
 
 /**

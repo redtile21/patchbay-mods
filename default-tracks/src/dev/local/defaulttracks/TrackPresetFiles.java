@@ -101,7 +101,8 @@ final class TrackPresetFiles {
                     return;
                 }
                 keepPrevious(target, keep);
-                replace(temp, target);
+                java.io.IOException stuck = Replace.file(temp, target);
+                if (stuck != null) DefaultTracks.MOD.log("could not move " + temp.getName() + " into place (" + stuck + "); copied instead");
                 DefaultTracks.MOD.log("saved " + kind.presetName + " (" + n + " track) to " + target);
                 // plug-in states live in separate files; put them inside the preset like a saved project does
                 Thread t = new Thread(() -> embedPluginStates(target), "Default track plug-in states");
@@ -229,32 +230,13 @@ final class TrackPresetFiles {
                 out.write(data);
                 zipBytes.writeTo(out);
             }
-            replace(tmp, target);
+            java.io.IOException stuck = Replace.file(tmp, target);
+            if (stuck != null) DefaultTracks.MOD.log("could not move " + tmp.getName() + " into place (" + stuck + "); copied instead");
             DefaultTracks.MOD.log("added " + files.size() + " plug-in state(s) to " + target.getName()
                     + (missing.isEmpty() ? "" : " (still missing " + missing + ")"));
         } catch (Throwable t) {
             DefaultTracks.MOD.log("could not add plug-in states to " + target, t);
         }
-    }
-
-    /**
-     * Puts the temporary file in place of the target. macOS replaces a file that is open; Windows refuses while
-     * anything (Bitwig, a virus scanner, a sync client) has it open, so this retries and then copies over it.
-     */
-    private static void replace(File tmp, File target) throws Exception {
-        Exception last = null;
-        for (int attempt = 0; attempt < 5; attempt++) {
-            try {
-                Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                return;
-            } catch (Exception e) {
-                last = e;
-                Thread.sleep(200);
-            }
-        }
-        DefaultTracks.MOD.log("could not move " + tmp.getName() + " into place (" + last + "); copying instead");
-        Files.copy(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
-        if (!tmp.delete()) tmp.deleteOnExit();
     }
 
     // ------------------------------------------------------------------ load

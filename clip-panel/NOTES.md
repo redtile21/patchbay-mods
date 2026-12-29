@@ -22,7 +22,7 @@ Open / ideas:
   fallback was discussed and declined as not worth it (see "Ideas not taken").
 - Each drag of a hidden-arrangement clip adds two "Clip Panel: Drag Clip" Undo steps (staging and cleanup).
 
-## 0.1.4-dev.2 (2026-12-29, macOS 6.1.10 names)
+## 0.1.4-dev.3 (2026-12-29, macOS 6.1.10 names)
 
 - **Rows** are built once per scan (`rebuildListRows`); `applyFilter` only shows and hides them. Hidden children take no
   space and no gap in a `dXW`.

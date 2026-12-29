@@ -6,7 +6,6 @@ import bitwig.obf.iK;
 import bitwig.obf.kDX;
 import bitwig.obf.aCy;
 import bitwig.obf.aDi;
-import bitwig.obf.dws;
 import bitwig.obf.dvT;
 import bml.api.Bml;
 import bml.notifications.Notifications;
@@ -22,8 +21,6 @@ import com.bitwig.flt.packaging.core.nkx;
 import com.bitwig.flt.packaging.core.HCJ;
 
 import java.io.File;
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -44,7 +41,7 @@ public final class DefaultTracks {
                 Notifications.toast("Default Tracks: no Default " + kind.label + " Track yet. Right-click a track > Save as Default Track");
                 return;
             }
-            dvT window = findWindow(widget);
+            dvT window = WindowSelection.window(widget);
             aCy project = window instanceof aDi projectWindow ? projectWindow.MEj() : null;
             if (project == null) {
                 MOD.log("no project (widget " + (Names.of(widget)) + ", window " + Names.of(window) + ")");
@@ -169,9 +166,9 @@ public final class DefaultTracks {
     /** Saves the selected (or right-clicked) track as the default track of its kind. */
     static void saveDefault(Object widget, Object menuSelection) {
         try {
-            dvT window = findWindow(widget);
+            dvT window = WindowSelection.window(widget);
             Object track = null;
-            for (Object source : new Object[] {menuSelection, windowSelection(window)}) {
+            for (Object source : new Object[] {menuSelection, WindowSelection.of(window)}) {
                 List<Object> tracks = TrackSelection.tracksIn(source);
                 if (!tracks.isEmpty()) { track = tracks.get(tracks.size() - 1); break; }
             }
@@ -273,7 +270,7 @@ public final class DefaultTracks {
     private static Place placeAfterSelection(LI root, Object menuSelection, dvT window) {
         List<Object> sources = new ArrayList<>();
         sources.add(menuSelection);
-        sources.add(windowSelection(window));
+        sources.add(WindowSelection.of(window));
         for (Object source : sources) {
             List<Object> tracks = TrackSelection.tracksIn(source);
             if (tracks.isEmpty()) continue;
@@ -356,39 +353,7 @@ public final class DefaultTracks {
     }
 
     /** The project window: the widget itself, or (for a menu click on some inner widget) the active window. */
-    static dvT findWindowFor(Object widget) { return findWindow(widget); }
-
-    private static dvT findWindow(Object widget) {
-        if (widget instanceof aDi window) return window;
-        try {
-            if (widget instanceof dws clicked && clicked.jg_() instanceof aDi owner) return owner;
-        } catch (Throwable t) {
-            MOD.log("no owning window: " + t);
-        }
-        try {
-            for (Field f : dvT.class.getDeclaredFields()) {
-                if (Modifier.isStatic(f.getModifiers()) && dvT.class.isAssignableFrom(f.getType())) {
-                    f.setAccessible(true);
-                    if (f.get(null) instanceof aDi window) return window;
-                }
-            }
-        } catch (Throwable t) {
-            MOD.log("no active window: " + t);
-        }
-        return null;
-    }
-
-    /** What Bitwig's debug tooling calls the window's selection. */
-    private static Object windowSelection(dvT window) {
-        if (window == null) return null;
-        try {
-            // a direct call, not a lookup by name: a name in a string isn't translated for other Bitwig builds
-            return window.Nr();
-        } catch (Throwable t) {
-            MOD.log("window selection failed: " + t);
-            return null;
-        }
-    }
+    static dvT findWindowFor(Object widget) { return WindowSelection.window(widget); }
 
     /** Bitwig's Chain device, by the id saved in presets and projects (the same in every build), not by its shown name. */
     private static final java.util.UUID CHAIN = java.util.UUID.fromString("c86d21fb-d544-4daf-a1bf-57de22aa320c");

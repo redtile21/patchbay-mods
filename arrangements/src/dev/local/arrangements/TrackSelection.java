@@ -1,9 +1,6 @@
 package dev.local.arrangements;
 
 import bitwig.obf.kDX;
-import bitwig.obf.aDi; // a project window
-import bitwig.obf.dws; // a widget
-import bitwig.obf.dvT; // a window
 import com.bitwig.flt.document.core.master.tTS;
 
 import java.lang.reflect.Field;
@@ -16,52 +13,11 @@ import java.util.List;
 /**
  * Finds the tracks inside whatever Bitwig hands over as "the selection". The selection object's class is
  * Bitwig's own, so this looks for tracks without naming it, and logs what it saw to make a miss easy to diagnose.
+ * Default Tracks and EB Strip Console have a narrower one of their own (shared/java/TrackSelection.java): this one also
+ * takes any other track-tree node ({@code J1X}).
  */
 final class TrackSelection {
     private TrackSelection() {}
-
-    /**
-     * The tracks an action was run on. The track menu's own selection object doesn't hold them in 6.1.7, so this
-     * falls back to the project window's selection, as Default Tracks does.
-     */
-    static List<Object> forAction(Object menuSelection, Object widget) {
-        List<Object> found = tracksIn(menuSelection);
-        if (found.isEmpty()) found = tracksIn(windowSelection(findWindow(widget)));
-        return found;
-    }
-
-    /** The project window: the widget itself, the window owning a clicked widget, or the active window. */
-    static dvT findWindow(Object widget) {
-        if (widget instanceof aDi window) return window;
-        try {
-            if (widget instanceof dws clicked && clicked.jg_() instanceof aDi owner) return owner;
-        } catch (Throwable t) {
-            Fields.MOD.log("no owning window: " + t);
-        }
-        try {
-            for (Field f : dvT.class.getDeclaredFields()) {
-                if (Modifier.isStatic(f.getModifiers()) && dvT.class.isAssignableFrom(f.getType())) {
-                    f.setAccessible(true);
-                    if (f.get(null) instanceof aDi window) return window;
-                }
-            }
-        } catch (Throwable t) {
-            Fields.MOD.log("no active window: " + t);
-        }
-        return null;
-    }
-
-    /** What Bitwig's debug tooling calls the window's selection. */
-    static Object windowSelection(dvT window) {
-        if (window == null) return null;
-        try {
-            // a direct call, not a lookup by name: a name in a string isn't translated for other Bitwig builds
-            return window.Nr();
-        } catch (Throwable t) {
-            Fields.MOD.log("window selection failed: " + t);
-            return null;
-        }
-    }
 
     static List<Object> tracksIn(Object selection) {
         List<Object> found = new ArrayList<>();

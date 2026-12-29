@@ -57,7 +57,7 @@ The menu beside the transport's Play button has an **Arrangements** submenu with
 - **Export as Projects**: see below
 - **Check Arrangements**: reads back everything stored and reports anything that can't be read or placed
 - **Restore from Backup**: see Backup
-- **Show Trash**, **Restore Deleted Arrangement**, **Restore Deleted Track**: see Trash
+- **Show Trash**, **Restore Deleted Arrangement**: see Trash
 
 Each switch is one Undo step. Arrangements are saved inside the project.
 
@@ -83,13 +83,10 @@ Duplicate and renaming remind you once.
 
 ## Trash
 
-`<Project>.arrangements-trash`, next to the project, keeps for 30 days:
+`<Project>.arrangements-trash`, next to the project, keeps every deleted arrangement for 30 days.
 
-- every deleted arrangement;
-- when you save, the clips and automation of any track deleted since the last save, in every arrangement, as of
-  that last save. **Restore Deleted Track** brings them back on a new track below the selected one (instrument,
-  audio or hybrid, as its clips need), with its name and color. Its instruments and effects aren't restored: to get
-  the whole track back, use Undo while the project is still open.
+Deleting a track deletes its clips in every arrangement, also the ones not showing. Undo brings the whole track back,
+with its devices and its clips in every arrangement, as long as the project stays open.
 
 The project's comment also says how many arrangements the project holds, for anyone who opens it without the mod.
 
