@@ -332,7 +332,7 @@ public final class EditorSession {
         });
     }
 
-    /** Open in WigTable (browser): a .wt file opens, a .wav file is imported; Apply keeps its target. */
+    /** Open in WigTable (browser): a .wt file opens, a .wav or .flac file is imported; Apply keeps its target. */
     public void openFile(File f) {
         List<cZl> keep = targets;
         whenDiscardAllowed(keep, () -> {
@@ -340,8 +340,8 @@ public final class EditorSession {
             olderCopy = null;
             String n = f.getName().toLowerCase(java.util.Locale.ROOT);
             try {
-                if (n.endsWith(".wav")) {
-                    setStatus(importWav(f, false));
+                if (!n.endsWith(".wt")) {
+                    setStatus(importAudio(f, false));
                 } else {
                     boolean readOnly = EditorModel.isBitwigContent(f);
                     model.open(f, readOnly);
@@ -355,17 +355,20 @@ public final class EditorSession {
     }
 
     /**
-     * Imports a .wav, cut into frames as Bitwig cuts it when it can say. {@code playing}: it is the target device's own
+     * Imports a .wav or .flac, cut into frames as Bitwig cuts it when it can say. {@code playing}: it is the target device's own
      * table. What was imported, for the status line.
      */
-    private String importWav(File f, boolean playing) throws java.io.IOException {
+    private String importAudio(File f, boolean playing) throws java.io.IOException {
         int bitwig = DeviceWavetables.frameSize(f);
-        WavImport.Result r = model.importWav(f, bitwig, EditorSettings.importFrameSize(), playing);
+        int setting = EditorSettings.importFrameSize();
+        WavImport.Result r = FlacTables.is(f)
+                ? model.importAudio(FlacTables.read(f, bitwig), f.getName(), bitwig, setting, playing)
+                : model.importWav(f, bitwig, setting, playing);
         boolean known = r.declared() || r.frameSize() == bitwig;
         String s = (playing ? "Opened " : "Imported ") + f.getName() + ": " + r.table().frames().size() + " frames of "
                 + r.frameSize() + (known ? "" : " (no frame size in the file; assumed " + r.frameSize() + ")");
         if (r.droppedFrames() > 0) s += "; dropped " + r.droppedFrames() + " frames past " + EditorModel.MAX_FRAMES;
-        return s + (playing ? ". Save and Apply write it as a .wt; the .wav stays as it is." : ".");
+        return s + (playing ? ". Save and Apply write it as a .wt; the " + (FlacTables.is(f) ? ".flac" : ".wav") + " stays as it is." : ".");
     }
 
     // ----- curves as frames -----
@@ -555,7 +558,7 @@ public final class EditorSession {
         }
         try {
             if (!f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".wt")) {
-                setStatus(importWav(f, true)); // Bitwig plays .wt and .wav tables
+                setStatus(importAudio(f, true)); // Bitwig plays .wt and .wav tables, and .flac with FlacTables
                 return;
             }
             boolean readOnly = EditorModel.isBitwigContent(f);

@@ -15,7 +15,7 @@ import java.util.List;
  * <b>Edit Wavetable…</b> and <b>New Wavetable…</b>, in the right-click menus of whatever holds a wavetable: Polymer
  * and Poly Grid devices, a Wavetable oscillator's or Grid module's knobs, Grid modules, the Wavetable LFO. Both open
  * the table in the WigTable panel; Apply there loads it into the wavetable right-clicked. <b>Open in
- * WigTable</b>, on a .wt or .wav file in the browser, opens (or imports) that file; <b>Insert as Current
+ * WigTable</b>, on a .wt, .wav or .flac file in the browser, opens (or imports) that file; <b>Insert as Current
  * WigTable Frame</b>, on a Bitwig curve, replaces the selected frame; with several curves, <b>Add to WigTable as
  * Frames</b> adds them after it.
  */
@@ -124,7 +124,7 @@ public final class WavetableActions implements ActionProvider {
         }
     }
 
-    /** The .wt or .wav file of the browser item right-clicked, or null. */
+    /** The .wt, .wav or .flac file of the browser item right-clicked, or null. */
     private static File browserFile(ActionContext c) {
         return BrowserFiles.of(c.item());
     }

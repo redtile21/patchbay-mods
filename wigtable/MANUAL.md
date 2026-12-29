@@ -60,8 +60,8 @@ There are five ways in:
 | From | Do this |
 |---|---|
 | A device | Right-click a Wavetable oscillator, a Grid Wavetable module or a Wavetable LFO (its header, a knob, or the module or modulator itself) and choose **Edit Wavetable…** or **New Wavetable…**. |
-| The browser | Right-click a `.wt` or `.wav` file and choose **Open in WigTable**: in search results and in the browser's folder view alike. |
-| Drag and drop | Drag a `.wt` or `.wav` file onto the WigTable panel: from Bitwig's browser, or from Finder or Explorer. |
+| The browser | Right-click a `.wt`, `.wav` or `.flac` file and choose **Open in WigTable**: in search results and in the browser's folder view alike. |
+| Drag and drop | Drag a `.wt`, `.wav` or `.flac` file onto the WigTable panel: from Bitwig's browser, or from Finder or Explorer. |
 | The Commander or a shortcut | Run **WigTable: Edit Selected Device's Wavetable**. It opens the wavetable of the selected device on the current track. Bind it to a key in Bitwig's Shortcuts settings if you use it often. |
 | The panel button | Click the WigTable button in the bottom bar to show the panel with whatever you were last editing. |
 
@@ -666,6 +666,23 @@ browser, Finder or Explorer.
   them on a device itself. Import the file, then use **APPLY TO DEVICE**.
 
 The import is a new table; Save or Apply writes it as a `.wt`.
+
+### FLAC wavetables
+
+With WigTable on, FLAC works wherever Bitwig takes a wavetable file, not only in the editor:
+
+- **On a device**: drop a `.flac` table on any device that takes wavetables (Polymer, the Grid's Wavetable module,
+  Wavetable LFO, EB WaveFilter, EB TableShaper). It plays at full precision (32-bit float).
+- **Bitwig's Import Wavetables…** converts folders of FLACs to `.wt` files, also in 32-bit float. Do this to have them in
+  the browser's Wavetables category, which only lists `.wt` files.
+- **In the editor**: open, drop or edit it as you would a `.wav`. Save and Apply write a `.wt`; the `.flac` stays as it is.
+
+For a device, a FLAC must be mono, a whole number of frames long, and at most 256 frames. Frames are 2048 samples unless the
+file says otherwise (made from a WAV with `flac --keep-foreign-metadata`) or it is in a folder named for its size, such as
+`Wavetables 1024`. Other FLACs stay ordinary samples. The editor also takes stereo FLACs, mixed to mono.
+
+**A project that plays a `.flac` table needs WigTable** to load it again. To share a project, or to be safe without the mod,
+open the table in WigTable and click **APPLY TO DEVICE**: the device then holds a `.wt`.
 
 ## 16. Settings
 

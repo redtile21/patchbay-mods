@@ -42,5 +42,6 @@ Highlights:
 - 7 filter responses and 12 shaper curves to start from; Sweep turns one into a whole morphing table.
 - Bitwig curves (`.bwcurve`) as frames, exactly as Bitwig draws them and still editable.
 - WAV import (Serum and Vital frame sizes are read from the file).
+- FLAC wavetables: in the editor, on every Bitwig device that takes a wavetable, and in Bitwig's Import Wavetables….
 - Open files from the browser (search results or folders) or by dropping them on the panel.
 - Steps, curves, key frames and the table type are kept in a `.wt.json` sidecar, so they reopen editable.

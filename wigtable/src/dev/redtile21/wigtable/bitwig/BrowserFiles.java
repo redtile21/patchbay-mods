@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The .wt, .wav or .bwcurve file behind an item in Bitwig's browser. Search results are {@code Dd} rows; the browser's folder
+ * The .wt, .wav, .flac or .bwcurve file behind an item in Bitwig's browser. Search results are {@code Dd} rows; the browser's folder
  * view lists plain {@code java.io.File}s (live test 7, macOS 6.1.10), in the same results list, so Framework: Actions
  * and Menus offers Open in WigTable on both once the file is found here.
  */
@@ -19,12 +19,12 @@ final class BrowserFiles {
     private BrowserFiles() {
     }
 
-    /** The .wt or .wav file an item in Bitwig's browser stands for, or null. */
+    /** The .wt, .wav or .flac file an item in Bitwig's browser stands for, or null. */
     static File of(Object item) {
         File f = file(item);
         if (f == null) return null;
         String n = f.getName().toLowerCase(Locale.ROOT);
-        return n.endsWith(".wt") || n.endsWith(".wav") ? f : null;
+        return n.endsWith(".wt") || n.endsWith(".wav") || n.endsWith(".flac") ? f : null;
     }
 
     /** The Bitwig curve files among items in Bitwig's browser. */

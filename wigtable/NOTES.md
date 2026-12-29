@@ -671,3 +671,19 @@ Best references, all Windows 6.1.7 unless noted:
   the editor's import reads it.
 - **Two Undo histories, on purpose:** strokes exist only in the editor, so Bitwig's Undo can't see them; only an Apply is a
   Bitwig Undo step. Cmd+Z goes to the editor while its waveform or frame strip has keyboard focus.
+
+## 0.6.1-dev.2: FLAC wavetables (2026-12-29)
+
+- **How Bitwig reads tables:** `dmA` is its list of readers (`OMF.Cwy` adds `.wt` and WAV at the start). `FlacTables` adds one for
+  FLAC (`eCN`) there, so devices, drops, presets, the table display and Import Wavetables all take FLACs without more hooks.
+- **The engine only takes `.wt`:** other formats are converted to a temporary `.wt` (`master.ODK`, writer `dmE`) in 16 bits. That
+  ruins curve tables (EB WaveFilter: up to 4 dB off above -40 dB, much more below -60 dB). The one call in `dmB` that writes a table is
+  replaced for tables from FLACs, which are written as 32-bit float. WAVs still go Bitwig's way.
+- **Reading is header only** (`core/FlacInfo`) until the samples are asked for: the library asks about files often.
+- **Readers must throw `IOException`** (Bitwig catches it and shows the message), though the compile jar doesn't declare it.
+- **Not in the browser's Wavetables category:** it picks files by type only (`QG.sxw(Collection)`), so adding FLAC would list every
+  FLAC sample as a wavetable.
+- Checked outside Bitwig with the patched classes: 402 FLAC tables converted, 401 equal to their `.wt` copies (the last one's copy
+  has another first frame), 5.6 ms each; folder import; a WAV still gives 16 bits.
+- **Live test 2026-12-29 (macOS 6.1.10):** the user confirmed all steps: drops on EB WaveFilter, EB TableShaper and Polymer,
+  save and reopen, Edit Wavetable and Apply, Import Wavetables…, and ordinary FLAC samples as before.

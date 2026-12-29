@@ -49,6 +49,7 @@ public final class CoreTests {
         appliedCopies(out);
         undoSharing();
         unknownWavLength();
+        flacHeaders();
         fileNames();
         steps(out);
         curves(out);
@@ -1221,6 +1222,60 @@ public final class CoreTests {
             java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(at, len);
             check(WavImport.decode(bytes).samples().length == whole, "a WAV that gives " + Integer.toHexString(len) + " as its length");
         }
+    }
+
+    /** A FLAC's metadata blocks (no audio): stream information, then {@code extra} blocks (type, then data). */
+    private static byte[] flac(int channels, long samples, byte[] before, byte[]... extra) throws IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        java.io.DataOutputStream d = new java.io.DataOutputStream(out);
+        d.write(before);
+        d.writeBytes("fLaC");
+        d.writeInt((extra.length == 0 ? 0x80000000 : 0) | 34);
+        d.write(new byte[10]);
+        d.writeLong(44100L << 44 | (long) (channels - 1) << 41 | 23L << 36 | samples);
+        d.write(new byte[16]);
+        for (int i = 0; i < extra.length; i++) {
+            d.writeInt((i == extra.length - 1 ? 0x80000000 : 0) | extra[i][0] << 24 | extra[i].length - 1);
+            d.write(extra[i], 1, extra[i].length - 1);
+        }
+        d.writeInt(0xFFF8C900); // where the audio starts
+        return out.toByteArray();
+    }
+
+    private static FlacInfo flacInfo(byte[] bytes) throws IOException {
+        return FlacInfo.read(new java.io.ByteArrayInputStream(bytes));
+    }
+
+    private static boolean noTable(byte[] bytes, int size) {
+        try {
+            flacInfo(bytes).tableFrames(size);
+            return false;
+        } catch (IOException e) {
+            return true;
+        }
+    }
+
+    private static void flacHeaders() throws IOException {
+        byte[] none = {};
+        FlacInfo i = flacInfo(flac(1, 2048 * 256, none));
+        check(i.equals(new FlacInfo(44100, 1, 24, 2048 * 256, 0)) && i.tableFrames(2048) == 256, "FLAC header: " + i);
+        check(flacInfo(flac(2, 0xFFFFFFFFFL, none)).samples() == 0xFFFFFFFFFL, "FLAC header: the longest length");
+        byte[] clm = "\2riffclm 0000<!>1024 01000000 wavetable".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        byte[] picture = new byte[70_001];
+        picture[0] = 6;
+        check(flacInfo(flac(1, 4096, none, picture, clm)).declaredFrameSize() == 1024, "FLAC: frame size kept from a WAV");
+        byte[] id3 = new byte[10 + 200];
+        System.arraycopy(new byte[] {'I', 'D', '3', 4, 0, 0, 0, 0, 1, 72}, 0, id3, 0, 10); // 1 * 128 + 72 = 200 bytes
+        check(flacInfo(flac(1, 4096, id3)).samples() == 4096, "FLAC behind an ID3 tag");
+        check(noTable(flac(2, 4096, none), 2048), "a stereo FLAC is no device table");
+        check(noTable(flac(1, 5000, none), 2048), "a FLAC of an uneven length is no table");
+        check(noTable(flac(1, 0, none), 2048), "a FLAC of unknown length is no table");
+        check(noTable(flac(1, 2048 * 257, none), 2048), "a FLAC of 257 frames is no table");
+        check(noTable("RIFF0000WAVE".getBytes(), 2048) && noTable(none, 2048), "not a FLAC");
+        check(noTable(java.util.Arrays.copyOf(flac(1, 4096, none), 20), 2048), "a FLAC cut off in its header");
+        check(FlacInfo.folderFrameSize("Wavetables 1024") == 1024 && FlacInfo.folderFrameSize("Wavetables") == 0
+                && FlacInfo.folderFrameSize("Wavetables 1000") == 0 && FlacInfo.folderFrameSize("FLAC Wavetables") == 0
+                && FlacInfo.folderFrameSize(null) == 0, "the frame size a folder's name gives");
     }
 
     /** Harmonic h's level relative to the loudest of harmonics 1..top. */

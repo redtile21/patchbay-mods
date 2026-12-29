@@ -916,10 +916,14 @@ public final class EditorModel {
      * none). {@code playing}: it is the table a device plays now, so it opens unchanged rather than as unsaved work.
      */
     public WavImport.Result importWav(File wav, int bitwig, int setting, boolean playing) throws IOException {
-        WavImport.Wav w = WavImport.read(wav.toPath());
+        return importAudio(WavImport.read(wav.toPath()), baseName(wav), bitwig, setting, playing);
+    }
+
+    /** As above, for audio that is already decoded (a FLAC); {@code file}: the name of the file it came from. */
+    public WavImport.Result importAudio(WavImport.Wav w, String file, int bitwig, int setting, boolean playing) {
         int size = WavImport.frameSize(w, bitwig, setting, playing);
         WavImport.Result r = WavImport.toWavetable(w, size);
-        replace(r.table(), null, false, baseName(wav).replaceAll("(?i)\\.wav$", ""));
+        replace(r.table(), null, false, file.replaceAll("(?i)\\.(wav|flac)$", ""));
         dirty = !playing;
         changed();
         return r;

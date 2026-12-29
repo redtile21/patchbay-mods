@@ -33,6 +33,7 @@ internal names change with every build: the files below always hold the current 
 | User-assignable shortcuts that work only inside our own panel | `editorAction` in `wigtable/src/dev/redtile21/wigtable/bitwig/WavetableActions.java` | `bindOn` with our own widget classes. |
 | Reading and loading a device's wavetable | `wigtable/src/dev/redtile21/wigtable/bitwig/DeviceWavetables.java` | |
 | Bitwig keeps playing an old wavetable after the file changed | `wigtable/src/dev/redtile21/wigtable/core/AppliedCopies.java` | The engine caches by file name: give each load a new name. |
+| Letting Bitwig's devices load another wavetable file format (FLAC) | `wigtable/src/dev/redtile21/wigtable/bitwig/FlacTables.java` | Add a reader to Bitwig's own list (`dmA.sxw(dmA)` at `OMF.Cwy`): devices, drops and Import Wavetables follow. Bitwig converts for the engine in 16 bits; replace the call in `dmB` to write float for your own tables. |
 | Factory presets without saving an Init in Bitwig | `channel-strip/presets/make_unit_presets.py` | Made from the built device; measured with its own DSP code (`test_unit_presets.py`). |
 | Default remote-control pages for our own devices | `eb-strip-console/gen_remote_pages.py`, `src/dev/local/ebstrip/RemoteControls.java` | Pages made from the built devices; the user's own saved default still wins. |
 | Checking a file with Bitwig's own reader, without starting Bitwig | `eb-strip-console/test/ReadPages.java` | Needs `-DinstallationRoot`; names are 6.1.10's. |
