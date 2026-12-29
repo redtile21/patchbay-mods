@@ -90,9 +90,58 @@ public final class Sidecar {
             b.append(b.length() == 0 ? "" : ",").append("\n    {\"curve\": ").append(e.getKey())
                     .append(", \"x\": [").append(x).append("], \"y\": [").append(y).append("], \"bend\": [")
                     .append(bend).append("], \"hold\": [").append(hold).append("], \"loop\": ")
-                    .append(c.loop() ? 1 : 0).append('}');
+                    .append(c.loop() ? 1 : 0).append(bitwigJson(c)).append('}');
         }
         return b.length() == 0 ? "" : ",\n  \"curves\": [" + b + "\n  ]";
+    }
+
+    /** Which segments bend as Bitwig's do, and what the .bwcurve it came from says; nothing for other curves. */
+    private static String bitwigJson(Curve c) {
+        StringBuilder b = new StringBuilder();
+        boolean any = false;
+        for (int j = 0; j < c.count() - 1; j++) {
+            b.append(j == 0 ? "" : ", ").append(c.bitwig(j) ? 1 : 0);
+            any |= c.bitwig(j);
+        }
+        String out = any ? ", \"bitwig\": [" + b + "]" : "";
+        CurveInfo i = c.info();
+        if (i == null) return out;
+        return out + ", \"kind\": " + text(i.kind().label()) + ", \"name\": " + text(i.name())
+                + ", \"creator\": " + text(i.creator()) + ", \"description\": " + text(i.description())
+                + ", \"category\": " + text(i.category()) + ", \"tags\": " + text(i.tags())
+                + ", \"grid_x\": " + i.gridX() + ", \"grid_y\": " + i.gridY() + ", \"grid_on\": " + (i.gridOn() ? 1 : 0)
+                + ", \"hold_at\": " + i.hold() + ", \"loop_from\": " + i.loopStart() + ", \"loop_to\": " + i.loopEnd();
+    }
+
+    private static CurveInfo info(String body) {
+        String kind = string(body, "kind");
+        if (kind == null) return null;
+        BwCurve.Kind k = BwCurve.Kind.CYCLE;
+        for (BwCurve.Kind one : BwCurve.Kind.values()) if (one.label().equals(kind)) k = one;
+        return new CurveInfo(string(body, "name"), string(body, "creator"), string(body, "description"),
+                string(body, "category"), string(body, "tags"), k, (int) value(body, "grid_x"),
+                (int) value(body, "grid_y"), value(body, "grid_on") != 0, value(body, "hold_at"),
+                value(body, "loop_from"), value(body, "loop_to"));
+    }
+
+    /**
+     * A JSON string. Everything this reader looks for (quotes, brackets, braces, backslashes) is written as a
+     * unicode escape, so text from a file can't be taken for the sidecar's own structure.
+     */
+    static String text(String s) {
+        StringBuilder b = new StringBuilder("\"");
+        for (char ch : s.toCharArray()) {
+            if (ch < 0x20 || ch > 0x7e || "\"\\[]{}".indexOf(ch) >= 0) b.append(String.format("\\u%04x", (int) ch));
+            else b.append(ch);
+        }
+        return b.append('"').toString();
+    }
+
+    private static String string(String body, String key) {
+        Matcher m = Pattern.compile("\"" + key + "\"\\s*:\\s*\"([^\"]*)\"").matcher(body);
+        if (!m.find()) return null;
+        Matcher esc = Pattern.compile("\\\\u([0-9a-fA-F]{4})").matcher(m.group(1));
+        return esc.replaceAll(r -> Matcher.quoteReplacement(String.valueOf((char) Integer.parseInt(r.group(1), 16))));
     }
 
     private static String stepsJson(Map<Integer, Drawn> drawn) {
@@ -162,7 +211,11 @@ public final class Sidecar {
                 boolean[] hold = new boolean[Math.max(0, x.length - 1)];
                 for (int i = 0; i < hold.length; i++) hold[i] = i < h.length && h[i] != 0;
                 if (bend.length != hold.length) bend = java.util.Arrays.copyOf(bend, hold.length);
-                out.put(Integer.parseInt(cm.group(1)), new Curve(x, y, bend, hold, value(body, "loop") != 0));
+                double[] w = numbers(list(body, "bitwig"));
+                boolean[] bitwig = new boolean[hold.length];
+                for (int i = 0; i < bitwig.length; i++) bitwig[i] = i < w.length && w[i] != 0;
+                out.put(Integer.parseInt(cm.group(1)), new Curve(x, y, bend, hold, bitwig, value(body, "loop") != 0,
+                        info(body)));
             } catch (RuntimeException ignored) {
                 // a damaged entry
             }

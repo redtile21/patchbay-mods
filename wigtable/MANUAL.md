@@ -67,19 +67,23 @@ There are five ways in:
 
 - **Edit Wavetable…** opens the table the device is using now. If that is one of Bitwig's own tables, it opens
   read-only: you can change it freely, and saving makes a copy under your own name. Bitwig's files are never changed.
+  A `.wav` table opens too, cut into the frames the device plays; Save and Apply write it as a `.wt` and leave the
+  `.wav` as it is.
 - **New Wavetable…** starts a fresh table as set in [Settings](#16-settings) (by default 16 frames of 2048 samples,
   morphing from sine to saw).
 - **Open in WigTable** and drag and drop open a file without linking it to a device: Apply keeps going to the
   device you last opened from. A `.wav` file is imported (see [WAV import](#wav-import)).
-- Drop one file at a time. When you drop several, WigTable opens the first and the status line says how many were
+- Bitwig curves (`.bwcurve`) don't open as a table: they are put into the open one as frames
+  ([Curves from Bitwig](#curves-from-bitwig)).
+- Drop one wavetable at a time. When you drop several, WigTable opens the first and the status line says how many were
   left out.
 
 A device whose wavetable you open becomes the editor's **target**: Apply loads the table there. A device with more
 than one wavetable slot (for example a Poly Grid with two Wavetable modules) offers **Next Wavetable** to choose
 which one Apply goes to.
 
-If the current table has unsaved changes when you open another, a bright question bar asks first: **Discard Them**
-opens the new table, **Keep Editing** keeps yours. With Keep Editing, Apply now goes to the device you just
+If the current table has unsaved changes when you open another, a bright question bar asks first: **Save First**
+saves yours and then opens the new table, **Discard Them** opens it without saving, **Keep Editing** keeps yours. With Keep Editing, Apply now goes to the device you just
 right-clicked, so you can send one table to several devices.
 
 ## 3. The panel at a glance
@@ -113,7 +117,7 @@ From top to bottom:
    outline, and a range is shaded.
 6. **Dock**, two one-line cards without headings:
    - **Morph** (key frames and morphing): **Key Frame**, the morph mode (**Spectral** / **Crossfade**), **Morph Between Keys**.
-   - **Save** (saving and applying): the **Name** field, **Save**, **Save as New**, and the orange **APPLY TO DEVICE**
+   - **Save** (saving and applying): the **Name** field, **Save**, **Save As…**, and the orange **APPLY TO DEVICE**
      button with the device's name under it (dimmed when there is no device).
 7. **Footer.** What just happened, and hints for the tool you picked (read it when something doesn't do what you
    expect); the main keys on the right.
@@ -329,7 +333,34 @@ Presets: Ramp Up, Ramp Down, Exponential, S-Curve, Triangle, Sine, Square, Pulse
   off, the two ends move independently.
 - **Straighten**: removes every bend and hold.
 
+- **Import Curve…**: replaces the current frame with a Bitwig curve file (below).
+
 Curves are saved in the sidecar and reopen as curves.
+
+### Curves from Bitwig
+
+Bitwig's own curves (`.bwcurve` files, from Scrawl, the Curves modulator, Segments, Transfer and Bitwig's library) can be
+put into the open table as frames:
+
+- in Bitwig's browser, right-click a curve and choose **Insert as Current WigTable Frame**;
+- drag it onto the panel, from Bitwig's browser, Finder or Explorer;
+- or click **Import Curve…** in the Curve tab.
+
+The curve replaces the current frame. The frame stays a key frame if it was one, and Undo brings the old frame back. To keep
+the current frame, insert a blank one first (**Frame… > Insert Blank**).
+
+Several curves at once, selected in the browser (**Add to WigTable as Frames**) or dragged together, become new frames after
+the current one instead, as one Undo step.
+
+Every point and bend comes along,
+and the frame is the shape Bitwig draws; you can then edit it like any other curve. A single curve also sets Grid X and
+Grid Y to its own grid, when that grid is on and WigTable offers those divisions.
+
+- Bitwig's 0 to 1 becomes the frame's bottom to top.
+- An envelope longer than one cycle is scaled to fit the frame. A curve that ends early goes on as it does in Bitwig: a
+  cycle back to its first point, the others at their last level.
+- The name, creator, description, category, tags, grid, and an envelope's hold and loop marks are kept in the sidecar.
+  A frame has nothing to hold or loop, so the marks don't change the sound.
 
 ## 9. Harmonics tab
 
@@ -499,7 +530,9 @@ fully open) and **Phase Align** (it has no amount; it is the operation).
 In the Frame Timeline (or the 3D view):
 
 - Click a frame to select it.
-- Drag along the strip to scrub through the frames.
+- Drag a frame along the strip to move it: a white bar shows where it lands. Drag from inside a range to move the whole
+  range. To cancel, let go well above or below the strip.
+- To scrub through the frames, drag in the 3D view or hold ← / →.
 - **Shift-click** to select a range from the current frame; **Shift-drag** to sweep one out.
 
 The frame label shows *Frame n of N*, or *Frames a–b of N* for a range (and *(key)* on a key frame). Frame commands,
@@ -574,10 +607,15 @@ replaced, names are limited to 100 characters, and names reserved by Windows (su
 added.
 
 - **Save** writes `<name>.wt` to `Wavetables/WigTable/` in your user library. If the file exists and wasn't the one you
-  opened, you're asked: **Overwrite**, **Save as New Name** or **Cancel**.
-- **Save as New** saves under a free name (`<name> 2.wt`, `<name> 3.wt`, …).
+  opened, you're asked: **Overwrite**, **Choose Another Name** or **Cancel**. A table that has no name yet asks for one.
+- **Save As…** asks for a name, with a free one filled in (`<name> 2`, or the curve's name for a new table with a
+  Bitwig curve in it). Beside it you see whether that makes a new file or replaces one. **Save** (or Return) saves,
+  **Save and Apply** also loads it into the device. Replacing a file is always asked about.
+- Typing another name in the **Name** field also makes the next Save write a new file; the old one stays.
 - **APPLY TO DEVICE** saves (if needed) and loads the table into the target device. If nothing changed since the
-  last save, Apply loads the file as it is. Bitwig's own tables load as they are.
+  last save, Apply loads the file as it is. Bitwig's own tables load as they are. A table without a name gets a free
+  one (`Untitled`, `Untitled 2`, …), so you can listen first and name it later.
+- After a Save without Apply, the status line says so when the device still plays the version you last applied.
 
 **Why Apply makes copies.** Bitwig keeps a wavetable in memory by its file name, so loading a changed file under the
 same name would change the display but not the sound. So every Apply loads a numbered copy,
@@ -617,8 +655,9 @@ Right-click a `.wav` file in Bitwig's browser and choose **Open in WigTable**, o
 browser, Finder or Explorer.
 
 - Formats: PCM 8, 16, 24 or 32-bit and float 32 or 64-bit, any channel count (mixed to mono).
-- Frame size: read from the file when it says (tables made by Serum, Vital and others do). Otherwise the setting
-  **WAV frame size when the file has none** is used.
+- Frame size: read from the file when it says (tables made by Serum, Vital and others do), otherwise the size Bitwig finds
+  for it. When neither knows, the setting **WAV frame size when the file has none** is used. A `.wav` opened from a
+  device with **Edit Wavetable…** is cut as the device plays it.
 - A file shorter than one frame is taken as a single cycle.
 - Frames past 256 are dropped, and the status line says so.
 
@@ -667,7 +706,13 @@ Keys pressed with Option (Alt) held are left to Bitwig.
 | Drag on empty space | same | Curve | Box-select points (Cmd/Ctrl: add) |
 | Option-click a diamond | Alt-click a diamond | Curve | Hold / unhold a segment |
 | Shift-drag | Shift-drag | Curve | Fine movement |
+| Drag a frame | same | Frame strip | Move the frame or range |
 | Shift-click / drag | Shift-click / drag | Frame strip, 3D view | Select a range |
+
+**Your own shortcuts.** In Bitwig's Settings > Shortcuts, under *WigTable*, you can assign keys to **Move Frame Left**,
+**Move Frame Right**, **Insert Blank Frame**, **Insert Frame Between**, **Duplicate Frame** and
+**Import Curve as Current Frame**. They work while the editor has focus; elsewhere the key does what it does in Bitwig.
+The keys in the table above are fixed and come first.
 
 ## 18. Limits
 
@@ -676,7 +721,7 @@ Keys pressed with Option (Alt) held are left to Bitwig.
 | Frames per table | 1–256 |
 | Samples per frame | 256, 512, 1024, 2048 |
 | Steps per frame | 2–64 |
-| Curve points per frame | 256 |
+| Curve points per frame | 4096 |
 | Undo history | 64 steps |
 | Applied copies kept per table | 8 |
 | Name length | 100 characters |

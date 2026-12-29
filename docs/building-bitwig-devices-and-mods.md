@@ -194,9 +194,13 @@ save and recall, so this is an alternative look, not a fix.
 
 **Language traps**
 
-- `tan`, `tanh`, `sinh`, `cosh`, `asin`, `acos`, `fmod` and `exp10` exist only for constant folding. On a runtime
+- `tan`, `tanh`, `sinh`, `cosh`, `asin`, `acos`, `atan`, `atan2`, `fmod` and `exp10` exist only for constant folding. On a runtime
   value they fail with "Undeclared identifier", in the log only, and the device passes no audio. Runtime built-ins
-  that work: `sin cos atan exp exp2 log log2 log10 pow sqrt fabs floor ceil round trunc fmin fmax copysign`.
+  that work: `sin cos exp exp2 log log2 log10 pow sqrt fabs floor ceil round trunc fmin fmax copysign`.
+- `atan` silenced EB WaveFilter (2026-12) and EB Sphere (2026-12-24, Bitwig 6.1.10) at their first live test. Write it in
+  arithmetic: `arctan` in EB Sphere's `source/sphere.nitro.tmpl` (f32), `atan01` in EB WaveFilter's (f64). A test that runs
+  the Nitro as C can't notice, because C has these functions: check every call against a list of proven ones first
+  (EB Sphere's `source/test_nitro.py`, "functions").
 - Exact tanh: `e = exp(2 * clamp(x, -10, 10)); tanh = (e - 1) / (e + 1)`. For tan, use `sin / cos`.
 - `range` is a reserved word. Name ports like `range_db`.
 - Declare audio inports first and value inports last. The wrong order gave "Recursion in semantic analysis" at load.

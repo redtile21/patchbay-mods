@@ -50,6 +50,9 @@ public final class CoreTests {
         fileNames();
         steps(out);
         curves(out);
+        bitwigCurves(out);
+        saveNames(out);
+        wavFrameSizes(out);
         editorOptions();
         wavImport(out);
         keyframeModel(out);
@@ -933,7 +936,7 @@ public final class CoreTests {
                 && twice.valueAt(0.6) == 0, "two cycles of a preset between the heights dragged");
         Curve flipped = flatCurve.painted(Curve.Preset.EXPONENTIAL.curve(), 0.5, 1, 1, 1, -1);
         check(flipped.valueAt(0.75) > 0.3 && !flipped.loop(), "a downward drag flips the preset (and its bend)");
-        check(flatCurve.painted(Curve.Preset.SINE.curve(), 0, 1, 64, -1, 1) == null, "painting past the point limit is refused");
+        check(flatCurve.painted(Curve.Preset.SINE.curve(), 0, 1, 1000, -1, 1) == null, "painting past the point limit is refused");
 
         // Painting a shape into part of a frame.
         float[] painted = new float[1024];
@@ -1036,6 +1039,35 @@ public final class CoreTests {
                 && Math.abs(m.table().frame(2)[40] - (0.2 - 1.2 * 0.5)) < 1e-6 && m.table().frame(4)[40] == 0.4f,
                 "a sweep runs across the range only");
         m.undo();
+
+        check(KeyName.of("Left", "next", true).equals("left") && KeyName.of("Right", "previous", true).equals("right")
+                && KeyName.of(null, "next", true).equals("left") && KeyName.of("next", "next", false).equals("next")
+                && KeyName.of("w", "Z", true).equals("z") && KeyName.of("d", null, true).equals("d")
+                && KeyName.of(null, null, false).isEmpty(), "arrow keys are arrows on macOS too");
+
+        // Dragging frames to another place.
+        m = flatTable(64, 6);
+        m.select(1);
+        m.toggleKeyframe();
+        check(m.moveFramesTo(5) && levels(m).equals("1 3 4 5 2 6") && m.selected() == 4 && m.isKeyframe(4)
+                && !m.isKeyframe(1), "a frame is dropped further right, its key with it");
+        m.undo();
+        check(levels(m).equals("1 2 3 4 5 6") && m.isKeyframe(1), "one Undo step");
+        m.select(4);
+        check(m.moveFramesTo(0) && levels(m).equals("5 1 2 3 4 6") && m.selected() == 0, "a frame is dropped at the start");
+        m.undo();
+        m.select(1);
+        m.selectRange(2);
+        check(!m.moveFramesTo(1) && !m.moveFramesTo(2) && !m.moveFramesTo(3), "dropping a range on itself changes nothing");
+        check(m.moveFramesTo(6) && levels(m).equals("1 4 5 6 2 3") && m.rangeStart() == 4 && m.rangeEnd() == 5,
+                "a range is dropped at the end, still selected");
+        check(m.duplicateFrame() && levels(m).equals("1 4 5 6 2 3 2 3") && m.rangeStart() == 6 && m.rangeEnd() == 7,
+                "a range is duplicated whole");
+
+        // A louder table zooms the view out; every level must stay on its row.
+        check(Grid.levelY(0, 10, 200, 1.75) == 110 && Grid.levelY(1.75, 10, 200, 1.75) == 10
+                && Grid.levelY(-1.75, 10, 200, 1.75) == 210 && Grid.levelY(1, 10, 200, 1) == 10,
+                "zero stays in the middle of a zoomed-out view");
 
         // Moving, inserting, copying, deleting.
         m = flatTable(64, 6);
@@ -1455,6 +1487,126 @@ public final class CoreTests {
             last = sum;
         }
         check(darker, "a swept low-pass gets darker frame by frame");
+    }
+
+    /** Bitwig's curve as decompiled from its evaluator, independent of {@link BwCurve}: the level at a phase. */
+    private static double bitwigLevel(double[] ph, double[] v, double[] c, boolean cycle, double t) {
+        int i = ph.length - 1;
+        while (i > 0 && ph[i] > t) i--;
+        boolean last = i == ph.length - 1;
+        if (last && !cycle) return v[i];
+        double x1 = last ? 1 + ph[0] : ph[i + 1];
+        double y1 = last ? v[0] : v[i + 1];
+        if (x1 <= ph[i]) return v[i];
+        double u = (t - ph[i]) / (x1 - ph[i]);
+        double a = u * (1 + c[i]) - c[i] * u * u;
+        return v[i] + (y1 - v[i]) * (a * (1 + c[i]) - c[i] * a * a);
+    }
+
+    private static BwCurve bw(BwCurve.Kind kind, double[] ph, double[] v, double[] c, int hold) {
+        return new BwCurve(kind, ph, v, c, "Kick \"1\" [a]{b}\\ \u00e9", "Me", "Line\nbreak", "Envelope", "x y", 12, 5,
+                true, hold, -1, -1);
+    }
+
+    private static void bitwigCurves(Path out) throws IOException {
+        double[] ph = {0, 0.1, 0.1, 0.45, 0.8};
+        double[] v = {0.2, 1, 0, 0.75, 0.3};
+        double[] c = {0.6, -0.4, -1, 0.35, 0.9};
+        for (BwCurve.Kind kind : BwCurve.Kind.values()) {
+            Curve k = bw(kind, ph, v, c, 3).toCurve();
+            double end = kind == BwCurve.Kind.ENVELOPE ? 0.8 : 1;
+            double worst = 0;
+            float[] f = k.render(2048);
+            for (int i = 0; i < 2048; i++) {
+                double want = bitwigLevel(ph, v, c, kind == BwCurve.Kind.CYCLE, i / 2048.0 * end) * 2 - 1;
+                worst = Math.max(worst, Math.abs(f[i] - want));
+            }
+            check(worst < 1e-6, "a Bitwig " + kind.label() + " renders as Bitwig draws it (off by " + worst + ")");
+        }
+        Curve k = bw(BwCurve.Kind.ENVELOPE, ph, v, c, 3).toCurve();
+        check(k.count() == 5 && Math.abs(k.info().hold() - 0.45 / 0.8) < 1e-12 && k.info().loopStart() == -1
+                && k.info().gridX() == 12 && k.info().gridOn(), "every point and property comes along, no extra points");
+        double mid = k.valueAt(0.3);
+        Curve edited = k.withPoint(3, k.x(3), 0).inserted(0.9, 0.1).removed(java.util.Set.of(4));
+        check(k.info().equals(edited.info()) && edited.bitwig(0) && Math.abs(mid - k.valueAt(0.3)) < 1e-15,
+                "edits keep the segments' kind and the properties");
+        int many = 3010;
+        double[] mp = new double[many];
+        double[] mv = new double[many];
+        for (int i = 0; i < many; i++) {
+            mp[i] = (double) i / many;
+            mv[i] = (i % 7) / 6.0;
+        }
+        check(bw(BwCurve.Kind.CYCLE, mp, mv, new double[many], -1).toCurve().count() == many + 1, "a curve of 3,010 points fits");
+        boolean refused = false;
+        try {
+            bw(BwCurve.Kind.CYCLE, new double[0], new double[0], new double[0], -1).toCurve();
+        } catch (IllegalArgumentException e) {
+            refused = true;
+        }
+        check(refused, "a curve without points is refused");
+
+        EditorModel m = new EditorModel();
+        m.newTable(FrameOps.Shape.SINE, 1024, 3);
+        m.select(1);
+        check(m.addCurves(List.of(k, edited)) && m.table().frameCount() == 5 && k.equals(m.curve(2))
+                && edited.equals(m.curve(3)) && m.rangeStart() == 2 && m.rangeEnd() == 3,
+                "curves go in after the selected frame, selected");
+        File file = out.resolve("bitwig-curves.wt").toFile();
+        m.saveTo(file);
+        EditorModel back = new EditorModel();
+        back.open(file, false);
+        check(k.equals(back.curve(2)) && edited.equals(back.curve(3)), "points, bends and properties reopen from the sidecar");
+        m.undo();
+        check(m.table().frameCount() == 3, "adding curves is one Undo step");
+        m.select(1);
+        m.toggleKeyframe();
+        float[] old = m.selectedFrame().clone();
+        m.changeDrawn(null, k);
+        check(m.table().frameCount() == 3 && k.equals(m.selectedCurve()) && m.isKeyframe(1), "a curve replaces the current frame");
+        m.undo();
+        check(m.table().frameCount() == 3 && java.util.Arrays.equals(old, m.selectedFrame()), "and Undo brings it back");
+        EditorModel full = new EditorModel();
+        full.newTable(FrameOps.Shape.SINE, 256, EditorModel.MAX_FRAMES);
+        check(!full.addCurves(List.of(k)) && full.table().frameCount() == EditorModel.MAX_FRAMES, "a full table takes no curve");
+    }
+
+    /** Which of {@link #flatTable}'s frames are where: "1 2 3" as made. */
+    private static String levels(EditorModel m) {
+        StringBuilder s = new StringBuilder();
+        for (float[] f : m.table().frames()) s.append(s.isEmpty() ? "" : " ").append(Math.round(f[0] * 10) + 1);
+        return s.toString();
+    }
+
+    private static void saveNames(Path out) throws IOException {
+        Path dir = Files.createTempDirectory(out, "names");
+        File folder = dir.toFile();
+        EditorModel m = new EditorModel();
+        m.newTable(FrameOps.Shape.SINE, 256, 1);
+        check(m.unnamed() && m.suggestedName(folder).equals("Untitled"), "a new table has no name yet");
+        Files.createFile(dir.resolve("Untitled.wt"));
+        check(m.suggestedName(folder).equals("Untitled 2"), "a taken name is offered with the next free number");
+        double[] two = {0, 1};
+        m.addCurves(List.of(new BwCurve(BwCurve.Kind.CYCLE, two, two, new double[2], "Wild: Rhythm", "", "", "", "", 4, 4,
+                false, -1, -1, -1).toCurve()));
+        check(m.suggestedName(folder).equals("Wild- Rhythm"), "an untitled table is offered its curve's name, made safe");
+        m.setName("Bass");
+        check(!m.unnamed() && m.suggestedName(folder).equals("Bass"), "a typed name is kept");
+        m.saveTo(EditorModel.fileNamed(folder, "Bass"));
+        check(!m.unnamed() && m.suggestedName(folder).equals("Bass 2") && m.saveTarget(folder).getName().equals("Bass.wt"),
+                "Save As offers a free name; Save stays with the file");
+    }
+
+    private static void wavFrameSizes(Path out) throws IOException {
+        WavImport.Wav plain = new WavImport.Wav(new float[16 * 2048], 44100, 0);
+        WavImport.Wav says = new WavImport.Wav(new float[16 * 2048], 44100, 1024);
+        check(WavImport.frameSize(says, 2048, 512, false) == 1024, "a WAV's own frame size comes first");
+        check(WavImport.frameSize(plain, 512, 2048, false) == 512, "then the size Bitwig's reader found");
+        check(WavImport.frameSize(plain, 256, 2048, false) == 2048, "Bitwig's 256 is a guess for a file from the browser");
+        check(WavImport.frameSize(plain, 256, 2048, true) == 256, "but what a device plays is opened as it plays");
+        check(WavImport.frameSize(new WavImport.Wav(new float[256 * 2048], 44100, 0), 256, 2048, true) == 2048,
+                "unless that makes more frames than fit");
+        check(WavImport.frameSize(plain, 0, 2048, true) == 2048, "a file Bitwig can't read uses the setting");
     }
 
     private static void sidecar(Path out) throws IOException {

@@ -423,6 +423,41 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
   0.75 of the split. The filter view was checked on dev.2 (a Formant AEIOU table and an LP-BP-HP table linked to
   EB WaveFilter). Old, not fixed: the Draw view's y labels (+0.25, 0) sit over the wave at its left edge.
 
+- **2026-12-25, Bitwig curves, naming, .wav tables (0.6.0-dev.1, branch `wigtable-0.6.0`; built, not live-tested).**
+  - `.bwcurve` files are read with Bitwig's loader (`CurveFiles`: `kS.PDZ(siX)`), which also reads the encoded form
+    factory curves are in. `core/BwCurve.toCurve` makes a `Curve` whose segments are flagged `bitwig` and use Bitwig's
+    bend (`Drawn.bitwigShape`); WigTable's own segments keep theirs. Checked offline against Bitwig's evaluator on all
+    229 factory and library curves here: 2,048 samples each, equal to float precision, and equal again after the sidecar.
+    The properties are in `CurveInfo`, kept through edits and in the sidecar.
+  - A curve can have thousands of points (one here has 3,010): `Curve.MAX` is 4096, and bend handles are only drawn (and
+    hit) on segments wide enough to hold one.
+  - Save As asks in the prompt band (`EditorSession.NameField`, `EditorView.addNameField`). A save is a `Job`: what
+    follows it (Apply, or opening the other table after Save First) runs only once the file is written.
+  - A device's `.wav` opens through `importWav(…, playing)`. Its frame size is asked of Bitwig's own reader
+    (`DeviceWavetables.frameSize`), so it is what plays, whatever decided it.
+  - Known: curve frames sample at i/n, Shaper tables are read at i/(n − 1), so a curve in a Shaper table is off by up to
+    one sample at the right edge (as before 0.6.0).
+  - To check live: the browser's menu row (one and several curves), drags from the browser and Finder, Bitwig's file
+    dialog, Return in the Save As field, the prompt's width on a laptop, Edit Wavetable on a device playing a `.wav`.
+
+- **2026-12-26, first live test of 0.6.0-dev.1, and build dev.2 (not live-tested).**
+  - Reported: a curve's points sit off its line. The line was wrong, not the points: `drawWave` put level 0 at
+    `y + h/2/range`, right only at range 1, so in a table peaking above full scale (a spectral morph at 1.51) it moved up;
+    the sound was never affected. In the code since 0.1.0. Everything now goes through `Grid.levelY`.
+  - Insert a curve as the current frame (browser menu, Curve tab): `changeDrawn(null, curve)`, so key frames stay.
+  - Dragging in the frame strip moves the frame or range (`moveFramesTo`); it used to scrub, which the 3D view still does.
+  - Frame commands for the user's own shortcuts use the actions framework's `bindOn` on `WaveCanvas`, `FrameStrip` and
+    `Table3D`, so they take no key from the rest of Bitwig. `EditorKeys` sees keys first.
+  - Duplicate with a range copied only the selected frame; now the range, as the manual said.
+
+- **2026-12-26, live test of 0.6.0-dev.2, and build dev.3 (not live-tested).** Dragging frames works.
+  - One curve now always replaces the current frame (menu, drop, Import Curve…); several still become new frames.
+  - The arrow keys never reached our commands on macOS: Bitwig's US key name for Left is "next" and for Right "previous"
+    (`_getTranslatedUsKeyCode` in `libbitwig-jni`, key codes 123 and 124). `core/KeyName` goes by the layout's name there.
+
+- **2026-12-27, 0.6.0-dev.3 live-tested** (macOS 6.1.10): the user reports that everything works as expected.
+  **0.6.0** is the same code with the version bumped.
+
 ## UI layer (Windows 6.1.7 names)
 
 - Custom painting: subclass `dXM`, `VsA()` + `I_()` after `new`, `iP_()` true, paint in `beI(ijY)`; sizes from

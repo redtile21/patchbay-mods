@@ -29,6 +29,8 @@ internal names change with every build: the files below always hold the current 
 | Class names in the log that survive Patchbay's renaming | `*/src/**/Names.java` | Don't call `Class.getName()`. |
 | The file behind a browser item (search results and folder view) | `wigtable/src/dev/redtile21/wigtable/bitwig/BrowserFiles.java` | |
 | Files dropped onto a panel (Finder, Explorer, Bitwig's browser) | `wigtable/src/dev/redtile21/wigtable/bitwig/FileDrop.java` | Bitwig's own drop area. |
+| Bitwig's own file dialog from a panel | `CurveFiles.choose` in `wigtable/src/dev/redtile21/wigtable/bitwig/CurveFiles.java` | |
+| User-assignable shortcuts that work only inside our own panel | `editorAction` in `wigtable/src/dev/redtile21/wigtable/bitwig/WavetableActions.java` | `bindOn` with our own widget classes. |
 | Reading and loading a device's wavetable | `wigtable/src/dev/redtile21/wigtable/bitwig/DeviceWavetables.java` | |
 | Bitwig keeps playing an old wavetable after the file changed | `wigtable/src/dev/redtile21/wigtable/core/AppliedCopies.java` | The engine caches by file name: give each load a new name. |
 | Factory presets without saving an Init in Bitwig | `channel-strip/presets/make_unit_presets.py` | Made from the built device; measured with its own DSP code (`test_unit_presets.py`). |
@@ -38,7 +40,7 @@ internal names change with every build: the files below always hold the current 
 | Shortcut key (Cmd on macOS, Ctrl elsewhere) and key names | `wigtable/src/dev/redtile21/wigtable/bitwig/Platform.java` | Never test the Ctrl bit: on macOS Ctrl-click is a right-click. |
 | Arrow keys in a list, and scrolling to the selected row | `clip-panel/` (`ClipPanelView.KeyColumn`, `reveal`; NOTES.md, 0.1.4-dev.1) | One key handler on the column around the list and the search field; set the scroll position, don't use the timed scroll. Confirmed live 2026-12-29. |
 | Bitwig's search field (`eet`, macOS 6.1.10) | `clip-panel/` (`ClipPanelView`, NOTES.md 0.1.4-dev.2) | Set the filter function (`sxw(eey)`) **and** a target (`pHP(ylM)`). Without the target the function is never called and typing does nothing. |
-| Keys inside a panel (Undo, Delete, arrows) | `wigtable/src/dev/redtile21/wigtable/bitwig/EditorKeys.java` | Re-take focus after a click. |
+| Keys inside a panel (Undo, Delete, arrows) | `wigtable/src/dev/redtile21/wigtable/bitwig/EditorKeys.java` | Re-take focus after a click. On macOS an event's US key name (`eqG.Nr()`) calls Left "next" and Right "previous": read names through `core/KeyName`. |
 | Replacing a file that holds the user's work (a backup, a default, a preset) | `arrangements/src/dev/local/arrangements/Backup.java` (`keepUnrelated`), `default-tracks/src/dev/local/defaulttracks/TrackPresetFiles.java` (`save`), `wigtable/src/dev/redtile21/wigtable/core/AppliedCopies.java` (`differs`) | Write a temporary file and check it before replacing. An empty or failed result never replaces a good one. Before overwriting, check that what's there is what the new content came from (a shared ID, equal bytes); if not, keep a copy or ask. |
 | Linking to a device in a project that is still loading | `eb-strip-console/src/dev/local/ebstrip/Strip.java` (`armLater`, `inStep`) | Its values are set before it has a track: look again after 0.5 s, 1 s, 2 s ...; write only what differs. |
 | Finding many of a device's parameters by identifier | `eb-strip-console/src/dev/local/ebstrip/Strip.java` (`find`, `FIELDS`) | One search for all of them, with each class's fields cached. |
@@ -103,6 +105,8 @@ Model every DSP part in `ref.py` first ([field notes: Testing DSP](building-bitw
 | Zipper noise from stepped automation into a nonlinearity | Bitwig sends parameter values in steps of 128–512 samples. Smooth every control that feeds a curve (Drive, Bias, Tone), not just the obvious ones: on a hard fold a Drive sweep's steps alone were at −51 dB, one 10 ms one-pole left −68 dB, three 7 ms one-poles −84 dB (a smooth ramp's level). `Patchbay-devices/EB TableShaper` (`ref.smooth`). |
 | Oversampling input that reaches nearly Nyquist (synth saws have harmonics to 23 kHz) | The first half-band must be steep: HIIR's `design(8, 0.04)` is flat only to ~21 kHz, so images of 21–24 kHz content survive and a nonlinearity mixes them down (a C7 saw stayed at −57 dB even at 8x). `Patchbay-devices/EB TableShaper/source/halfband.py` has HIIR's designer in Python (`design`) and uses `design(16, 0.01)` for stage 0 only. Test with a saw whose harmonics reach 23.9 kHz, not 20 kHz. |
 | A safety limiter that aliases | A tanh knee at the base rate bends every overshoot past it; after oversampling filters a fold on a high note overshoots to ~1.5, and a 0 dBFS knee turned −83 dB of aliasing into −48 dB. Put the knee well above normal peaks (TableShaper: +6 dBFS) or run it oversampled. |
+| A room whose size follows a knob, without clicks or pitch slides | `Patchbay-devices/EB Sphere` (`source/ref.py` `room_run`, `sphere.nitro.tmpl`) | Whole-sample taps, latched every 1024 samples and crossfaded from the old set to the new; moving the taps instead bends the pitch. Live 2026-12-24. |
+| A reverb that sounds like a short delay | `Patchbay-devices/EB Sphere` (DESIGN.md, milestone 4) | The wall echoes had 10-13 dB more energy than the tail, and came too late. Squeeze them into about 45 ms, lift the tail, and test the balance offline. Give the tail's gain a steep curve (2.2) or the knob's low half already buries drums. |
 
 ## Devices: panels and displays
 
@@ -135,6 +139,8 @@ The EB hardware look (EB BlackStrip 1.0, EB Enhance 1.0) and the displays inside
 | A .wt dropped on a device makes a Polymer | `Patchbay-devices/EB TableShaper` (DESIGN.md, milestone 3) | Only the table view takes the drop; anywhere else on the device Bitwig makes a new Polymer. Say so in the table view's tooltip and help. |
 | F1 help callouts | [field notes](building-bitwig-devices-and-mods.md) (F1 help); EB WaveFilter's sections | A callout shows only inside a group with a help ID below the root. |
 | Everything else about document graphs, Nitro and shaders | [field notes](building-bitwig-devices-and-mods.md) and the blueprint's `docs/AUTHORING.md` | |
+| Dragging one point in two directions (an XY pad) | `Patchbay-devices/EB Sphere` (`source/sphere_document.py` `plot`, `point`) | A native display (1804) holding one point (1806) with a parameter on each axis, over your own drawing. It works under a retro faceplate's window. Give each 1804 its own `help_id`, or `help_ids.py` calls it a spectrum. Live 2026-12-23. |
+| A 3D scene with a trail in a device panel | `Patchbay-devices/EB Sphere` (`source/view.nitro`, `panel.sksl`, `render_panel.py`) | One drawing in several windows, told apart by their shape, ray cast in SkSL; a small Nitro unit of its own packs position, level and eight trail points into 12 floats. `sdseg` of a line with no length divides by zero and blacks out the window: guard it. Live 2026-12-24. |
 
 ## Grid modules (`.bwmodule`)
 
@@ -167,12 +173,15 @@ The first four were verified on macOS 6.1.10 with EB WaveFilter (2026-12-14; det
 | A strip preset with units its template doesn't hold | `channel-strip/presets/make_presets.py` (`unit_state`) | A nested device's saved state is its parameters' values and its drawings' shader code, in the order of the device's components, so it can be made from the built `.bwdevice`. Prove it each run: the units that are in the template must come out exactly as Bitwig saved them. |
 | F1 help for controls only an older device version has | `channel-strip/help/help_text_0_9.py`, merged by `eb-strip-console/gen_help.py` | Entries used only where the current help has none, so the new text wins. |
 | How a preset saves a stepped knob | `channel-strip/presets/make_presets.py` (`unit_state`); Inits saved 2026-12-21 | Bitwig saves an `integer_value_atom` (class 394) as class 393 with the choice index in `value#816` (Byte), not as a dropdown's class 247 / `value#627`. Seen in EB EQ, Compressor, Limiter and Enhance Inits; builders handle both. |
+| Presets without saving a template from Bitwig first | `Patchbay-devices/EB Sphere` (`presets/make_presets.py`) | A saved preset differs between EB devices only in name, UUID, revision, tags and the list of knob values and drawings, so another device's saved Init is the shell. It proves itself each run by making EB BlackStrip Lite's saved Init exactly. The made presets load in Bitwig (live 2026-12-24). |
 
 ## Wavetables
 
 | Problem | Solved in |
 |---|---|
 | Reading and writing Bitwig's `.wt` ("vawt") | `wigtable/src/dev/redtile21/wigtable/core/WtCodec.java` |
+| Reading `.bwcurve` curves, and Bitwig's bend between two points | `wigtable/src/dev/redtile21/wigtable/bitwig/CurveFiles.java` (Bitwig's own loader), `.../core/BwCurve.java`, `Drawn.bitwigShape` |
+| The frame size Bitwig cuts a `.wav` at | `DeviceWavetables.frameSize` in `wigtable/src/dev/redtile21/wigtable/bitwig/DeviceWavetables.java` |
 | WAV wavetables (Serum/Vital `clm ` chunk, any format) | `wigtable/src/dev/redtile21/wigtable/core/WavImport.java` |
 | Harmonics, band-limited resampling, morphing | `wigtable/src/dev/redtile21/wigtable/core/` (`Harmonics`, `FrameOps`, `Morph`) |
 | Filter tables for EB WaveFilter, shaper tables | `wigtable/src/dev/redtile21/wigtable/core/FilterShape.java`, `.../ShaperShape.java`; the conventions are in [contracts.md](contracts.md) |

@@ -25,4 +25,13 @@ public sealed interface Drawn permits Steps, Curve {
         double k = 6 * curve;
         return Math.abs(k) < 1e-9 ? t : Math.expm1(k * t) / Math.expm1(k);
     }
+
+    /**
+     * Bitwig's own curvature, as its curve editor and Curves modules draw it: t·(1 + c) − c·t², applied twice.
+     * {@code c} −1..1, above 0 quickly at first (the other way round from {@link #shape}).
+     */
+    static double bitwigShape(double t, double c) {
+        double once = t * (1 + c) - c * t * t;
+        return once * (1 + c) - c * once * once;
+    }
 }
