@@ -106,6 +106,17 @@ public final class Fields {
         Backup.onSave(open, file);
     }
 
+    /** A project closing: the backup of its last save is finished first, then nothing here keeps it in memory. */
+    @Hook(target = bitwig.obf.aCy.class, method = "iy_()V", at = At.ENTRY, id = "project-closing")
+    public static void projectClosing(@This bitwig.obf.aCy open) {
+        try {
+            Backup.closing(open);
+            Owners.closing(open);
+        } catch (Throwable t) {
+            MOD.log("tidying up after a closing project failed", t);
+        }
+    }
+
     // ---------- Project Panel > Sections ----------
 
     // cMr is the Sections tab of the Project Panel (holding Launcher Scenes and Arrangement in a vertical column).
@@ -199,12 +210,17 @@ public final class Fields {
 
     // ---------- Telling the Arrangements block that the index changed (any change: ours, Undo, Redo, loading) ----------
 
-    /** The most recently built blocks' refreshers; older blocks are gone from the Inspector, so a few are enough. */
-    private static final java.util.Deque<Runnable> INDEX_WATCHERS = new java.util.concurrent.ConcurrentLinkedDeque<>();
+    /**
+     * The most recently built blocks' refreshers. Weak, because each holds its block's project: the block's own buttons
+     * keep it as long as the block exists. (Up to 0.5.3 the last eight stayed, with their closed projects.)
+     */
+    private static final java.util.Deque<java.lang.ref.WeakReference<Runnable>> INDEX_WATCHERS =
+            new java.util.concurrent.ConcurrentLinkedDeque<>();
     private static volatile boolean indexNoticePending;
 
     static void watchIndex(Runnable refresh) {
-        INDEX_WATCHERS.addFirst(refresh);
+        INDEX_WATCHERS.removeIf(w -> w.get() == null);
+        INDEX_WATCHERS.addFirst(new java.lang.ref.WeakReference<>(refresh));
         while (INDEX_WATCHERS.size() > 8) INDEX_WATCHERS.pollLast();
     }
 
@@ -215,7 +231,9 @@ public final class Fields {
         try {
             dqY.qXe().asyncExec(() -> {
                 indexNoticePending = false;
-                for (Runnable refresh : INDEX_WATCHERS) {
+                for (java.lang.ref.WeakReference<Runnable> watcher : INDEX_WATCHERS) {
+                    Runnable refresh = watcher.get();
+                    if (refresh == null) continue;
                     try { refresh.run(); } catch (Throwable t) { MOD.log("refreshing after an index change failed: " + t); }
                 }
             });

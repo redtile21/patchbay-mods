@@ -122,8 +122,17 @@ final class Engine {
         Index after = index.copy();
         after.arrangements.remove(at);
         after.active = after.arrangements.get(Math.max(0, at - 1)).id();
-        if (!Trash.keepArrangement(project, index)) {
-            Fields.MOD.log("delete: no trash for an unsaved project; Undo still brings it back");
+        switch (Trash.keepArrangement(project, index)) {
+            case KEPT -> { }
+            case UNSAVED -> Fields.MOD.log("delete: no trash for an unsaved project; Undo still brings it back");
+            case FAILED -> {
+                if (!Backup.again(project, "delete without the trash")) {
+                    toast("not deleted: the trash couldn't be written (see the log). Delete again to do it anyway;"
+                            + " then only Undo brings it back");
+                    return;
+                }
+                Fields.MOD.log("delete: asked for again, so without a copy in the trash");
+            }
         }
         apply(project, index, after, true, "Delete Arrangement " + index.active().name());
     }
@@ -139,6 +148,7 @@ final class Engine {
         int slot = index.freeSlot();
         if (slot < 0) { toast("all " + Fields.SLOTS + " arrangements are in use"); return; }
         Index.Arrangement original = index.active();
+        Journal journal = new Journal();
         try {
             List<hjh> owners = Owners.all(project);
             dgp live = Fields.slot(original.slot());
@@ -160,7 +170,6 @@ final class Engine {
             after.arrangements.set(index.position(original.id()), new Index.Arrangement(original.id(), slot, original.name()));
             after.arrangements.add(index.position(original.id()) + 1, copy);
             after.active = copy.id();
-            Journal journal = new Journal();
             project.sxw("Duplicate Arrangement", false);
             try {
                 for (int i = 0; i < owners.size(); i++) {
@@ -175,11 +184,12 @@ final class Engine {
             } finally {
                 project.sxw(false);
             }
+            journal.done();
             Fields.MOD.log("duplicated " + original.name() + " as " + copy.name() + ": " + count + " event(s)");
             toast(copy.name() + " (" + (after.position(copy.id()) + 1) + " of " + after.arrangements.size() + ")");
         } catch (Throwable t) {
             Fields.MOD.log("duplicate failed", t);
-            toast("Duplicate failed; nothing changed (see the log)");
+            toast("Duplicate failed; " + journal.outcome());
         }
     }
 
@@ -294,6 +304,7 @@ final class Engine {
     private static void apply(nB3 project, Index before, Index after, boolean discard, String label) {
         Index.Arrangement from = before.active();
         Index.Arrangement to = after.active();
+        Journal journal = new Journal();
         try {
             long t0 = System.nanoTime();
             List<hjh> owners = Owners.all(project);
@@ -357,7 +368,6 @@ final class Engine {
             }
             long t1 = System.nanoTime();
 
-            Journal journal = new Journal();
             int rejected = 0;
             project.sxw(label, false);
             try {
@@ -388,6 +398,7 @@ final class Engine {
             } finally {
                 project.sxw(false);
             }
+            journal.done();
             long t2 = System.nanoTime();
 
             // Verify: each timeline that received events holds exactly them, and every clip that came back has its
@@ -426,7 +437,7 @@ final class Engine {
             else toast(where);
         } catch (Throwable t) {
             Fields.MOD.log(label + " failed", t);
-            toast(label + " failed; nothing changed (see the log)");
+            toast(label + " failed; " + journal.outcome());
         }
     }
 
@@ -466,6 +477,8 @@ final class Engine {
     /** Applies changes and remembers how to reverse each, so an error can roll back what was applied. */
     static final class Journal {
         private final Deque<Runnable> inverse = new ArrayDeque<>();
+        private int stuck;
+        private boolean done;
 
         void set(dgp field, hjh owner, String value) {
             if (owner == null) return;
@@ -490,8 +503,18 @@ final class Engine {
         void rollBack(Throwable cause) {
             Fields.MOD.log("rolling back " + inverse.size() + " change(s) after: " + cause);
             while (!inverse.isEmpty()) {
-                try { inverse.pop().run(); } catch (Throwable t) { Fields.MOD.log("rollback step failed", t); }
+                try { inverse.pop().run(); } catch (Throwable t) { stuck++; Fields.MOD.log("rollback step failed", t); }
             }
+        }
+
+        /** The change is complete and its Undo step closed: whatever fails from here on, it stays. */
+        void done() { done = true; }
+
+        /** For the message after a failure: what state the project is in. */
+        String outcome() {
+            if (done) return "the change itself was made, a check after it failed (see the log)";
+            if (stuck > 0 || !inverse.isEmpty()) return "not everything could be put back: press Undo once (see the log)";
+            return "nothing changed (see the log)";
         }
     }
 
@@ -505,6 +528,12 @@ final class Engine {
     }
 
     static void toast(String text) { Notifications.toast("Arrangements: " + text); }
+
+    /** A toast from a background thread. */
+    static void toastLater(String text) {
+        try { bitwig.obf.dqY.qXe().asyncExec(() -> toast(text)); }
+        catch (Throwable t) { Fields.MOD.log("couldn't show \"" + text + "\": " + t); } // Bitwig is exiting
+    }
 
     /**
      * True, with a toast, while Bitwig is recording into the arranger. Switching then would park the clip still being

@@ -572,6 +572,27 @@ repository here.
 - Open: confirm live that the block appears after reopening the Project Panel, switching projects and closing
   one, and that it refreshes on Undo. The README screenshot still shows the Track Inspector.
 
+## 0.5.4-dev.2: saving in the background (2026-12-29)
+
+- `Backup.afterSave` copies the project's data on the UI thread (`Snapshot`: events as bytes, slots as text) and hands it
+  to one background thread, which compares it with the previous backup, fills the trash and writes the file. Looking for
+  samples runs on the sample copier's thread.
+- **Who waits:** `Backup.finishPending` (10 s at most) runs when a project closes (`aCy.iy_()`, as in EB Strip Console), at
+  exit (a shutdown hook), and before Restore and the trash actions read the files. The background thread must never wait
+  for the UI thread, or closing would hang until the 10 s are over: its messages are posted (`Engine.toastLater`).
+- `Trash.add` and `markRestored` are synchronized: both threads change that file.
+- **Failures:** `Journal.outcome()` words the message. Call `journal.done()` as soon as the Undo step is closed.
+- **Memory:** nothing static may hold an open project, its document or a panel strongly (`Owners.OPEN`,
+  `Fields.INDEX_WATCHERS`): a `WeakHashMap` whose value refers to its key never lets go.
+- **dev.2 live (2026-12-29, macOS 6.1.10):** save, delete a track and restore it, and Save As work. A small project took
+  7 ms and 0 ms on the UI thread, 9 and 6 ms in the background. Undo brought a deleted track back whole after a save.
+- **dev.3 (works live, 2026-12-29):** a deleted track gets its color back (a `color` line in the backup and the trash; older versions skip it).
+  A track deleted from a backup without that line comes back in Bitwig's default color.
+- **Unexplained:** before dev.2 was loaded (0.5.4-dev.1 was still running), the audio engine crashed (exit code 139) about
+  a second after a Save As. The crash report was gone afterwards. It didn't happen again with dev.2. If it does, copy
+  `BitwigAudioEngine-*.ips` from `~/Library/Logs/DiagnosticReports` before anything else.
+- Open: "copied in … ms" for a big project.
+
 ## Technical notes (Bitwig 6.1.7 macOS names)
 
 The names in this file are 6.1.7's. Since December 2026 the source uses macOS 6.1.10 names (ported with

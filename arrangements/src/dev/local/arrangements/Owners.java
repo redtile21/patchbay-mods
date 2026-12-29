@@ -83,7 +83,8 @@ final class Owners {
 
     /** The open project whose document is this project: the active one, else any open project window's. */
     static aCy openOf(nB3 project) {
-        aCy seen = OPEN.get(project);
+        java.lang.ref.WeakReference<aCy> known = OPEN.get(project);
+        aCy seen = known == null ? null : known.get();
         if (seen != null) return seen;
         try {
             aCy active = ZCd.z31().zGS();
@@ -162,8 +163,40 @@ final class Owners {
         return "Track";
     }
 
-    /** Which open project each project document belongs to, seen whenever one is found (for its file). */
-    private static final Map<nB3, aCy> OPEN = Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    /** A track's color as Bitwig writes it ("ff7f19"), or "" (the global track has none). */
+    static String color(hjh owner) {
+        try {
+            if (!(owner instanceof com.bitwig.flt.document.core.master.UPl track)) return "";
+            bitwig.obf.iK color = track.E1x() != null ? track.E1x() : track.Rik();
+            return color == null ? "" : color.Ac();
+        } catch (Throwable t) {
+            Fields.MOD.log("reading a track's color failed: " + t);
+            return "";
+        }
+    }
+
+    /** Gives a track a color from {@link #color}. Never throws: a track in Bitwig's default color is still a track. */
+    static void setColor(Object track, String color) {
+        if (color == null || color.isEmpty()) return;
+        try {
+            if (track instanceof com.bitwig.flt.document.core.master.UPl to) to.sxw(bitwig.obf.iK.PDZ(color));
+        } catch (Throwable t) {
+            Fields.MOD.log("coloring a restored track (" + color + ") failed: " + t);
+        }
+    }
+
+    /**
+     * Which open project each project document belongs to, seen whenever one is found (for its file). Both sides are
+     * weak: an open project holds its document, so a strong value would keep its own key, and the project, in memory.
+     */
+    private static final Map<nB3, java.lang.ref.WeakReference<aCy>> OPEN = Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    private static void remember(nB3 project, aCy open) { OPEN.put(project, new java.lang.ref.WeakReference<>(open)); }
+
+    /** A closing project is forgotten. */
+    static void closing(aCy open) {
+        synchronized (OPEN) { OPEN.values().removeIf(o -> o.get() == null || o.get() == open); }
+    }
 
     private static nB3 fromOpen(aCy open, String route) {
         if (open == null) { say(route + ": none"); return null; }
@@ -171,11 +204,11 @@ final class Owners {
         LI root = document == null ? null : document.stE().nRx();
         if (root instanceof tTS tracks) {
             nB3 project = tracks.cc_();
-            if (project != null) OPEN.put(project, open);
+            if (project != null) remember(project, open);
             return project;
         }
         nB3 found = search(open, 0, Collections.newSetFromMap(new IdentityHashMap<>()));
-        if (found != null) OPEN.put(found, open);
+        if (found != null) remember(found, open);
         if (found == null) say(route + ": root is " + name(root) + ", no project in " + name(open));
         return found;
     }

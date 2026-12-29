@@ -88,8 +88,8 @@ Duplicate and renaming remind you once.
 - every deleted arrangement;
 - when you save, the clips and automation of any track deleted since the last save, in every arrangement, as of
   that last save. **Restore Deleted Track** brings them back on a new track below the selected one (instrument,
-  audio or hybrid, as its clips need). Its instruments and effects aren't restored: as in
-  any Bitwig project, Undo brings them back until you save.
+  audio or hybrid, as its clips need), with its name and color. Its instruments and effects aren't restored: to get
+  the whole track back, use Undo while the project is still open.
 
 The project's comment also says how many arrangements the project holds, for anyone who opens it without the mod.
 

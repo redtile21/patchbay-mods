@@ -39,6 +39,7 @@ import java.util.Set;
  * <pre>
  * arrangements-trash 1
  * entry &lt;epoch ms&gt; TAB &lt;arrangement|track&gt; TAB &lt;title&gt;
+ * color ff7f19                          (a deleted track's, since 0.5.4; older versions skip the line)
  * part &lt;track uuid or "-" or "global"&gt; TAB &lt;track name&gt; TAB &lt;arrangement name&gt;
  * TAB &lt;key TAB data&gt;
  * </pre>
@@ -50,7 +51,8 @@ final class Trash {
     private static final Duration KEPT = Duration.ofDays(30);
 
     record Part(String ownerId, String ownerName, String arrangement, String data) {}
-    record Entry(long time, String kind, String title, List<Part> parts) {
+    record Entry(long time, String kind, String title, String color, List<Part> parts) {
+        Entry(long time, String kind, String title, List<Part> parts) { this(time, kind, title, "", parts); }
         int items() { int n = 0; for (Part p : parts) n += Codec.count(Codec.parse(p.data())); return n; }
     }
 
@@ -82,6 +84,9 @@ final class Trash {
                 String[] f = line.substring(6).split("\t", 3);
                 entry = new Entry(Long.parseLong(f[0]), f[1], f.length > 2 ? f[2] : "", new ArrayList<>());
                 entries.add(entry);
+            } else if (line.startsWith("color ") && entry != null) {
+                entry = new Entry(entry.time(), entry.kind(), entry.title(), line.substring(6).trim(), entry.parts());
+                entries.set(entries.size() - 1, entry);
             } else if (line.startsWith("part ") && entry != null) {
                 String[] f = line.substring(5).split("\t", 3);
                 part = new String[] { f[0], f.length > 1 ? f[1] : "", f.length > 2 ? f[2] : "" };
@@ -101,6 +106,7 @@ final class Trash {
             if (e.time() < cutoff) continue;
             kept++;
             out.append("entry ").append(e.time()).append('\t').append(e.kind()).append('\t').append(clean(e.title())).append('\n');
+            if (!e.color().isEmpty()) out.append("color ").append(e.color()).append('\n');
             for (Part p : e.parts()) {
                 out.append("part ").append(p.ownerId()).append('\t').append(clean(p.ownerName())).append('\t')
                    .append(clean(p.arrangement())).append('\n');
@@ -113,7 +119,8 @@ final class Trash {
         Replace.file(temp, trash);
     }
 
-    static void add(File project, Entry entry) throws IOException {
+    /** From the UI thread and from the backup's: one at a time, so neither loses the other's entry. */
+    static synchronized void add(File project, Entry entry) throws IOException {
         File trash = fileFor(project);
         List<Entry> entries = read(trash);
         entries.add(entry);
@@ -127,45 +134,51 @@ final class Trash {
 
     /**
      * Keeps the active arrangement, about to be deleted: everything on the timelines plus what was unplaced in its
-     * slot. Returns false when there's nowhere to keep it (a project never saved).
+     * slot.
      */
-    static boolean keepArrangement(nB3 project, Index index) {
-        File file = Owners.file(Owners.openOf(project));
-        if (file == null) return false;
-        Index.Arrangement active = index.active();
-        Map<hjh, String> ids = Owners.ids(project);
-        List<Part> parts = new ArrayList<>();
-        for (hjh owner : Owners.all(project)) {
-            Map<String, List<String>> data = Codec.parse(Fields.slot(active.slot()).VWV(owner));
-            for (Timelines.Slot s : Timelines.of(owner)) {
-                for (Rxc event : Timelines.events(s)) {
-                    data.computeIfAbsent(s.key(), k -> new ArrayList<>()).add(Codec.write(event));
-                }
-            }
-            if (data.isEmpty()) continue;
-            parts.add(new Part(idOf(owner, ids), Owners.label(owner), active.name(), Codec.format(data)));
-        }
+    static Kept keepArrangement(nB3 project, Index index) {
         try {
+            aCy open = Owners.openOf(project);
+            if (open == null) throw new IllegalStateException("the open project wasn't found");
+            File file = Owners.file(open);
+            if (file == null) return Kept.UNSAVED;
+            Index.Arrangement active = index.active();
+            Map<hjh, String> ids = Owners.ids(project);
+            List<Part> parts = new ArrayList<>();
+            for (hjh owner : Owners.all(project)) {
+                Map<String, List<String>> data = Codec.parse(Fields.slot(active.slot()).VWV(owner));
+                for (Timelines.Slot s : Timelines.of(owner)) {
+                    for (Rxc event : Timelines.events(s)) {
+                        data.computeIfAbsent(s.key(), k -> new ArrayList<>()).add(Codec.write(event));
+                    }
+                }
+                if (data.isEmpty()) continue;
+                parts.add(new Part(idOf(owner, ids), Owners.label(owner), active.name(), Codec.format(data)));
+            }
             add(file, new Entry(System.currentTimeMillis(), "arrangement", active.name(), parts));
-            return true;
+            return Kept.KEPT;
         } catch (Throwable t) {
             Fields.MOD.log("keeping the deleted arrangement in the trash failed", t);
-            return false;
+            return Kept.FAILED;
         }
     }
+
+    /** UNSAVED: the project was never saved, so there's no folder for a trash yet. */
+    enum Kept { KEPT, UNSAVED, FAILED }
 
     /**
      * On save: tracks in the previous backup that are gone now. Each goes to the trash whole (devices, settings,
      * timeline and stored arrangements, as of the previous save) with the arrangement list of that time, so Restore
      * Deleted Track can bring it back as it was. Tracks without a saved identity can't be told apart and are skipped.
+     * {@code present}: the identities of the tracks in the project. Runs on the backup's thread. False when a track
+     * couldn't be written to the trash.
      */
-    static void keepDeletedTracks(nB3 project, File file, Backup.Contents previous) {
+    static boolean keepDeletedTracks(Set<String> present, File file, Backup.Contents previous) {
         // Each kept track: its stored arrangements, plus what was on its timelines (the arrangement showing then).
-        if (previous == null) return;
-        Set<String> present = new java.util.HashSet<>(Owners.ids(project).values());
         Map<Integer, String> slotNames = new HashMap<>();
         for (Index.Arrangement a : previous.index().arrangements) slotNames.put(a.slot(), a.name());
         int tracks = 0;
+        boolean all = true;
         for (Backup.Owner o : previous.owners()) {
             if (o.id().equals("global") || o.id().equals("-") || present.contains(o.id()) || o.slots().isEmpty()) continue;
             List<Part> parts = new ArrayList<>();
@@ -178,16 +191,18 @@ final class Trash {
             }
             if (parts.isEmpty()) continue;
             try {
-                add(file, new Entry(System.currentTimeMillis(), "track", o.name(), parts));
+                add(file, new Entry(System.currentTimeMillis(), "track", o.name(), o.color(), parts));
                 tracks++;
             } catch (Throwable t) {
                 Fields.MOD.log("keeping a deleted track in the trash failed", t);
+                all = false;
             }
         }
         if (tracks > 0) {
-            Engine.toast(tracks == 1 ? "a deleted track is kept in the trash (Restore Deleted Track brings it back)"
+            Engine.toastLater(tracks == 1 ? "a deleted track is kept in the trash (Restore Deleted Track brings it back)"
                     : tracks + " deleted tracks are kept in the trash (Restore Deleted Track brings them back)");
         }
+        return all;
     }
 
     private static final String WHOLE = "@whole";
@@ -202,6 +217,7 @@ final class Trash {
     static void show(nB3 project) {
         File file = Owners.file(Owners.openOf(project));
         if (file == null) { Engine.toast("the trash needs a saved project"); return; }
+        if (!Backup.ready()) return;
         try {
             List<Entry> entries = read(fileFor(file));
             if (entries.isEmpty()) { Engine.toast("the trash is empty"); return; }
@@ -225,6 +241,8 @@ final class Trash {
         if (Engine.recording(project, "restoring from the trash")) return;
         File file = Owners.file(Owners.openOf(project));
         if (file == null) { Engine.toast("the trash needs a saved project"); return; }
+        if (!Backup.ready()) return;
+        Engine.Journal journal = new Engine.Journal();
         try {
             File trash = fileFor(file);
             List<Entry> entries = read(trash);
@@ -240,7 +258,6 @@ final class Trash {
             boolean taken = index.arrangements.stream().anyMatch(a -> a.name().equalsIgnoreCase(title));
             Index.Arrangement restored = new Index.Arrangement(Index.newId(), slot, taken ? title + " (restored)" : title);
             after.arrangements.add(index.position(index.active) + 1, restored);
-            Engine.Journal journal = new Engine.Journal();
             project.sxw("Restore Deleted Arrangement", false);
             try {
                 for (Map.Entry<hjh, Map<String, List<String>>> e : planned.entrySet()) {
@@ -254,12 +271,12 @@ final class Trash {
             } finally {
                 project.sxw(false);
             }
-            markRestored(entries, entry);
-            write(trash, entries);
+            journal.done();
+            markRestored(trash, entry);
             Engine.toast(restored.name() + " is back (" + entry.items() + " item(s)); switch to it to see it");
         } catch (Throwable t) {
             Fields.MOD.log("restoring a deleted arrangement failed", t);
-            Engine.toast("Restore failed; nothing changed (see the log)");
+            Engine.toast("Restore failed; " + journal.outcome());
         }
     }
 
@@ -276,6 +293,8 @@ final class Trash {
         aCy open = Owners.openOf(project);
         File file = Owners.file(open);
         if (file == null) { Engine.toast("the trash needs a saved project"); return; }
+        if (!Backup.ready()) return;
+        Engine.Journal journal = new Engine.Journal();
         try {
             File trash = fileFor(file);
             List<Entry> entries = read(trash);
@@ -303,7 +322,6 @@ final class Trash {
             esF document = open.t3();
             if (!(document.stE().nRx() instanceof tTS root)) { Engine.toast("couldn't find the project's tracks"); return; }
             String name = entry.title() + " (restored)";
-            Engine.Journal journal = new Engine.Journal();
             kDX created;
             project.sxw("Restore Deleted Track", false);
             try {
@@ -311,8 +329,10 @@ final class Trash {
                 if (kind != fB.PDZ) created.sxw(document.beK()); // instrument defaults, as Bitwig's own creation does
                 Place place = placeAfter(root, selected);
                 place.container().sxw(created, place.index(), true, null); // below the selected track
+                journal.push(() -> { throw new IllegalStateException("only Undo takes the new track away again"); });
                 if (!(created instanceof fwd track)) throw new IllegalStateException("the new track is a " + Names.of(created));
                 try { track.nh_().sxw(track, 347, name); } catch (Throwable t) { Fields.MOD.log("naming the restored track failed: " + t); }
+                Owners.setColor(track, entry.color());
                 for (Map.Entry<Integer, Map<String, List<String>>> e : planned.entrySet()) {
                     Map<String, List<String>> data = e.getValue();
                     if (e.getKey() == index.active().slot()) data = placeAll(track, data, journal); // showing now
@@ -324,8 +344,8 @@ final class Trash {
             } finally {
                 project.sxw(false);
             }
-            markRestored(entries, entry);
-            write(trash, entries);
+            journal.done();
+            markRestored(trash, entry);
             String kindName = kind == fB.PDZ ? "audio" : kind == fB.oUy ? "hybrid" : "instrument";
             Fields.MOD.log("restored deleted track " + entry.title() + " as a new " + kindName + " track (" + selected.size() + " selected): " + placed + " item(s)");
             Engine.toast(name + " is back as a new " + kindName + " track with its clips and automation (" + placed
@@ -334,7 +354,7 @@ final class Trash {
                        + " (no longer there) went into " + index.active().name()));
         } catch (Throwable t) {
             Fields.MOD.log("restoring a deleted track failed", t);
-            Engine.toast("Restore failed; nothing changed (see the log)");
+            Engine.toast("Restore failed; " + journal.outcome());
         }
     }
 
@@ -449,10 +469,18 @@ final class Trash {
     /**
      * A restored entry stays in the trash until it expires, marked restored ("arrangement-restored",
      * "track-restored"), so a restore that goes wrong can be done again; restores pick the latest unrestored one.
+     * Never throws: the content is back by now, whatever happens to the trash file.
      */
-    private static void markRestored(List<Entry> entries, Entry entry) {
-        int at = entries.indexOf(entry);
-        if (at >= 0) entries.set(at, new Entry(entry.time(), entry.kind() + "-restored", entry.title(), entry.parts()));
+    private static synchronized void markRestored(File trash, Entry entry) {
+        try {
+            List<Entry> entries = read(trash);
+            int at = entries.indexOf(entry);
+            if (at < 0) return;
+            entries.set(at, new Entry(entry.time(), entry.kind() + "-restored", entry.title(), entry.color(), entry.parts()));
+            write(trash, entries);
+        } catch (Throwable t) {
+            Fields.MOD.log("restored, but marking \"" + entry.title() + "\" as restored in the trash failed", t);
+        }
     }
 
     /** An arrangement's name without the " (restored)" a restore adds, for matching. */
