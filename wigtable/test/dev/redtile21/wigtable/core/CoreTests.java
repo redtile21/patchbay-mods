@@ -47,6 +47,8 @@ public final class CoreTests {
         lfoTables(out);
         sidecar(out);
         appliedCopies(out);
+        undoSharing();
+        unknownWavLength();
         fileNames();
         steps(out);
         curves(out);
@@ -1121,28 +1123,104 @@ public final class CoreTests {
         java.nio.file.Files.write(wt.toPath(), new byte[] {1, 2, 3});
         Sidecar.write(wt, new Sidecar.Data(new java.util.TreeSet<>(List.of(0, 3)), Morph.Mode.CROSSFADE, true));
         File c1 = AppliedCopies.copy(wt, folder);
+        check(AppliedCopies.copy(wt, folder).equals(c1) && folder.list((d, n) -> n.endsWith(".wt")).length == 1,
+                "applying an unchanged table uses its copy again");
+        java.nio.file.Files.write(wt.toPath(), new byte[] {1, 2, 5});
         File c2 = AppliedCopies.copy(wt, folder);
-        check(c1.getName().equals("Steps #1.wt") && c2.getName().equals("Steps #2.wt"), "applied copies get new names");
+        check(c1.getName().equals("Steps #1.wt") && c2.getName().equals("Steps #2.wt"), "changed tables get new names");
         check(wt.equals(AppliedCopies.original(new File(new File(lib, "LFO Applies"), "Steps #3.wt"))),
                 "copies in build 5.4.2's LFO Applies folder still lead back to their table");
         check(Sidecar.read(c2) != null && Sidecar.read(c2).lfo() && Sidecar.read(c2).keyframes().contains(3),
                 "an applied copy carries the sidecar");
         check(wt.equals(AppliedCopies.original(c2)) && AppliedCopies.original(wt) == null,
                 "a copy leads back to its table; the table itself is no copy");
-        check(!AppliedCopies.differs(c1, wt), "a fresh copy matches its table");
+        check(!AppliedCopies.differs(c2, wt) && AppliedCopies.differs(c1, wt), "a fresh copy matches its table, an older one doesn't");
         check(!AppliedCopies.differs(c1, new File(lib, "Gone.wt")), "a missing original has nothing to lose");
         Sidecar.write(wt, new Sidecar.Data(new java.util.TreeSet<>(List.of(0, 5)), Morph.Mode.CROSSFADE, true));
-        check(AppliedCopies.differs(c1, wt), "changed keyframes count as a change");
+        check(AppliedCopies.differs(c2, wt), "changed keyframes count as a change");
+        File c3 = AppliedCopies.copy(wt, folder);
+        check(c3.getName().equals("Steps #3.wt") && Sidecar.read(c3).keyframes().contains(5), "changed keyframes make a new copy");
         java.nio.file.Files.write(wt.toPath(), new byte[] {1, 2, 4});
         check(AppliedCopies.differs(c1, wt), "a changed original is noticed");
-        File again = AppliedCopies.copy(c1, folder);
-        check(again.getName().equals("Steps #3.wt") && wt.equals(AppliedCopies.original(again))
-                && !AppliedCopies.differs(c1, again), "applying an old copy again keeps its contents and its name");
-        for (int i = 0; i < 11; i++) AppliedCopies.copy(wt, folder);
-        String[] left = folder.list((d, n) -> n.endsWith(".wt"));
-        check(left.length == AppliedCopies.KEEP && new File(folder, "Steps #14.wt").isFile()
-                && !new File(folder, "Steps #6.wt").exists(), "only the newest copies are kept");
-        check(!Sidecar.fileFor(new File(folder, "Steps #6.wt")).exists(), "pruning removes old sidecars too");
+        check(AppliedCopies.copy(c1, folder).equals(c1), "applying an old copy again uses that copy");
+        for (int i = 0; i < 20; i++) {
+            java.nio.file.Files.write(wt.toPath(), new byte[] {9, (byte) i, 0});
+            AppliedCopies.copy(wt, folder);
+        }
+        check(folder.list((d, n) -> n.endsWith(".wt")).length == 23 && c1.isFile() && Sidecar.fileFor(c1).isFile()
+                && new File(folder, "Steps #23.wt").isFile(), "older copies are never deleted");
+    }
+
+    /** Undo steps share unchanged frames, and editing never reaches into a step. */
+    private static void undoSharing() {
+        EditorModel m = new EditorModel();
+        m.setFrameCount(256, false);
+        for (int i = 0; i < 40; i++) {
+            m.select(i);
+            m.beginEdit();
+            m.drawSegment(0.2, i / 40.0, 0.4, -i / 40.0);
+        }
+        check(m.stepTables().size() == 41 && storedFrames(m) <= 256 + 41, "40 strokes keep about 40 more frames, not 40 tables");
+
+        // Every step as it was, through Undo, Redo and edits in between.
+        java.util.Random r = new java.util.Random(7);
+        EditorModel e = new EditorModel();
+        e.setFrameCount(16, false);
+        java.util.ArrayList<List<float[]>> was = new java.util.ArrayList<>();
+        was.add(frames(e));
+        int at = 0;
+        boolean ok = true;
+        for (int i = 0; i < 3000 && ok; i++) {
+            int what = r.nextInt(6);
+            if (what == 0 && at > 0 && e.canUndo()) {
+                e.undo();
+                at--;
+            } else if (what == 1 && e.canRedo()) {
+                e.redo();
+                at++;
+            } else {
+                if (what == 2) {
+                    int n = 8 + r.nextInt(16);
+                    if (n == e.table().frameCount() || !e.setFrameCount(n, r.nextBoolean())) continue;
+                } else {
+                    e.select(r.nextInt(e.table().frameCount()));
+                    e.beginEdit();
+                    e.drawSegment(r.nextDouble(), r.nextDouble() * 2 - 1, r.nextDouble(), r.nextDouble() * 2 - 1);
+                }
+                while (was.size() > at + 1) was.remove(was.size() - 1); // an edit ends Redo
+                was.add(frames(e));
+                at++;
+            }
+            ok = same(was.get(at), e.table().frames());
+        }
+        check(ok, "3000 random edits, Undos and Redos: every step is as it was");
+    }
+
+    private static int storedFrames(EditorModel m) {
+        java.util.Set<float[]> arrays = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (Wavetable w : m.stepTables()) arrays.addAll(w.frames());
+        return arrays.size();
+    }
+
+    private static List<float[]> frames(EditorModel m) {
+        return m.table().copy().frames();
+    }
+
+    private static boolean same(List<float[]> a, List<float[]> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) if (!Arrays.equals(a.get(i), b.get(i))) return false;
+        return true;
+    }
+
+    /** Files written as a stream give the data's length as 0xFFFFFFFF or another number far past the end. */
+    private static void unknownWavLength() throws IOException {
+        byte[] bytes = wav(new float[][] {FrameOps.shape(FrameOps.Shape.SINE, 2048)}, 32, true, null);
+        int at = new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1).indexOf("data") + 4;
+        int whole = WavImport.decode(bytes).samples().length;
+        for (int len : new int[] {-1, Integer.MAX_VALUE, Integer.MAX_VALUE - 1, 0x7FFFF000}) {
+            java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(at, len);
+            check(WavImport.decode(bytes).samples().length == whole, "a WAV that gives " + Integer.toHexString(len) + " as its length");
+        }
     }
 
     /** Harmonic h's level relative to the loudest of harmonics 1..top. */

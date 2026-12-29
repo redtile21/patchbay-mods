@@ -189,7 +189,7 @@ together with [../docs/building-bitwig-devices-and-mods.md](../docs/building-bit
   0, 0.333, 0.667, 1 in the Grid, so the 0..1 mapping is right. The LFO never picks up a changed table under a
   name it has already loaded, even when re-picked in its own browser; a new name works. Build 5.4.2: Apply to a
   Wavetable LFO saves the table as usual, then loads a copy `Wavetables/Wavetable Editor/LFO Applies/<name> #n.wt`
-  (with sidecar); the newest 8 copies per table are kept (`core/AppliedCopies`). Opening a copy (Edit Wavetable on
+  (with sidecar); an identical copy is used again and none are deleted, since 0.6.1; before, only the newest 8 were kept (`core/AppliedCopies`). Opening a copy (Edit Wavetable on
   that LFO) edits and saves the original `<name>.wt`. Oscillators still load the file itself.
 - **2026-12-10, live test 5.4.2:** confirmed. Repeated Apply to a Wavetable LFO changes the modulation at once.
 - **2026-12-10, build 5.5 (step drawing).** `core/Steps` (immutable: levels as samples, per-step glide flags, glide
@@ -656,3 +656,18 @@ Best references, all Windows 6.1.7 unless noted:
   subclasses); its `read_class` also gives one class's constants and member references, in memory. The compile jar
   has signatures only (no method bodies). Native engine behaviour isn't in the jar at all.
 
+## 0.6.1-dev.1 (2026-12-29)
+
+- **Applied copies:** an unchanged table reuses its copy, so repeated Applies no longer fill the folder; none are deleted.
+- **Undo steps share unchanged frames** (`Wavetable.snapshot`, `EditorModel.State`): 40 strokes on 256 frames keep about 40
+  more frames, not 40 tables. Rule: a step's table is never edited; `restore` works on a copy. A change to every frame still
+  costs a whole table (2 MiB at 256 x 2048).
+- **WAV data length:** kept as a `long`; 0xFFFFFFFF (written by programs that stream) crashed the import.
+- **Not done:** storing the peak. Scanning 256 x 2048 samples takes 0.11 ms here, so it isn't what costs time in a redraw.
+- `run-tests.sh` and `build.sh` share `build/`: never run them at the same time.
+- **Live test 2026-12-29 (macOS 6.1.10):** Undo/Redo in the editor work; unchanged Applies reused `#1`, a change gave `#2`;
+  all copies were kept past eight; the unknown-length WAV opened in the editor and its table was applied to Polymer.
+- **Bitwig itself can't load a WAV of unknown length** ("Mandatory RIFF chunk data missing"), as a wavetable or a sample. Only
+  the editor's import reads it.
+- **Two Undo histories, on purpose:** strokes exist only in the editor, so Bitwig's Undo can't see them; only an Apply is a
+  Bitwig Undo step. Cmd+Z goes to the editor while its waveform or frame strip has keyboard focus.

@@ -1,6 +1,7 @@
 package dev.redtile21.wigtable.core;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -75,13 +76,31 @@ public final class Wavetable {
     }
 
     public Wavetable copy() {
+        return snapshot(null);
+    }
+
+    /**
+     * A copy to keep, not to edit: frames equal to those of {@code earlier} (another such copy, or null) are the same
+     * arrays, so they take no more memory. Frames that moved because some were added or removed before them count too.
+     */
+    Wavetable snapshot(Wavetable earlier) {
+        int moved = earlier == null ? 0 : earlier.frameCount() - frameCount();
         List<float[]> c = new ArrayList<>(frames.size());
-        for (float[] f : frames) c.add(f.clone());
+        for (int i = 0; i < frames.size(); i++) {
+            float[] f = frames.get(i);
+            float[] same = sameFrame(earlier, i, f);
+            if (same == null && moved != 0) same = sameFrame(earlier, i + moved, f);
+            c.add(same != null ? same : f.clone());
+        }
         Wavetable w = new Wavetable(frameSize, c);
         w.format = format;
         w.extraFlags = extraFlags;
         w.metadata = metadata == null ? null : metadata.clone();
         w.metadataFlag = metadataFlag;
         return w;
+    }
+
+    private static float[] sameFrame(Wavetable w, int i, float[] f) {
+        return w != null && i >= 0 && i < w.frameCount() && Arrays.equals(w.frame(i), f) ? w.frame(i) : null;
     }
 }

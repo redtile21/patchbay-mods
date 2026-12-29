@@ -123,7 +123,9 @@ From top to bottom:
    expect); the main keys on the right.
 
 **Undo** and **Redo** cover every change made in the editor (64 steps). They do not undo an Apply: use Bitwig's
-own Undo for that (see [Saving and applying](#14-saving-and-applying)).
+own Undo for that (see [Saving and applying](#14-saving-and-applying)). Bitwig's Undo doesn't see your
+strokes: it only steps back through Applies. Cmd+Z / Ctrl+Z goes to the editor while the waveform or the frame strip has
+keyboard focus.
 
 ## 4. Table types
 
@@ -619,8 +621,8 @@ added.
 
 **Why Apply makes copies.** Bitwig keeps a wavetable in memory by its file name, so loading a changed file under the
 same name would change the display but not the sound. So every Apply loads a numbered copy,
-`Wavetables/WigTable/Applied/<name> #n.wt`. The newest 8 copies of each table are kept, so a project saved with a
-recent copy still finds it. When you later open one of these copies (from the device or the browser), WigTable edits
+`Wavetables/WigTable/Applied/<name> #n.wt`. Applying a table that hasn't changed uses its copy
+again. WigTable never deletes copies, because your projects play them. When you later open one of these copies (from the device or the browser), WigTable edits
 the original instead, and Save writes the original. If the original has changed since that copy was made, WigTable says
 so: Apply loads the copy you see, and Save asks before it replaces the newer original.
 
@@ -660,6 +662,8 @@ browser, Finder or Explorer.
   device with **Edit Wavetable…** is cut as the device plays it.
 - A file shorter than one frame is taken as a single cycle.
 - Frames past 256 are dropped, and the status line says so.
+- Files that don't state their length (some programs write these while recording) can be imported here, but Bitwig can't load
+  them on a device itself. Import the file, then use **APPLY TO DEVICE**.
 
 The import is a new table; Save or Apply writes it as a `.wt`.
 
@@ -723,7 +727,7 @@ The keys in the table above are fixed and come first.
 | Steps per frame | 2–64 |
 | Curve points per frame | 4096 |
 | Undo history | 64 steps |
-| Applied copies kept per table | 8 |
+| Applied copies kept per table | All of them |
 | Name length | 100 characters |
 
 ## 19. Troubleshooting
@@ -741,8 +745,9 @@ it does, check the status line for an error, and the Patchbay log.
 **The status line says the device was removed.** Undo the removal in Bitwig to restore the link, or right-click
 another wavetable device and choose Edit Wavetable (choose Keep Editing to keep your table).
 
-**A project can't find its wavetable.** Projects point at the applied copy they were saved with. Only the newest 8
-copies of each table are kept; re-apply the table from WigTable and save the project.
+**A project can't find its wavetable.** Projects point at the applied copy they were saved with. WigTable 0.6.0 and
+earlier kept only the newest 8 copies of each table; copies deleted by hand are missing too. Re-apply the table from
+WigTable and save the project.
 
 **Keyboard shortcuts do nothing.** Click the frame view so the editor has focus. Shortcuts with Option (Alt) held
 are left to Bitwig.

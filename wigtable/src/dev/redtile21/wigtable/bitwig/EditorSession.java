@@ -774,7 +774,7 @@ public final class EditorSession {
             // hasn't seen. Bitwig's own tables never change, so they load as they are.
             if (folder != null && !EditorModel.isBitwigContent(file)) {
                 loaded = AppliedCopies.copy(file, new File(folder, AppliedCopies.SUBFOLDER));
-                if (file.equals(olderCopy)) olderCopy = loaded; // the same table; the older file may be pruned
+                if (file.equals(olderCopy)) olderCopy = loaded; // the same table
             }
             DeviceWavetables.load(atom, loaded);
             WigTableMod.log("applied " + loaded + " to " + DeviceWavetables.describe(atom));
