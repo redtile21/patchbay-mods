@@ -1,6 +1,11 @@
 # Devices: WigTable
 
-Version 0.6.0. **Bitwig curves as frames**: put a `.bwcurve` file into the table from the browser, by drag and drop or
+Version 0.6.1. **FLAC wavetables**: the editor opens them, and with this mod installed Bitwig's own devices take them too (EB
+WaveFilter, EB TableShaper, Polymer and the others): drop a `.flac` on the table view. A project or preset that uses one
+needs the mod. **Apply** uses the same copy again when nothing changed, and keeps the copies your projects may use. Undo
+in the editor needs less memory, and WAV files of unknown length open.
+
+0.6.0: **Bitwig curves as frames**: put a `.bwcurve` file into the table from the browser, by drag and drop or
 with **Import Curve…**, with every point, bend and property; it is the shape Bitwig draws and stays editable. **Save As…**
 asks for a name, a new table asks for one at its first Save, and unsaved work can be saved before another table opens.
 **Edit Wavetable…** also opens a device's `.wav`. Drag frames in the timeline to rearrange them, and put moving, inserting
@@ -15,7 +20,7 @@ a usable height.
 (Low Pass, High Pass, Band Pass, Notch, Comb, Formant, Tilt) and transfer curves for wavetable shapers (Soft Clip,
 Hard Clip, Fold, Quantize and eight more), each with guides drawn on the editor; a **Smooth Levels** modifier; and a
 layout that fits a laptop screen. 0.4.0 added opening files from the browser's folder view and by drag and drop.
-Tested live on macOS with Bitwig 6.1.10 (0.6.0, 0.5.1, 0.5.0, 0.4.0) and on Windows with Bitwig 6.1.7 (0.3.0).
+Tested live on macOS with Bitwig 6.1.10 (0.6.1, 0.6.0, 0.5.1, 0.5.0, 0.4.0) and on Windows with Bitwig 6.1.7 (0.3.0).
 
 Edit Bitwig's own wavetables inside Bitwig. Right-click a **Wavetable** oscillator (Polymer), a Grid **Wavetable**
 module or a **Wavetable LFO** and choose **Edit Wavetable…** or **New Wavetable…**. The editor opens as a docked

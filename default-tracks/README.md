@@ -27,6 +27,12 @@ Without a saved track, the actions load a Chain preset into an empty track inste
 
 If neither a saved track nor a preset is there, Bitwig shows a notification and no track is created.
 
+## New in 0.1.1
+
+- **One Undo step** takes a new default track away again.
+- **Your saved default is safe:** a copy that fails or comes out empty never replaces it.
+- **Messages when something stops it:** a bounce or a saved track that can't be used now says why, instead of nothing happening.
+
 ## New in 0.1.0
 
 - **Folder picker on macOS** opens without asking Bitwig for permission to control System Events, and says so when it can't open.
@@ -37,7 +43,7 @@ If neither a saved track nor a preset is there, Bitwig shows a notification and 
 
 ## Requirements
 
-Patchbay, Bitwig Studio 6.1 on macOS or Windows (developed on macOS 6.1.7, 0.1.0 tested on macOS 6.1.10; it ships with Windows 6.1.4 names, which Patchbay translates for any Bitwig it has a map for), and the Actions and Menus, Settings and Notifications frameworks (Patchbay ticks them with this mod).
+Patchbay, Bitwig Studio 6.1 on macOS or Windows (developed on macOS 6.1.7, 0.1.0 and 0.1.1 tested on macOS 6.1.10; it ships with Windows 6.1.4 names, which Patchbay translates for any Bitwig it has a map for), and the Actions and Menus, Settings and Notifications frameworks (Patchbay ticks them with this mod).
 
 ## Not yet built
 

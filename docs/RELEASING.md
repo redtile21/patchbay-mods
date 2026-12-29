@@ -83,9 +83,9 @@ Run these in the Patchbay-devices checkout (EB BlackStrip's units: build them in
 1. **Branch** from an up-to-date `main` of Patchbay-devices.
 2. **Build** the device from its committed sources (`sh "<Device Name>/build.sh"`). Bump the device's `revision` in
    its spec whenever its parameters or panel changed, so Bitwig picks up the new file.
-3. **Presets:** regenerate them if the device changed (`presets/make_presets.py` reads a template preset the user saved
-   from Bitwig; ask for a fresh one when controls or the panel changed,
-   unless its builder makes Init from the built device, as EB Sphere's does). The single units' presets and the default
+3. **Presets:** regenerate them if the device changed (`presets/make_presets.py`). The builders bring the saved
+   template (Init) up to the built device themselves: drawings, revision and new controls. Ask the user for a fresh Init only
+   when a builder stops and asks for one. Check that Init's values are the device's defaults. The single units' presets and the default
    remote-control pages need no template: after building, run `channel-strip/presets/make_unit_presets.py` and
    `eb-strip-console/gen_remote_pages.py`.
 4. **Place it:** copy the build into the `Bitwig-<version>/` folder of the Bitwig it was built for, under its exact name.

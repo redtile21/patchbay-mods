@@ -16,7 +16,7 @@ file.
 
 ## Requirements
 
-- Patchbay with Bitwig Studio 6.1 on macOS or Windows. The mod is developed on macOS 6.1.7, 0.2.0 is tested on
+- Patchbay with Bitwig Studio 6.1 on macOS or Windows. The mod is developed on macOS 6.1.7, 0.2.0 and 0.3.0 are tested on
   macOS 6.1.10, and it ships
   with Bitwig's Windows 6.1.4 names, which Patchbay translates for any Bitwig it has a map for.
 - Frameworks: Actions and Menus, Notifications, and Settings (ticked automatically with the mod).

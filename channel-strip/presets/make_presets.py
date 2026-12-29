@@ -6,10 +6,10 @@ remote control pages whose controls are named after what they do in that preset 
     python3 make_presets.py [OUT_DIR]     # default: this folder; needs the blueprint's bwmodule-parser
 
 templates/Init.bwpreset is the strip saved from Bitwig at default settings (Gain, EQ, Compressor, Saturation and Limiter
-loaded): save a new one whenever the strip or a unit changes. A preset keeps each unit as its parameters' values and its
+loaded). A preset keeps each unit as its parameters' values and its
 displays' shader code, in the order of the device's components, so a unit's state is made from its built .bwdevice
-(../built/Bitwig-6.1.10) and spec.py. Every run first checks that this gives exactly what Bitwig saved for the units in
-Init. templates/remote-pages.json holds one hand-made remote control page (its entries are the patterns for ours).
+(../built/Bitwig-6.1.10) and spec.py. Every run first checks that this gives what Bitwig saved for the units in
+Init; the strip's drawings are replaced by the built ones, so a new Init is only needed when a run asks for it. templates/remote-pages.json holds one hand-made remote control page (its entries are the patterns for ours).
 """
 from __future__ import annotations
 
@@ -356,15 +356,21 @@ def main(out_dir=HERE):
     units = {unit: unit_state(unit, shell) for unit in UNIT_DIRS}
     for n, u in saved.items():
         name = fields(u)["#154"]["value"]
-        if renamed(u, units[name[3:]]) != units[name[3:]]:
-            raise SystemExit(f"{name} in templates/Init.bwpreset isn't the built device at its defaults: save a new Init")
-        print(f"checked {name}: made exactly as Bitwig saved it")
-    strip = {fields(cp)["identifier#697"]["value"]: fields(cp)["#16331"]["value"] for cp in children(meta) if "#16331" in fields(cp)}
+        ours = {ident(cp): cp for cp in children(fields(units[name[3:]]))}
+        theirs = {ident(cp): cp for cp in children(fields(renamed(u, units[name[3:]])))}
+        off = [i for i, cp in theirs.items() if i not in ours or ("#16331" not in fields(cp) and cp != ours[i])]
+        if off:
+            raise SystemExit(f"{name} in templates/Init.bwpreset isn't the built device at its defaults ({off}): save a new Init")
+        new = [i for i in ours if i not in theirs or ours[i] != theirs[i]]
+        print(f"checked {name}: made as Bitwig saved it" + (f"; newer than Init: {', '.join(new)}" if new else ""))
+    strip = {ident(cp): fields(cp)["#16331"] for cp in children(meta) if "#16331" in fields(cp)}
     for c in decode(BUILT / "EB BlackStrip.bwdevice")["body"]["fields"]["child_components#173"]["value"]:
         o = c.get("Object", c)
         i = o["fields"].get("preset_identifier#701", {}).get("value")
-        if o["class_id"] == 5512 and strip.get(i) != o["fields"]["#16316"]["value"]:
-            raise SystemExit(f"the strip's display {i} in Init isn't the built one: save a new Init")
+        if o["class_id"] == 5512:        # the presets carry the built strip's drawings, not Init's
+            if i not in strip:
+                raise SystemExit(f"Init has no display {i}: save a new Init")
+            strip[i]["value"] = o["fields"]["#16316"]["value"]
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as tmp:
