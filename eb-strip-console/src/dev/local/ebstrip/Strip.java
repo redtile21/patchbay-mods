@@ -104,7 +104,8 @@ final class Strip {
         Object ab;                             // the A/B switch
         Object os;                             // the strip's 2x (oversampling) switch, passed on to the units
         int side;                              // 0 = A, 1 = B (the side the strip currently shows)
-        final Snapshot[] snaps;                // both sides; they stay when the strip is watched anew
+        final Saved.Side[] snaps;              // both sides; they stay when the strip is watched anew
+        bitwig.obf.Xhk saved;                  // the strip's hidden text that keeps A/B and slot memory with the project (null: older device)
         final IXS[] chains = new IXS[7];
         final bitwig.obf.Az[][] knobs = new bitwig.obf.Az[7][3];   // the strip's own knobs
         final bitwig.obf.Az[][] units = new bitwig.obf.Az[7][3];   // the loaded unit's parameters they drive
@@ -120,12 +121,12 @@ final class Strip {
         Watch(Ctx c, OnC strip) {
             this.c = c;
             this.strip = strip;
-            this.snaps = SNAPSHOTS.computeIfAbsent(strip, k -> new Snapshot[2]);
+            this.snaps = SNAPSHOTS.computeIfAbsent(strip, k -> new Saved.Side[2]);
         }
     }
 
-    /** strip -> its A and B side. Lives for the session. */
-    private static final Map<Object, Snapshot[]> SNAPSHOTS = Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    /** strip -> its A and B side. Kept with the project by {@link #save}. */
+    private static final Map<Object, Saved.Side[]> SNAPSHOTS = Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     private static final List<Watch> WATCHES = new ArrayList<>();
     private static final ThreadLocal<Boolean> BUSY = ThreadLocal.withInitial(() -> false);
@@ -842,8 +843,6 @@ final class Strip {
 
     private static final String[] STRIP_PARAMS = {"OUTPUT_GAIN", "MATCH", "CHARACTER", "CHARACTER_AMOUNT", "CHARACTER_INPUT", "OVERSAMPLING"};   // MATCH: 0.9 strips
 
-    private record Snapshot(String[] types, List<Map<String, Object>> units, Map<String, Object> strip) {}
-
     /** The kinds of setting that A/B, slot memory and slot swaps keep. A new kind goes in these three methods only. */
     private static boolean isSetting(Object a) {
         return a instanceof bitwig.obf.Az || a instanceof rdG || a instanceof bitwig.obf.sxs || a instanceof bitwig.obf.yTK;
@@ -867,7 +866,7 @@ final class Strip {
         return true;
     }
 
-    private static Snapshot snapshot(Watch w) {
+    private static Saved.Side snapshot(Watch w) {
         String[] types = new String[7];
         List<Map<String, Object>> units = new ArrayList<>();
         units.add(null);
@@ -878,36 +877,95 @@ final class Strip {
             Object val = a == null ? null : atomValue(a);
             if (val != null) strip.put(id, val);
         }
-        return new Snapshot(types, units, strip);
+        return new Saved.Side(types, units, strip);
     }
 
-    private static void restore(Watch w, Snapshot snap) {
+    private static void restore(Watch w, Saved.Side snap) {
         Map<String, Map<String, Object>> mem = MEMORY.computeIfAbsent(w.strip, k -> new java.util.concurrent.ConcurrentHashMap<>());
         BUSY.set(true);
         nB3 changes = w.c.root.cc_();
         changes.sxw("Strip A/B", false);
         try {
             for (int n = 1; n <= 6; n++) {
-                String want = snap.types[n];
+                String want = snap.types()[n];
                 if (want.equals(w.types[n].EEN())) {
                     List<OnC> devices = unitsIn(w, n);
-                    if (!devices.isEmpty()) apply((OnC) devices.get(0), snap.units.get(n));
+                    if (!devices.isEmpty()) apply((OnC) devices.get(0), snap.units().get(n));
                 } else {
                     // a different unit: the swap that follows the dropdown restores these settings
-                    if (!"Bypass".equals(want)) mem.put(n + "|eb " + want.toLowerCase(java.util.Locale.ROOT), snap.units.get(n));
+                    if (!"Bypass".equals(want)) mem.put(n + "|eb " + want.toLowerCase(java.util.Locale.ROOT), snap.units().get(n));
                     setChoice(w.types[n], want);
                 }
             }
-            for (Map.Entry<String, Object> e : snap.strip.entrySet()) {
+            for (Map.Entry<String, Object> e : snap.strip().entrySet()) {
                 Object a = findByIdentifier(w.strip, e.getKey());
                 if (a != null) setAtom(a, e.getValue());
             }
+            save(w);
         } finally {
             changes.sxw(false);
             BUSY.set(false);
         }
         onChangesEnded();
         for (int n = 1; n <= 6; n++) relink(w, n, true);
+    }
+
+    // ---- A/B and slot memory are saved with the project, in a hidden text item of the strip (Saved, docs/contracts.md) ----
+
+    static final String MEMORY_ID = "MOD_MEMORY";
+    /** Strips whose text was read. From then on the memory here counts: Undo may set the text back, and it isn't read again. */
+    private static final Set<Object> LOADED = Collections.synchronizedSet(Collections.newSetFromMap(new java.util.WeakHashMap<>()));
+    /** Texts that a project or a preset has just set: to be read, in place of the memory here. */
+    private static final Set<Object> ARRIVED = Collections.synchronizedSet(Collections.newSetFromMap(new java.util.WeakHashMap<>()));
+
+    /** Called (by the hooks) when Bitwig puts a saved text back or empties it, for any device. */
+    static void textRestored(bitwig.obf.Xhk text) {
+        if (!MEMORY_ID.equals(text.ay_())) return;
+        ARRIVED.add(text);
+        boolean watched;
+        synchronized (WATCHES) { watched = WATCHES.stream().anyMatch(w -> w.saved == text); }
+        if (!watched) return;       // a strip that is loading: read when it is linked
+        dqY.qXe().sxw(() -> {
+            try {
+                List<Watch> copy;
+                synchronized (WATCHES) { copy = new ArrayList<>(WATCHES); }
+                for (Watch w : copy) if (w.saved == text) load(w);
+            } catch (Throwable t) {
+                MOD.log("could not read the strip's saved memory", t);
+            }
+        }, 1L);
+    }
+
+    /** Reads the strip's saved memory if it is new here; true if it replaced what a watched strip had. */
+    private static boolean load(Watch w) {
+        if (w.saved == null) return false;
+        boolean arrived = ARRIVED.remove(w.saved);
+        if (!LOADED.add(w.strip) && !arrived) return false;
+        String text = w.saved.TYk();
+        Saved.Content c = Saved.read(text);
+        w.snaps[0] = c.sides()[0];
+        w.snaps[1] = c.sides()[1];
+        MEMORY.put(w.strip, new java.util.concurrent.ConcurrentHashMap<>(c.memory()));
+        if (w.ab instanceof bitwig.obf.sxs b) w.side = b.t3() ? 1 : 0;
+        if (!text.isEmpty()) {
+            MOD.log("read the strip's saved memory: A " + (w.snaps[0] != null) + ", B " + (w.snaps[1] != null) + ", " + c.memory().size() + " remembered units"
+                    + (Saved.replaceable(text) ? "" : " (from a newer version of the mod: left as it is)"));
+        }
+        return true;
+    }
+
+    /** Writes the memory into the strip, as part of the caller's change (one undo step with it). */
+    private static void save(Watch w) {
+        try {
+            if (w.saved == null) return;
+            String now = w.saved.TYk();
+            if (!Saved.replaceable(now)) return;
+            Map<String, Map<String, Object>> mem = MEMORY.get(w.strip);
+            String text = Saved.write(w.snaps, mem == null ? Map.of() : mem);
+            if (!text.equals(now)) w.saved.t3(text);
+        } catch (Throwable t) {
+            MOD.log("could not save the strip's memory", t);
+        }
     }
 
     /** The A/B switch flipped: keep the side being left, show the other (B starts as a copy of A). */
@@ -922,13 +980,17 @@ final class Strip {
         final Watch watch = w;
         dqY.qXe().runAtEndOfCurrentEvent(() -> {
             try {
+                if (load(watch)) return;        // a preset set the switch: its two sides came with it
                 int to = atom.t3() ? 1 : 0;
                 if (to == watch.side) return;
                 watch.snaps[watch.side] = snapshot(watch);
                 watch.side = to;
-                Snapshot target = watch.snaps[to];
+                Saved.Side target = watch.snaps[to];
                 if (target == null) {
                     watch.snaps[to] = watch.snaps[1 - to];
+                    nB3 changes = watch.c.root.cc_();
+                    changes.sxw("Strip A/B", false);
+                    try { save(watch); } finally { changes.sxw(false); }
                     MOD.log("A/B: " + (to == 1 ? "B" : "A") + " starts as a copy");
                     Notifications.toast("EB Strip: " + (to == 1 ? "B" : "A") + " starts as a copy of " + (to == 1 ? "A" : "B"));
                     return;
@@ -972,7 +1034,7 @@ final class Strip {
     }
 
     private static Watch armStrip(OnC strip, Ctx c) {
-        Set<String> ids = new java.util.HashSet<>(Set.of("AB", "OVERSAMPLING"));
+        Set<String> ids = new java.util.HashSet<>(Set.of("AB", "OVERSAMPLING", MEMORY_ID));
         for (int n = 1; n <= 6; n++) {
             ids.add("SLOT" + n + "_TYPE");
             ids.add("SLOT" + n + "_CHAIN");
@@ -997,6 +1059,8 @@ final class Strip {
         w.ab = items.get("AB");
         w.os = items.get("OVERSAMPLING");
         if (w.ab instanceof bitwig.obf.sxs b) w.side = b.t3() ? 1 : 0;
+        if (items.get(MEMORY_ID) instanceof bitwig.obf.Xhk text) w.saved = text;
+        load(w);
         synchronized (WATCHES) {
             WATCHES.removeIf(o -> o.strip == strip);
             WATCHES.add(w);
@@ -1201,6 +1265,7 @@ final class Strip {
                 List<OnC> now = unitsIn(w, n);
                 if (!now.isEmpty()) recall(w, n, wantDevice, now.get(0));
             }
+            save(w);
         } finally {
             changes.sxw(false);
         }
@@ -1237,7 +1302,7 @@ final class Strip {
         return ids;
     }
 
-    /** strip -> "slot|unit" -> identifier -> value (see atomValue). Lives for the session. */
+    /** strip -> "slot|unit" -> identifier -> value (see atomValue). Kept with the project by {@link #save}. */
     private static final Map<Object, Map<String, Map<String, Object>>> MEMORY =
         Collections.synchronizedMap(new java.util.WeakHashMap<>());
 

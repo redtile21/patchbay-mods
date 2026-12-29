@@ -70,7 +70,7 @@ reduction on dynamics units, and three macro knobs linked to the unit's main con
 - **Arrows** beside each slot's top knob swap it with its neighbour, units and settings together.
 - **Character** (left column): Clean, Analog, Tube or Tape, after the slots; **Amount** sets how strong; **Input**
   adds it before the slots as well, like a console's input and output stages.
-- **A/B**: two complete versions of the strip. The first flip makes B a copy of A.
+- **A/B**: two complete versions of the strip. The first flip makes B a copy of A. Both are saved with the project.
 - **2x**: oversampling for the Character stage and every Saturation and Clipper unit in the strip.
 - **Out** and **L** (Learn, right column): click **L** while the music plays. It measures about five seconds of sound, then
   sets Out so the output is as loud as the input, and you hear the processing, not a level change. L is orange while it
@@ -165,8 +165,8 @@ contents, and restart Bitwig.
 
 ## Using it
 
-- Change a slot's unit with its dropdown. The strip remembers each slot's last settings per unit type for the
-  session, so switching Compressor → Limiter → Compressor brings your compressor settings back.
+- Change a slot's unit with its dropdown. The strip remembers each slot's last settings per unit type,
+  also in the saved project, so switching Compressor → Limiter → Compressor brings your compressor settings back.
 - A device of your own (a plug-in, a Bitwig device) in a slot stays there: the dropdown only swaps the strip's own units.
   With a unit and your device in one slot, the new unit takes the old one's place. A second EB unit in a slot is still
   removed: a slot holds one.
@@ -191,8 +191,9 @@ contents, and restart Bitwig.
   knobs, swap arrows, A/B, the 2x switch for the slots, the expanded view and the F1 text don't.
 - **Undoing a slot swap takes a few steps:** the units and the strip's knobs are separate undo steps. Clicking the swap arrow
   again also puts the slots back.
-- **Session-only memory.** A/B snapshots and remembered settings per unit type last until Bitwig quits; the strip
-  itself (units and settings) saves with the project as usual.
+- **A/B and slot memory are saved inside the strip**, so they go with projects, presets and copies of the strip. This needs the
+  strip device that came with mod 1.0.5; with an older one they last until Bitwig quits. Flipping A/B or changing units with
+  the mod off doesn't update them.
 - **Saved projects keep their own copy of each device's display.** The mod (1.0.3 or later) replaces it when the project
   opens. Without the mod, a project saved before an update shows the old display until you delete the device and add it again
   from the browser (note your settings first).

@@ -242,4 +242,24 @@ public final class StripHooks {
         }
         drawing.Cwy(chosen);
     }
+
+    // ---- the strip's saved memory: a project or a preset puts it back, or empties it if it has none ----
+
+    @Hook(target = bitwig.obf.Xhk.class, method = "sxw(LXDY;LQR;)V", at = At.BEFORE_RETURN, id = "memory-restored")
+    public static void memoryRestored(@This bitwig.obf.Xhk text) {
+        try {
+            Strip.textRestored(text);
+        } catch (Throwable t) {
+            failed(t);
+        }
+    }
+
+    @Hook(target = bitwig.obf.Xhk.class, method = "cJ_()V", at = At.BEFORE_RETURN, id = "memory-emptied")
+    public static void memoryEmptied(@This bitwig.obf.Xhk text) {
+        try {
+            Strip.textRestored(text);
+        } catch (Throwable t) {
+            failed(t);
+        }
+    }
 }

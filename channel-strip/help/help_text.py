@@ -261,7 +261,7 @@ HELP = {
     "eb.strip.character_input": "Also adds the character on the way in, before the slots, like a console's input and "
                                 "output stages. The INPUT lamp is lit when it is on.",
     "eb.strip.ab": "Flips between two complete versions of the strip (units, settings, Out and Character). The "
-                   "first flip makes B a copy of A; the A/B lamp is lit on B. Kept for the session.",
+                   "first flip makes B a copy of A; the A/B lamp is lit on B. Both are saved with the project.",
     "eb.strip.oversampling": "2x oversampling for the whole strip: the Character stage, and the Saturation and Clipper "
                              "units in the slots, which follow it. The 2X lamp is lit when it is on.",
     "eb.strip.in_meter.title": "Input meter",

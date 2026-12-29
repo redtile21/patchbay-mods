@@ -132,7 +132,7 @@ final class HelpText {
         TEXT.put("eb.saturation.title", "EB Saturation");
         TEXT.put("eb.saturation.tone.desc", "Tilt EQ around 1 kHz after the curve: negative is darker, positive brighter.");
         TEXT.put("eb.saturation.type.desc", "Tape: the highs saturate first, with a head bump around 75 Hz and a softer top as you drive it. Tube: even harmonics that grow with the level. Soft Clip and Hard Clip: plain curves. Transformer: the lows hit the core harder. Console: a gentle, forward knee. Exciter: adds harmonics to the highs only. Diode Si: clean, then a hard knee. Diode Ge: soft, early and dark.");
-        TEXT.put("eb.strip.ab.desc", "Flips between two complete versions of the strip (units, settings, Out and Character). The first flip makes B a copy of A; the A/B lamp is lit on B. Kept for the session.");
+        TEXT.put("eb.strip.ab.desc", "Flips between two complete versions of the strip (units, settings, Out and Character). The first flip makes B a copy of A; the A/B lamp is lit on B. Both are saved with the project.");
         TEXT.put("eb.strip.character.desc", "A gentle colour stage after the slots: Clean, Analog (light console), Tube (even harmonics) or Tape (soft highs, low bump).");
         TEXT.put("eb.strip.character_amount.desc", "How strong the character is: 0 % is clean, 50 % the standard voicing, 100 % twice as much drive and colour.");
         TEXT.put("eb.strip.character_input.desc", "Also adds the character on the way in, before the slots, like a console's input and output stages. The INPUT lamp is lit when it is on.");
