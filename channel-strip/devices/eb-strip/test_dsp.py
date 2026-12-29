@@ -134,7 +134,31 @@ def readouts():
     assert not bad
 
 
+def shown():
+    """The faces can draw what they are given: every letter used by word() has a stroke table (Q was missing: "FRE"),
+    and the gap before a tenth is dark on both sides of the point, so -20.0 can't be read as -200."""
+    import re
+    from pathlib import Path
+    import skia
+    here = Path(__file__).resolve().parent
+    for f in ("flow.sksl", "meter.sksl"):
+        src = (here / f).read_text()
+        fn = src[src.index("float letter("):src.index("float word(")]
+        have = {round(float(c) + .5) for c in re.findall(r"if \(c > ([\d.]+) && c <", fn)}
+        used = {int(float(c)) for w in re.findall(r"= word\(([^;]*)\);|, word\(([^;]*)\)\);", src) for c in "".join(w).split(",")[-6:]}
+        assert used - {0} <= have, (f, "no strokes for", [chr(64 + c) for c in sorted(used - {0} - have)])
+        num = src[src.index("float sdseg("):src.index("// Monoline sans-serif capital")] + src[src.index("float digit("):src.index("return lit;", src.index("float number(")) + 13]
+        eff = skia.RuntimeEffect.MakeForShader(num + "half4 main(float2 c) { return half4(half3(number(c, float2(0.), 16.9, -20.)), 1.); }")
+        eff = eff[0] if isinstance(eff, tuple) else eff
+        s = skia.Surface(64, 24)                          # 16.9 px: a slot knob's value on a Retina screen
+        s.getCanvas().drawPaint(skia.Paint(Shader=skia.RuntimeShaderBuilder(eff).makeShader()))
+        row = s.toarray()[15, :, 0].astype(int)[30:49]   # through the point, from the 0 before it to the 0 after it
+        runs = "".join("#" if v > 60 else " " for v in row).split()
+        assert len(runs) == 3, (f, "the point runs into a digit", list(row))
+    print("shown: every letter has strokes; the decimal point stands clear")
+
+
 if __name__ == "__main__":
-    for f in (character, delay, truepeak, loudness, learn, readouts):
+    for f in (character, delay, truepeak, loudness, learn, readouts, shown):
         f()
     print("TESTS_OK")
